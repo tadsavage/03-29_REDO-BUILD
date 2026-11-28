@@ -1418,6 +1418,91 @@ namespace GameCore.Diagnostics
         }
 
         /// <summary>"Biggest offending bug is VEHICLE-STATIONARY - ... with 4 incidents." Ranked by the same weight x count the score uses.</summary>
+        // ── RELIABILITY BREAKDOWN (Tad, 2026-11-28): "build simple classifications for what went wrong and count them up, e.g. 7 reach truck
+        // navigation issues, 2 door deadlocks, 3 pallets with no pallet ID". Each bug key goes into a plain-words group by the machine or
+        // system its line names; the hover lists the groups worst first with their incident counts and the points each cost.
+
+        /// <summary>Which machine / person a bug line is about, or null.</summary>
+        static string WhoIsIt(string t)
+        {
+            if (t.Contains("reachtruck") || t.Contains("reach truck")) return "Reach truck";
+            if (t.Contains("dockstocker") || t.Contains("dock stocker") || t.Contains("trailerload") || t.Contains("traileroffload")) return "Dock stocker";
+            if (t.Contains("pltjack") || t.Contains("pallet jack") || t.Contains("palletjack") || t.Contains("orderselection") || t.Contains("selector")) return "Pallet jack / selector";
+            if (t.Contains("receiver") || t.Contains("receiving")) return "Receiver";
+            if (t.Contains("ainavigation") || t.Contains("employee_")) return "Worker on foot";
+            return null;
+        }
+
+        /// <summary>The plain-words group a bug key belongs to.</summary>
+        static string BugKind(string key)
+        {
+            string[] p = key.Split('|');
+            string cat = p[0], t = (p.Length > 1 ? p[1] : "").ToLowerInvariant();
+            switch (cat)
+            {
+                case "DOOR-DEADLOCK": return "Door deadlocks (a truck at a door, no one loading it)";
+                case "OVERLAP": return "Two pallets in one spot (overlap)";
+                case "FLOATING": return "Floating pallets (nothing under them)";
+                case "GHOST-RECORD": case "GHOST-SLOT": case "NO-RECORD": case "DUPLINK": return "Pallets with no matching record / pallet ID";
+                case "VEHICLE-STATIONARY": return "Machines standing still with work to do";
+                case "TRUCK-TILT": case "TRUCK-SUNK": case "TRUCK-STALLED": case "TRUCK-OVERLAP": return "Trucks stuck or misplaced in the yard";
+                case "MONEY-DRIFT": return "Money that doesn't add up";
+                case "STALE-ASSIGNED": case "NO-TASK": case "ORPHAN-OUTBOUND": return "Work-queue tasks stuck or missing";
+                case "PO-FAIL": case "BOT-ACTION-FAIL": return "HAL's own actions failing";
+            }
+            string who = WhoIsIt(t);
+            bool nav = t.Contains("mhetravel") || t.Contains("could not reach") || t.Contains("cannot reach") || t.Contains("not reachable") || t.Contains("stall") || t.Contains("arrive") || t.Contains("drove out") ||
+                       t.Contains("driving out") || t.Contains("stuck") || t.Contains("walking out") || t.Contains("path") || t.Contains("mheboundary");
+            if (nav) return (who ?? "Machine") + " navigation (couldn't get somewhere)";
+            if (t.Contains("locationregistry") || t.Contains("marked occupied")) return "Rack slots marked full with nothing in them";
+            if (t.Contains("claim") && t.Contains("lane")) return "Staging lane locks left on";
+            if (t.Contains("never made the trailer")) return "Pallets left behind when an order shipped";
+            if (t.Contains("pallet pick") || t.Contains("[orderservice]")) return "Order / pick bookkeeping";
+            if (t.Contains("stale link") || t.Contains("operator")) return (who ?? "Machine") + " operator mix-ups";
+            if (who != null) return who + ": other problems";
+            if (cat == "EXCEPTION" || cat == "ERROR") return "Script errors";
+            return "Other warnings";
+        }
+
+        /// <summary>The live hover text for the Reliability row: incidents grouped by kind, worst first, with the points each cost.</summary>
+        string ReliabilityBreakdown()
+        {
+            float wSum = Mathf.Max(1, S.TotalWeight);
+            float maxPts = 100f * S.wReliability / wSum;
+            float penalty = _incidents.Sum(kv => WeightOf(kv.Key) * (1f + Mathf.Log(kv.Value, 2f)));
+            float rel = 1f / (1f + penalty / Mathf.Max(1f, S.reliabilityTolerance));
+            float lostPts = maxPts * (1f - rel);
+            var sb = new StringBuilder();
+            sb.AppendLine("RELIABILITY");
+            sb.AppendLine($"Worth {maxPts:0.#} points. Starts at 100 and drops with every bug incident the bot logs; the same bug coming back costs more each time.");
+            sb.AppendLine($"Now: {rel * 100f:0} = {rel * maxPts:0.0} of {maxPts:0.#} points  ({_incidents.Values.Sum()} incidents)");
+            if (_incidents.Count == 0) { sb.Append("\nNo bugs logged this block."); return sb.ToString().TrimEnd(); }
+
+            var groups = _incidents
+                .GroupBy(kv => BugKind(kv.Key))
+                .Select(g => new
+                {
+                    kind = g.Key,
+                    count = g.Sum(kv => kv.Value),
+                    pen = g.Sum(kv => WeightOf(kv.Key) * (1f + Mathf.Log(kv.Value, 2f))),
+                    loops = g.Count(kv => kv.Key.StartsWith("REPEATING|")),
+                    sample = g.OrderByDescending(kv => kv.Value).First().Key,
+                })
+                .OrderByDescending(g => g.pen).ToList();
+            sb.AppendLine();
+            sb.AppendLine("What went wrong (worst first):");
+            foreach (var g in groups)
+            {
+                float pts = penalty > 0f ? lostPts * g.pen / penalty : 0f;
+                sb.AppendLine($"  -{pts:0.0}  {g.count} x {g.kind}{(g.loops > 0 ? $"  ({g.loops} stuck in a loop)" : "")}");
+                string[] p = g.sample.Split('|');
+                string ex = p.Length > 1 ? p[1].Trim() : p[0];
+                if (ex.Length > 90) ex = ex.Substring(0, 90) + "...";
+                sb.AppendLine($"        e.g. {ex}");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
         string BiggestOffenderSentence()
         {
             var top = _incidents.OrderByDescending(k => WeightOf(k.Key) * k.Value).FirstOrDefault();
@@ -1485,7 +1570,7 @@ namespace GameCore.Diagnostics
                 case "Cash health":
                     return "CASH HEALTH\nThe cash on hand right now. It should stay above zero. If it falls below zero you are offered a loan, or you can keep playing or declare bankruptcy. The score checks it against the safety floor at each check: it counts against you whenever cash is under the floor.";
                 case "Reliability":
-                    return "RELIABILITY\nStarts at 100 and drops with every bug incident the bot logs. The same bug repeating costs more each time it comes back.\n" + BiggestOffenderSentence();
+                    return ReliabilityBreakdown();
                 case "Reputation":
                     return "REPUTATION\nYour standing with customers and vendors compared with the start of the block. Late orders and cancellations lower it; clean on-time deliveries raise it.";
                 default: return null;
