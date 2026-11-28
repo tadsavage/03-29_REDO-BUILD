@@ -66,6 +66,21 @@ clicking either pallet opens the same order card. Once the second pallet starts 
   Occupied x25, a ghost record in lane 2E, an A Chep overlap at (19, 86), and 4 `MHEBoundary` errors (jack at z 60-64 and reach truck at x -19.26 put outside).
 - Next: Tad plays block 1002 and checks the slot 7 line at the start, a single DONE at the end with no new block, and the "plan dropped" line if a face runs dry; then HAL from slot 7.
 
+**HAL blocks 1-2 from slot 7 + hot-restock fix (commit `1b8e5fb78`, compiled 0 errors, SEEN WORKING in block 2).** Both blocks started from the SAME
+slot 7 (Tad's block 1001 END state, day 4, saved 12:04 by the accidental block 1003 - not Tad's start, so not a fair head-to-head; HAL also played days 4-6,
+Tad days 1-3). Run at 3x, planner off, started via `execute_code` settings + `manage_editor play` (start-up steps above). Both runs logged "Removed a second
+copy of the bot..." at Play start: the stray-bot fix works.
+- **Block 1 = 48.8.** Four LOADED trailers sat 9-11 h "held for the hot restock" (OG4050, OG4055, OG5057, OG5058, all fined); doors were tied up, so OG5059
+  waited 7 h at the gate for door 2 ($6,122) and inbound was 55% on time. Cause: `OrderService.ServiceAwaitingRestock` ended the hold ONLY when the driver
+  gave up (8 h past the slot), against its own "the booked slot still wins" rule. Fix: a Loaded order whose slot is over and owes nothing on an inbound
+  shipment (`AppointmentElapsed && !OwedStockInbound`, the ship-short valve's test) drops the hold; the shorted cases are cut and the trailer leaves. Log:
+  "...its slot is over and the pick faces were not restocked in time - the shorted cases are cut, not billed, and the trailer leaves with what is aboard."
+- **Block 2 = 69.3 (+20.5), ONLY that change.** On-time 81.6 (out 63%, in 100%, 18/18 POs), 4 late / $6,010 fines (was 9 / $15,731), net +$92k (was +$28k),
+  reputation 164 -> 165 (was -> 57), 5 bug incidents (was 12), fill 86.7 (was 92.9: cutting short costs some fill). The cut fired 8 times.
+- Still late in block 2: OG4050 held until 22:12 (slot end 17:30) because its SKUs WERE inbound (rule: wait while stock is coming); OG5058 loading not finished
+  until d6 02:33; OG4068 (763 cs) still being picked at its deadline ($3,815). "plan dropped" (the OG2044 fix) has not fired yet in any block: still unproven.
+- HAL's reports are `Block_01.md` / `Block_02.md` (HAL numbering restarted at 1 after the reset).
+
 ## PASS-OFF — 2026-11-27 night (read this FIRST; the afternoon section below still holds the start-up steps and HAL block plan)
 
 **Where we are.** Branch `polyperfect-men`, all code committed + pushed (last code commit `db4ce0528`). Tad played player blocks 1100-1101 on
