@@ -242,6 +242,7 @@ namespace GameCore.Diagnostics
             HalMetrics.Reset();
             _repeatCounts.Clear(); _spotsSeen.Clear();
             _recentScore.Clear(); _scoreInit = false; LiveScore = 0f; _startKey = Key(time);
+            _startState.Clear(); BeginStartStateWindow();
             _lastLateWhy = _lastShortWhy = _lastDeadlockWhy = _lastRepeatWhy = null; _unclaimedSince.Clear(); _streakBlock = -1; _lateLog.Clear();
             _activeBugKeys.Clear(); _incidents.Clear(); _firstSeen.Clear(); _actions.Clear(); _vehicleTrack.Clear(); _finedThisBlock.Clear();
             _bugLog = new StringBuilder();
@@ -350,6 +351,7 @@ namespace GameCore.Diagnostics
             _startIncomeLedger = new(); _startExpenseLedger = new(); _ledgerPartial = true;   // the ledger is not saved: it restarts at 0 after a load
             _shipped = st.shipped; _late = st.late; _shippedOnTime = st.shippedOnTime > 0 || st.shipped == 0 ? st.shippedOnTime : Mathf.Max(0, st.shipped - st.late); _palletsAtStart = st.palletsAtStart; _cashDipHours = st.cashDipHours; _cashSamples = st.cashSamples;
             _errors = st.errors; _startKey = st.startKey;
+            _startState.Clear(); BeginStartStateWindow();   // a block resumed from a save meets that save's leftovers all over again
             _purchases = _rushes = _signed = _booked = _released = 0;
             _incidents.Clear(); for (int i = 0; i < st.incKeys.Count && i < st.incCounts.Count; i++) _incidents[st.incKeys[i]] = st.incCounts[i];
             _firstSeen.Clear(); for (int i = 0; i < st.seenKeys.Count && i < st.seenVals.Count; i++) _firstSeen[st.seenKeys[i]] = st.seenVals[i];
@@ -1341,13 +1343,16 @@ namespace GameCore.Diagnostics
         {
             if (!ServiceLocator.TryGet<OrderService>(out var orders) || orders == null || !ServiceLocator.TryGet<SimulationTimeService>(out var time)) return;
             long now = Key(time);
-            var trucks = FindObjectsByType<TruckController>();
             var seen = new HashSet<string>();
             foreach (var o in orders.ActiveOrders)
             {
                 if (o == null || (o.Status != OrderData.OrderStatus.Staged && o.Status != OrderData.OrderStatus.Loading) || o.AssignedDoorNumber <= 0) continue;
-                var tr = trucks.FirstOrDefault(t => t != null && t.IsOutbound && t.AwaitingLoad && t.OutboundDoorNumber == o.AssignedDoorNumber);
-                if (tr == null) continue;
+                // The truck must be the one booked for THIS order (appointment id, the same key the loader uses). Matching on the
+                // door number alone blamed an order that was staged early for a LATER trailer for the truck of a different order
+                // standing at that door (block 1001: OG3045 / OG3054 reported while OG2044's truck was the stuck one).
+                string apptId = TrailerLoadController.AppointmentOfOrder(o.OrderId);
+                var tr = string.IsNullOrEmpty(apptId) ? null : TrailerLoadController.FindTruckForAppointment(apptId);
+                if (tr == null || !tr.AwaitingLoad) continue;
                 seen.Add(o.OrderId);
                 // Dock equipment that is busy with another job (an offload, another load) is a queue, not a deadlock: keep the clock at zero.
                 if (DockEquipmentCommandeerRegistry.Any()) { _unclaimedSince[o.OrderId] = now; continue; }
@@ -1832,8 +1837,35 @@ namespace GameCore.Diagnostics
             catch { }
         }
 
+        // START-STATE WINDOW (Tad, 2026-11-28): a loaded save carries its own leftovers (a phantom "occupied" slot, an overlapping pallet pair,
+        // a ghost record, a machine standing outside) that fire in the first moments of every block started from it. They are real
+        // save/load problems but they are not the warehouse failing during THIS block, so for the first StartStateGraceMinutes of game time
+        // (and before the clock exists at all) they are written to the log under "START-STATE" and left out of the score.
+        const long StartStateGraceMinutes = 15;
+        long _graceUntilKey;
+        readonly List<string> _startState = new();
+        readonly HashSet<string> _startStateSeen = new();
+
+        void BeginStartStateWindow()
+        {
+            _startStateSeen.Clear();
+            _graceUntilKey = ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) + StartStateGraceMinutes : 0;
+        }
+
+        bool InStartStateWindow()
+            => !ServiceLocator.TryGet<SimulationTimeService>(out var t) || t == null || Key(t) < _graceUntilKey;
+
+        void NoteStartState(string category, string text)
+        {
+            string key = category + "|" + Digits.Replace(text, "#");
+            if (!_startStateSeen.Add(key)) return;
+            _startState.Add($"{category}: {text.Replace(NL, " ")}");
+            WriteBug("START-STATE " + category, text);
+        }
+
         void Note(string category, string text, string stack = null)
         {
+            if (InStartStateWindow()) { NoteStartState(category, text); return; }
             string key = category + "|" + Digits.Replace(text, "#");
             long nowKey = ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) : 0;
             // log-sourced bugs: a new episode begins after 60 game minutes of silence
@@ -1870,6 +1902,7 @@ namespace GameCore.Diagnostics
                 string key = tag + "|" + Digits.Replace(line.Substring(tag.Length), "#");
                 present.Add(key);
                 if (_activeBugKeys.Contains(key)) continue;           // still the same episode
+                if (InStartStateWindow()) { NoteStartState(tag, line + hist); continue; }   // leftover from the loaded save: logged, not scored
                 newTag ??= tag;
                 _incidents[key] = _incidents.TryGetValue(key, out int n) ? n + 1 : 1;
                 WriteBug(tag, line + hist);
@@ -2192,6 +2225,12 @@ namespace GameCore.Diagnostics
             sb.AppendLine("| Incidents | Bug |");
             sb.AppendLine("|---|---|");
             for (int i = 0; i < r.bugKeys.Count; i++) sb.AppendLine($"| {r.bugCounts[i]} | {r.bugKeys[i].Replace("|", " — ")} |");
+            sb.AppendLine();
+            sb.AppendLine($"## Present when the block started ({_startState.Count}, NOT scored)");
+            sb.AppendLine();
+            sb.AppendLine("_Leftovers from the loaded save, seen in the first " + StartStateGraceMinutes + " game minutes. Real save/load problems, but not the warehouse failing during this block._");
+            sb.AppendLine();
+            foreach (var s0 in _startState.Take(20)) sb.AppendLine("- " + s0);
             sb.AppendLine();
             sb.AppendLine("## First sightings (with stack traces)");
             sb.AppendLine();
