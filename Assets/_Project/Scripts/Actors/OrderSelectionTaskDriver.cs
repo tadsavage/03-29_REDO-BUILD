@@ -844,7 +844,17 @@ namespace GameCore.Actors
             // Nobody claims it again until one of its pick faces has stock (see WaitingForStock). Before this, every free
             // selector claimed it, walked to the empty faces and handed it back, round and round, for as long as the SKUs were
             // out of stock - which, with nothing in reserve to refill from, is until the player buys more.
-            if (task != null) s_waitingForStock.Add(task.TaskId);
+            // Stocked cases on NO live planned pallet (their pallet's task already ended short): this pallet takes them instead. It drops
+            // its plan and becomes an ordinary trip for whatever the order still owes, so the next selector picks the stocked cases
+            // straight away (block 1001 OG2044: 113489 x40 sat on a stocked face while the trailer waited loaded for 13 hours).
+            string orphans = task != null && _currentOrder != null ? _orderService.StockedCasesOutsideLivePlans(_currentOrder) : "";
+            if (!string.IsNullOrEmpty(orphans))
+            {
+                task.PlanText = null;
+                Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderNumber} pallet {task.PlanNumber} of {task.PlanTotal}: its planned faces are empty " +
+                                 $"but {orphans} sit on stocked pick faces and are on no live pallet's list - this pallet takes them instead (plan dropped).");
+            }
+            else if (task != null) s_waitingForStock.Add(task.TaskId);
             _orderService.ReleasePick(task.TaskId);
             task.Status = WorkTaskStatus.Available;
             task.AssignedToEmployeeGuid = null;

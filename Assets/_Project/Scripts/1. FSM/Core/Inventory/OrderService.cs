@@ -924,6 +924,30 @@ namespace GameCore.Inventory
             return Mathf.Max(0, planned - got);
         }
 
+        /// <summary>Cases this order still owes that sit on a STOCKED pick face right now but are on no live planned pallet's list
+        /// ("sku xN, ..."; empty = none). Block 1001 OG2044 (2026-11-28): pallet 1's task had been finished short, so 113489 x40 at
+        /// 02-02-00 belonged to no live task; the one task left (pallet 2) was planned for other SKUs whose faces were empty, so every
+        /// selector handed it back and FileContinuationSelect never ran (it waits for no live OrderSelect). The trailer sat loaded 13 h.</summary>
+        public string StockedCasesOutsideLivePlans(OrderData order)
+        {
+            if (order == null || _workQueue == null) return "";
+            var plans = LiveTasksForOrder(order.OrderId).Where(t => t.Type == WorkTaskType.OrderSelect && t.HasPlan).ToList();
+            var sb = new System.Text.StringBuilder();
+            foreach (var li in order.LineItems)
+            {
+                if (li == null || li.IsFullyPicked) continue;
+                int want = SelectableRemaining(order, li);
+                if (want <= 0) continue;
+                long planned = 0;
+                foreach (var t in plans) planned += PlanRemaining(t, li.SkuId);
+                int orphan = (int)System.Math.Max(0L, want - planned);
+                if (orphan <= 0 || OrderPickPath.ChooseSlot(li.SkuId, orphan, out _) == null) continue;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(li.SkuId).Append(" x").Append(orphan);
+            }
+            return sb.ToString();
+        }
+
         /// <summary>True once every case of the task's planned pallet is on it.</summary>
         public bool PlanComplete(WorkTask task)
         {

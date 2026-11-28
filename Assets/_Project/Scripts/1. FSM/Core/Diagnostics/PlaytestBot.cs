@@ -142,6 +142,7 @@ namespace GameCore.Diagnostics
         public static PlaytestBot Ensure()
         {
             if (Instance != null) return Instance;
+            DestroyStrays(null);
             var go = new GameObject("PlaytestBot") { hideFlags = HideFlags.DontSave };
             Instance = go.AddComponent<PlaytestBot>();
             Instance.S = LoadSettings();
@@ -156,6 +157,21 @@ namespace GameCore.Diagnostics
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; }
+
+        // ONE BOT ONLY (block 1001, 2026-11-28): the bot's GameObject is HideFlags.DontSave, so it is NOT destroyed when Play stops. Domain
+        // reload is off, so the next Play session had the old bot still running its block (Update, OnLog, OnShipped) next to the new one that
+        // resumed the same block from the quicksave: the block finished twice (63.7 and 62.5), the stale copy counted OG3047 twice and wrote
+        // the report last. Any bot that is not Instance is destroyed.
+        static void DestroyStrays(PlaytestBot keep)
+        {
+            foreach (var b in Resources.FindObjectsOfTypeAll<PlaytestBot>())
+                if (b != null && b != keep)
+                {
+                    Debug.LogWarning($"[PlaytestBot] Removed a second copy of the bot left over from an earlier Play session (it was on {b._status}).");
+                    b.Running = false;
+                    Destroy(b.gameObject);
+                }
+        }
 
         void OnEnable()
         {
@@ -363,6 +379,7 @@ namespace GameCore.Diagnostics
 
         void Update()
         {
+            if (Instance != this) { Running = false; Destroy(gameObject); return; }   // a stale copy from an earlier Play session (DestroyStrays)
             if (!Running) return;
             if (!ServiceLocator.TryGet<SimulationTimeService>(out var time)) return;
             long now = Key(time);
@@ -1955,6 +1972,9 @@ namespace GameCore.Diagnostics
                 Debug.LogWarning($"[PlaytestBot] PLAYER BLOCK {_blockNo} DONE: score {total:F1}. Report: {Path.Combine(S.ReportDir, $"Block_{_blockNo:00}.md")}");
                 _status = $"your block done: {total:F1}";
                 Time.timeScale = 0f;                       // hold the moment while the results come up
+                // No new block until the next game is loaded: block 1001's auto-observer started "block 1003" at once on day 4 and its
+                // SaveChallengeStart overwrote slot 7 (the start of the block just played, which HAL needs) with the end state.
+                AutoObserveSuppressed = true;
                 BlockFinished?.Invoke(res, true);
                 return;
             }
