@@ -47,6 +47,25 @@ picked opened a card. `SpawnSpareChep` now turns its colliders into triggers (a 
 holds the driver); `PlacementStateMachine`'s world click/hover maps a hit on it to `OrderSelectionTaskDriver.ClickTargetPallet` (= `ActivePallet()`), so
 clicking either pallet opens the same order card. Once the second pallet starts it is a real `OutboundPalletBuilder` with its own card, as before.
 
+**Player block 1001 (days 1-4) = 63.7, first block on the new scoring.** On-time ~92 (out 85% over 105 plt, in 100%, 31/31 POs), fill 93, throughput
+84 plt vs 36, profit +$17k, reputation 0 -> 164. Reliability 30.5 again decides the score. Fines: OG3047, OG2044, OG6056 ($8,478). `Block_1001.md` on disk says
+62.5: that is the STALE bot's report (below), not the real one. Fixes after it (commit `72d95bb94`, compiled 0 errors, NOT yet seen in game):
+- **Two bots scored one block.** The bot's GameObject is `HideFlags.DontSave`, so it survives stopping Play; with Domain Reload off it kept running its block
+  in the next Play session next to the new bot that resumed the block from the quicksave. Both finished (63.7 and 62.5); the stale one counted OG3047 twice
+  and wrote the report last. Now `PlaytestBot.Ensure` destroys every other `PlaytestBot` (`DestroyStrays`, logs "Removed a second copy of the bot...") and
+  `Update` destroys any bot that is not `Instance`. The duplicate 62.5 row was removed from `player_scoreboard.json` (backup in `%TEMP%\player_scoreboard_backup_2026-11-28.json`), so Tad's next block is 1002.
+- **A finished player block restarted itself.** The auto-observer (`PlayerScoreHud.TryAutoObserve`) started "block 1003" on day 4 at once, and its
+  `SaveChallengeStart` overwrote **slot 7 with the day-4 end state** (HAL can NOT replay block 1001 from it). `FinishBlock` (player) now sets
+  `AutoObserveSuppressed = true`: no new block until a scene load. Slot 7 gets a fresh start when Tad's next block begins. Leftover `BugLog_Block_1003.md` is junk.
+- **OG2044 sat Loaded at door 1 for 13 h (d2 17:00 -> d3 06:00, fined).** Pallet 1's plan task ended short, leaving 113489 x40 on a STOCKED face (02-02-00) on no
+  live task's plan; the only live task (pallet 2) was planned for other SKUs with empty faces, so selectors handed it back for ever, and
+  `FileContinuationSelect` never runs while any OrderSelect is live. New `OrderService.StockedCasesOutsideLivePlans`; `HandPlanTaskBack` drops the task's plan
+  (`PlanText = null`) when such cases exist, so it becomes an ordinary trip. Log: "...sit on stocked pick faces and are on no live pallet's list - this pallet takes them instead (plan dropped)".
+- **Not fixed, known:** the DOOR-DEADLOCK check (`PlaytestBot.CheckDoorDeadlocks`) matches an order to ANY outbound truck at its door number, so OG3045/OG3054
+  (staged early for later trucks) were reported while the truck actually stuck was OG2044's. Also seen at the quicksave load (d1 23:07): slot 01-04-01 phantom
+  Occupied x25, a ghost record in lane 2E, an A Chep overlap at (19, 86), and 4 `MHEBoundary` errors (jack at z 60-64 and reach truck at x -19.26 put outside).
+- Next: Tad plays block 1002 and checks the slot 7 line at the start, a single DONE at the end with no new block, and the "plan dropped" line if a face runs dry; then HAL from slot 7.
+
 ## PASS-OFF — 2026-11-27 night (read this FIRST; the afternoon section below still holds the start-up steps and HAL block plan)
 
 **Where we are.** Branch `polyperfect-men`, all code committed + pushed (last code commit `db4ce0528`). Tad played player blocks 1100-1101 on
