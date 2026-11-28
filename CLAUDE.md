@@ -41,6 +41,12 @@ the live score is above it). Box is 300 x 146 floating, 260 x 116 docked. Player
   head-to-head with Tad, leave it at 7 (the asset value).
 - Next: Tad plays a 3-day block (check the slot 7 log line and the save window), then HAL runs from slot 7; compare the two reports.
 
+**Jack spare pallet is clickable (commit `9315b3039`, compiled 0 errors, NOT yet seen in game; Tad asked).** The empty spare pallet a selector picks
+up at the chep stack (rides the jack's tip until the order needs its second pallet) used to have its colliders switched off, so only the pallet being
+picked opened a card. `SpawnSpareChep` now turns its colliders into triggers (a concave MeshCollider stays off) and adds `SpareChepClick` (Actors/SpareChepClick.cs,
+holds the driver); `PlacementStateMachine`'s world click/hover maps a hit on it to `OrderSelectionTaskDriver.ClickTargetPallet` (= `ActivePallet()`), so
+clicking either pallet opens the same order card. Once the second pallet starts it is a real `OutboundPalletBuilder` with its own card, as before.
+
 ## PASS-OFF — 2026-11-27 night (read this FIRST; the afternoon section below still holds the start-up steps and HAL block plan)
 
 **Where we are.** Branch `polyperfect-men`, all code committed + pushed (last code commit `db4ce0528`). Tad played player blocks 1100-1101 on
