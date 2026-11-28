@@ -592,6 +592,18 @@ namespace GameCore.Inventory
                     _awaitingRestock.Remove(orderId);
                     continue;
                 }
+                // THE BOOKED SLOT WINS (as the HOT LIST note above says). Only the driver giving up (8 h past the slot) ended this hold:
+                // HAL block 1 (2026-11-28) had four LOADED trailers held 9-11 h each "for the hot restock" (OG4050, OG4055, OG5057, OG5058,
+                // all fined). Once the slot is over and nothing owed is on an inbound shipment (same test as the ship-short valve), the
+                // shorted cases are cut and the trailer leaves with what is aboard.
+                if (order.Status == OrderData.OrderStatus.Loaded && AppointmentElapsed(order) && !OwedStockInbound(order))
+                {
+                    string cutMsg = $"Order {order.OrderNumber}: its slot is over and the pick faces were not restocked in time - the shorted cases are cut, not billed, and the trailer leaves with what is aboard.";
+                    Debug.LogWarning($"[OrderService] {cutMsg}");
+                    SystemsLogWindow.LogWarning(cutMsg);
+                    _awaitingRestock.Remove(orderId);
+                    continue;
+                }
                 if (LiveTasksForOrder(orderId).Any(t => t.Type == WorkTaskType.OrderSelect)) continue;   // a selector is working the order
 
                 int pickable = 0, stillShort = 0;
