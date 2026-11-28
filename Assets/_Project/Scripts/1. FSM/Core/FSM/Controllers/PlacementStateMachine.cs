@@ -442,6 +442,12 @@ private void HandleIdleHover(bool tickRaycast = true)
 
                 // Click an outbound pallet (or a case on it) to open the order-progress card that follows it.
                 var outboundPallet = go.GetComponentInParent<OutboundPalletBuilder>();
+                // The spare empty pallet riding the jack's tip (not started yet) opens the same card as the pallet being picked.
+                if (outboundPallet == null)
+                {
+                    var spare = go.GetComponentInParent<GameCore.Actors.SpareChepClick>();
+                    if (spare != null) outboundPallet = spare.OrderPallet;
+                }
                 // A person nearer the camera than this pallet (a rider standing behind it on a jack) gets the click, not the pallet.
                 bool personInFront = false;
                 for (int j = 0; j < i; j++)

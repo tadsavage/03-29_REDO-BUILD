@@ -24,6 +24,16 @@ namespace GameCore.Actors
         private const float ChepForkCentreBack    = 1.5f;   // the fork load centre is this far behind the jack's root
 
         private GameObject _spareChep;   // the empty pallet riding the TIP fork position until the order needs a second pallet (fill order: near-operator first)
+
+        /// <summary>The order pallet a click on the spare empty opens (the one being picked).</summary>
+        public OutboundPalletBuilder ClickTargetPallet
+        {
+            get
+            {
+                var p = ActivePallet();
+                return p != null && !string.IsNullOrEmpty(p.OrderId) ? p : null;
+            }
+        }
         private static PlacementGrid s_chepGrid;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -145,7 +155,14 @@ namespace GameCore.Actors
             go.name = "SpareChep";
             foreach (var c in go.GetComponents<MonoBehaviour>())
                 if (c is PalletBuilder || c is PlacedObject || c is BuildingData || c is BuildingHighlighter) { c.enabled = false; Destroy(c); }
-            foreach (var col in go.GetComponentsInChildren<Collider>()) col.enabled = false;
+            // Click-only colliders (triggers): the spare opens the order's card like the pallet being picked (SpareChepClick).
+            foreach (var col in go.GetComponentsInChildren<Collider>())
+            {
+                if (col is MeshCollider mc && !mc.convex) { col.enabled = false; continue; }   // a concave mesh can't be a trigger
+                col.isTrigger = true;
+                col.enabled = true;
+            }
+            go.AddComponent<SpareChepClick>().Driver = this;
             go.transform.SetParent(_jack.transform, false);
             go.transform.localPosition = new Vector3(0f, _forkY, ForkPalletZ[0]);
             go.transform.localRotation = Quaternion.identity;
