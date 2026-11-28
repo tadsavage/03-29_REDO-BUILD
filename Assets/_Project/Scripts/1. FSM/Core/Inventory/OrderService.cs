@@ -3522,9 +3522,40 @@ namespace GameCore.Inventory
             return parts.Count == 0 ? "none" : string.Join(" ; ", parts);
         }
 
+        /// <summary>STRANDED LOADING (HAL block 4, OG6056, 2026-11-28): a straggling selector trip that ends AFTER the loader finished
+        /// sets a Loaded order back to Loading (<c>TripEndStatus</c>: "more pallets just landed"). If nothing more lands, no loader pass
+        /// ever runs again, so nothing marks it Loaded and the trailer sat at its door for ever with every pallet aboard. An order that
+        /// is Loading, fully picked, with no live task, no pallet in hand or in a lane and at least one pallet aboard has nothing left to
+        /// wait for: mark it Loaded so the normal ship / close-out checks below see it.</summary>
+        private void RepairStrandedLoading()
+        {
+            List<OrderData> stranded = null;
+            foreach (var o in _activeOrders)
+            {
+                if (o == null || o.Status != OrderData.OrderStatus.Loading || o.AssignedDoorNumber <= 0 || !o.IsFullyPicked) continue;
+                if (LiveTasksForOrder(o.OrderId).Any()) continue;
+                if (AnyPalletInHand(o) || StagedPalletsRemainingInLane(o) > 0 || !AnyPalletAboard(o)) continue;
+                (stranded ??= new List<OrderData>()).Add(o);
+            }
+            if (stranded == null) return;
+            foreach (var o in stranded)
+            {
+                Debug.Log($"[OrderService] Order {o.OrderNumber ?? o.OrderId} was left on Loading with everything picked and aboard its trailer and nothing left to do - marking it Loaded.");
+                MarkOrderLoaded(o.OrderId, 0);
+            }
+        }
+
+        private bool AnyPalletAboard(OrderData order)
+        {
+            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+                if (p != null && p.OrderId == order.OrderId && p.Lifecycle == PalletLifecycle.Shipped) return true;
+            return false;
+        }
+
         public int AutoCloseLoadedOrders()
         {
             CheckScratchPrompts();
+            RepairStrandedLoading();
 
             // SHIP-SHORT VALVE (block 20, 2026-10-31): a Loaded order that is already late and whose only remaining work is pallet picks
             // for stock that does not exist anywhere (Open, no source pallet) would hold its trailer at the door for days. Cut those
