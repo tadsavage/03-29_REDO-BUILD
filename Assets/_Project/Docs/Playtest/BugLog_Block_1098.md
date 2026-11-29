@@ -324,3 +324,156 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 19:44 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 91846df9-790a-461c-acd7-ad5f80feb57d but the employee is 7.9m away (max 4.5m) — refusing to start receiving.
 - day 1 19:44 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 91846df9-790a-461c-acd7-ad5f80feb57d but the employee is 7.9m away (max 4.5m) — refusing to start receiving.
 - day 1 10:01 | **REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 10:01 | **REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 11:39 | **ERROR** | [MHEBoundary] 'DS_FULL(Clone)' fell below the floor at (19.76, 0.00, 39.19) (cell (64, 79)). Putting it back on its last inside spot (19.76, 1.11, 38.15). Forklifts, dock stockers and pallet jacks must stay inside.
+  ```
+  UnityEngine.Debug:LogError (object)
+  MHEBoundary:Update () (at Assets/_Project/Scripts/Actors/MHEBoundary.cs:93)
+  ```
+- day 1 11:39 | **ERROR** | [MHEBoundary] 'DS_FULL(Clone)' fell below the floor at (19.76, 0.00, 39.19) (cell (64, 79)). Putting it back on its last inside spot (19.76, 1.11, 38.15). Forklifts, dock stockers and pallet jacks must stay inside.
+  ```
+  UnityEngine.Debug:LogError (object)
+  MHEBoundary:Update () (at Assets/_Project/Scripts/Actors/MHEBoundary.cs:93)
+  ```
+- day 1 11:49 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.38, 1.16, 52.88) — walking out to (27.01, 1.15, 41.62) (12.06m to mesh).
+- day 1 11:49 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.38, 1.16, 52.88) — walking out to (27.01, 1.15, 41.62) (12.06m to mesh).
+- day 1 11:50 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 26122efb-e6cc-41bc-b25b-38a53bd27c05 but the employee is 4.6m away (max 4.5m) — refusing to start receiving.
+- day 1 11:50 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 26122efb-e6cc-41bc-b25b-38a53bd27c05 but the employee is 4.6m away (max 4.5m) — refusing to start receiving.
+- day 1 11:39 | **ERROR** | [MHEBoundary] 'DS_FULL(Clone)' fell below the floor at (20.65, 0.00, 39.08) (cell (65, 79)). Putting it back on its last inside spot (19.76, 1.11, 38.15). Forklifts, dock stockers and pallet jacks must stay inside.
+  ```
+  UnityEngine.Debug:LogError (object)
+  MHEBoundary:Update () (at Assets/_Project/Scripts/Actors/MHEBoundary.cs:93)
+  ```
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:54 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:50 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.42, 1.18, 52.84) — walking out to (27.00, 1.16, 41.59) (12.04m to mesh).
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:51 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **OVERLAP** | OVERLAP A Chep & A Chep @2E-5  <<HISTORY: d1 11:39 restored from save at (66, 88) 40x113489 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 88) 40x113489 by InventoryService.RegisterPalletDirect>>  <<HISTORY: d1 11:39 restored from save at (66, 88) 40x113489 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 88) 40x113489 by InventoryService.RegisterPalletDirect>>
+- day 1 11:39 | **OVERLAP** | OVERLAP A Chep & A Chep @2E-6  <<HISTORY: d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData | d1 11:39 Receive task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 11:39 Receive task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 89) 40x113489 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Assigned by PlacementSystem.ApplySaveData | d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData>>  <<HISTORY: d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData | d1 11:39 Receive task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 11:39 Receive task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 89) 40x113489 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Assigned by PlacementSystem.ApplySaveData | d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData>>
+- day 1 11:39 | **OVERLAP** | OVERLAP A Chep & A Chep @2E-6  <<HISTORY: d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData | d1 11:39 Receive task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 11:39 Receive task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 89) 30x134958 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Assigned by PlacementSystem.ApplySaveData | d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData>>  <<HISTORY: d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData | d1 11:39 Receive task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 11:39 Receive task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d1 11:39 restored from save at (66, 89) 30x134958 by InventoryService.RegisterPalletDirect | d1 11:39 Receive task Available->Assigned by PlacementSystem.ApplySaveData | d1 11:39 Receive task Assigned->Available by PlacementSystem.ApplySaveData>>
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.41, 1.17, 52.86) — walking out to (27.01, 1.16, 41.61) (12.04m to mesh).
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 5580b157-7110-49ca-b59a-2108aef616ff but the employee is 4.9m away (max 4.5m) — refusing to start receiving.
+- day 1 11:56 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 14:00 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (0.04, 1.12, 64.01) — walking out to (7.42, 1.14, 52.78) (12.44m to mesh).
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Jerry Wilson: stuck at (20.31, 1.16, 53.17) — walking out to (26.96, 1.16, 41.96) (12.03m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.75, 1.18, 53.02) — walking out to (20.75, 1.11, 39.86) (12.00m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.75, 1.18, 53.02) — walking out to (20.75, 1.11, 39.86) (12.00m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.75, 1.18, 53.02) — walking out to (20.75, 1.11, 39.86) (12.00m to mesh).
+- day 1 11:48 | **WARN** | [AiNavigation] Employee_Catherine Lewis: stuck at (20.75, 1.18, 53.02) — walking out to (20.75, 1.11, 39.86) (12.00m to mesh).
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a47b574b-394d-48a0-83eb-0addd63566c3 but the employee is 4.8m away (max 4.5m) — refusing to start receiving.
+- day 1 11:56 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:39 | **REPEATING** | x25 and counting: NavMeshAgent and NavMeshObstacle components are active at the same time. This can lead to erroneous behavior.
+- day 1 11:39 | **REPEATING** | x25 and counting: [DockSchedule] Healed: order OG3973 was on door 0 but its appointment is at door 2.
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:45 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 11:39 | **REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 11:39 | **REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
