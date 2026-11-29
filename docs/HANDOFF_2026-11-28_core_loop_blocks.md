@@ -16,13 +16,16 @@ Written when Tad moved to another PC. Branch `polyperfect-men`. Read this first,
 - Memory notes saved on the old PC: `feedback-plain-english-top-issue-per-block`, `feedback-reach-truck-forks-down-when-driving`
   (these live in `~/.claude/projects/.../memory/`, not in git; the rules are repeated here).
 
-## 2. "The gate" (what I kept calling it)
+## 2. "The gate" (what I kept calling it) - REWRITTEN 2026-11-28 at Tad's request
 
-The step 1 pass/fail test is **my own wording from 2026-10-25** (CLAUDE.md "STEP 1 EXIT CRITERIA", code `PlaytestBot.BlockPassed` / `PassStreak`):
-three blocks in a row, no code changes between them, each with >= 80% on time, no deadlocked doors/lanes, no `REPEATING` bugs, positive profit, no manual
-help. Tad did not write it. Two parts do not match what he cares about: the on-time part mostly measures **bot** behaviour, and blocks are now 3 days,
-not 7. I offered to rewrite it around the warehouse floor (no stalls, nothing lost between putaway/pick/ship, no pallets without a record, profit
-positive, bot-caused lateness not counted). He has not answered yet: ask him.
+The step 1 pass/fail test was **my own wording from 2026-10-25** (>= 80% on time + no door deadlock + no `REPEATING` bug + profit). Tad agreed the on-time part
+mostly measured the **bot**, so it was rewritten around the warehouse floor. **A block now passes when:** orders shipped, **zero door deadlocks**, **zero stuck
+machines** (`REPEATING`, `VEHICLE-STATIONARY`, a machine that left the building), **zero lost pallets** (no record / no task / floating / overlap / ghost / "closed with
+a pallet that never made the trailer"), and **positive profit**. **Three blocks in a row with no code change between them** closes step 1. On-time % is still in the score and
+shown in the HAL summary table, but it no longer gates. Start-state leftovers from the loaded save never count. Code: `PlaytestBot.FloorBlocker` + `BlockPassed`
+(`PassStreak` uses it) and the `exit` rows in `GetGoalRows` (Door deadlocks, Stuck machines, Lost pallets, Net Profit), which drive the PASSING/FAILING banner.
+Known gap: the "no progress for 10 game minutes -> handing the task back" loops are only an info log, so they are not counted unless a machine stall also repeats (block 5's loops were
+caught through the `[MheTravel]` `REPEATING` keys). Tad chose to keep the gate on the floor and not on lateness; if he wants a lateness limit back, add one row.
 
 ## 3. Results so far (3-day HAL blocks from slot 7 at 3x, planner off)
 
@@ -96,7 +99,7 @@ Earlier today (already in CLAUDE.md PASS-OFF): score reset, HAL challenge from s
 ## 8. Next steps, in order
 
 1. Copy slot 7 (+ thumb + metadata entry) to the new PC and confirm it loads (F6).
-2. Ask Tad about rewriting the gate (section 2).
+2. (Done) The gate was rewritten around the floor (section 2). Check that the HAL summary window shows the new rows (Door deadlocks, Stuck machines, Lost pallets, Net Profit) and the PASSING/FAILING banner reads sensibly.
 3. Re-run HAL block 6 from slot 7 (new layout) with NO code change; confirm "6 items need a pick face" is gone and look at fill rate.
 4. Dig into the jack/selector stalls (section 5.1): probe the first stall live, find the blocker, fix that one thing, run a block.
 5. After each block give Tad the single biggest issue in plain English (section 1).

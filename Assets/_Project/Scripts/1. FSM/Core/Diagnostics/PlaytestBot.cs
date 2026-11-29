@@ -1396,9 +1396,24 @@ namespace GameCore.Diagnostics
             catch (System.Exception e) { return "(lane dump failed: " + e.Message + ")"; }
         }
 
+        // THE STEP 1 GATE, REWRITTEN AROUND THE WAREHOUSE FLOOR (Tad, 2026-11-28). The old gate was >= 80% on time + no door deadlock + no repeating
+        // bug + profit. On-time mostly measured the BOT (it forgets to release an order, books late, holds a trailer for stock), which Tad does not
+        // care about. A block now passes when the floor works: orders shipped, no door held by an unloaded truck, no machine stuck or looping, no
+        // pallet lost / floating / overlapping, and profit. On-time stays in the score and on the table, but it does not gate. Leftovers from the
+        // loaded save (START-STATE) never reach these keys. Needs three passing blocks in a row with no code change between them.
+        static string FloorBlocker(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (key.StartsWith("DOOR-DEADLOCK")) return "Door deadlocks";
+            if (key.StartsWith("REPEATING") || key.StartsWith("VEHICLE-STATIONARY") || key.Contains("[MHEBoundary]")) return "Stuck machines";
+            if (key.StartsWith("NO-RECORD") || key.StartsWith("NO-TASK") || key.StartsWith("FLOATING") || key.StartsWith("OVERLAP") || key.StartsWith("GHOST-")
+                || key.StartsWith("DUPLINK") || key.Contains("never made the trailer")) return "Lost pallets";
+            return null;
+        }
+
         static bool BlockPassed(PlaytestBlockResult r) =>
-            r != null && r.ordersShipped > 0 && r.onTime >= OnTimeGoal * 100f
-            && !r.bugKeys.Any(k => k.StartsWith("DOOR-DEADLOCK") || k.StartsWith("REPEATING"))
+            r != null && r.ordersShipped > 0
+            && !r.bugKeys.Any(k => FloorBlocker(k) != null)
             && r.cashEnd - r.cashStart > 0;
 
         /// <summary>Consecutive passing blocks, newest first, in this series (HAL's blocks, or the player's).</summary>
@@ -1598,7 +1613,7 @@ namespace GameCore.Diagnostics
             int done = anyOnTimeData ? 1 : 0;
             rows.Add(new GoalRow
             {
-                exit = true, name = "On-time orders", goal = ">= 80%",
+                exit = false, name = "On-time orders", goal = ">= 80%",   // shown and scored, but NOT part of the step 1 gate (bot-driven)
                 actual = anyOnTimeData ? $"{onT * 100f:0}%  ({split})" : "no orders finished yet",
                 state = done == 0 ? GoalState.Pending : onT >= OnTimeGoal ? GoalState.Met : GoalState.Missed,
                 why = _late == 0 ? "Nothing late so far." : "Last late: " + (_lastLateWhy ?? "unknown")
@@ -1613,13 +1628,22 @@ namespace GameCore.Diagnostics
                 why = dead == 0 ? "No door held by an unloaded truck." : _lastDeadlockWhy
             });
 
-            // 3. repeating bugs
-            int rep = _incidents.Count(k => k.Key.StartsWith("REPEATING"));
+            // 3. stuck machines: a log line looping 25 times, a driver aboard that is not moving while work waits, a machine that left the building
+            int rep = _incidents.Where(k => FloorBlocker(k.Key) == "Stuck machines").Sum(k => k.Value);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Repeating bugs", goal = "0", actual = rep.ToString(),
+                exit = true, name = "Stuck machines", goal = "0", actual = rep.ToString(),
                 state = rep == 0 ? GoalState.Met : GoalState.Missed,
-                why = rep == 0 ? "No log line has looped 25 times." : (_lastRepeatWhy ?? "unknown")
+                why = rep == 0 ? "No machine stuck, looping or outside the building." : (_lastRepeatWhy ?? _incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? "unknown")
+            });
+
+            // 3b. lost pallets: no record, no task, floating, overlapping, ghost records, or an order closed with a pallet that never made the trailer
+            int lost = _incidents.Where(k => FloorBlocker(k.Key) == "Lost pallets").Sum(k => k.Value);
+            rows.Add(new GoalRow
+            {
+                exit = true, name = "Lost pallets", goal = "0", actual = lost.ToString(),
+                state = lost == 0 ? GoalState.Met : GoalState.Missed,
+                why = lost == 0 ? "Every pallet has a record, a place and a job." : (_incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? "unknown")
             });
 
             // 4. profit

@@ -6,6 +6,7 @@ HAL blocks 1-5 = 48.8 / 69.3 / 62.2 / 76.2 / 60.4 (block 6 stopped). Biggest ope
 Pick slots were short (44 for 50 items); Tad built a new aisle in **Slot 7** (now 56 pick slots) - **saves are NOT in git: copy `slot_6_data.json` (+ thumb + metadata) from `%USERPROFILE%\AppData\LocalLow\SavageDev\Warehouse\Saves\`**.
 Commits today: `5cf7160d6` (detector + start-state window), `ab822e741` (stranded-Loading repair), `e9f36e348` (forks 0.2 m + lower at job end, orphan pallet into a lane, one empty pallet per one-pallet trip).
 Tad wants the single biggest issue in plain English after every block, classed as real bug / bot decision / detector noise / save leftover. Reach trucks must never drive with forks up.
+**The step 1 gate was rewritten around the warehouse floor (Tad said yes, 2026-11-28):** 3 blocks in a row, no code change between them, each with orders shipped, zero door deadlocks, zero stuck machines, zero lost pallets, positive profit. On-time no longer gates (bot-driven). See the "Current focus" paragraph and `PlaytestBot.FloorBlocker`.
 
 ## PASS-OFF — 2026-11-28 morning: ON-TIME SCORE CHANGED (Tad asked; read with the night section below)
 
@@ -781,7 +782,7 @@ Details also in `Assets/_Project/Docs/Playtest/Cleanup_Plan_2026-11-04.md`. Comm
 
 ## Current focus (as of 2026-11-02)
 
-**Roadmap step 1 of 7: close the CORE LOOP** (see `roadmap` skill). Step 1 closes only when, with no code changes between blocks, three consecutive 7-day HAL blocks each show ≥80% orders on time, zero deadlocked doors/lanes, zero `REPEATING` bugs, positive profit, and no manual intervention. Then step 2 (Tutorial). Latest HAL blocks 27–28 scored ~58–59. Open items: rack double-booking overlaps, unreleased big orders, click-on-avatar/equipment info cards not opening (`[ClickProbe]` logs), staged pallets not persisted, reach-truck/dock-stocker reliability near NavMesh islands.
+**Roadmap step 1 of 7: close the CORE LOOP** (see `roadmap` skill). **THE GATE WAS REWRITTEN 2026-11-28 (Tad):** step 1 closes only when THREE consecutive HAL (or player) blocks, with NO code change between them, each show: orders shipped, **zero door deadlocks, zero stuck machines** (REPEATING / VEHICLE-STATIONARY / machine outside the building), **zero lost pallets** (no record / no task / floating / overlap / ghost / "never made the trailer"), and **positive profit**. On-time % no longer gates (it mostly measured the bot); it stays in the score and on the table. Code: `PlaytestBot.FloorBlocker` / `BlockPassed`; the HAL summary window's PASSING/FAILING banner reads the `exit` rows from `GetGoalRows`. Then step 2 (Tutorial). Older note: HAL blocks 27–28 scored ~58–59. Open items: rack double-booking overlaps, unreleased big orders, click-on-avatar/equipment info cards not opening (`[ClickProbe]` logs), staged pallets not persisted, reach-truck/dock-stocker reliability near NavMesh islands.
 
 ---
 
