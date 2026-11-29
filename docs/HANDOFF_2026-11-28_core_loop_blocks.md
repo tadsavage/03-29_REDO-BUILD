@@ -24,8 +24,12 @@ machines** (`REPEATING`, `VEHICLE-STATIONARY`, a machine that left the building)
 a pallet that never made the trailer"), and **positive profit**. **Three blocks in a row with no code change between them** closes step 1. On-time % is still in the score and
 shown in the HAL summary table, but it no longer gates. Start-state leftovers from the loaded save never count. Code: `PlaytestBot.FloorBlocker` + `BlockPassed`
 (`PassStreak` uses it) and the `exit` rows in `GetGoalRows` (Door deadlocks, Stuck machines, Lost pallets, Net Profit), which drive the PASSING/FAILING banner.
-Known gap: the "no progress for 10 game minutes -> handing the task back" loops are only an info log, so they are not counted unless a machine stall also repeats (block 5's loops were
-caught through the `[MheTravel]` `REPEATING` keys). Tad chose to keep the gate on the floor and not on lateness; if he wants a lateness limit back, add one row.
+**Follow-up the same evening (Tad asked):** (1) the selector **"made no progress on order ... for 10 game minutes - handing the task back / staging the N cases picked"** warning
+now counts as a bug (`WatchWarnings` + `FloorBlocker` -> "Stuck machines" + a reliability group "Selector jacks stuck"), so the handoff loops that held trucks at the dock in block 5 are
+caught directly. (2) **Save-load leftovers are real bugs**, so they **fail the gate** even though they stay out of the score (the score stays comparable run to run): they are stored on
+the block result (`PlaytestBlockResult.startStateKeys`), counted in the three gate rows with "(N from the loaded save)", and listed in the report under "Present when the block started".
+Effect: a save that loads with overlapping pallets / ghost records / a phantom "occupied" slot / a machine outside the building cannot pass the gate until those load-time bugs are fixed.
+Tad chose to keep the gate on the floor and not on lateness; if he wants a lateness limit back, add one row.
 
 ## 3. Results so far (3-day HAL blocks from slot 7 at 3x, planner off)
 

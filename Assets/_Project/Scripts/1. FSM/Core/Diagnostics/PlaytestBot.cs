@@ -34,6 +34,8 @@ namespace GameCore.Diagnostics
         public List<int> expenseVals = new();
         public List<string> bugKeys = new();
         public List<int> bugCounts = new();
+        // Leftovers from the loaded save (seen in the first 15 game minutes). Not in the score, but real bugs: they count against the step 1 gate.
+        public List<string> startStateKeys = new();
     }
 
     [Serializable] public class PlaytestScoreboard { public List<PlaytestBlockResult> blocks = new(); }
@@ -127,7 +129,9 @@ namespace GameCore.Diagnostics
         // string as "could not reach"). The additions below are the reachability family that actually
         // stops work. NOTE: this makes bug counts incomparable with blocks 1-30, which were blind to it.
         static readonly string[] WatchWarnings = { "leaked", "stale link", "could not reach", "NO NAVMESH", "stuck", "Stuck", "never", "timed out",
-            "cannot reach", "no reachable", "not reachable", "only partially reachable", "refusing to start receiving", "staging short" };
+            "cannot reach", "no reachable", "not reachable", "only partially reachable", "refusing to start receiving", "staging short",
+            // A selector's jack that makes no progress for 10 game minutes hands the task back: the loop that held trucks at the dock in block 5 (Tad, 2026-11-28).
+            "made no progress on order" };
         static readonly Dictionary<string, float> Weight = new()
         {
             ["EXCEPTION"] = 4f, ["ERROR"] = 3f, ["WARN"] = 1f,
@@ -1405,7 +1409,8 @@ namespace GameCore.Diagnostics
         {
             if (string.IsNullOrEmpty(key)) return null;
             if (key.StartsWith("DOOR-DEADLOCK")) return "Door deadlocks";
-            if (key.StartsWith("REPEATING") || key.StartsWith("VEHICLE-STATIONARY") || key.Contains("[MHEBoundary]")) return "Stuck machines";
+            if (key.Contains("[LocationRegistry]") && key.Contains("marked Occupied")) return "Lost pallets";   // a slot marked full with no pallet in it (looped 25x at a load)
+            if (key.StartsWith("REPEATING") || key.StartsWith("VEHICLE-STATIONARY") || key.Contains("[MHEBoundary]") || key.Contains("made no progress on order")) return "Stuck machines";
             if (key.StartsWith("NO-RECORD") || key.StartsWith("NO-TASK") || key.StartsWith("FLOATING") || key.StartsWith("OVERLAP") || key.StartsWith("GHOST-")
                 || key.StartsWith("DUPLINK") || key.Contains("never made the trailer")) return "Lost pallets";
             return null;
@@ -1414,7 +1419,15 @@ namespace GameCore.Diagnostics
         static bool BlockPassed(PlaytestBlockResult r) =>
             r != null && r.ordersShipped > 0
             && !r.bugKeys.Any(k => FloorBlocker(k) != null)
+            && (r.startStateKeys == null || !r.startStateKeys.Any(k => FloorBlocker(k) != null))   // save-load leftovers are real bugs too: they block the gate (not the score)
             && r.cashEnd - r.cashStart > 0;
+
+        /// <summary>Incidents of one gate kind this block: scored ones plus the leftovers the loaded save brought in.</summary>
+        int FloorCount(string kind, out int fromSave)
+        {
+            fromSave = _startStateKeys.Count(k => FloorBlocker(k) == kind);
+            return _incidents.Where(k => FloorBlocker(k.Key) == kind).Sum(k => k.Value) + fromSave;
+        }
 
         /// <summary>Consecutive passing blocks, newest first, in this series (HAL's blocks, or the player's).</summary>
         public int PassStreak()
@@ -1470,8 +1483,9 @@ namespace GameCore.Diagnostics
                 case "STALE-ASSIGNED": case "NO-TASK": case "ORPHAN-OUTBOUND": return "Work-queue tasks stuck or missing";
                 case "PO-FAIL": case "BOT-ACTION-FAIL": return "HAL's own actions failing";
             }
+            if (t.Contains("made no progress on order")) return "Selector jacks stuck (no progress, task handed back)";
             string who = WhoIsIt(t);
-            bool nav = t.Contains("mhetravel") || t.Contains("could not reach") || t.Contains("cannot reach") || t.Contains("not reachable") || t.Contains("stall") || t.Contains("arrive") || t.Contains("drove out") ||
+            bool nav =t.Contains("mhetravel") || t.Contains("could not reach") || t.Contains("cannot reach") || t.Contains("not reachable") || t.Contains("stall") || t.Contains("arrive") || t.Contains("drove out") ||
                        t.Contains("driving out") || t.Contains("stuck") || t.Contains("walking out") || t.Contains("path") || t.Contains("mheboundary");
             if (nav) return (who ?? "Machine") + " navigation (couldn't get somewhere)";
             if (t.Contains("locationregistry") || t.Contains("marked occupied")) return "Rack slots marked full with nothing in them";
@@ -1620,30 +1634,35 @@ namespace GameCore.Diagnostics
             });
 
             // 2. deadlocks
-            int dead = _incidents.Where(k => k.Key.StartsWith("DOOR-DEADLOCK")).Sum(k => k.Value);
+            // The three floor rows below count scored incidents AND the leftovers the loaded save brought in (START-STATE): those are real
+            // save/load bugs, so they fail the gate even though they stay out of the score.
+            int dead = FloorCount("Door deadlocks", out int deadSave);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Door deadlocks", goal = "0", actual = dead.ToString(),
+                exit = true, name = "Door deadlocks", goal = "0", actual = dead.ToString() + (deadSave > 0 ? $" ({deadSave} from the loaded save)" : ""),
                 state = dead == 0 ? GoalState.Met : GoalState.Missed,
-                why = dead == 0 ? "No door held by an unloaded truck." : _lastDeadlockWhy
+                why = dead == 0 ? "No door held by an unloaded truck." : (_lastDeadlockWhy ?? "from the loaded save")
             });
 
-            // 3. stuck machines: a log line looping 25 times, a driver aboard that is not moving while work waits, a machine that left the building
-            int rep = _incidents.Where(k => FloorBlocker(k.Key) == "Stuck machines").Sum(k => k.Value);
+            // 3. stuck machines: a log line looping 25 times, a driver aboard that is not moving while work waits, a machine that left the building,
+            // or a selector's jack that made no progress for 10 game minutes and handed its task back
+            int rep = FloorCount("Stuck machines", out int repSave);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Stuck machines", goal = "0", actual = rep.ToString(),
+                exit = true, name = "Stuck machines", goal = "0", actual = rep.ToString() + (repSave > 0 ? $" ({repSave} from the loaded save)" : ""),
                 state = rep == 0 ? GoalState.Met : GoalState.Missed,
-                why = rep == 0 ? "No machine stuck, looping or outside the building." : (_lastRepeatWhy ?? _incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? "unknown")
+                why = rep == 0 ? "No machine stuck, looping or outside the building."
+                              : (_lastRepeatWhy ?? _incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? _startStateKeys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? "unknown")
             });
 
             // 3b. lost pallets: no record, no task, floating, overlapping, ghost records, or an order closed with a pallet that never made the trailer
-            int lost = _incidents.Where(k => FloorBlocker(k.Key) == "Lost pallets").Sum(k => k.Value);
+            int lost = FloorCount("Lost pallets", out int lostSave);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Lost pallets", goal = "0", actual = lost.ToString(),
+                exit = true, name = "Lost pallets", goal = "0", actual = lost.ToString() + (lostSave > 0 ? $" ({lostSave} from the loaded save)" : ""),
                 state = lost == 0 ? GoalState.Met : GoalState.Missed,
-                why = lost == 0 ? "Every pallet has a record, a place and a job." : (_incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? "unknown")
+                why = lost == 0 ? "Every pallet has a record, a place and a job."
+                               : (_incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? _startStateKeys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? "unknown")
             });
 
             // 4. profit
@@ -1868,11 +1887,12 @@ namespace GameCore.Diagnostics
         const long StartStateGraceMinutes = 15;
         long _graceUntilKey;
         readonly List<string> _startState = new();
+        readonly List<string> _startStateKeys = new();   // same entries as "TAG|normalised text" so FloorBlocker can classify them for the gate
         readonly HashSet<string> _startStateSeen = new();
 
         void BeginStartStateWindow()
         {
-            _startStateSeen.Clear();
+            _startStateSeen.Clear(); _startStateKeys.Clear();
             _graceUntilKey = ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) + StartStateGraceMinutes : 0;
         }
 
@@ -1883,6 +1903,7 @@ namespace GameCore.Diagnostics
         {
             string key = category + "|" + Digits.Replace(text, "#");
             if (!_startStateSeen.Add(key)) return;
+            _startStateKeys.Add(key);
             _startState.Add($"{category}: {text.Replace(NL, " ")}");
             WriteBug("START-STATE " + category, text);
         }
@@ -2098,6 +2119,7 @@ namespace GameCore.Diagnostics
                 cashStart = _startCash, cashEnd = cashEnd, inventoryStart = _startInventory, inventoryEnd = inventoryEnd, netProfit = net,
             };
             foreach (var kv in _incidents.OrderByDescending(k => WeightOf(k.Key) * k.Value)) { res.bugKeys.Add(kv.Key); res.bugCounts.Add(kv.Value); }
+            res.startStateKeys.AddRange(_startStateKeys);
             if (money != null) FillLedger(res, money);
 
             if (ObserveOnly)
@@ -2250,9 +2272,9 @@ namespace GameCore.Diagnostics
             sb.AppendLine("|---|---|");
             for (int i = 0; i < r.bugKeys.Count; i++) sb.AppendLine($"| {r.bugCounts[i]} | {r.bugKeys[i].Replace("|", " — ")} |");
             sb.AppendLine();
-            sb.AppendLine($"## Present when the block started ({_startState.Count}, NOT scored)");
+            sb.AppendLine($"## Present when the block started ({_startState.Count}, not in the score, but they DO count against the step 1 gate)");
             sb.AppendLine();
-            sb.AppendLine("_Leftovers from the loaded save, seen in the first " + StartStateGraceMinutes + " game minutes. Real save/load problems, but not the warehouse failing during this block._");
+            sb.AppendLine("_Leftovers from the loaded save, seen in the first " + StartStateGraceMinutes + " game minutes. Real save/load bugs: kept out of the score so blocks stay comparable, but a save that loads with them fails the gate until they are fixed._");
             sb.AppendLine();
             foreach (var s0 in _startState.Take(20)) sb.AppendLine("- " + s0);
             sb.AppendLine();
