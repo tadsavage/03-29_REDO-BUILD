@@ -389,7 +389,7 @@ namespace GameCore.Persistence
         /// Sets a restored carried pallet whose inventory record has no grid cell (it was in transit at save time) into the
         /// first free lane slot, moving the EXISTING record there. Unlike SetDownUnreceivedPallet this creates no new record.
         /// </summary>
-        private static bool SetDownCarriedInLane(InventoryService inv, GameObject go, PalletMasterRecord record,
+        public static bool SetDownCarriedInLane(InventoryService inv, GameObject go, PalletMasterRecord record,
                                                  UnityEngine.AI.NavMeshObstacle obstacle, PlacedObject po)
         {
             foreach (var (door, lane) in LaneNamingService.AllLanes())

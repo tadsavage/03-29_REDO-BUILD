@@ -450,7 +450,7 @@ namespace GameCore.Actors
                     _jack.StepOn();
                     _offJack = false;
                 }
-                if (!fetched) SpawnSpareChep();
+                if (!fetched && NeedsSecondPallet()) SpawnSpareChep();
             }
             EnsurePallet();
             _offJack = false; _parkedBay = null; _parkedPalletIndex = -1;

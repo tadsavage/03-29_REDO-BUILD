@@ -71,10 +71,17 @@ namespace GameCore.Actors
             if (_jack == null) { done?.Invoke(false); yield break; }
             yield return FaceDir(stack.position - transform.position);
             EnsurePallet();
-            yield return WalkTo(Beside(ForkPalletZ[0]));
-            if (_jack == null) { done?.Invoke(false); yield break; }
-            yield return FaceDir(stack.position - transform.position);
-            SpawnSpareChep();
+            // A trip that builds ONE pallet takes ONE empty (Tad, 2026-11-28): the player can read the jack's load from the single pallet.
+            // The spare at the tip is only fetched when a second pallet will really be needed.
+            if (NeedsSecondPallet())
+            {
+                yield return WalkTo(Beside(ForkPalletZ[0]));
+                if (_jack == null) { done?.Invoke(false); yield break; }
+                yield return FaceDir(stack.position - transform.position);
+                SpawnSpareChep();
+            }
+            else
+                Debug.Log($"[OrderSelectionTaskDriver] '{name}': this trip builds one pallet - taking one empty from the chep stack.");
             yield return new WaitForSeconds(0.2f);
 
             // Back on.
@@ -143,6 +150,18 @@ namespace GameCore.Actors
             foreach (var e in list)
                 if (e.instance != null && e.data != null && !e.data.isFloor && e.data.category == "Inventory") return false;
             return true;
+        }
+
+        /// <summary>True when this trip will need a SECOND pallet. A planned trip (one task at a time, JoinSameCustomerPlans off) builds exactly
+        /// one pallet. Any other trip needs a second only if the order's loose cases fill more than one pallet (the same estimate the Scheduler
+        /// shows). Unknown order: behave as before and take the spare. If the estimate is short and a second pallet turns out to be needed,
+        /// StartNextPallet simply makes one on the forks.</summary>
+        private bool NeedsSecondPallet()
+        {
+            if (_currentOrder == null) return true;
+            if (_currentTask != null && _currentTask.HasPlan && !JoinSameCustomerPlans) return false;
+            var est = OrderPickEstimate.For(_currentOrder);
+            return est.pallets - est.palletPicks > 1;
         }
 
         /// <summary>The spare empty pallet on the near fork position (a plain chep, not yet an order pallet).</summary>

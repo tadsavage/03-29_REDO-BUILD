@@ -40,7 +40,9 @@ namespace GameCore.Actors
 
         private const float PalletHalfHeight    = 0.085f;
         private const float ForkBladeHeightOffset = 0.08f;
-        private const float ForkTravelHeight    = 0.5f;
+        // Forks ride low while a truck drives (Tad, 2026-11-28: a reach truck with its forks halfway up is a safety violation). 0.2 m clears the
+        // floor and a lane's pallet below; an EMPTY truck lowers them all the way to rest (LowerForksWhenIdle).
+        private const float ForkTravelHeight    = 0.2f;
         private const float ForkGrabProximity  = 0.15f;
         private const float ForkRackClearance   = 0.15f;
         private const float ForkDepositDrop     = 0.12f;
@@ -2279,7 +2281,23 @@ namespace GameCore.Actors
             {
                 pallet.position = _carryOriginPos;
                 pallet.rotation = _carryOriginRot;
+                return;
             }
+            // NO ORIGIN (a pallet resumed after a save/load): leaving it where the truck stands strands it on the open floor with its record
+            // at (0,0), no slot and no job - nothing ever picks it up (HAL block 4, 52 cs of salt, d4-d6). Seat it in the first free lane slot
+            // instead; a received lane pallet with no job is picked up by the normal putaway / replenishment scan.
+            try
+            {
+                var link = pallet.GetComponent<GameCore.Inventory.PalletMasterLink>();
+                if (link != null && GameCore.Services.ServiceLocator.TryGet<GameCore.Inventory.InventoryService>(out var inv) && inv != null)
+                {
+                    var record = inv.GetPallet(link.PalletId);
+                    if (record != null && GameCore.Persistence.MHEOperatorPersistenceService.SetDownCarriedInLane(inv, pallet.gameObject, record, null, pallet.GetComponent<PlacedObject>()))
+                        return;
+                }
+                Debug.LogWarning($"[ReachTruckOperator] '{name}': aborted with a pallet that has no remembered spot and no free lane slot - it stays where it is.");
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[ReachTruckOperator] '{name}': could not seat the pallet after the abort: {e.Message}"); }
         }
 
         private IEnumerator AbortRoutine(WorkTask task, string palletId, string reservedAddress)
@@ -2601,6 +2619,21 @@ namespace GameCore.Actors
             _busy = false;
             _activeTask = null;
             _activeReservedAddress = null;
+            // Job over (done or aborted): the forks go back down. They used to stay wherever the last step left them, so an idle truck
+            // drove and parked with its forks half up.
+            if (_forks != null && isActiveAndEnabled) StartCoroutine(LowerForksWhenIdle());
+        }
+
+        /// <summary>Lowers the forks to rest once a job ends. Stops the moment a new job starts: that job owns the forks.</summary>
+        private IEnumerator LowerForksWhenIdle()
+        {
+            while (_forks != null && _forks.localPosition.y > _forkRestLocalY + 0.005f)
+            {
+                if (_busy) yield break;
+                float y = Mathf.MoveTowards(_forks.localPosition.y, _forkRestLocalY, _forkLiftSpeed * Time.deltaTime);
+                _forks.localPosition = new Vector3(_forks.localPosition.x, y, _forks.localPosition.z);
+                yield return null;
+            }
         }
 
         /// <summary>A scripted DriveToPoint longer than this goes by NavMeshAgent leg first.</summary>
