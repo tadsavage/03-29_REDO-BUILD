@@ -3167,6 +3167,8 @@ namespace GameCore.Inventory
         /// fit are archived with the order: ReclaimOrphanedFreight returns whole pallets to putaway and files a Return
         /// for case-picked ones, so a selector puts the cases back in their pick slots.
         /// </summary>
+        private bool _shippingFullTrailer;
+
         public int ShipCargoFullTrailer(TruckController truck)
         {
             if (truck == null) return 0;
@@ -3179,7 +3181,10 @@ namespace GameCore.Inventory
                 var order = _activeOrders.FirstOrDefault(o => o.OrderId == id);
                 if (order == null) continue;
                 CancelLeftoverTasks(id);
-                int billed = ShipOrder(id);
+                _shippingFullTrailer = true;   // the pallets that did not fit are an expected cut, not a warning (see ShipOrder)
+                int billed;
+                try { billed = ShipOrder(id); }
+                finally { _shippingFullTrailer = false; }
                 billedTotal += billed;
                 string number = order.OrderNumber ?? id;
                 string msg = $"The trailer at door {door} was full - order {number} shipped with what fit (${billed:N0}); the pallets left behind were not billed and go back to stock.";
@@ -3797,8 +3802,13 @@ namespace GameCore.Inventory
                     unbilledTotal += unbilled;
                 }
                 if (unbilledTotal > 0)
-                    Debug.LogWarning($"[OrderService] Order {order.OrderNumber} closed with a {PalletLifecycleResolver.Label(p.Lifecycle)} pallet " +
-                                     $"({unbilledTotal} cs) that never made the trailer - not billed, returning it to stock.");
+                {
+                    string cut = $"[OrderService] Order {order.OrderNumber} closed with a {PalletLifecycleResolver.Label(p.Lifecycle)} pallet " +
+                                 $"({unbilledTotal} cs) that never made the trailer - not billed, returning it to stock.";
+                    // A full trailer cutting the rest of a big order is the capacity rule working (ShipCargoFullTrailer logs its own line and
+                    // files the RETURNS / putaway tasks); only a pallet missed by an ordinary close-out is a warning (block 8: OG8126).
+                    if (_shippingFullTrailer) Debug.Log(cut); else Debug.LogWarning(cut);
+                }
             }
 
             int revenue = Mathf.RoundToInt(order.LineItems.Sum(li => li.QuantityPicked * li.SellingPrice) * order.GoodsRevenueMultiplier);

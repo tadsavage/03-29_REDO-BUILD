@@ -308,7 +308,15 @@ namespace GameCore.Diagnostics
                 {
                     if (ob != null)
                     {
-                        if (!orders.ActiveOrders.Any(o => o.OrderId == ob.OrderId)) { sb.Append($"ORPHAN-OUTBOUND {addr} (order {ob.OrderId} gone){Hist(g)}\n"); issues++; }
+                        if (!orders.ActiveOrders.Any(o => o.OrderId == ob.OrderId))
+                        {
+                            // A pallet cut off a shipped order (full trailer, ship-short) waits in its lane until the putaway / RETURNS task that
+                            // ReclaimOrphanedFreight filed for it runs: that is the reclaim working, not an orphan (block 8: 1B-5, putaway started
+                            // seconds after the flag). Only a pallet with NO live task is a real orphan.
+                            var orec = link != null ? inv.GetPallet(link.PalletId) : null;
+                            bool reclaimQueued = orec != null && live.Contains(orec.PalletId);
+                            if (!reclaimQueued) { sb.Append($"ORPHAN-OUTBOUND {addr} (order {ob.OrderId} gone){Hist(g)}\n"); issues++; }
+                        }
                     }
                     else
                     {
