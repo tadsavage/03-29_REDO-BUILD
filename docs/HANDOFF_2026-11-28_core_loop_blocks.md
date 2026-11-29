@@ -1,0 +1,114 @@
+# Handoff: core-loop HAL blocks, 2026-11-28 (evening)
+
+Written when Tad moved to another PC. Branch `polyperfect-men`. Read this first, then the PASS-OFF sections at the top of `CLAUDE.md`.
+
+## 1. What Tad wants (his words, paraphrased)
+
+- A **nice clean core game loop** (roadmap step 1). Nothing to do with the tutorial: "I just want to know where we're at with the core game loop."
+- After **every block**, the **single biggest issue in plain English**: what happened on the floor, what it cost, and whether it is
+  (a) a real game bug, (b) a bot decision, (c) detector noise, or (d) leftover junk from the saved starting state. He wants to be more involved and
+  to watch the run, because he suspects many reported "bugs" are bot/detector issues.
+- **Bot issues are not his concern**: HAL forgetting to release an order, or being late loading a trailer, are bot problems. Keep HAL though: it
+  could become an in-game competitor/rival later (noted in `FUTURE_IDEAS.md`, section 6).
+- **Jack stalls are real bugs** (his words): a pallet jack stops in the middle of an aisle and does not move on, or struggles to reach a staging
+  lane to stage a pallet.
+- **Reach trucks must never drive with their forks raised** (safety violation, and it looks like a bug).
+- Memory notes saved on the old PC: `feedback-plain-english-top-issue-per-block`, `feedback-reach-truck-forks-down-when-driving`
+  (these live in `~/.claude/projects/.../memory/`, not in git; the rules are repeated here).
+
+## 2. "The gate" (what I kept calling it)
+
+The step 1 pass/fail test is **my own wording from 2026-10-25** (CLAUDE.md "STEP 1 EXIT CRITERIA", code `PlaytestBot.BlockPassed` / `PassStreak`):
+three blocks in a row, no code changes between them, each with >= 80% on time, no deadlocked doors/lanes, no `REPEATING` bugs, positive profit, no manual
+help. Tad did not write it. Two parts do not match what he cares about: the on-time part mostly measures **bot** behaviour, and blocks are now 3 days,
+not 7. I offered to rewrite it around the warehouse floor (no stalls, nothing lost between putaway/pick/ship, no pallets without a record, profit
+positive, bot-caused lateness not counted). He has not answered yet: ask him.
+
+## 3. Results so far (3-day HAL blocks from slot 7 at 3x, planner off)
+
+| Block | Score | Notes |
+|---|---|---|
+| HAL 1 | 48.8 | four trailers held for a "hot restock" 9-11 h (fixed in commit `1b8e5fb78`) |
+| HAL 2 | 69.3 | only that fix changed |
+| HAL 3 | 62.2 | no code change vs block 2: same start + same code swung 69.3 -> 62.2, so never judge a change from one block |
+| HAL 4 | **76.2** (best) | after the stranded-Loading repair + detector fix + start-state window; door 1 no longer stuck |
+| HAL 5 | 60.4 | reliability 35: jack/selector "no progress" loops, 137 travel stalls, 9 fined orders |
+| HAL 6 | stopped by Tad mid-run | first block on the NEW layout (56 pick slots). `BugLog_Block_06.md` is partial |
+| Player 1001 | 63.7 | first block on the new scoring (Tad's own play) |
+
+Money is fine in every block (+$60k to +$109k, throughput 46-84 pallets vs target 36). **Reliability (bugs, 50% of the score) is what decides the
+score.** Reports: `Assets/_Project/Docs/Playtest/Block_NN.md` + `BugLog_Block_NN.md` (untracked bot output on the old PC; the numbers are in the table above).
+
+## 4. Code changed today (all compiled with 0 errors; see commits)
+
+| Commit | Change |
+|---|---|
+| `5cf7160d6` | **PlaytestBot**: `CheckDoorDeadlocks` now matches an order to ITS OWN truck (appointment id via `TrailerLoadController.AppointmentOfOrder` / `FindTruckForAppointment`), not any truck at that door number (removed false OG3045/OG3054 reports). **Start-state window**: for the first 15 game minutes of a block (or before the clock exists) incidents are written to the bug log as `START-STATE ...` and listed in the report under "Present when the block started (NOT scored)" (`BeginStartStateWindow` / `InStartStateWindow` / `NoteStartState`; also re-armed when a block resumes from a save). `FUTURE_IDEAS.md`: HAL as a rival. |
+| `ab822e741` | **OrderService.RepairStrandedLoading** (runs at the top of `AutoCloseLoadedOrders`, so also on the 3-minute tick): a straggling selector trip that ends after the loader finished sets a Loaded order back to Loading (`TripEndStatus`), and nothing sets it Loaded again, so the trailer sat at door 1 for ever (HAL block 4 first run, OG6056). Now: Loading + fully picked + no live task + no pallet in hand or in a lane + at least one pallet aboard -> `MarkOrderLoaded`. Log: "was left on Loading with everything picked and aboard ... marking it Loaded." (has NOT fired in any block since; the bug it fixes did not recur). |
+| `e9f36e348` | **ReachTruckOperator**: `ForkTravelHeight` 0.5 -> 0.2 m; `Restore()` starts `LowerForksWhenIdle` so forks go to rest (local Y 0) after any job ends or aborts (they used to stay half up). `ReleaseCarriedPalletToOrigin`: with no remembered origin (a pallet resumed after a save/load) the pallet is seated in the first free lane slot via `MHEOperatorPersistenceService.SetDownCarriedInLane` (now `public`), instead of being left on open floor at cell (0,0) with no job (a 52-case Salt pallet was orphaned for two days). **Order selector**: a planned trip (exactly one pallet) fetches ONE empty from the chep stack and skips the walk to the fork tip; the spare is only fetched when the order's loose cases need a second pallet (`NeedsSecondPallet` in `OrderSelectionTaskDriver.ChepStack.cs`, same estimate as the Scheduler). The one-pallet part was seen working (26 trips in block 5, log line "this trip builds one pallet - taking one empty from the chep stack"); the fork and orphan fixes were NOT triggered/seen yet. |
+
+Earlier today (already in CLAUDE.md PASS-OFF): score reset, HAL challenge from slot 7, clickable spare jack pallet (`SpareChepClick`), two-bot cleanup,
+"plan dropped" fix, hot-restock slot-end fix, Reliability hover breakdown (`ba83ae142`).
+
+## 5. Findings, ranked (plain English)
+
+1. **Jacks and selectors stall; orders sit at the dock (REAL BUG, biggest).** Block 5: a selector's jack makes no progress for 10 game minutes, the selector
+   steps off leaving cases on the jack, another selector takes it over, stalls again... OG5057 (95 loose cases) looped 12 times and held a truck at the dock
+   4+ hours (29 "no progress" handbacks and 10 "taking over a jack" in the block). 137 `[MheTravel] ... stalled` lines: ~70 jacks, ~60 reach trucks; 95 of 137
+   stopped MORE than 5 m short of the goal (median ~14 m); top destinations: jack staging-lane pivot (28), jack pick bay (25), battery trip (19), reach truck
+   pallet-pick to lane (18), replenish reserve anchors (28). Nearly every stall has other parked/standing jacks (`PltJack_FULL(off)`) and idle employees within a
+   few metres, so it looks like a **traffic jam of standing machines and people**, not a missing path. NEXT: catch the first stall live with a probe (the
+   stall warning already prints a "near:" dump) and find what the leg is actually waiting on; fix that one thing; run a block.
+2. **Not enough pick slots (REAL, fixed by layout).** The bot logged "6 item(s) need a pick face but no free pick slot fits" all block. Slot 7 had 176 slots = 44 pick
+   (22 per aisle: only the ground level is pick) for 50 items in demand; the top-demand item without a face was SKU 801236 (Salt, 68 cases pending). Tad
+   built a new aisle in slot 7: now **224 slots, 56 pick** (he made one pick level; I had suggested two pick levels = more). 99 SKUs exist in the catalog, so more
+   pick slots will matter again as demand grows. Tall pallets (1.28 m, 1.43 m) need a tall pick opening (`PlaytestBot.PickFaceFits`).
+3. **Hot-restock holds / "loaded but truck had not left" (mostly BOT/stock-related).** Loaded orders held for "hot restock of X (shorted cases are coming)" until the slot
+   ends (rule: wait while stock is inbound). Cost reputation/fines but is a policy decision, not a stuck machine.
+4. **Orders never released (BOT).** OG6086 / OG5077 were never released to the floor by HAL.
+5. **Save-load leftovers (not scored now).** Overlapping pallets at cell (19,86) ("restored from save ... moved (20,86)->(19,86)"), phantom slot 01-04-01 "occupied" x25,
+   a ghost record, `MHEBoundary` "drove out of the building" at load. Real save/load bugs; not fixed, only separated out of the score. The slot 7 FILE is consistent
+   (every pallet record has an object); the artifacts are created while loading.
+6. **Unproven**: fork lowering, orphan-pallet seating, stranded-Loading repair (did not fire again), "plan dropped".
+
+## 6. Save slot / state (IMPORTANT for the new PC)
+
+- **Saves are NOT in git.** They live in `%USERPROFILE%\AppData\LocalLow\SavageDev\Warehouse\Saves\`. The file for the save window's **Slot 7** is `slot_6_data.json`
+  (index 6) plus `slot_6_thumb.png` and the `metadata.json` entry ("HAL challenge: start of block 1003"). **Copy these to the new PC** or HAL has nothing to start from.
+- Slot 7 now = Tad's warehouse + his new aisle, **day 4 00:00, $122,950, 1121 placed objects, 224 slots (56 pick)**, saved 2026-11-28 19:55.
+- **A fresh player block overwrites slot 7 at its start** (`PlaytestBot.SaveChallengeStart`). Do not start a player block before HAL has run on it. Consider copying
+  `slot_6_data.json` to a backup first.
+- HAL numbering: blocks 1-5 done, block 6 was stopped, so the next HAL block reuses the number 6. Player blocks start at 1002 (1001 is done).
+
+## 7. How to run a HAL block (this PC's setup; needs the UnityMCP bridge)
+
+1. Close Unity, `git pull` on `polyperfect-men`, open Unity, wait for the compile. `error CS` count must be 0 and
+   `Library/ScriptAssemblies/GameCore.Simulation.dll` must be newer than the edited `.cs` files. On the old PC the running Editor wrote
+   `%LOCALAPPDATA%\Unity\Editor\Editor.log` (the project's `Logs/Editor.log` was stale).
+2. UnityMCP: `set_active_instance` if needed, then `refresh_unity` (mode force, scope all, compile request) so no second compile kills the run.
+3. `execute_code` (action "execute"): load `PlaytestBotSettings` from Resources, set `startFromSlot = 7; buildOnly = false; gameSpeed = 3; pauseAtBlockEnd = true; plannerEnabled = false;`
+   then `GameCore.Diagnostics.HalBuilder.SetLaunchPrefs();` then `manage_editor play`. The log shows "Block N started on day 4 at 3x".
+4. A 3-day block at 3x is ~70-75 real minutes (game ends at day 7 00:00, the bot scores, writes `Block_NN.md`, pauses). **Never edit scripts while Play runs** (recompile kills the block).
+5. Watch the log by line count (note `wc -l` before Play). Useful lines: `BLOCK N DONE`, `marking it Loaded`, `this trip builds one pallet`, `[MheTravel] ... stalled`, `made no progress on order`.
+6. Read-only live checks via `execute_code` work while paused at the end of a block (orders, trucks, pallets, `SlotRegistry`). Fully qualified names are needed
+   (`GameCore.Inventory.OrderService`, `GameCore.Services.ServiceLocator`, `GameCore.Economy.SimulationTimeService`).
+
+## 8. Next steps, in order
+
+1. Copy slot 7 (+ thumb + metadata entry) to the new PC and confirm it loads (F6).
+2. Ask Tad about rewriting the gate (section 2).
+3. Re-run HAL block 6 from slot 7 (new layout) with NO code change; confirm "6 items need a pick face" is gone and look at fill rate.
+4. Dig into the jack/selector stalls (section 5.1): probe the first stall live, find the blocker, fix that one thing, run a block.
+5. After each block give Tad the single biggest issue in plain English (section 1).
+6. Later: save-load leftovers (overlap at (19,86), phantom slot, ghost record, MHEBoundary at load); more pick slots as demand grows; staged pallets still not fully persisted.
+7. Do NOT start the tutorial (step 2) or anything from `FUTURE_IDEAS.md` until step 1 is closed.
+
+## 9. Gotchas learned this session
+
+- Change ONE thing per block; the same code scored 69.3 then 62.2 from the same start, so single blocks are noisy.
+- A running `Monitor` with a broad filter (e.g. "forks") floods notifications; keep filters narrow. Monitors expire after 30 minutes: re-arm.
+- Python on this box cannot read `/tmp/...` paths that bash made; pipe the file through stdin (`cat f | python3 -c ...`).
+- `execute_code` cannot reference `DockEquipmentCommandeerRegistry` (internal); `SlotAssignmentService` / `LocationStatusRegistry` / `ItemAvailability` live in `GameCore.Inventory`.
+- Slot numbers: the save window shows index + 1 (Slot 7 = `slot_6_data.json`).
+- The `HalAutoStart` PlayerPref is consumed when a block starts, so a normal Play afterwards does not auto-start HAL (a player block still starts in watch-only mode).
+- Bot report noise (`Block_*.md`, `BugLog_*`, scoreboards, `Metrics/*.json`, portraits) is not committed with code.

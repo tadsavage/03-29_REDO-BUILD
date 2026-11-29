@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-11-28 EVENING (Tad moved PCs): read `docs/HANDOFF_2026-11-28_core_loop_blocks.md` FIRST
+
+HAL blocks 1-5 = 48.8 / 69.3 / 62.2 / 76.2 / 60.4 (block 6 stopped). Biggest open issue: jacks and selectors stall (137 `[MheTravel]` stalls, "no progress" handoff loops hold trucks at the dock).
+Pick slots were short (44 for 50 items); Tad built a new aisle in **Slot 7** (now 56 pick slots) - **saves are NOT in git: copy `slot_6_data.json` (+ thumb + metadata) from `%USERPROFILE%\AppData\LocalLow\SavageDev\Warehouse\Saves\`**.
+Commits today: `5cf7160d6` (detector + start-state window), `ab822e741` (stranded-Loading repair), `e9f36e348` (forks 0.2 m + lower at job end, orphan pallet into a lane, one empty pallet per one-pallet trip).
+Tad wants the single biggest issue in plain English after every block, classed as real bug / bot decision / detector noise / save leftover. Reach trucks must never drive with forks up.
+
 ## PASS-OFF — 2026-11-28 morning: ON-TIME SCORE CHANGED (Tad asked; read with the night section below)
 
 Commit `1a3bbab96` (compiled 0 errors, NOT yet seen in a live block). The on-time component (weight 10) is now two halves averaged 50/50; a half
@@ -80,6 +87,17 @@ copy of the bot..." at Play start: the stray-bot fix works.
 - Still late in block 2: OG4050 held until 22:12 (slot end 17:30) because its SKUs WERE inbound (rule: wait while stock is coming); OG5058 loading not finished
   until d6 02:33; OG4068 (763 cs) still being picked at its deadline ($3,815). "plan dropped" (the OG2044 fix) has not fired yet in any block: still unproven.
 - HAL's reports are `Block_01.md` / `Block_02.md` (HAL numbering restarted at 1 after the reset).
+- **Block 3 = 62.2 (-7.0), NO code change since block 2, same slot 7 start**: step 1 gate attempt FAILED (on-time 71: out 49%, in 93%; 1 DOOR-DEADLOCK;
+  OG5077 never released, OG6080 458 cs still picking at its deadline; reputation 164 -> 134; profit +$60k). Same start + same code swung 69.3 -> 62.2:
+  never judge a change from one block. The gate count restarts.
+
+**Reliability hover breakdown (commit `ba83ae142`, compiled 0 errors, NOT yet seen in the game window; Tad asked).** Hovering the Reliability row
+(HAL summary window) now shows each bug key sorted into a plain-words group ("Reach truck navigation (couldn't get somewhere)", "Door deadlocks",
+"Pallets with no matching record / pallet ID", "Rack slots marked full with nothing in them", "Staging lane locks left on", ...), worst first, with the
+incident count, the points that group cost (shares of the real reliability loss, so they add up) and one example line; groups with a REPEATING key say
+"(N stuck in a loop)". Code: `PlaytestBot.BugKind` (bug category first, then the machine the line names via `WhoIsIt`, then the kind of failure) and
+`ReliabilityBreakdown` (replaces the old one-line "biggest offender" text in `ExplainRow`). Checked on all 29 bug keys in the HAL + player scoreboards:
+every one lands in a sensible group. A new kind of bug falls into "<machine>: other problems" / "Other warnings": add a rule to `BugKind` when that happens.
 
 ## PASS-OFF — 2026-11-27 night (read this FIRST; the afternoon section below still holds the start-up steps and HAL block plan)
 
