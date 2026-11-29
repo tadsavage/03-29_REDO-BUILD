@@ -80,6 +80,7 @@ Claude's thoughts for when this is built (not a decision): the static/dynamic sw
 - Competition: vendors give better deals to whoever has better reputation; rivals can poach your customers; contract bidding.
 - Dark side: industrial espionage, strikes, arson, theft; loss-prevention / security investment as the answer.
 - Honest scope warning: this is effectively a second game. **Cheap first step:** rival companies as an abstract list competing for contracts and a leaderboard (data only, no 3D park). The fly-around park can be a static diorama much later.
+- **HAL 9000 as the rival (Tad, 2026-11-28):** the playtest bot already runs a whole warehouse (buys, books, releases, hires, scores itself), so it could become an in-game competitor / ghost rival, or a "beat HAL's score" challenge. Keep it in mind when touching bot code: its buying/booking/release decisions are the part worth keeping tidy. Its known weak spots (forgets to release orders, trailers loaded late) are bot decisions, not game bugs, and are why those do not count against the core loop.
 - Two Point Hospital (in Tad's Steam library, barely played) is the right reference for the *meta* layer: cheeky tone, ranking, objectives. Play it for a few hours as research before designing this.
 
 ## 7. Events & mini-games `[post]`

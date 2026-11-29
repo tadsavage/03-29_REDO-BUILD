@@ -34,6 +34,8 @@ namespace GameCore.Diagnostics
         public List<int> expenseVals = new();
         public List<string> bugKeys = new();
         public List<int> bugCounts = new();
+        // Leftovers from the loaded save (seen in the first 15 game minutes). Not in the score, but real bugs: they count against the step 1 gate.
+        public List<string> startStateKeys = new();
     }
 
     [Serializable] public class PlaytestScoreboard { public List<PlaytestBlockResult> blocks = new(); }
@@ -127,7 +129,9 @@ namespace GameCore.Diagnostics
         // string as "could not reach"). The additions below are the reachability family that actually
         // stops work. NOTE: this makes bug counts incomparable with blocks 1-30, which were blind to it.
         static readonly string[] WatchWarnings = { "leaked", "stale link", "could not reach", "NO NAVMESH", "stuck", "Stuck", "never", "timed out",
-            "cannot reach", "no reachable", "not reachable", "only partially reachable", "refusing to start receiving", "staging short" };
+            "cannot reach", "no reachable", "not reachable", "only partially reachable", "refusing to start receiving", "staging short",
+            // A selector's jack that makes no progress for 10 game minutes hands the task back: the loop that held trucks at the dock in block 5 (Tad, 2026-11-28).
+            "made no progress on order" };
         static readonly Dictionary<string, float> Weight = new()
         {
             ["EXCEPTION"] = 4f, ["ERROR"] = 3f, ["WARN"] = 1f,
@@ -142,6 +146,7 @@ namespace GameCore.Diagnostics
         public static PlaytestBot Ensure()
         {
             if (Instance != null) return Instance;
+            DestroyStrays(null);
             var go = new GameObject("PlaytestBot") { hideFlags = HideFlags.DontSave };
             Instance = go.AddComponent<PlaytestBot>();
             Instance.S = LoadSettings();
@@ -157,11 +162,28 @@ namespace GameCore.Diagnostics
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Instance = null; }
 
+        // ONE BOT ONLY (block 1001, 2026-11-28): the bot's GameObject is HideFlags.DontSave, so it is NOT destroyed when Play stops. Domain
+        // reload is off, so the next Play session had the old bot still running its block (Update, OnLog, OnShipped) next to the new one that
+        // resumed the same block from the quicksave: the block finished twice (63.7 and 62.5), the stale copy counted OG3047 twice and wrote
+        // the report last. Any bot that is not Instance is destroyed.
+        static void DestroyStrays(PlaytestBot keep)
+        {
+            foreach (var b in Resources.FindObjectsOfTypeAll<PlaytestBot>())
+                if (b != null && b != keep)
+                {
+                    Debug.LogWarning($"[PlaytestBot] Removed a second copy of the bot left over from an earlier Play session (it was on {b._status}).");
+                    b.Running = false;
+                    Destroy(b.gameObject);
+                }
+        }
+
         void OnEnable()
         {
             Application.logMessageReceived += OnLog;
             OrderService.OnOrderShipped += OnShipped;
             OrderService.OnOrderFined += OnFined;
+            TruckController.InboundCheckedIn += OnInboundCheckedIn;
+            TruckController.InboundDocked += OnInboundDocked;
         }
 
         void OnDisable()
@@ -169,6 +191,8 @@ namespace GameCore.Diagnostics
             Application.logMessageReceived -= OnLog;
             OrderService.OnOrderShipped -= OnShipped;
             OrderService.OnOrderFined -= OnFined;
+            TruckController.InboundCheckedIn -= OnInboundCheckedIn;
+            TruckController.InboundDocked -= OnInboundDocked;
         }
 
         /// <summary>True while a human is playing and the bot only WATCHES: it scores the block and logs bugs exactly as it does for itself, but makes no
@@ -189,7 +213,7 @@ namespace GameCore.Diagnostics
 
         string PlayerScoreFile() => Path.Combine(Folder(), "player_scoreboard.json");
 
-        List<PlaytestBlockResult> LoadPlayerHistory()
+        public List<PlaytestBlockResult> LoadPlayerHistory()
         {
             var l = new List<PlaytestBlockResult>();
             try { if (File.Exists(PlayerScoreFile())) l.AddRange(JsonUtility.FromJson<PlaytestScoreboard>(File.ReadAllText(PlayerScoreFile())).blocks); } catch { }
@@ -217,12 +241,14 @@ namespace GameCore.Diagnostics
             _startIncomeLedger = new Dictionary<string, int>(money.LifetimeIncome); _startExpenseLedger = new Dictionary<string, int>(money.LifetimeExpenses); _ledgerPartial = false;
             _startRep = ServiceLocator.TryGet<ReputationService>(out var rs0) ? rs0.Score : 0;
             _shipped = _shippedOnTime = _late = _movedFines = _cashDipHours = _cashSamples = _purchases = _rushes = _signed = _booked = _released = _errors = 0;
+            _outCredit = _outWeight = 0f; _inOnTime = _inLate = 0; _inJudged.Clear(); _inDue.Clear(); _otEntries.Clear();
             _palletsAtStart = PalletsShippedTotal(0, time.Day);
             HalMetrics.Reset();
             _repeatCounts.Clear(); _spotsSeen.Clear();
             _recentScore.Clear(); _scoreInit = false; LiveScore = 0f; _startKey = Key(time);
+            _startState.Clear(); BeginStartStateWindow();
             _lastLateWhy = _lastShortWhy = _lastDeadlockWhy = _lastRepeatWhy = null; _unclaimedSince.Clear(); _streakBlock = -1; _lateLog.Clear();
-            _activeBugKeys.Clear(); _incidents.Clear(); _firstSeen.Clear(); _actions.Clear(); _vehicleTrack.Clear();
+            _activeBugKeys.Clear(); _incidents.Clear(); _firstSeen.Clear(); _actions.Clear(); _vehicleTrack.Clear(); _finedThisBlock.Clear();
             _bugLog = new StringBuilder();
             _bugLines = 0;
             _nextDecision = 0; _nextHealth = 0;
@@ -233,11 +259,30 @@ namespace GameCore.Diagnostics
                 // The player sets the speed. HAL only watches and scores.
                 SystemsLogWindow.LogHal($"HAL 9000 is watching. Your block {_blockNo - 1000}, day {_startDay}, cash ${_startCash:N0}. {S.daysPerBlock} days. Good luck.");
                 Debug.LogWarning($"[PlaytestBot] PLAYER block {_blockNo} started on day {_startDay}, cash ${_startCash:N0}.");
+                SaveChallengeStart();
                 return;
             }
             Time.timeScale = Mathf.Max(0.1f, S.gameSpeed);
             SystemsLogWindow.LogHal($"HAL 9000 initiated. Block {_blockNo}, day {_startDay}, cash ${_startCash:N0}.");
             Debug.LogWarning($"[PlaytestBot] Block {_blockNo} started on day {_startDay} at {S.gameSpeed}x, cash ${_startCash:N0}.");
+        }
+
+        /// <summary>Save slot (numbered like the save window) that holds the start of the player's latest block (Tad, 2026-11-28): HAL's
+        /// "start from saved game" points here, so HAL plays the same 3 days from the same warehouse, stock, crew, cash and orders.</summary>
+        public const int ChallengeSlot = 7;
+
+        /// <summary>A fresh player block just started: write the game as it is now to <see cref="ChallengeSlot"/>. A resumed block does not
+        /// (ImportState), so the slot keeps the block's true start.</summary>
+        void SaveChallengeStart()
+        {
+            var sm = SaveLoadSystem.SaveManager.Instance;
+            if (sm == null) { Debug.LogWarning("[PlaytestBot] No SaveManager - could not save the block's starting point for HAL."); return; }
+            try
+            {
+                sm.SaveToSlot(ChallengeSlot - 1, $"HAL challenge: start of block {_blockNo}");
+                SystemsLogWindow.LogHal($"HAL 9000: your starting point is saved in Slot {ChallengeSlot}. HAL can play the same {S.daysPerBlock} days from it.");
+            }
+            catch (Exception e) { Debug.LogWarning("[PlaytestBot] Saving the block start to slot " + ChallengeSlot + " failed: " + e.Message); }
         }
 
         public void StopBot() { Running = false; AutoObserveSuppressed = true; _status = "stopped"; Debug.LogWarning("[PlaytestBot] Stopped."); }
@@ -261,6 +306,12 @@ namespace GameCore.Diagnostics
             public List<string> incKeys = new(); public List<int> incCounts = new();
             public List<string> seenKeys = new(); public List<string> seenVals = new();
             public List<string> activeKeys = new();
+            public List<string> finedIds = new();
+            // on-time score (2026-11-28); outWeight 0 in an older save = rebuilt from shipped/late below
+            public float outCredit, outWeight; public int inOnTime, inLate;
+            public int scoringVersion;   // 0 = written before the 2026-11-28 score reset: not resumed
+            public List<string> inJudged = new(); public List<string> inDuePo = new(); public List<long> inDueAt = new();
+            public List<string> otLabel = new(), otNote = new(); public List<bool> otIn = new(); public List<float> otW = new(), otCredit = new();
         }
 
         /// <summary>JSON of the running player block, or null when no player block is running (HAL's own blocks are not saved).</summary>
@@ -272,10 +323,15 @@ namespace GameCore.Diagnostics
                 blockNo = _blockNo, startDay = _startDay, startCash = _startCash, startIncome = _startIncome, startRep = _startRep, startInventory = _startInventory, startBorrowed = _startBorrowed, startBuild = _startBuild,
                 shipped = _shipped, shippedOnTime = _shippedOnTime, late = _late, palletsAtStart = _palletsAtStart, cashDipHours = _cashDipHours, cashSamples = _cashSamples,
                 errors = _errors, startKey = _startKey,
+                outCredit = _outCredit, outWeight = _outWeight, inOnTime = _inOnTime, inLate = _inLate, scoringVersion = ScoringVersion,
             };
+            st.inJudged.AddRange(_inJudged);
+            foreach (var kv in _inDue) { st.inDuePo.Add(kv.Key); st.inDueAt.Add(kv.Value); }
+            foreach (var e in _otEntries) { st.otLabel.Add(e.label); st.otNote.Add(e.note); st.otIn.Add(e.inbound); st.otW.Add(e.w); st.otCredit.Add(e.credit); }
             foreach (var kv in _incidents) { st.incKeys.Add(kv.Key); st.incCounts.Add(kv.Value); }
             foreach (var kv in _firstSeen) { st.seenKeys.Add(kv.Key); st.seenVals.Add(kv.Value); }
             st.activeKeys.AddRange(_activeBugKeys);
+            st.finedIds.AddRange(_finedThisBlock);
             return JsonUtility.ToJson(st);
         }
 
@@ -286,16 +342,34 @@ namespace GameCore.Diagnostics
             BotState st;
             try { st = JsonUtility.FromJson<BotState>(json); } catch (Exception e) { Debug.LogWarning("[PlaytestBot] Couldn't read saved block state: " + e.Message); return; }
             if (st == null) return;
+            if (st.scoringVersion < ScoringVersion)
+            {
+                // The scoreboards were reset on 2026-11-28 with the new on-time score: a block saved before that is from the old series.
+                Debug.LogWarning($"[PlaytestBot] The save holds player block {st.blockNo} from before the 2026-11-28 score reset - not resuming it; a fresh block starts.");
+                DropObserverForLoad();
+                return;
+            }
             S = LoadSettings();
             ObserveOnly = true;
             _blockNo = st.blockNo; _startDay = st.startDay; _startCash = st.startCash; _startIncome = st.startIncome; _startRep = st.startRep; _startInventory = st.startInventory; _startBorrowed = st.startBorrowed; _startBuild = st.startBuild;
             _startIncomeLedger = new(); _startExpenseLedger = new(); _ledgerPartial = true;   // the ledger is not saved: it restarts at 0 after a load
             _shipped = st.shipped; _late = st.late; _shippedOnTime = st.shippedOnTime > 0 || st.shipped == 0 ? st.shippedOnTime : Mathf.Max(0, st.shipped - st.late); _palletsAtStart = st.palletsAtStart; _cashDipHours = st.cashDipHours; _cashSamples = st.cashSamples;
             _errors = st.errors; _startKey = st.startKey;
+            _startState.Clear(); BeginStartStateWindow();   // a block resumed from a save meets that save's leftovers all over again
             _purchases = _rushes = _signed = _booked = _released = 0;
             _incidents.Clear(); for (int i = 0; i < st.incKeys.Count && i < st.incCounts.Count; i++) _incidents[st.incKeys[i]] = st.incCounts[i];
             _firstSeen.Clear(); for (int i = 0; i < st.seenKeys.Count && i < st.seenVals.Count; i++) _firstSeen[st.seenKeys[i]] = st.seenVals[i];
             _activeBugKeys.Clear(); foreach (var k in st.activeKeys) _activeBugKeys.Add(k);
+            _finedThisBlock.Clear(); if (st.finedIds != null) foreach (var k in st.finedIds) _finedThisBlock.Add(k);
+            _outCredit = st.outCredit; _outWeight = st.outWeight;
+            if (_outWeight <= 0f && _shipped > 0) { _outWeight = _shipped; _outCredit = _shippedOnTime; }   // a save from before the new score
+            _inOnTime = st.inOnTime; _inLate = st.inLate;
+            _inJudged.Clear(); if (st.inJudged != null) foreach (var k in st.inJudged) _inJudged.Add(k);
+            _inDue.Clear(); if (st.inDuePo != null && st.inDueAt != null) for (int i = 0; i < st.inDuePo.Count && i < st.inDueAt.Count; i++) _inDue[st.inDuePo[i]] = st.inDueAt[i];
+            _otEntries.Clear();
+            if (st.otLabel != null && st.otNote != null && st.otIn != null && st.otW != null && st.otCredit != null)
+                for (int i = 0; i < st.otLabel.Count && i < st.otNote.Count && i < st.otIn.Count && i < st.otW.Count && i < st.otCredit.Count; i++)
+                    _otEntries.Add(new OnTimeEntry { label = st.otLabel[i], note = st.otNote[i], inbound = st.otIn[i], w = st.otW[i], credit = st.otCredit[i] });
             _actions.Clear(); _vehicleTrack.Clear(); _repeatCounts.Clear(); _spotsSeen.Clear();
             HalMetrics.Reset();
             _recentScore.Clear(); _scoreInit = false;
@@ -311,6 +385,7 @@ namespace GameCore.Diagnostics
 
         void Update()
         {
+            if (Instance != this) { Running = false; Destroy(gameObject); return; }   // a stale copy from an earlier Play session (DestroyStrays)
             if (!Running) return;
             if (!ServiceLocator.TryGet<SimulationTimeService>(out var time)) return;
             long now = Key(time);
@@ -417,7 +492,54 @@ namespace GameCore.Diagnostics
             if (arrivals != null) SignContracts(arrivals, money, time);
             if (schedule != null) BookDock(schedule, time);
             if (orders != null && schedule != null) ReleaseOrders(orders, schedule, time);
+            EnsurePickFaces();
             Purchase(money, time, schedule);
+        }
+
+        /// <summary>
+        /// A player slots an item (gives it a pick face) as soon as it is coming: when its trailer is booked or at the gate, not after it is on
+        /// the shelf. HAL does the same every tick: any SKU that is owed to an order, inbound on a PO, or on hand and has NO pick face gets the
+        /// next free pick slot in walking order (one that clears the pallet). Without a face, putaway has nowhere to stage the SKU and a case-pick
+        /// order finds "every pick face is empty" for ever (blocks 77-79: 0 of ~470 cs picked, two orders fined, nothing shipped).
+        /// </summary>
+        void EnsurePickFaces()
+        {
+            if (!ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null) return;
+            var rows = ItemAvailability.Build();
+            var need = rows.Where(r => r.CasesPerPallet > 0 && (r.Pending > 0 || r.Inbound > 0 || r.OnHand > 0)
+                                       && SlotAssignmentService.GetSlotsForSku(r.SkuId).Count == 0)
+                           .OrderByDescending(r => r.Pending > 0).ThenByDescending(r => r.Inbound > 0).ThenBy(r => r.SkuId, StringComparer.OrdinalIgnoreCase).ToList();
+            if (need.Count == 0) return;
+
+            var free = SlotRegistry.PickSlots
+                .Where(s => !SlotAssignmentService.IsAssigned(s.Address)
+                            && LocationStatusRegistry.Get(s.Address) == LocationStatus.Available
+                            && LocationRegistry.TryGet(s.Address, out var loc) && loc != null && string.IsNullOrEmpty(loc.PalletId))
+                .OrderBy(s => OrderPickPath.SequenceKey(s.Address)).ToList();
+
+            int given = 0, noRoom = 0;
+            foreach (var r in need)
+            {
+                float h = r.Sku != null ? r.Sku.PltHeight : 0f;
+                int i = free.FindIndex(s => PickFaceFits(s, h));
+                if (i < 0) { noRoom++; continue; }
+                SlotAssignmentService.Assign(free[i].Address, r.SkuId);
+                free.RemoveAt(i);
+                given++;
+            }
+            if (given > 0) Act($"gave {given} item(s) a pick face{(noRoom > 0 ? $" ({noRoom} more have no free pick slot)" : "")}");
+            else if (noRoom > 0 && Time.unscaledTime >= _nextNoFaceNote) { _nextNoFaceNote = Time.unscaledTime + 300f; Act($"{noRoom} item(s) need a pick face but no free pick slot fits"); }
+        }
+
+        float _nextNoFaceNote;
+
+        /// <summary>Same rule as PutawayLogic.Fits: the pallet must clear the beam above, unless this is the top level of the bay.</summary>
+        static bool PickFaceFits(SlotRegistry.Slot s, float palletHeight)
+        {
+            if (palletHeight <= 0f || s.Rack == null || s.Rack.data == null) return true;
+            int level = s.Rack.rackLevelIndex;
+            bool topLevel = !SlotRegistry.AllSlots.Any(o => o.Rack != null && o.Aisle == s.Aisle && o.Bay == s.Bay && o.Rack.rackLevelIndex > level);
+            return topLevel || palletHeight <= s.Rack.data.objHeight + 0.01f;
         }
 
         // The walk-to-machine order given at hire time sometimes never takes (observed 2026-10-24: both operators patrolled while their
@@ -911,7 +1033,16 @@ namespace GameCore.Diagnostics
         {
             if (!Running) return;
             _shipped++;
+            ScoreShippedOutbound(o);
             if (o == null || !o.HasBeenFined || IsMovedSlotFine(o)) _shippedOnTime++;   // shipped and never fined for lateness
+            else if (!_finedThisBlock.Contains(o.OrderId))
+            {
+                // 2026-11-27 (block 1100, OG3947): fined at d3 22:00 in the PREVIOUS block, shipped d4 00:01 in this one. The fine was counted
+                // by the old block, so this block counted the order nowhere ("no orders finished yet" with 8 pallets shipped). It is late here too.
+                _late++;
+                _finedThisBlock.Add(o.OrderId);
+                _lastLateWhy = $"{o.OrderNumber ?? o.OrderId} ({o.CustomerName}) was already late (fined) when this block started and shipped in it.";
+            }
             if (o != null)
             {
                 OrderLineItem worst = null;
@@ -922,13 +1053,219 @@ namespace GameCore.Diagnostics
             EvaluateScore("Order " + (o != null ? (o.OrderNumber ?? o.OrderId) : "") + " shipped");
         }
         int _movedFines;
+        /// <summary>Orders already counted late in this block (their fine landed here), so a late order that ships later is not counted twice.</summary>
+        readonly HashSet<string> _finedThisBlock = new();
         static bool IsMovedSlotFine(OrderData o) => o != null && o.LastFineWhy != null && o.LastFineWhy.StartsWith("was moved off");
 
-        /// <summary>On-time orders / (on-time orders + orders fined for lateness). A late order that ships afterwards is counted ONCE, as late.</summary>
+        // ── ON-TIME SCORE (Tad, 2026-11-28) ──────────────────────────────────────────────────────────────────────────
+        // Two halves, worked out separately, then averaged 50/50 (a half with no orders yet drops out; none at all = 0):
+        //  OUTBOUND = sum(credit x pallets) / sum(pallets) over every order shipped in the block plus every order still unshipped
+        //             past its deadline. credit = 1 up to OutGraceMinutes late, then falls in a straight line to 0 at OutZeroMinutes late
+        //             (an unshipped order's credit keeps falling while it waits). Deadline = DockScheduleService.DeadlineMinute (the fine's).
+        //  INBOUND  = POs that got a door on time / POs whose truck came in. On time = backed into a door by the end of its booked slot,
+        //             or within GateToDoorMinutes of checking in if the vendor's driver came in after the slot started (his lateness is
+        //             not ours). A truck still waiting past its due time, or one whose driver gave up, counts late. A no-show never counts.
+        public const int OutGraceMinutes = 15, OutZeroMinutes = 240;
+        /// <summary>Bumped when scoring changes and the scoreboards are reset (2 = 2026-11-28). A saved player block from an older version is not resumed.</summary>
+        public const int ScoringVersion = 2;
+
+        static float LateCredit(long minutesLate)
+            => minutesLate <= OutGraceMinutes ? 1f : Mathf.Clamp01(1f - (float)(minutesLate - OutGraceMinutes) / (OutZeroMinutes - OutGraceMinutes));
+
+        float _outCredit, _outWeight;                                     // shipped orders only; overdue unshipped ones are added live
+        int _inOnTime, _inLate;                                           // docked POs, judged when they docked
+        readonly HashSet<string> _inJudged = new();                       // PO numbers already judged this block
+        readonly Dictionary<string, long> _inDue = new();                 // checked in, not docked yet: PO -> due minute (Key scale)
+
+        static DockAppointment OutboundApptOf(DockScheduleService sched, string orderId)
+        {
+            if (sched == null || string.IsNullOrEmpty(orderId)) return null;
+            DockAppointment best = null;
+            foreach (var a in sched.Appointments)
+                if (a != null && a.Kind != AppointmentKind.Inbound && !a.Parked && a.OrderIds.Contains(orderId) && (best == null || best.ClosedOut)) best = a;
+            return best;
+        }
+
+        long NowKey() => ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) : 0;
+
+        void ScoreShippedOutbound(OrderData o)
+        {
+            if (o == null) return;
+            ServiceLocator.TryGet<DockScheduleService>(out var sched);
+            var appt = OutboundApptOf(sched, o.OrderId);
+            float credit;
+            if (appt != null) credit = LateCredit(NowKey() - sched.DeadlineMinute(appt));
+            else credit = o.HasBeenFined && !IsMovedSlotFine(o) ? 0f : 1f;   // no booking left to time it by
+            float w = Mathf.Max(1, o.PalletsShipped);
+            _outCredit += credit * w; _outWeight += w;
+            long lateMin = appt != null ? NowKey() - sched.DeadlineMinute(appt) : 0;
+            string note = appt == null ? (credit < 1f ? "fined, no booking left to time it" : "no booking left to time it")
+                        : lateMin <= 0 ? $"shipped {-lateMin} min early" : lateMin <= OutGraceMinutes ? $"{lateMin} min late (inside the {OutGraceMinutes} min grace)" : $"shipped {Dur(lateMin)} late";
+            _otEntries.Add(new OnTimeEntry { label = $"{o.OrderNumber ?? o.OrderId} {o.CustomerName}", inbound = false, w = w, credit = credit, note = note });
+        }
+
+        /// <summary>One judged order for the on-time hover breakdown (Tad, 2026-11-28: "what drove the score").</summary>
+        class OnTimeEntry { public string label, note; public bool inbound; public float w, credit; }
+        readonly List<OnTimeEntry> _otEntries = new();
+
+        static string Dur(long minutes) => minutes >= 60 ? $"{minutes / 60}h {minutes % 60:00}m" : $"{minutes} min";
+
+        /// <summary>The live hover text for the On-time row: the rule, each half, then every order that cost points (worst first) and how many.</summary>
+        string OnTimeBreakdown()
+        {
+            float o = OutboundOnTime(out float ow);
+            float i = InboundOnTime(out int it, out int ion);
+            bool hasO = ow > 0f, hasI = it > 0;
+            float wSum = Mathf.Max(1, S.TotalWeight);
+            float maxPts = 100f * S.wOnTime / wSum;
+            float half = hasO && hasI ? 0.5f : 1f;
+            var sb = new StringBuilder();
+            sb.AppendLine("ON-TIME ORDERS");
+            sb.AppendLine($"Worth {maxPts:0.#} points. Outbound and inbound are worked out separately, then averaged 50/50 (a side with no orders yet drops out).");
+            sb.AppendLine($"OUTBOUND: each order earns full credit up to {OutGraceMinutes} min past its deadline, then less in a straight line to nothing at {OutZeroMinutes / 60} h late; weighted by pallets. An order still not shipped past its deadline counts too, and keeps losing credit.");
+            sb.AppendLine("INBOUND: a PO is on time if its truck is at a door by the end of its slot (or 72 min after check-in if the driver came in late). A no-show is the vendor's and is not counted.");
+            sb.AppendLine();
+            float score = hasO && hasI ? 0.5f * (o + i) : hasO ? o : hasI ? i : 0f;
+            sb.AppendLine($"Now: {score * 100f:0}% = {score * maxPts:0.0} of {maxPts:0.#} points");
+            sb.AppendLine(hasO ? $"  Outbound {o * 100f:0}%  ({ow:0} pallets judged)" : "  Outbound: nothing judged yet");
+            sb.AppendLine(hasI ? $"  Inbound {i * 100f:0}%  ({ion} of {it} POs at a door on time)" : "  Inbound: nothing judged yet");
+
+            // Every order that cost something, with the points it cost.
+            var lost = new List<(float pts, string line)>();
+            foreach (var e in _otEntries)
+            {
+                if (e.credit >= 0.999f) continue;
+                float pts = e.inbound ? maxPts * half / Mathf.Max(1, it) : maxPts * half * (1f - e.credit) * e.w / Mathf.Max(1f, ow);
+                lost.Add((pts, e.inbound ? $"IN  {e.label}: {e.note}" : $"OUT {e.label} ({e.w:0} plt): {e.note}, credit {e.credit * 100f:0}%"));
+            }
+            if (ServiceLocator.TryGet<DockScheduleService>(out var sched) && ServiceLocator.TryGet<OrderService>(out var orders) && orders != null)
+            {
+                long now = NowKey();
+                foreach (var od in orders.ActiveOrders)
+                {
+                    if (od == null || od.Status == OrderData.OrderStatus.Shipped || od.Status == OrderData.OrderStatus.Cancelled) continue;
+                    var appt = OutboundApptOf(sched, od.OrderId);
+                    if (appt == null) continue;
+                    long late = now - sched.DeadlineMinute(appt);
+                    if (late <= OutGraceMinutes) continue;
+                    float w = Mathf.Max(1, sched.PalletsFor(new[] { od.OrderId }, null)), c = LateCredit(late);
+                    lost.Add((maxPts * half * (1f - c) * w / Mathf.Max(1f, ow),
+                              $"OUT {od.OrderNumber ?? od.OrderId} {od.CustomerName} ({w:0} plt): NOT SHIPPED, {Dur(late)} past its deadline ({od.Status}), credit {c * 100f:0}%"));
+                }
+                foreach (var kv in _inDue)
+                    if (!_inJudged.Contains(kv.Key) && kv.Value >= 0 && now > kv.Value)
+                        lost.Add((maxPts * half / Mathf.Max(1, it), $"IN  {kv.Key}: still no door, {Dur(now - kv.Value)} past due"));
+            }
+            sb.AppendLine();
+            if (lost.Count == 0) sb.Append(hasO || hasI ? "Nothing has cost points yet." : "No orders judged yet.");
+            else
+            {
+                sb.AppendLine("What cost points (worst first):");
+                int n = 0;
+                foreach (var l in lost.OrderByDescending(x => x.pts))
+                {
+                    if (++n > 12) { sb.AppendLine($"  ... and {lost.Count - 12} more"); break; }
+                    sb.AppendLine($"  -{l.pts:0.0}  {l.line}");
+                }
+            }
+            int fullOut = _otEntries.Count(e => !e.inbound && e.credit >= 0.999f), fullIn = _otEntries.Count(e => e.inbound && e.credit >= 0.999f);
+            if (fullOut + fullIn > 0) sb.Append($"\nFull credit: {fullOut} outbound order(s), {fullIn} inbound PO(s).");
+            if (_movedFines > 0) sb.Append($"\nMoved-slot fines ({_movedFines}) are a penalty for breaking the customer's hour, not lateness: not counted here.");
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>Outbound half: shipped credit plus every booked order still unshipped past its deadline (live, at its current lateness).</summary>
+        float OutboundOnTime(out float weight)
+        {
+            float c = _outCredit; weight = _outWeight;
+            if (ServiceLocator.TryGet<DockScheduleService>(out var sched) && ServiceLocator.TryGet<OrderService>(out var orders) && orders != null)
+            {
+                long now = NowKey();
+                foreach (var o in orders.ActiveOrders)
+                {
+                    if (o == null || o.Status == OrderData.OrderStatus.Shipped || o.Status == OrderData.OrderStatus.Cancelled) continue;
+                    var appt = OutboundApptOf(sched, o.OrderId);
+                    if (appt == null) continue;
+                    long late = now - sched.DeadlineMinute(appt);
+                    if (late <= OutGraceMinutes) continue;
+                    float w = Mathf.Max(1, sched.PalletsFor(new[] { o.OrderId }, null));
+                    c += LateCredit(late) * w; weight += w;
+                }
+            }
+            return weight > 0f ? Mathf.Clamp01(c / weight) : 0f;
+        }
+
+        /// <summary>Inbound half: on-time dockings / POs that came in (a truck still waiting past its due time counts late now).</summary>
+        float InboundOnTime(out int total, out int onTime)
+        {
+            long now = NowKey();
+            int waitingLate = _inDue.Count(kv => !_inJudged.Contains(kv.Key) && kv.Value >= 0 && now > kv.Value);
+            onTime = _inOnTime;
+            total = _inOnTime + _inLate + waitingLate;
+            return total > 0 ? (float)onTime / total : 0f;
+        }
+
+        void OnInboundCheckedIn(TruckController t)
+        {
+            if (!Running || t == null || t.AssignedShipment == null) return;
+            string po = t.AssignedShipment.PONumber;
+            if (string.IsNullOrEmpty(po) || _inJudged.Contains(po) || _inDue.ContainsKey(po)) return;
+            _inDue[po] = InboundDue(po, NowKey());
+        }
+
+        void OnInboundDocked(TruckController t)
+        {
+            if (!Running || t == null || t.AssignedShipment == null) return;
+            string po = t.AssignedShipment.PONumber;
+            if (string.IsNullOrEmpty(po) || _inJudged.Contains(po)) return;
+            long now = NowKey();
+            long due = _inDue.TryGetValue(po, out var d) ? d : InboundDue(po, -1);
+            _inJudged.Add(po); _inDue.Remove(po);
+            bool ok = due < 0 || now <= due;   // no booked slot to judge by: it got a door
+            _otEntries.Add(new OnTimeEntry { label = $"{po} {t.AssignedShipment.SupplierName}", inbound = true, w = 1f, credit = ok ? 1f : 0f,
+                                             note = due < 0 ? "no booked slot" : ok ? $"at a door {Dur(due - now)} early" : $"got a door {Dur(now - due)} late" });
+            if (ok) _inOnTime++;
+            else
+            {
+                _inLate++;
+                _lateLog.Add($"day {CurrentDay()}: {po}: inbound PO got a door late ({now - due} min past its due time).");
+            }
+            EvaluateScore("Inbound PO " + po + " docked");
+        }
+
+        /// <summary>When PO <paramref name="po"/> must be at a door: its slot's end, or check-in + the gate-to-door drive if the driver
+        /// checked in after the slot started. -1 = it has no booked slot.</summary>
+        static long InboundDue(string po, long checkIn)
+        {
+            if (!ServiceLocator.TryGet<DockScheduleService>(out var sched) || sched == null) return -1;
+            var appt = sched.FindForPo(po);
+            if (appt == null) return -1;
+            long slotStart = (long)appt.Day * 1440 + appt.StartMinute, slotEnd = (long)appt.Day * 1440 + appt.EndMinute;
+            if (checkIn > slotStart) return Math.Max(slotEnd, checkIn + DockScheduleService.GateToDoorMinutes);
+            return slotEnd;
+        }
+
+        /// <summary>"out 83% (5 shipped, 1 overdue) + in 70% (7 of 10)" for the goal row and the report.</summary>
+        string OnTimeSplitText(out bool any)
+        {
+            float o = OutboundOnTime(out float ow);
+            float i = InboundOnTime(out int it, out int ion);
+            any = ow > 0f || it > 0;
+            string outS = ow > 0f ? $"out {o * 100f:0}% over {ow:0} plt, {_shipped} shipped, {_late} fined" : "out: none yet";
+            string inS = it > 0 ? $"in {i * 100f:0}%, {ion} of {it} POs at a door on time" : "in: none yet";
+            return outS + " | " + inS;
+        }
+
+        /// <summary>The block's on-time score: outbound and inbound halves averaged 50/50 (see the block comment above).</summary>
         float OnTimeRatio()
         {
-            int total = _shippedOnTime + _late;
-            return total > 0 ? Mathf.Clamp01((float)_shippedOnTime / total) : 0f;
+            float o = OutboundOnTime(out float ow);
+            float i = InboundOnTime(out int it, out _);
+            bool hasO = ow > 0f, hasI = it > 0;
+            if (hasO && hasI) return 0.5f * (o + i);
+            if (hasO) return o;
+            if (hasI) return i;
+            return 0f;
         }
 
         readonly Dictionary<string, float> _lastPop = new();
@@ -948,6 +1285,7 @@ namespace GameCore.Diagnostics
             if (!Running) return;
             if (o != null && IsMovedSlotFine(o)) { _movedFines++; EvaluateScore("Moved-slot fine, order " + (o.OrderNumber ?? o.OrderId)); return; }   // a penalty for breaking the requested hour, not a late order
             _late++;
+            if (o != null) _finedThisBlock.Add(o.OrderId);
             if (o != null)
             {
                 _lastLateWhy = WhyLate(o);
@@ -981,7 +1319,7 @@ namespace GameCore.Diagnostics
 
         static string LateStateOf(string line)
         {
-            foreach (var key in new[] { "never released", "waiting for a free staging lane", "still being picked", "staged but no trailer loaded it", "still loading", "loaded but the truck had not left", "came due unfinished" })
+            foreach (var key in new[] { "never released", "waiting for a free staging lane", "still being picked", "staged but no trailer loaded it", "still loading", "loaded but the truck had not left", "came due unfinished", "inbound PO got a door late" })
                 if (line.Contains(key)) return key;
             return "other";
         }
@@ -1009,13 +1347,16 @@ namespace GameCore.Diagnostics
         {
             if (!ServiceLocator.TryGet<OrderService>(out var orders) || orders == null || !ServiceLocator.TryGet<SimulationTimeService>(out var time)) return;
             long now = Key(time);
-            var trucks = FindObjectsByType<TruckController>();
             var seen = new HashSet<string>();
             foreach (var o in orders.ActiveOrders)
             {
                 if (o == null || (o.Status != OrderData.OrderStatus.Staged && o.Status != OrderData.OrderStatus.Loading) || o.AssignedDoorNumber <= 0) continue;
-                var tr = trucks.FirstOrDefault(t => t != null && t.IsOutbound && t.AwaitingLoad && t.OutboundDoorNumber == o.AssignedDoorNumber);
-                if (tr == null) continue;
+                // The truck must be the one booked for THIS order (appointment id, the same key the loader uses). Matching on the
+                // door number alone blamed an order that was staged early for a LATER trailer for the truck of a different order
+                // standing at that door (block 1001: OG3045 / OG3054 reported while OG2044's truck was the stuck one).
+                string apptId = TrailerLoadController.AppointmentOfOrder(o.OrderId);
+                var tr = string.IsNullOrEmpty(apptId) ? null : TrailerLoadController.FindTruckForAppointment(apptId);
+                if (tr == null || !tr.AwaitingLoad) continue;
                 seen.Add(o.OrderId);
                 // Dock equipment that is busy with another job (an offload, another load) is a queue, not a deadlock: keep the clock at zero.
                 if (DockEquipmentCommandeerRegistry.Any()) { _unclaimedSince[o.OrderId] = now; continue; }
@@ -1059,10 +1400,34 @@ namespace GameCore.Diagnostics
             catch (System.Exception e) { return "(lane dump failed: " + e.Message + ")"; }
         }
 
+        // THE STEP 1 GATE, REWRITTEN AROUND THE WAREHOUSE FLOOR (Tad, 2026-11-28). The old gate was >= 80% on time + no door deadlock + no repeating
+        // bug + profit. On-time mostly measured the BOT (it forgets to release an order, books late, holds a trailer for stock), which Tad does not
+        // care about. A block now passes when the floor works: orders shipped, no door held by an unloaded truck, no machine stuck or looping, no
+        // pallet lost / floating / overlapping, and profit. On-time stays in the score and on the table, but it does not gate. Leftovers from the
+        // loaded save (START-STATE) never reach these keys. Needs three passing blocks in a row with no code change between them.
+        static string FloorBlocker(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            if (key.StartsWith("DOOR-DEADLOCK")) return "Door deadlocks";
+            if (key.Contains("[LocationRegistry]") && key.Contains("marked Occupied")) return "Lost pallets";   // a slot marked full with no pallet in it (looped 25x at a load)
+            if (key.StartsWith("REPEATING") || key.StartsWith("VEHICLE-STATIONARY") || key.Contains("[MHEBoundary]") || key.Contains("made no progress on order")) return "Stuck machines";
+            if (key.StartsWith("NO-RECORD") || key.StartsWith("NO-TASK") || key.StartsWith("FLOATING") || key.StartsWith("OVERLAP") || key.StartsWith("GHOST-")
+                || key.StartsWith("DUPLINK") || key.Contains("never made the trailer")) return "Lost pallets";
+            return null;
+        }
+
         static bool BlockPassed(PlaytestBlockResult r) =>
-            r != null && r.ordersShipped > 0 && r.onTime >= OnTimeGoal * 100f
-            && !r.bugKeys.Any(k => k.StartsWith("DOOR-DEADLOCK") || k.StartsWith("REPEATING"))
+            r != null && r.ordersShipped > 0
+            && !r.bugKeys.Any(k => FloorBlocker(k) != null)
+            && (r.startStateKeys == null || !r.startStateKeys.Any(k => FloorBlocker(k) != null))   // save-load leftovers are real bugs too: they block the gate (not the score)
             && r.cashEnd - r.cashStart > 0;
+
+        /// <summary>Incidents of one gate kind this block: scored ones plus the leftovers the loaded save brought in.</summary>
+        int FloorCount(string kind, out int fromSave)
+        {
+            fromSave = _startStateKeys.Count(k => FloorBlocker(k) == kind);
+            return _incidents.Where(k => FloorBlocker(k.Key) == kind).Sum(k => k.Value) + fromSave;
+        }
 
         /// <summary>Consecutive passing blocks, newest first, in this series (HAL's blocks, or the player's).</summary>
         public int PassStreak()
@@ -1086,6 +1451,92 @@ namespace GameCore.Diagnostics
         }
 
         /// <summary>"Biggest offending bug is VEHICLE-STATIONARY - ... with 4 incidents." Ranked by the same weight x count the score uses.</summary>
+        // ── RELIABILITY BREAKDOWN (Tad, 2026-11-28): "build simple classifications for what went wrong and count them up, e.g. 7 reach truck
+        // navigation issues, 2 door deadlocks, 3 pallets with no pallet ID". Each bug key goes into a plain-words group by the machine or
+        // system its line names; the hover lists the groups worst first with their incident counts and the points each cost.
+
+        /// <summary>Which machine / person a bug line is about, or null.</summary>
+        static string WhoIsIt(string t)
+        {
+            if (t.Contains("reachtruck") || t.Contains("reach truck")) return "Reach truck";
+            if (t.Contains("dockstocker") || t.Contains("dock stocker") || t.Contains("trailerload") || t.Contains("traileroffload")) return "Dock stocker";
+            if (t.Contains("pltjack") || t.Contains("pallet jack") || t.Contains("palletjack") || t.Contains("orderselection") || t.Contains("selector")) return "Pallet jack / selector";
+            if (t.Contains("receiver") || t.Contains("receiving")) return "Receiver";
+            if (t.Contains("ainavigation") || t.Contains("employee_")) return "Worker on foot";
+            return null;
+        }
+
+        /// <summary>The plain-words group a bug key belongs to.</summary>
+        static string BugKind(string key)
+        {
+            string[] p = key.Split('|');
+            string cat = p[0], t = (p.Length > 1 ? p[1] : "").ToLowerInvariant();
+            switch (cat)
+            {
+                case "DOOR-DEADLOCK": return "Door deadlocks (a truck at a door, no one loading it)";
+                case "OVERLAP": return "Two pallets in one spot (overlap)";
+                case "FLOATING": return "Floating pallets (nothing under them)";
+                case "GHOST-RECORD": case "GHOST-SLOT": case "NO-RECORD": case "DUPLINK": return "Pallets with no matching record / pallet ID";
+                case "VEHICLE-STATIONARY": return "Machines standing still with work to do";
+                case "TRUCK-TILT": case "TRUCK-SUNK": case "TRUCK-STALLED": case "TRUCK-OVERLAP": return "Trucks stuck or misplaced in the yard";
+                case "MONEY-DRIFT": return "Money that doesn't add up";
+                case "STALE-ASSIGNED": case "NO-TASK": case "ORPHAN-OUTBOUND": return "Work-queue tasks stuck or missing";
+                case "PO-FAIL": case "BOT-ACTION-FAIL": return "HAL's own actions failing";
+            }
+            if (t.Contains("made no progress on order")) return "Selector jacks stuck (no progress, task handed back)";
+            string who = WhoIsIt(t);
+            bool nav =t.Contains("mhetravel") || t.Contains("could not reach") || t.Contains("cannot reach") || t.Contains("not reachable") || t.Contains("stall") || t.Contains("arrive") || t.Contains("drove out") ||
+                       t.Contains("driving out") || t.Contains("stuck") || t.Contains("walking out") || t.Contains("path") || t.Contains("mheboundary");
+            if (nav) return (who ?? "Machine") + " navigation (couldn't get somewhere)";
+            if (t.Contains("locationregistry") || t.Contains("marked occupied")) return "Rack slots marked full with nothing in them";
+            if (t.Contains("claim") && t.Contains("lane")) return "Staging lane locks left on";
+            if (t.Contains("never made the trailer")) return "Pallets left behind when an order shipped";
+            if (t.Contains("pallet pick") || t.Contains("[orderservice]")) return "Order / pick bookkeeping";
+            if (t.Contains("stale link") || t.Contains("operator")) return (who ?? "Machine") + " operator mix-ups";
+            if (who != null) return who + ": other problems";
+            if (cat == "EXCEPTION" || cat == "ERROR") return "Script errors";
+            return "Other warnings";
+        }
+
+        /// <summary>The live hover text for the Reliability row: incidents grouped by kind, worst first, with the points each cost.</summary>
+        string ReliabilityBreakdown()
+        {
+            float wSum = Mathf.Max(1, S.TotalWeight);
+            float maxPts = 100f * S.wReliability / wSum;
+            float penalty = _incidents.Sum(kv => WeightOf(kv.Key) * (1f + Mathf.Log(kv.Value, 2f)));
+            float rel = 1f / (1f + penalty / Mathf.Max(1f, S.reliabilityTolerance));
+            float lostPts = maxPts * (1f - rel);
+            var sb = new StringBuilder();
+            sb.AppendLine("RELIABILITY");
+            sb.AppendLine($"Worth {maxPts:0.#} points. Starts at 100 and drops with every bug incident the bot logs; the same bug coming back costs more each time.");
+            sb.AppendLine($"Now: {rel * 100f:0} = {rel * maxPts:0.0} of {maxPts:0.#} points  ({_incidents.Values.Sum()} incidents)");
+            if (_incidents.Count == 0) { sb.Append("\nNo bugs logged this block."); return sb.ToString().TrimEnd(); }
+
+            var groups = _incidents
+                .GroupBy(kv => BugKind(kv.Key))
+                .Select(g => new
+                {
+                    kind = g.Key,
+                    count = g.Sum(kv => kv.Value),
+                    pen = g.Sum(kv => WeightOf(kv.Key) * (1f + Mathf.Log(kv.Value, 2f))),
+                    loops = g.Count(kv => kv.Key.StartsWith("REPEATING|")),
+                    sample = g.OrderByDescending(kv => kv.Value).First().Key,
+                })
+                .OrderByDescending(g => g.pen).ToList();
+            sb.AppendLine();
+            sb.AppendLine("What went wrong (worst first):");
+            foreach (var g in groups)
+            {
+                float pts = penalty > 0f ? lostPts * g.pen / penalty : 0f;
+                sb.AppendLine($"  -{pts:0.0}  {g.count} x {g.kind}{(g.loops > 0 ? $"  ({g.loops} stuck in a loop)" : "")}");
+                string[] p = g.sample.Split('|');
+                string ex = p.Length > 1 ? p[1].Trim() : p[0];
+                if (ex.Length > 90) ex = ex.Substring(0, 90) + "...";
+                sb.AppendLine($"        e.g. {ex}");
+            }
+            return sb.ToString().TrimEnd();
+        }
+
         string BiggestOffenderSentence()
         {
             var top = _incidents.OrderByDescending(k => WeightOf(k.Key) * k.Value).FirstOrDefault();
@@ -1131,9 +1582,7 @@ namespace GameCore.Diagnostics
             switch (name)
             {
                 case "On-time orders":
-                    return "ON-TIME ORDERS\nOn-time % = orders shipped on time / (orders shipped on time + orders fined for being late).\n\nAn order only counts as late when a fine is charged against it, and each order is fined at most once:\n1. A recurring order's truck is spawned at the guard shack and gets 90 minutes to clear the gate and reach its shipping door. The loading clock starts at the 90-minute mark, or earlier if the truck is already at the door (a head start). The clock allows 20 minutes per pallet; if any pallet is still being picked or staged by a reach truck when it runs out, the order is late. Have your labor assigned and everything staged before the truck arrives.\n2. A bulk order passes its due day. The fine fires at midnight.\n\nA late order that ships afterwards still counts once, as late (it is not counted twice)." +
-                           $"Moving a trailer off the hour the customer asked for also costs a fine, but that is a penalty for breaking the promise, not lateness, so it is not counted here ({_movedFines} so far this block).\n\n" +
-                           "If everything the building has is loaded and the rest is scratched, the game pauses and asks whether to release the trailer (no lateness fine for cases that were never in stock).";
+                    return OnTimeBreakdown();
                 case "Door deadlocks":
                     return "DOOR DEADLOCKS\nCounted when a staged or loading order's outbound truck has sat docked for 90 game minutes with nobody loading it. Goal: zero.";
                 case "Repeating bugs":
@@ -1155,7 +1604,7 @@ namespace GameCore.Diagnostics
                 case "Cash health":
                     return "CASH HEALTH\nThe cash on hand right now. It should stay above zero. If it falls below zero you are offered a loan, or you can keep playing or declare bankruptcy. The score checks it against the safety floor at each check: it counts against you whenever cash is under the floor.";
                 case "Reliability":
-                    return "RELIABILITY\nStarts at 100 and drops with every bug incident the bot logs. The same bug repeating costs more each time it comes back.\n" + BiggestOffenderSentence();
+                    return ReliabilityBreakdown();
                 case "Reputation":
                     return "REPUTATION\nYour standing with customers and vendors compared with the start of the block. Late orders and cancellations lower it; clean on-time deliveries raise it.";
                 default: return null;
@@ -1170,35 +1619,50 @@ namespace GameCore.Diagnostics
             ServiceLocator.TryGet<FulfillmentStatsService>(out var stats);
             ServiceLocator.TryGet<OrderService>(out var orders);
             float elapsed = Mathf.Max(0.25f, (Key(time) - _startKey) / 1440f);
-            int done = _shippedOnTime + _late;
             var shipTotals = ShipTotalsThisBlock();
 
-            // 1. on-time
+            // 1. on-time (outbound and inbound halves, 50/50)
             float onT = OnTimeRatio();
+            string split = OnTimeSplitText(out bool anyOnTimeData);
+            int done = anyOnTimeData ? 1 : 0;
             rows.Add(new GoalRow
             {
-                exit = true, name = "On-time orders", goal = ">= 80%",
-                actual = done > 0 ? $"{onT * 100f:0}%  ({_shippedOnTime} on time, {_late} late)" : "no orders finished yet",
+                exit = false, name = "On-time orders", goal = ">= 80%",   // shown and scored, but NOT part of the step 1 gate (bot-driven)
+                actual = anyOnTimeData ? $"{onT * 100f:0}%  ({split})" : "no orders finished yet",
                 state = done == 0 ? GoalState.Pending : onT >= OnTimeGoal ? GoalState.Met : GoalState.Missed,
                 why = _late == 0 ? "Nothing late so far." : "Last late: " + (_lastLateWhy ?? "unknown")
             });
 
             // 2. deadlocks
-            int dead = _incidents.Where(k => k.Key.StartsWith("DOOR-DEADLOCK")).Sum(k => k.Value);
+            // The three floor rows below count scored incidents AND the leftovers the loaded save brought in (START-STATE): those are real
+            // save/load bugs, so they fail the gate even though they stay out of the score.
+            int dead = FloorCount("Door deadlocks", out int deadSave);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Door deadlocks", goal = "0", actual = dead.ToString(),
+                exit = true, name = "Door deadlocks", goal = "0", actual = dead.ToString() + (deadSave > 0 ? $" ({deadSave} from the loaded save)" : ""),
                 state = dead == 0 ? GoalState.Met : GoalState.Missed,
-                why = dead == 0 ? "No door held by an unloaded truck." : _lastDeadlockWhy
+                why = dead == 0 ? "No door held by an unloaded truck." : (_lastDeadlockWhy ?? "from the loaded save")
             });
 
-            // 3. repeating bugs
-            int rep = _incidents.Count(k => k.Key.StartsWith("REPEATING"));
+            // 3. stuck machines: a log line looping 25 times, a driver aboard that is not moving while work waits, a machine that left the building,
+            // or a selector's jack that made no progress for 10 game minutes and handed its task back
+            int rep = FloorCount("Stuck machines", out int repSave);
             rows.Add(new GoalRow
             {
-                exit = true, name = "Repeating bugs", goal = "0", actual = rep.ToString(),
+                exit = true, name = "Stuck machines", goal = "0", actual = rep.ToString() + (repSave > 0 ? $" ({repSave} from the loaded save)" : ""),
                 state = rep == 0 ? GoalState.Met : GoalState.Missed,
-                why = rep == 0 ? "No log line has looped 25 times." : (_lastRepeatWhy ?? "unknown")
+                why = rep == 0 ? "No machine stuck, looping or outside the building."
+                              : (_lastRepeatWhy ?? _incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? _startStateKeys.FirstOrDefault(k => FloorBlocker(k) == "Stuck machines") ?? "unknown")
+            });
+
+            // 3b. lost pallets: no record, no task, floating, overlapping, ghost records, or an order closed with a pallet that never made the trailer
+            int lost = FloorCount("Lost pallets", out int lostSave);
+            rows.Add(new GoalRow
+            {
+                exit = true, name = "Lost pallets", goal = "0", actual = lost.ToString() + (lostSave > 0 ? $" ({lostSave} from the loaded save)" : ""),
+                state = lost == 0 ? GoalState.Met : GoalState.Missed,
+                why = lost == 0 ? "Every pallet has a record, a place and a job."
+                               : (_incidents.Keys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? _startStateKeys.FirstOrDefault(k => FloorBlocker(k) == "Lost pallets") ?? "unknown")
             });
 
             // 4. profit
@@ -1416,8 +1880,37 @@ namespace GameCore.Diagnostics
             catch { }
         }
 
+        // START-STATE WINDOW (Tad, 2026-11-28): a loaded save carries its own leftovers (a phantom "occupied" slot, an overlapping pallet pair,
+        // a ghost record, a machine standing outside) that fire in the first moments of every block started from it. They are real
+        // save/load problems but they are not the warehouse failing during THIS block, so for the first StartStateGraceMinutes of game time
+        // (and before the clock exists at all) they are written to the log under "START-STATE" and left out of the score.
+        const long StartStateGraceMinutes = 15;
+        long _graceUntilKey;
+        readonly List<string> _startState = new();
+        readonly List<string> _startStateKeys = new();   // same entries as "TAG|normalised text" so FloorBlocker can classify them for the gate
+        readonly HashSet<string> _startStateSeen = new();
+
+        void BeginStartStateWindow()
+        {
+            _startStateSeen.Clear(); _startStateKeys.Clear();
+            _graceUntilKey = ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) + StartStateGraceMinutes : 0;
+        }
+
+        bool InStartStateWindow()
+            => !ServiceLocator.TryGet<SimulationTimeService>(out var t) || t == null || Key(t) < _graceUntilKey;
+
+        void NoteStartState(string category, string text)
+        {
+            string key = category + "|" + Digits.Replace(text, "#");
+            if (!_startStateSeen.Add(key)) return;
+            _startStateKeys.Add(key);
+            _startState.Add($"{category}: {text.Replace(NL, " ")}");
+            WriteBug("START-STATE " + category, text);
+        }
+
         void Note(string category, string text, string stack = null)
         {
+            if (InStartStateWindow()) { NoteStartState(category, text); return; }
             string key = category + "|" + Digits.Replace(text, "#");
             long nowKey = ServiceLocator.TryGet<SimulationTimeService>(out var t) ? Key(t) : 0;
             // log-sourced bugs: a new episode begins after 60 game minutes of silence
@@ -1454,6 +1947,7 @@ namespace GameCore.Diagnostics
                 string key = tag + "|" + Digits.Replace(line.Substring(tag.Length), "#");
                 present.Add(key);
                 if (_activeBugKeys.Contains(key)) continue;           // still the same episode
+                if (InStartStateWindow()) { NoteStartState(tag, line + hist); continue; }   // leftover from the loaded save: logged, not scored
                 newTag ??= tag;
                 _incidents[key] = _incidents.TryGetValue(key, out int n) ? n + 1 : 1;
                 WriteBug(tag, line + hist);
@@ -1490,7 +1984,8 @@ namespace GameCore.Diagnostics
                         ? t.Type == WorkTaskType.OrderSelect
                         : slot.GetComponent<GameCore.Actors.ReachTruckOperator>() != null
                             ? (t.Type == WorkTaskType.Putaway || t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.Replenish)
-                            : t.Type == WorkTaskType.Load));
+                            // A Load task counts only once its trailer is docked: before that no dock stocker can take it (block 1101).
+                            : t.Type == WorkTaskType.Load && TrailerLoadController.LoadTaskHasTrailer(t)));
                     if (mine == 0) { _vehicleTrack.Remove(slot); continue; }
                     var p = slot.transform.position;
                     if (_vehicleTrack.TryGetValue(slot, out var tr) && Vector3.Distance(tr.pos, p) < 0.3f)
@@ -1624,6 +2119,7 @@ namespace GameCore.Diagnostics
                 cashStart = _startCash, cashEnd = cashEnd, inventoryStart = _startInventory, inventoryEnd = inventoryEnd, netProfit = net,
             };
             foreach (var kv in _incidents.OrderByDescending(k => WeightOf(k.Key) * k.Value)) { res.bugKeys.Add(kv.Key); res.bugCounts.Add(kv.Value); }
+            res.startStateKeys.AddRange(_startStateKeys);
             if (money != null) FillLedger(res, money);
 
             if (ObserveOnly)
@@ -1640,6 +2136,9 @@ namespace GameCore.Diagnostics
                 Debug.LogWarning($"[PlaytestBot] PLAYER BLOCK {_blockNo} DONE: score {total:F1}. Report: {Path.Combine(S.ReportDir, $"Block_{_blockNo:00}.md")}");
                 _status = $"your block done: {total:F1}";
                 Time.timeScale = 0f;                       // hold the moment while the results come up
+                // No new block until the next game is loaded: block 1001's auto-observer started "block 1003" at once on day 4 and its
+                // SaveChallengeStart overwrote slot 7 (the start of the block just played, which HAL needs) with the end state.
+                AutoObserveSuppressed = true;
                 BlockFinished?.Invoke(res, true);
                 return;
             }
@@ -1734,7 +2233,7 @@ namespace GameCore.Diagnostics
             sb.AppendLine();
             sb.AppendLine("| Component | Weight | This block |");
             sb.AppendLine("|---|---|---|");
-            sb.AppendLine($"| On-time delivery ({r.ordersShipped} shipped, {r.ordersLate} late) | {S.wOnTime}% | {D(r.onTime, prev?.onTime)} |");
+            sb.AppendLine($"| On-time ({OnTimeSplitText(out _)}) | {S.wOnTime}% | {D(r.onTime, prev?.onTime)} |");
             sb.AppendLine($"| Fill rate | {S.wFill}% | {D(r.fill, prev?.fill)} |");
             sb.AppendLine($"| Throughput ({r.palletsShipped} plt vs target {S.targetPalletsPerDay * Mathf.Max(1, r.endDay - r.startDay):F0}) | {S.wThroughput}% | {D(r.throughput, prev?.throughput)} |");
             sb.AppendLine($"| Revenue (${r.revenueTotal:N0}) | not scored | {D(r.revenue, prev?.revenue)} |");
@@ -1772,6 +2271,12 @@ namespace GameCore.Diagnostics
             sb.AppendLine("| Incidents | Bug |");
             sb.AppendLine("|---|---|");
             for (int i = 0; i < r.bugKeys.Count; i++) sb.AppendLine($"| {r.bugCounts[i]} | {r.bugKeys[i].Replace("|", " — ")} |");
+            sb.AppendLine();
+            sb.AppendLine($"## Present when the block started ({_startState.Count}, not in the score, but they DO count against the step 1 gate)");
+            sb.AppendLine();
+            sb.AppendLine("_Leftovers from the loaded save, seen in the first " + StartStateGraceMinutes + " game minutes. Real save/load bugs: kept out of the score so blocks stay comparable, but a save that loads with them fails the gate until they are fixed._");
+            sb.AppendLine();
+            foreach (var s0 in _startState.Take(20)) sb.AppendLine("- " + s0);
             sb.AppendLine();
             sb.AppendLine("## First sightings (with stack traces)");
             sb.AppendLine();

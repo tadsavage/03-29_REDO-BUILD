@@ -1275,6 +1275,9 @@ public class PlacementSystem : MonoBehaviour
 
         // Outbound pallets that were mid-carry go into a lane slot now that lane geometry exists.
         GameCore.Persistence.OutboundPalletPersistence.SetDownCarried();
+
+        // A save can carry two pallets in the same spot (a double-booked rack slot from an earlier session): separate them now.
+        GameCore.Persistence.PalletOverlapRepair.Run();
     }
 
     // ---------------------------------------------------------

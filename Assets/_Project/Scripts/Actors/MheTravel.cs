@@ -28,6 +28,8 @@ namespace GameCore.Actors
         private const float RackClearance = 1.15f;
         /// <summary>Within this distance of the leg's goal the rack clamp is off (the caller's precise drive finishes the approach).</summary>
         private const float GoalNoClampMeters = 1.5f;
+        /// <summary>A stalled leg that is this close to its goal counts as arrived (the caller's precise drive does the last bit).</summary>
+        private const float NearGoalAccept = 1.2f;
         public const float TimeoutReal = 180f;
         private const float TurnDegPerSec = 140f;
         private const int MaxReasserts = 12;
@@ -53,7 +55,59 @@ namespace GameCore.Actors
 
         private static readonly HashSet<Transform> s_active = new HashSet<Transform>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => s_active.Clear();
+        private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); }
+
+        // ── Who is holding whom up (2026-11-27) ──────────────────────────────────────────────────────────────
+        // Block 1101: a dock stocker's battery trip along the dock apron stalled 65 times, 11 m short, beside a second dock stocker parked in its
+        // door pocket (standing box 1.4 x 3.2 m on a ~4.6 m apron). The parked one has a "make way" rule, but DockStockerHome.SomeoneWaitingOn
+        // was a stub (false) since the traffic rework, so it never moved. A stalled leg now records the standing machine in front of it here.
+        /// <summary>Standing machine -> (the machine stalled behind it, real time it was first seen holding it up).</summary>
+        private static readonly Dictionary<Transform, (Transform waiter, float since)> s_heldBy = new Dictionary<Transform, (Transform, float)>();
+        private const float HeldByLook = 4.5f;
+
+        /// <summary>True when a stalled travel leg has been held up by <paramref name="who"/> (standing in its way) for at least
+        /// <paramref name="minHeldReal"/> real seconds.</summary>
+        public static bool IsHoldingUp(Component who, float minHeldReal)
+        {
+            if (who == null || !s_heldBy.TryGetValue(who.transform, out var h)) return false;
+            if (h.waiter == null || !s_active.Contains(h.waiter)) { s_heldBy.Remove(who.transform); return false; }
+            return Time.realtimeSinceStartup - h.since >= minHeldReal;
+        }
+
+        private static void ClearHeldBy(Transform waiter)
+        {
+            if (s_heldBy.Count == 0) return;
+            List<Transform> drop = null;
+            foreach (var kv in s_heldBy) if (kv.Value.waiter == waiter || kv.Key == null) (drop ??= new List<Transform>()).Add(kv.Key);
+            if (drop != null) foreach (var k in drop) s_heldBy.Remove(k);
+        }
+
+        /// <summary>The nearest STANDING machine (its non-carving standing obstacle is on) ahead of a stalled machine, within HeldByLook m.</summary>
+        private static void NoteHeldBy(Transform machine, NavMeshAgent agent)
+        {
+            Vector3 p = machine.position;
+            Vector3 dir = agent.steeringTarget - p; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = machine.forward;
+            dir.y = 0f; dir.Normalize();
+            Transform best = null; float bestD = float.MaxValue;
+            foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+            {
+                if (o == null || !o.enabled || o.carving || o.transform.IsChildOf(machine)) continue;
+                var owner = o.GetComponentInParent<EquipmentBattery>();
+                if (owner == null || owner.transform == machine) continue;
+                Vector3 to = o.transform.TransformPoint(o.center) - p; to.y = 0f;
+                float d = to.magnitude;
+                if (d > HeldByLook) continue;
+                if (d > 1.5f && Vector3.Dot(to / d, dir) < 0f) continue;   // behind it: not in the way
+                if (d < bestD) { bestD = d; best = owner.transform; }
+            }
+            if (best == null) return;
+            if (!s_heldBy.TryGetValue(best, out var h) || h.waiter != machine)
+            {
+                s_heldBy[best] = (machine, Time.realtimeSinceStartup);
+                Debug.Log($"[MheTravel] '{machine.name}' is held up by '{best.name}' standing {bestD:0.0} m ahead - asking it to make way.");
+            }
+        }
 
         /// <summary>True while a <see cref="Leg"/> owns this machine's agent: anything that parks / idles / disables the agent must wait.</summary>
         public static bool IsTravelling(Component c) => c != null && s_active.Contains(c.transform);
@@ -116,7 +170,11 @@ namespace GameCore.Actors
                     var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
                     // Rack aisles and lane slots have no MHE mesh: the leg ends at the nearest mesh point (the aisle mouth) and the caller's own
                     // precise drive covers the rest, as every old leg did.
+                    Vector3 requested = goal;
                     if (NavMesh.SamplePosition(goal, out var hit, 8f, filter)) goal = hit.position;
+                    // DIAGNOSTIC (2026-11-26): MHEBoundary kept dragging a jack back from a spot outside the building. Which leg sends it there?
+                    if (!MHEBoundary.IsInside(goal))
+                        Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: GOAL OUTSIDE BUILDING - asked for {requested}, snapped to {goal} ({Vector3.Distance(requested, goal):0.0} m), from {machine.position}.");
                     agent.isStopped = false;
                     agent.ResetPath();
                     if (!agent.SetDestination(goal))
@@ -134,6 +192,21 @@ namespace GameCore.Actors
                             yield return null;
                             if (machine == null) break;
                             if (abort != null && abort()) break;
+                            // The agent itself got there. A long frame (low fps / fast game speed: a reach truck covers 1-2 m a frame) can step
+                            // the agent from outside the arrive radius straight onto the goal, where it consumes its path (hasPath false). The
+                            // "lost" check below read that as a cleared path, re-seated the agent one frame BEHIND the machine and re-issued the
+                            // destination, until the re-assert limit failed the leg 0.7-2.4 m short (block 74: 134 failures). Arrival is judged
+                            // on the agent first, and the machine follows it.
+                            if (agent.enabled && agent.isOnNavMesh && !agent.pathPending)
+                            {
+                                Vector3 an = agent.nextPosition;
+                                if (new Vector2(an.x - goal.x, an.z - goal.z).magnitude <= arrive)
+                                {
+                                    machine.position = new Vector3(an.x, machine.position.y, an.z);
+                                    ok = true;
+                                    break;
+                                }
+                            }
                             // Other code sometimes switches this machine's agent off, or clears its path, in the middle of a leg (drive-mode
                             // switches, parking, watchdogs). Put it back and re-issue the destination instead of giving the leg up.
                             bool lost = !agent.enabled || !agent.isOnNavMesh
@@ -202,13 +275,22 @@ namespace GameCore.Actors
                             if (agent.pathStatus == NavMeshPathStatus.PathPartial && !agent.hasPath) break;
 
                             // Stall watchdog (game time, so a paused game never trips it).
-                            if ((machine.position - stallPos).sqrMagnitude > StallMoveMeters * StallMoveMeters) { stallPos = machine.position; stallAt = Time.time; stallRounds = 0; }
+                            if ((machine.position - stallPos).sqrMagnitude > StallMoveMeters * StallMoveMeters) { stallPos = machine.position; stallAt = Time.time; stallRounds = 0; ClearHeldBy(machine); }
                             else if (Time.time - stallAt >= StallSeconds)
                             {
                                 stallAt = Time.time;
+                                NoteHeldBy(machine, agent);   // a standing machine in the way is asked to make way (EquipmentBattery make-way rule)
                                 if (++stallRounds >= StallGiveUpRounds)
                                 {
-                                    Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds * StallGiveUpRounds:0} s, {left:0.0} m short of {goal} - giving the leg up.");
+                                    // Stopped within a metre of the goal (block 80: a jack 0.9 m from its bay anchor, path complete, never moved):
+                                    // the caller's own precise drive finishes the approach anyway, so this is an arrival, not a failure.
+                                    if (left <= NearGoalAccept)
+                                    {
+                                        Debug.Log($"[MheTravel] '{machine.name}' {phase}: stalled {left:0.0} m short of {goal} - close enough, accepted as arrived. {Surroundings(machine, agent)}");
+                                        ok = true;
+                                        break;
+                                    }
+                                    Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds * StallGiveUpRounds:0} s, {left:0.0} m short of {goal} - giving the leg up. {Surroundings(machine, agent)}");
                                     break;
                                 }
                                 agent.avoidancePriority = Mathf.Clamp(PriorityFor(machine) + UnityEngine.Random.Range(-6, 7), 1, 99);
@@ -231,6 +313,7 @@ namespace GameCore.Actors
             finally
             {
                 s_active.Remove(machine);
+                ClearHeldBy(machine);
                 if (machine != null)
                 {
                     if (agent != null)
@@ -244,6 +327,36 @@ namespace GameCore.Actors
                 }
             }
             onDone?.Invoke(ok);
+        }
+
+        /// <summary>What is around a stalled machine: its agent's own state, other agents and obstacles within 4 m (so the next stall says WHY).</summary>
+        private static string Surroundings(Transform machine, NavMeshAgent agent)
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                sb.Append($"[vel {agent.velocity.magnitude:0.00}, want {agent.desiredVelocity.magnitude:0.00}, stopped {agent.isStopped}, prio {agent.avoidancePriority}, r {agent.radius:0.00}] near:");
+                Vector3 p = machine.position;
+                int n = 0;
+                foreach (var a in UnityEngine.Object.FindObjectsByType<NavMeshAgent>(FindObjectsSortMode.None))
+                {
+                    if (a == null || a == agent || n >= 6) continue;
+                    float d = new Vector2(a.transform.position.x - p.x, a.transform.position.z - p.z).magnitude;
+                    if (d > 4f) continue;
+                    sb.Append($" agent {a.name}({(a.enabled ? "on" : "off")}) {d:0.0}m r{a.radius:0.00};"); n++;
+                }
+                foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+                {
+                    if (o == null || !o.enabled || n >= 10 || o.transform.IsChildOf(machine)) continue;
+                    Vector3 c = o.transform.TransformPoint(o.center);
+                    float d = new Vector2(c.x - p.x, c.z - p.z).magnitude;
+                    if (d > 3f || o.carving) continue;   // carving obstacles are already in the mesh; list the ones agents merely avoid
+                    sb.Append($" obstacle {o.name} {d:0.0}m {o.size.x:0.0}x{o.size.z:0.0};"); n++;
+                }
+                if (n == 0) sb.Append(" nothing");
+            }
+            catch (System.Exception e) { sb.Append(" (diagnostic failed: " + e.Message + ")"); }
+            return sb.ToString();
         }
 
         private static string AgentCalc(NavMeshAgent a, Vector3 g) { var p = new NavMeshPath(); bool r = a.CalculatePath(g, p); return r + "/" + p.status; }

@@ -194,8 +194,17 @@ namespace GameCore.Actors
                                                                && t.Status != WorkTaskStatus.Cancelled && t.Status != WorkTaskStatus.Complete);
                 if (task == null)
                 {
-                    ThrottledLog.Warn("rescue-notask-" + slot.name, $"[OrderSelectionTaskDriver] Pallet jack '{slot.name}' is left loaded for order {order.OrderNumber} with no live select task - not rescued.", 60f);
-                    continue;
+                    // 2026-11-27 (OG3016): the task handed back when a selector left the jack is often claimed at once by another selector who
+                    // finds nothing left to pick (the cases on the jack count as picked) and completes it with 0 cases. The pallet on the jack
+                    // is still owed to the live order: reopen the order's last select task and deliver it, rather than leaving it for ever.
+                    task = _workQueue.Tasks.LastOrDefault(t => t.OrderId == order.OrderId && t.Type == WorkTaskType.OrderSelect
+                                                                && t.Status == WorkTaskStatus.Complete);
+                    if (task == null)
+                    {
+                        ThrottledLog.Warn("rescue-notask-" + slot.name, $"[OrderSelectionTaskDriver] Pallet jack '{slot.name}' is left loaded for order {order.OrderNumber} with no select task at all - not rescued.", 60f);
+                        continue;
+                    }
+                    ThrottledLog.Warn("rescue-reopen-" + slot.name, $"[OrderSelectionTaskDriver] Pallet jack '{slot.name}' is left loaded for order {order.OrderNumber} and its select task was already closed - reopening it to deliver the pallet.", 60f);
                 }
                 if (task.Status == WorkTaskStatus.Assigned && !string.IsNullOrEmpty(task.AssignedToEmployeeGuid) && task.AssignedToEmployeeGuid != guid) continue;
 
@@ -441,7 +450,7 @@ namespace GameCore.Actors
                     _jack.StepOn();
                     _offJack = false;
                 }
-                if (!fetched) SpawnSpareChep();
+                if (!fetched && NeedsSecondPallet()) SpawnSpareChep();
             }
             EnsurePallet();
             _offJack = false; _parkedBay = null; _parkedPalletIndex = -1;
@@ -514,7 +523,7 @@ namespace GameCore.Actors
                     }
                     if (TotalCasesOnPallets() > 0)
                     {
-                        Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for its remaining line item(s) — staging short at {_currentOrder.TotalUnitsPicked}/{_currentOrder.TotalUnits}. Still owed (pick faces with stock): {DescribeRemaining(_currentOrder)}");
+                        LogShortTrip(_currentOrder);
                         break;
                     }
                     if (_currentTask != null && _currentTask.HasPlan && _currentOrder.TotalUnitsPicked < _currentOrder.TotalUnits)
@@ -531,7 +540,8 @@ namespace GameCore.Actors
                         break;
                     }
                     // Nothing picked at all: put the jack back and hand the order back to the player.
-                    Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for any line item and nothing was picked — returning it to Open.");
+                    if (WillReallyReturnToOpen())
+                        Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for any line item and nothing was picked — returning it to Open.");
                     DestroyEmptyPallets();
                     ReleaseJack();
                     ReturnOrderToOpen();
@@ -871,15 +881,35 @@ namespace GameCore.Actors
                 string fail;
                 if (TryResolveStagingTarget(order, out resolvedLane, out slot, out slotPos, out depthAxis, out fail))
                 {
+                    // 2026-11-27 (OG3016): a slot with freight on BOTH sides (3A-2 between 3A-1 and 3A-3) cannot be backed into from either
+                    // end. The selector used to walk off and leave the cases on the jack; now they stay aboard and re-resolve, like a full lane.
+                    var tipNow = _pallets.FirstOrDefault(p => p != null)?.gameObject;
+                    bool boxed = !StageFromExitEndOnly && SlotBoxedIn(slot.DoorNumber, resolvedLane, slot.Slot, tipNow);
+                    // 2026-11-27 (OG7033): the resolver hands out the FIRST slot with a free tier (lanes stack 2 high), so it kept handing
+                    // back the same boxed slot (1A-3 between 1A-2 and 1A-4) and the jack waited for ever. Take a slot the jack can reach
+                    // instead: same lane first, then another lane this order already stages in.
+                    if (boxed && TryFindReachableStagingSlot(order, slot.DoorNumber, resolvedLane, tipNow, out var altDoor, out var altLane, out var alt, out var altPos))
+                    {
+                        ThrottledLog.Warn("stage-reroute-" + name, $"[OrderSelectionTaskDriver] '{name}': staging slot {slot.Name} for order {order.OrderNumber} has freight on both sides - staging in {alt.Name} instead.", 60f);
+                        resolvedLane = altLane; slot = alt; slotPos = altPos;
+                        if (LaneNamingService.TryGetLaneGeometry(altDoor, altLane, out var altGeo)) depthAxis = altGeo.DepthAxis;
+                        if (!(altDoor == order.EffectiveStagingDoor && altLane == order.AssignedLane)) order.AddOverflowLane(altDoor, altLane);
+                        boxed = false;
+                    }
+                    if (boxed)
+                    {
+                        fail = $"slot {slot.Name} has freight on both sides";
+                        ThrottledLog.Warn("stage-boxed-" + name, $"[OrderSelectionTaskDriver] '{name}': staging slot {slot.Name} for order {order.OrderNumber} has freight on both sides and no reachable slot is free - waiting on the jack and resolving again.", 60f);
+                    }
                     // CLAIM the lane now, before the drive to the mouth (InventoryService.TryClaimLane). Nothing yields between the
                     // resolve and this claim, so the slot is still ours. While another machine holds the lane we wait and re-resolve.
-                    if (_inventoryService.TryClaimLane(slot.DoorNumber, resolvedLane, _jack,
+                    else if (_inventoryService.TryClaimLane(slot.DoorNumber, resolvedLane, _jack,
                             InventoryService.VehicleLabel(_jack.transform, "pallet jack", "staging")))
                     {
                         _jackLaneClaim = (slot.DoorNumber, resolvedLane);
                         break;
                     }
-                    fail = $"lane {slot.DoorNumber}{resolvedLane} is claimed by another machine";
+                    else fail = $"lane {slot.DoorNumber}{resolvedLane} is claimed by another machine";
                 }
                 if (!warned)
                 {
@@ -2076,6 +2106,40 @@ namespace GameCore.Actors
         /// stacking code uses: the top of what's there sits above the bare lane surface (1.15).</summary>
         private static bool CellHasFreight(int door, string lane, Vector2Int cell, GameObject self)
             => TrailerOffloadController.StagingDropBaseY(door, lane, cell, self) > 1.15f + 0.05f;
+
+        /// <summary>Freight on both sides of this slot: a jack cannot back into it from either end.</summary>
+        private static bool SlotBoxedIn(int door, string lane, int slotNo, GameObject self)
+            => LaneSlotsBlocked(door, lane, s => s > slotNo, self) && LaneSlotsBlocked(door, lane, s => s < slotNo, self);
+
+        /// <summary>A free staging slot a jack can actually back into (no freight between it and one end of its lane). Tries
+        /// <paramref name="lane"/> first, then every other lane this order already stages in that has room for the whole load.
+        /// Within a lane: the first slot from the door with nothing beyond it (staged from the exit end, keeps the lane dense),
+        /// else the first with nothing between it and the door.</summary>
+        private bool TryFindReachableStagingSlot(OrderData order, int door, string lane, GameObject tip,
+                                                 out int foundDoor, out string foundLane, out LaneNamingService.LaneSlot found, out Vector3 pos)
+        {
+            foundDoor = door; foundLane = lane; found = default; pos = default;
+            var candidates = new List<(int door, string lane)> { (door, lane) };
+            foreach (var l in order.AllStagingLanes())
+                if (!candidates.Contains(l)) candidates.Add(l);
+            int need = Mathf.Max(1, LivePalletCount());
+            foreach (var (d, l) in candidates)
+            {
+                if (string.IsNullOrEmpty(l)) continue;
+                if (!(d == door && l == lane) && _inventoryService.CountFreeStagingSlotsInLane(d, l, order.OrderId) < need) continue;
+                var free = _inventoryService.FreeStagingSlotsInLane(d, l, order.OrderId);
+                foreach (bool fromExit in new[] { true, false })
+                    foreach (var s in free)
+                    {
+                        int n = s.Slot;
+                        if (fromExit ? LaneSlotsBlocked(d, l, x => x > n, tip) : LaneSlotsBlocked(d, l, x => x < n, tip)) continue;
+                        if (!LaneNamingService.TryGetSlotWorldPos(s.Cell, out pos)) continue;
+                        foundDoor = d; foundLane = l; found = s;
+                        return true;
+                    }
+            }
+            return false;
+        }
 
         private static bool LaneSlotsBlocked(int door, string lane, System.Func<int, bool> slotFilter, GameObject self)
         {

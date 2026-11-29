@@ -501,7 +501,10 @@ namespace GameCore.Inventory
         {
             if (order == null || _workQueue == null) return false;
             if (order.Status == OrderData.OrderStatus.Shipped || order.Status == OrderData.OrderStatus.Cancelled) return false;
-            if (order.UsesPalletPlan) return false;   // the plan already files every pallet; a short pick becomes SCRATCHES instead
+            // A PLANNED order used to return here ("a short pick becomes SCRATCHES instead"), but SCRATCHES is gone: cases a planned pallet
+            // could not take (its face was empty when the trip passed, or behind it - trips only go forward) were never picked although the
+            // face held stock, and the order shipped short (block 1100: 6 of 13 bug kinds, "Still owed ... (behind)"). Once every planned
+            // pallet is done (no live OrderSelect task, checked next), the stocked remainder gets one ordinary continuation trip like any order.
             if (LiveTasksForOrder(order.OrderId).Any(t => t.Type == WorkTaskType.OrderSelect)) return false;
 
             // Split what is owed into cases a selector can take from a pick face RIGHT NOW and cases whose pick face ran dry but
@@ -584,6 +587,18 @@ namespace GameCore.Inventory
                 if (DriverGaveUp(order))
                 {
                     string cutMsg = $"Order {order.OrderNumber}: the driver gave up waiting and the pick faces were not restocked in time - the shorted cases are cut, not billed.";
+                    Debug.LogWarning($"[OrderService] {cutMsg}");
+                    SystemsLogWindow.LogWarning(cutMsg);
+                    _awaitingRestock.Remove(orderId);
+                    continue;
+                }
+                // THE BOOKED SLOT WINS (as the HOT LIST note above says). Only the driver giving up (8 h past the slot) ended this hold:
+                // HAL block 1 (2026-11-28) had four LOADED trailers held 9-11 h each "for the hot restock" (OG4050, OG4055, OG5057, OG5058,
+                // all fined). Once the slot is over and nothing owed is on an inbound shipment (same test as the ship-short valve), the
+                // shorted cases are cut and the trailer leaves with what is aboard.
+                if (order.Status == OrderData.OrderStatus.Loaded && AppointmentElapsed(order) && !OwedStockInbound(order))
+                {
+                    string cutMsg = $"Order {order.OrderNumber}: its slot is over and the pick faces were not restocked in time - the shorted cases are cut, not billed, and the trailer leaves with what is aboard.";
                     Debug.LogWarning($"[OrderService] {cutMsg}");
                     SystemsLogWindow.LogWarning(cutMsg);
                     _awaitingRestock.Remove(orderId);
@@ -919,6 +934,30 @@ namespace GameCore.Inventory
             _planPicked.TryGetValue(task.TaskId, out var picked);
             int got = picked != null && picked.TryGetValue(skuId, out int g) ? g : 0;
             return Mathf.Max(0, planned - got);
+        }
+
+        /// <summary>Cases this order still owes that sit on a STOCKED pick face right now but are on no live planned pallet's list
+        /// ("sku xN, ..."; empty = none). Block 1001 OG2044 (2026-11-28): pallet 1's task had been finished short, so 113489 x40 at
+        /// 02-02-00 belonged to no live task; the one task left (pallet 2) was planned for other SKUs whose faces were empty, so every
+        /// selector handed it back and FileContinuationSelect never ran (it waits for no live OrderSelect). The trailer sat loaded 13 h.</summary>
+        public string StockedCasesOutsideLivePlans(OrderData order)
+        {
+            if (order == null || _workQueue == null) return "";
+            var plans = LiveTasksForOrder(order.OrderId).Where(t => t.Type == WorkTaskType.OrderSelect && t.HasPlan).ToList();
+            var sb = new System.Text.StringBuilder();
+            foreach (var li in order.LineItems)
+            {
+                if (li == null || li.IsFullyPicked) continue;
+                int want = SelectableRemaining(order, li);
+                if (want <= 0) continue;
+                long planned = 0;
+                foreach (var t in plans) planned += PlanRemaining(t, li.SkuId);
+                int orphan = (int)System.Math.Max(0L, want - planned);
+                if (orphan <= 0 || OrderPickPath.ChooseSlot(li.SkuId, orphan, out _) == null) continue;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(li.SkuId).Append(" x").Append(orphan);
+            }
+            return sb.ToString();
         }
 
         /// <summary>True once every case of the task's planned pallet is on it.</summary>
@@ -3369,6 +3408,20 @@ namespace GameCore.Inventory
         /// <summary>True once the order's outbound driver has waited out the patience window past the booked slot (8 hours) and gives up.</summary>
         private bool DriverGaveUp(OrderData order) => MinutesToDriverGiveUp(order) <= 0;
 
+        /// <summary>True when any SKU this order still owes is on a live inbound shipment (in transit, delayed or being received):
+        /// then holding the loaded trailer for it can pay off. False also when the vendor economy is unavailable.</summary>
+        private bool OwedStockInbound(OrderData order)
+        {
+            if (order == null) return false;
+            if (!ServiceLocator.TryGet<VendorEconomyService>(out var economy) || economy == null) return false;
+            foreach (var li in order.LineItems)
+            {
+                if (li == null || li.IsFullyPicked) continue;
+                if (economy.GetTotalOnOrder(li.SkuId) > 0) return true;
+            }
+            return false;
+        }
+
         /// <summary>Minutes until the order's driver gives up (int.MaxValue with no appointment).</summary>
         private int MinutesToDriverGiveUp(OrderData order)
         {
@@ -3469,9 +3522,40 @@ namespace GameCore.Inventory
             return parts.Count == 0 ? "none" : string.Join(" ; ", parts);
         }
 
+        /// <summary>STRANDED LOADING (HAL block 4, OG6056, 2026-11-28): a straggling selector trip that ends AFTER the loader finished
+        /// sets a Loaded order back to Loading (<c>TripEndStatus</c>: "more pallets just landed"). If nothing more lands, no loader pass
+        /// ever runs again, so nothing marks it Loaded and the trailer sat at its door for ever with every pallet aboard. An order that
+        /// is Loading, fully picked, with no live task, no pallet in hand or in a lane and at least one pallet aboard has nothing left to
+        /// wait for: mark it Loaded so the normal ship / close-out checks below see it.</summary>
+        private void RepairStrandedLoading()
+        {
+            List<OrderData> stranded = null;
+            foreach (var o in _activeOrders)
+            {
+                if (o == null || o.Status != OrderData.OrderStatus.Loading || o.AssignedDoorNumber <= 0 || !o.IsFullyPicked) continue;
+                if (LiveTasksForOrder(o.OrderId).Any()) continue;
+                if (AnyPalletInHand(o) || StagedPalletsRemainingInLane(o) > 0 || !AnyPalletAboard(o)) continue;
+                (stranded ??= new List<OrderData>()).Add(o);
+            }
+            if (stranded == null) return;
+            foreach (var o in stranded)
+            {
+                Debug.Log($"[OrderService] Order {o.OrderNumber ?? o.OrderId} was left on Loading with everything picked and aboard its trailer and nothing left to do - marking it Loaded.");
+                MarkOrderLoaded(o.OrderId, 0);
+            }
+        }
+
+        private bool AnyPalletAboard(OrderData order)
+        {
+            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+                if (p != null && p.OrderId == order.OrderId && p.Lifecycle == PalletLifecycle.Shipped) return true;
+            return false;
+        }
+
         public int AutoCloseLoadedOrders()
         {
             CheckScratchPrompts();
+            RepairStrandedLoading();
 
             // SHIP-SHORT VALVE (block 20, 2026-10-31): a Loaded order that is already late and whose only remaining work is pallet picks
             // for stock that does not exist anywhere (Open, no source pallet) would hold its trailer at the door for days. Cut those
@@ -3480,8 +3564,11 @@ namespace GameCore.Inventory
             // door until midnight waiting for stock that never came. Once the booked slot is over, the trailer leaves with what is aboard.
             // 2026-11-03: the trailer no longer leaves when the BLOCK ends - it waits until loading is finished, the player releases it,
             // or the driver gives up (8 hours past the slot, DockScheduleService.OutboundDriverPatienceMinutes).
+            // 2026-11-26 (block 74, OG2025): waiting for the driver to give up is only worth it when stock is actually COMING. OG2025 sat
+            // loaded from d2 16:19 to d3 05:23 (8 h past its slot, fined) for five pallet picks of SKUs that were on no inbound shipment at
+            // all. Once the slot is over and nothing owed is inbound, cut straight away: the trailer can still beat its deadline.
             foreach (var stuck in _activeOrders.Where(o => o != null && o.Status == OrderData.OrderStatus.Loaded && o.CancelledCases == 0 &&
-                                                          DriverGaveUp(o)).ToList())
+                                                          (DriverGaveUp(o) || (AppointmentElapsed(o) && !OwedStockInbound(o)))).ToList())
             {
                 var liveTasks = LiveTasksForOrder(stuck.OrderId).ToList();
                 // Nothing left that can actually be done: pallet picks with no source pallet, and loose-case trips with no stock to pick.

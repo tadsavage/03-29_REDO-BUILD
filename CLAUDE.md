@@ -1,6 +1,349 @@
 # CLAUDE.md
 
-## CURRENT WORK — NavmeshAgentRework: clean slate (2026-11-20, read this first)
+## PASS-OFF — 2026-11-28 EVENING (Tad moved PCs): read `docs/HANDOFF_2026-11-28_core_loop_blocks.md` FIRST
+
+HAL blocks 1-5 = 48.8 / 69.3 / 62.2 / 76.2 / 60.4 (block 6 stopped). Biggest open issue: jacks and selectors stall (137 `[MheTravel]` stalls, "no progress" handoff loops hold trucks at the dock).
+Pick slots were short (44 for 50 items); Tad built a new aisle in **Slot 7** (now 56 pick slots) - **saves are NOT in git: copy `slot_6_data.json` (+ thumb + metadata) from `%USERPROFILE%\AppData\LocalLow\SavageDev\Warehouse\Saves\`**.
+Commits today: `5cf7160d6` (detector + start-state window), `ab822e741` (stranded-Loading repair), `e9f36e348` (forks 0.2 m + lower at job end, orphan pallet into a lane, one empty pallet per one-pallet trip).
+Tad wants the single biggest issue in plain English after every block, classed as real bug / bot decision / detector noise / save leftover. Reach trucks must never drive with forks up.
+**The step 1 gate was rewritten around the warehouse floor (Tad said yes, 2026-11-28):** 3 blocks in a row, no code change between them, each with orders shipped, zero door deadlocks, zero stuck machines, zero lost pallets, positive profit. On-time no longer gates (bot-driven). See the "Current focus" paragraph and `PlaytestBot.FloorBlocker`.
+
+## PASS-OFF — 2026-11-28 morning: ON-TIME SCORE CHANGED (Tad asked; read with the night section below)
+
+Commit `1a3bbab96` (compiled 0 errors, NOT yet seen in a live block). The on-time component (weight 10) is now two halves averaged 50/50; a half
+with no orders drops out, neither = 0. Rule text lives in the `warehouse-strategy` skill ("On-time score"); code is the "ON-TIME SCORE" block in `PlaytestBot.cs`.
+- **Outbound:** credit per order by how late it shipped vs `DockScheduleService.DeadlineMinute` (the fine's deadline): 1.0 up to 15 min late, straight
+  line to 0 at 4 h (`OutGraceMinutes` / `OutZeroMinutes`), weighted by pallets. A booked order still unshipped past its deadline counts live, its credit
+  falling while it waits. Outbound % = sum(credit x pallets) / sum(pallets).
+- **Inbound:** pass/fail. On time = truck docked by the end of its booked slot, or check-in + 72 min (`GateToDoorMinutes`) if the driver checked in after
+  the slot started. Still waiting past that / driver gave up = late; no-show = not counted. New static events `TruckController.InboundCheckedIn` / `InboundDocked`.
+- **Hover the On-time row** (HAL summary window) for a live breakdown: each half's %, then every order that cost points, worst first, with the points it
+  cost (they add up to the points missing). `PlaytestBot.OnTimeBreakdown`. Per-order entries + inbound pending/judged sets ride in `BotState` (player blocks survive a save).
+- **Not comparable:** on-time numbers of blocks before 2026-11-28 used shipped-without-a-fine / all judged. The step 1 gate (>= 80% on time) uses the new number.
+- Known gaps: an order shipped inside the 15 min grace still pays its fine but scores full credit; an order never booked on a door is not in the outbound half.
+- Next block, check: the On-time goal row reads "out N% over P plt ... | in N%, X of Y POs at a door on time"; the hover lists late orders; an inbound late
+  docking writes "inbound PO got a door late (N min past its due time)" in the report's late-orders list.
+
+**Score box (commit `f765aa55c`, compiled 0 errors, NOT yet seen in game).** `PlayerScoreHud` (the live player score at the top / docked in the tray) now has
+two more lines: a countdown "DAY N OF 3 - 1d 06h 12m left" (game time to midnight ending the last day, `BlockStartDay + daysPerBlock`; orange in the last
+6 game hours) and "HAL's best" + "Your best" (best finished player block from `PlaytestBot.LoadPlayerHistory`, now public; green "NEW BEST PACE" while
+the live score is above it). Box is 300 x 146 floating, 260 x 116 docked. Player blocks are 3 days (`PlaytestBotSettings.asset` daysPerBlock 3, unchanged).
+- **The block stops itself** (Tad asked): `PlaytestBot.Update` checks every frame; at midnight ending day 3 `FinishBlock` scores, writes `Block_N.md` + the
+  player scoreboard, sets `Time.timeScale = 0` and shows the results. Safe to stop Play after that. Stopping Play EARLIER leaves the block unscored unless
+  the game was saved (the block rides in the save and resumes on load).
+- Block 1101 (74.3) never finished, so "Your best" shows 1100's 63.8 unless 1101 was recorded. (Superseded: scores were reset, below.)
+
+**Scores reset + HAL challenge from slot 7 (commits `ed8e2f53d` code, `afe781d30` archive; compiled 0 errors, NOT yet seen in game).**
+- **Reset (Tad asked):** every old `Block_N.md`, `BugLog_Block_N.md`, `scoreboard.json`, `player_scoreboard.json`, `Scoreboard.md`, `changes.json`, `builds.csv`
+  MOVED (not deleted) to `Assets/_Project/Docs/Playtest/Archive_old_scoring_2026-11-28/`. Old bests there: HAL 82.6 (block 80), Tad 63.8 (block 1100).
+  Numbering restarts: HAL's next block is 1, the player's is 1001 (numbers come from the scoreboards). Do NOT move the old files back: new blocks would collide.
+- **Old saved blocks are not resumed:** `BotState.scoringVersion` (`PlaytestBot.ScoringVersion` = 2). A save whose player block is older (e.g. slot 1
+  `Built_Hired` holds block 1091) logs "...from before the 2026-11-28 score reset - not resuming it" and a fresh block starts. Bump `ScoringVersion` on the next reset.
+- **Same conditions for HAL (Tad asked):** a FRESH player block (`StartBlock(true)`, not a resume) saves the game to **slot 7** ("HAL challenge: start of
+  block N", `PlaytestBot.ChallengeSlot`, `SaveChallengeStart`) and logs "your starting point is saved in Slot 7". `PlaytestBotSettings.asset` now has
+  `startFromSlot: 7`, so INITIATE HAL 9000 / NEW COMPANY loads slot 7 and HAL plays its own 3-day block from the same warehouse, stock, crew, cash, orders
+  and clock (HalBuilder `fromSlot` path; its `StartBlock()` overrides the player state in the save). No slot 7 file = builds a new company as before.
+  Slot 7 is overwritten at the start of every fresh player block: never keep a manual save there. Same rules both sides: 3 days, same scoring, planner off.
+  Difference left: HAL runs at `gameSpeed` 3x.
+- **Start-up note change:** the older start-up steps below set `s.startFromSlot = 0` in memory for a NEW-company HAL soak; that still works. For a
+  head-to-head with Tad, leave it at 7 (the asset value).
+- Next: Tad plays a 3-day block (check the slot 7 log line and the save window), then HAL runs from slot 7; compare the two reports.
+
+**Jack spare pallet is clickable (commit `9315b3039`, compiled 0 errors, NOT yet seen in game; Tad asked).** The empty spare pallet a selector picks
+up at the chep stack (rides the jack's tip until the order needs its second pallet) used to have its colliders switched off, so only the pallet being
+picked opened a card. `SpawnSpareChep` now turns its colliders into triggers (a concave MeshCollider stays off) and adds `SpareChepClick` (Actors/SpareChepClick.cs,
+holds the driver); `PlacementStateMachine`'s world click/hover maps a hit on it to `OrderSelectionTaskDriver.ClickTargetPallet` (= `ActivePallet()`), so
+clicking either pallet opens the same order card. Once the second pallet starts it is a real `OutboundPalletBuilder` with its own card, as before.
+
+**Player block 1001 (days 1-4) = 63.7, first block on the new scoring.** On-time ~92 (out 85% over 105 plt, in 100%, 31/31 POs), fill 93, throughput
+84 plt vs 36, profit +$17k, reputation 0 -> 164. Reliability 30.5 again decides the score. Fines: OG3047, OG2044, OG6056 ($8,478). `Block_1001.md` on disk says
+62.5: that is the STALE bot's report (below), not the real one. Fixes after it (commit `72d95bb94`, compiled 0 errors, NOT yet seen in game):
+- **Two bots scored one block.** The bot's GameObject is `HideFlags.DontSave`, so it survives stopping Play; with Domain Reload off it kept running its block
+  in the next Play session next to the new bot that resumed the block from the quicksave. Both finished (63.7 and 62.5); the stale one counted OG3047 twice
+  and wrote the report last. Now `PlaytestBot.Ensure` destroys every other `PlaytestBot` (`DestroyStrays`, logs "Removed a second copy of the bot...") and
+  `Update` destroys any bot that is not `Instance`. The duplicate 62.5 row was removed from `player_scoreboard.json` (backup in `%TEMP%\player_scoreboard_backup_2026-11-28.json`), so Tad's next block is 1002.
+- **A finished player block restarted itself.** The auto-observer (`PlayerScoreHud.TryAutoObserve`) started "block 1003" on day 4 at once, and its
+  `SaveChallengeStart` overwrote **slot 7 with the day-4 end state** (HAL can NOT replay block 1001 from it). `FinishBlock` (player) now sets
+  `AutoObserveSuppressed = true`: no new block until a scene load. Slot 7 gets a fresh start when Tad's next block begins. Leftover `BugLog_Block_1003.md` is junk.
+- **OG2044 sat Loaded at door 1 for 13 h (d2 17:00 -> d3 06:00, fined).** Pallet 1's plan task ended short, leaving 113489 x40 on a STOCKED face (02-02-00) on no
+  live task's plan; the only live task (pallet 2) was planned for other SKUs with empty faces, so selectors handed it back for ever, and
+  `FileContinuationSelect` never runs while any OrderSelect is live. New `OrderService.StockedCasesOutsideLivePlans`; `HandPlanTaskBack` drops the task's plan
+  (`PlanText = null`) when such cases exist, so it becomes an ordinary trip. Log: "...sit on stocked pick faces and are on no live pallet's list - this pallet takes them instead (plan dropped)".
+- **Not fixed, known:** the DOOR-DEADLOCK check (`PlaytestBot.CheckDoorDeadlocks`) matches an order to ANY outbound truck at its door number, so OG3045/OG3054
+  (staged early for later trucks) were reported while the truck actually stuck was OG2044's. Also seen at the quicksave load (d1 23:07): slot 01-04-01 phantom
+  Occupied x25, a ghost record in lane 2E, an A Chep overlap at (19, 86), and 4 `MHEBoundary` errors (jack at z 60-64 and reach truck at x -19.26 put outside).
+- Next: Tad plays block 1002 and checks the slot 7 line at the start, a single DONE at the end with no new block, and the "plan dropped" line if a face runs dry; then HAL from slot 7.
+
+**HAL blocks 1-2 from slot 7 + hot-restock fix (commit `1b8e5fb78`, compiled 0 errors, SEEN WORKING in block 2).** Both blocks started from the SAME
+slot 7 (Tad's block 1001 END state, day 4, saved 12:04 by the accidental block 1003 - not Tad's start, so not a fair head-to-head; HAL also played days 4-6,
+Tad days 1-3). Run at 3x, planner off, started via `execute_code` settings + `manage_editor play` (start-up steps above). Both runs logged "Removed a second
+copy of the bot..." at Play start: the stray-bot fix works.
+- **Block 1 = 48.8.** Four LOADED trailers sat 9-11 h "held for the hot restock" (OG4050, OG4055, OG5057, OG5058, all fined); doors were tied up, so OG5059
+  waited 7 h at the gate for door 2 ($6,122) and inbound was 55% on time. Cause: `OrderService.ServiceAwaitingRestock` ended the hold ONLY when the driver
+  gave up (8 h past the slot), against its own "the booked slot still wins" rule. Fix: a Loaded order whose slot is over and owes nothing on an inbound
+  shipment (`AppointmentElapsed && !OwedStockInbound`, the ship-short valve's test) drops the hold; the shorted cases are cut and the trailer leaves. Log:
+  "...its slot is over and the pick faces were not restocked in time - the shorted cases are cut, not billed, and the trailer leaves with what is aboard."
+- **Block 2 = 69.3 (+20.5), ONLY that change.** On-time 81.6 (out 63%, in 100%, 18/18 POs), 4 late / $6,010 fines (was 9 / $15,731), net +$92k (was +$28k),
+  reputation 164 -> 165 (was -> 57), 5 bug incidents (was 12), fill 86.7 (was 92.9: cutting short costs some fill). The cut fired 8 times.
+- Still late in block 2: OG4050 held until 22:12 (slot end 17:30) because its SKUs WERE inbound (rule: wait while stock is coming); OG5058 loading not finished
+  until d6 02:33; OG4068 (763 cs) still being picked at its deadline ($3,815). "plan dropped" (the OG2044 fix) has not fired yet in any block: still unproven.
+- HAL's reports are `Block_01.md` / `Block_02.md` (HAL numbering restarted at 1 after the reset).
+- **Block 3 = 62.2 (-7.0), NO code change since block 2, same slot 7 start**: step 1 gate attempt FAILED (on-time 71: out 49%, in 93%; 1 DOOR-DEADLOCK;
+  OG5077 never released, OG6080 458 cs still picking at its deadline; reputation 164 -> 134; profit +$60k). Same start + same code swung 69.3 -> 62.2:
+  never judge a change from one block. The gate count restarts.
+
+**Reliability hover breakdown (commit `ba83ae142`, compiled 0 errors, NOT yet seen in the game window; Tad asked).** Hovering the Reliability row
+(HAL summary window) now shows each bug key sorted into a plain-words group ("Reach truck navigation (couldn't get somewhere)", "Door deadlocks",
+"Pallets with no matching record / pallet ID", "Rack slots marked full with nothing in them", "Staging lane locks left on", ...), worst first, with the
+incident count, the points that group cost (shares of the real reliability loss, so they add up) and one example line; groups with a REPEATING key say
+"(N stuck in a loop)". Code: `PlaytestBot.BugKind` (bug category first, then the machine the line names via `WhoIsIt`, then the kind of failure) and
+`ReliabilityBreakdown` (replaces the old one-line "biggest offender" text in `ExplainRow`). Checked on all 29 bug keys in the HAL + player scoreboards:
+every one lands in a sensible group. A new kind of bug falls into "<machine>: other problems" / "Other warnings": add a rule to `BugKind` when that happens.
+
+## PASS-OFF — 2026-11-27 night (read this FIRST; the afternoon section below still holds the start-up steps and HAL block plan)
+
+**Where we are.** Branch `polyperfect-men`, all code committed + pushed (last code commit `db4ce0528`). Tad played player blocks 1100-1101 on
+`C:\Users\tadsa\Documents\GitHub\03-29_REDO-BUILD` and fixed bugs between them. Block 1100 (days 4-7) = **63.8**; block 1101 was running at **74.3**
+(Tad's best; HAL's best is 82.6, block 80) but has no written report yet. In 1100 everything except bugs scored ~max (on time 86.7, fill 93.5, throughput
+156 vs 36, profit +$191k, reputation 100); the bug score (50% weight) was 31.6 = ~34 of the 36 lost points. **Bugs decide the score now, not the economy.**
+
+**Tonight's commits (all compiled 0 errors; only #3 seen working live):**
+| Commit | Fix | Log line that proves it in the next block |
+|---|---|---|
+| `e432c6b2d` | Jack: a staging slot with freight on both sides -> stay on the jack and re-resolve (was: walk off, leave cases on the jack, OG3016); rescue a loaded jack whose select task was already closed (reopens it); HAL scores an order fined in an earlier block and shipped in this one as late (`BotState.finedIds`) | "…has freight on both sides…", "…its select task was already closed - reopening it…" |
+| `59990aae9` | The slot finder hands out the first slot with a free TIER (lanes stack 2 high), so it re-handed the same boxed slot for ever (OG7033, 1A-3 between 1A-2 and 1A-4). Boxed -> `TryFindReachableStagingSlot` (same lane, then the order's other lanes); new `InventoryService.FreeStagingSlotsInLane` | "…has freight on both sides - staging in 1B-x instead." |
+| `9606a50f1` | `UIInputGuard` passed the Input System mouse (y UP) to `ScreenToPanel` (y DOWN): every window blocked a top-to-bottom MIRRORED patch of the world (camera froze under a pallet card). Same bug fixed in `SystemsLogWindow` wheel scroll and `ToolsWindowController.IsPointerOverWindow`. **Tad confirmed it works.** | - |
+| `721168c8f` | `OrderService.FileContinuationSelect` returned early for pallet-PLAN orders (old SCRATCHES path, removed long ago), so cases in a face that was empty when a one-way trip passed and refilled later were never picked: big orders shipped short (6 of 13 bug kinds in 1100, "Still owed … (behind)"). Plan orders now get one ordinary follow-up trip once every planned pallet is done. "Staging short" warns only if a stocked face was AHEAD of the trip; "returning it to Open" is logged only when it really happens (`WillReallyReturnToOpen`) | "…a follow-up trip picks the rest", then "filed another trip for N case(s)" |
+| `fa55f455a` | HAL's VEHICLE-STATIONARY counted a Load task whose trailer had not arrived (OG7033's task filed d6, truck gated d7 08:14: 5 false reports). New `TrailerLoadController.LoadTaskHasTrailer` (the loader's own test) | no VEHICLE-STATIONARY for a dock stocker with no trailer docked |
+| `db4ce0528` | A dock stocker battery trip stalled 65x, 11 m short, beside another stocker parked in its door pocket (1.4 x 3.2 m box on a ~4.6 m apron). `DockStockerHome.SomeoneWaitingOn` was a stub (false) since the 11-20 rework. A stalled `MheTravel.Leg` now records the standing machine ahead (`NoteHeldBy`, after one 5 s stall round); `MheTravel.IsHoldingUp` feeds `SomeoneWaitingOn` and the existing make-way rule moves the parked one | "…is held up by 'X' standing N m ahead - asking it to make way", then "…moving out of the way" |
+
+**Known limits / still open:**
+- Make-way only moves a MANNED, idle dock stocker parked in a door pocket. "held up by" with no "moving out of the way" = the blocker is unmanned or charging (not handled).
+- Plan-order follow-up trips: if a stocked face is truly unreachable, empty follow-up trips could repeat (same risk small orders always had). Symptom: the same order's "staging short" warning over and over.
+- WHY a gap opened at 1A-3 with pallets beyond it is unknown (suspect a reach-truck pallet pick dropped further down the lane).
+- Block 1101 FLOATING/OVERLAP at 1A-1: two restored outbound pallets adopted into one slot by the save load at d6 10:01 (`OutboundPalletBuilder.AdoptFullPallet` from `PlacementSystem.ApplySaveData`). Not looked at.
+- "could not reach the mouth of lane 3A/3C (try 1/4)" once each; not looked at.
+
+**Next steps:** (1) Tad plays a player block (or HAL block 81 per the afternoon list) and checks the log lines above. (2) The afternoon section's step 1 gate list still applies.
+
+**Tools/gotchas learned tonight:**
+- On THIS PC the running Unity writes `%LOCALAPPDATA%\Unity\Editor\Editor.log`; the project's `Logs/Editor.log` is stale. Read it with `[IO.File]::Open(p,'Open','Read','ReadWrite')`.
+- UnityMCP `execute_code` works here (the `unity-mcp` server did not load; `unityMCP` did). To catch game-view mouse input from it, hook `UnityEngine.InputSystem.InputSystem.onAfterUpdate`; `EditorApplication.update` never saw the presses. Write probe output to `Logs/*.txt`; a recompile removes the hook.
+- `git commit -m` from PowerShell splits a message containing double quotes into pathspecs: write the message to a temp file and use `git commit -F`.
+- The bot's `Note()` incidents are not in Editor.log; they are in `BugLog_Block_N.md` with game timestamps.
+
+## PASS-OFF — 2026-11-27 afternoon (for the next PC; read this FIRST, then the 2026-11-26 section below for start-up steps)
+
+**Where we are.** Branch `polyperfect-men`, everything committed + pushed (last code commit `b5d5a0de7`; this notes commit sits on top). Roadmap step 1 (close the core loop).
+Navigation is clean: blocks 78, 79, 80 (3x, new company, `Small_two_door_setup_NavTesting`) all had **0 bugs**, 0 receiver refusals / walk-outs / unreachable targets.
+The 2026-11-26 NEXT items 1 and 2 (door-end stand spot for receivers; stock-out log lists the whole order) are BUILT and tested (commit `7562d3810`).
+Block 80 = **82.6**: 2 orders shipped, 0 late, but net profit **-$60**, fill 62.9%, throughput 5 plt vs 36. The step 1 gate is NOT met and its count restarts: code changed after block 80
+(below), so the first block that counts is the next one, and three in a row need NO code change between them (>=80% on time, no deadlocked doors, no REPEATING bugs, positive profit, ideally 7-day).
+
+**What happened today (all fixed, pushed):**
+| Block | Score | Shipped / late | What it showed |
+|---|---|---|---|
+| 78 | 60.0 | 0 / 2 | 8 `[MheTravel]` stalls: a reach truck parked in the 1.6 m gap between two charging bays was penned in by the jacks' new 4 m outline boxes (`MheStandingObstacle`). Fix `e93ca1413`: a machine docked at a charging station (`PalletJackParkingSpot.StationWithin(pos, 1.6)`) gets no box. Block 79 = 0 stalls. |
+| 79 | 60.0 | 0 / 2 | Two 50-line Seafood orders picked 0 cases ("every pick face is empty - handing the task back"). Cause: **`slotAssignments` was EMPTY** (HAL's one-shot build-time `AssignPickSlots` gave up silently; blocks 75-76 had assignments, 77-79 none). |
+| 80 | 82.6 | 2 / 0 | After `EnsurePickFaces` (commit `a27679ef0`): "gave 31 item(s) a pick face" on day 1, 8 more d2, 6 more d3. |
+
+**Code changes this session:**
+- `PlaytestBot.EnsurePickFaces` (every `Decide` tick, after `ReleaseOrders`): any SKU owed to an order / inbound / on hand with NO pick face gets the next free pick slot (walking order, `PickFaceFits`). `HalBuilder` no longer assigns pick slots at build (it used up every slot on SKUs nobody ordered).
+  Tad's rule, recorded in the `warehouse-strategy` skill: HAL checks and assigns pick faces EVERY time stock is coming, like a player slotting an item when its trailer arrives.
+- `MheTravel.Leg`: a stall within `NearGoalAccept` (1.2 m) of the goal counts as ARRIVED (caller's precise drive finishes it); a farther stall still fails, and its warning now ends with `Surroundings(...)` (agent velocity / want / stopped / priority + agents and non-carving obstacles within 4 m).
+  Reason: block 80 had 2 jack stalls "0.9 m short" of bay 01-06, path complete, never moved. NOT geometry (an idle jack drives that same leg fine; `stoppingDistance` is already 0 in the leg; the rack clamp is off within 1.5 m of the goal). Cause unknown: something dynamic held it. The next occurrence will say what.
+- Trailer card (`WorldHoverPopupUI`): order lines are merged by **SKU, not by description** (two "Tea" SKUs showed "1plt @ 1cs" Tea still to load all block). New status line "On a jack / forks, not in the lane yet: N". `OrderPalletCard`: a pallet still on a jack reads "On a jack, on its way to staging" instead of "Staged | Lane 1A". Compiled, NOT yet seen in a live block.
+
+**Checked and is NOT a bug:** an order showing "Loaded" while its last pallet is still on a jack. `MarkOrderLoaded` runs when the loader finishes the lane; the late pallet flips the order back to Loading (`TripEndStatus`) when it lands; `AutoCloseLoadedOrders` will not ship while a pallet is in hand / staged in the lane / any pick is live, and the trailer waits (8 h driver patience). Cost = lateness only.
+Still unproven (from older notes): "closed with a STAGED/IN TRANSIT pallet that never made the trailer".
+
+**Next steps, in order:**
+1. Start-up as in the 2026-11-26 section below (pull with Unity closed, 0 `error CS`, DLL newer than the `.cs`, UnityMCP `set_active_instance`, `refresh_unity` force/all/compile before Play, then the `execute_code` settings + `manage_editor play`). Also set `s.plannerEnabled = false`. This session's instance was `03-29_REDO-BUILD@05427db5` on `C:\dev\03-29_REDO-BUILD`.
+2. Run **block 81** (3x, new company, NO code change). Check: `slotAssignments` non-empty in `bot_block_81.json` (`%USERPROFILE%/AppData/LocalLow/SavageDev/Warehouse/Saves`; read the SAVE, not the live static, which is wiped when Play stops); the "gave N item(s) a pick face" action lines; the Tea row and the new "On a jack" line on a trailer card; any `[MheTravel]` stall line (now with the surroundings dump).
+3. Two more clean blocks for the gate. Profit must go positive: net was -$60 at 2 shipped orders, so the economy (below) probably decides it.
+4. Economy (after the loop is stable): throughput 5 vs 36, fill 62.9%, only 2 orders released per block. HAL buys ~46 of a 50-line order's SKUs (4 lines have no stock). Use the `warehouse-strategy` skill first.
+5. Tad: eyeball jacks at pick faces. A STANDING jack is a 1.0 x 4.0 m box (none inside a charging bay now); a MOVING jack is still only its agent radius. If machines still hit a moving jack's rear, give moving machines a rear avoidance body.
+6. Small leftovers: the 0.2 m receiving-range near-miss in `ReceiverReceivingWorkflow`; the door-end receiver rule has no log line of its own (add one if you need proof it fires).
+Do NOT start the tutorial (roadmap step 2) or anything from `FUTURE_IDEAS.md` until step 1 closes.
+
+**Tools/gotchas learned today:** this PC has no Python on PATH (edit CLAUDE.md with the editor tool, not Python/sed); a block paused at its end keeps the scene alive, so `execute_code` can inspect live orders / pallets / agents / obstacles, but any `.cs` edit recompiles on focus and ends that Play;
+use `set_active_instance` again after a bridge drop; `OutboundPalletBuilder` instances carry `OrderId`, `Stage`, `PlannedPicklist`, `CaseCountsBySku`; to test a jack leg by hand set `agent.stoppingDistance = 0` first (the leg does).
+Uncommitted on purpose (bot noise, never commit with code): `Block_78/79/80.md`, `BugLog_*`, `Scoreboard.md`, `scoreboard.json`, `builds.csv`, `Metrics/*.json`.
+
+## PREVIOUS PASS-OFF — end of day 2026-11-26 (start-up steps below still apply; its NEXT items 1-2 are DONE, see above)
+
+**Where we are.** Branch `polyperfect-men`, everything is committed + pushed (last code commit `fa1d08d24`). Roadmap step 1 (close the core loop), navigation half.
+Receivers, doorways, rebakes, ship-short holds and jack outlines are fixed. Block 76 (3x, new company, `Small_two_door_setup_NavTesting`) scored **86.9 with 0 bugs**,
+the first zero-bug block: 34 pallets received, 0 refusals, 0 walk-outs, 0 not-reachable, 0 `[MheTravel]` failures, 2 orders shipped, 0 late.
+What is still weak is the ECONOMY, not travel: throughput 6 pallets vs target 36, fill rate 61%, because HAL releases orders for SKUs it never bought.
+Uncommitted on purpose (bot noise, never commit with code): `Block_7x.md`, `BugLog_*`, `Scoreboard.md`, `scoreboard.json`, `builds.csv`, `Metrics/*.json`.
+
+**Start-up on the next PC:**
+1. Close Unity, `git pull` on `polyperfect-men`, open Unity, wait for the compile. `Logs/Editor.log` must have 0 `error CS`, and
+   `Library/ScriptAssemblies/GameCore.Simulation.dll` must be newer than the pulled `.cs` files.
+2. UnityMCP: read `mcpforunity://instances`, then `set_active_instance`.
+3. Before EVERY Play: `refresh_unity` (mode force, scope all, compile request) so no second compile kills the run. Then `execute_code` (action "execute"):
+   `var s = UnityEngine.Resources.Load<GameCore.Diagnostics.PlaytestBotSettings>("PlaytestBotSettings"); s.startFromSlot = 0; s.buildOnly = false; s.gameSpeed = 3;`
+   `s.pauseAtBlockEnd = true; GameCore.Diagnostics.HalBuilder.SetLaunchPrefs();` then `manage_editor play`.
+4. A 3-day block at 3x takes about 70-75 real minutes (~1 game hour per real minute). Note `wc -l Logs/Editor.log` first and read only NEW lines.
+   `tail -f` watches delivered nothing on this Windows box: poll by line count instead. The report is `Assets/_Project/Docs/Playtest/Block_N.md`.
+
+**Next steps, in order:**
+1. **Door-end stand spot for receivers** (Tad approved, NOT built). `ReceivingTaskDriver.TryLaneAwareStand`: also try the lane's dock-door end (step along -`DepthAxis`
+   past slot 1, onto the apron) and use whichever end is closer. Door end only while NO truck at all is docked at that door (inbound or outbound: check every
+   `TruckController.DockedAt`; `HasInboundTruckDocked` checks inbound only) and `TrailerOffloadController.IsLanePendingInbound` is false. The 6 m cap stays (Tad confirmed).
+2. **Stock-out log line lists the whole order** (Tad approved, NOT built). `OrderSelectionTaskDriver.DescribeRemaining` uses `SelectableRemaining(order, li, taskId)`,
+   which leaves out cases held by other selectors (OG2035 said 9 cs owed, 37 were cut). Use `SelectableRemaining(order, li)` and tag lines held elsewhere.
+3. Test 1+2 together in ONE 3x block (separate log lines). Pass = still 0 REPEATING bugs, receiver refusals ~0, no "too deep in its lane" pallet stuck all block.
+4. **Tad: look at jacks at pick faces.** A STANDING jack is now a 1.0 x 4.0 m box to other machines (`MheStandingObstacle`). A MOVING jack is still only its agent
+   radius; if machines still hit the rear of a moving jack, give moving machines a rear avoidance body too.
+5. Step 1 gate: three consecutive clean blocks (>=80% on time, no deadlocked doors, no REPEATING bugs, positive profit), ideally 7-day.
+6. Then the economy: HAL must buy what its released orders need (fill rate) and grow demand (throughput 6 vs 36). Use the `warehouse-strategy` skill first.
+   Do NOT start the tutorial (step 2) or anything from `FUTURE_IDEAS.md` until step 1 closes.
+
+**Rules that bit today:** never edit scripts during Play (the compile kills the block); `execute_code` needs `action: "execute"` and fully qualified names;
+when editing CLAUDE.md from a shell, use a Python script file (sed/inline Python mangled backslashes in Windows paths).
+
+## LATEST — Receivers fixed, first 0-bug block (block 76 = 86.9) (2026-11-26 evening, `C:\Users\tadsa\Documents\GitHub\03-29_REDO-BUILD`; read this FIRST, NEXT list at the end of this section)
+
+The "OPEN" receiver bug in the Thanksgiving handoff below is fixed. It was not one bug but a chain, caught live with probes (method at the end).
+All fixes compiled clean and are committed + pushed on `polyperfect-men`. Verified in HAL runs at **3x**, new company, `Small_two_door_setup_NavTesting`.
+
+**Root causes and fixes:**
+1. **Doorways cut off from the building (the "is not reachable ... 9-17 m short" failure).** `NavMeshManager.UpdateRoutine` reused its NavMeshModifier list for up to
+   5 s. `BuildingData` adds each wall/door's `ignoreFromBuild` modifier when it is PLACED, so a bake inside that window (HAL builds in seconds) baked the newest walls
+   and shipping doors as solid geometry. A door panel down at bake time left a ~0.5 m strip with NO mesh at z 38.0-38.4 across both doors: the door strip (z <= 37.8)
+   was its own island, and a receiver standing there reached no lane. Fix: every bake reads `NavMeshModifier.activeModifiers` (the package's live list).
+2. **Rebake storm.** `AiNavigation.UpdateRebakeTrigger` forced a whole-warehouse rebake every 25 scaled seconds while any employee showed the no-waypoint "?" (a
+   HAL-built company has ZERO `Waypoint`s): 183 rebakes in one block. This storm usually re-healed fix 1's cut, which is why the bug looked intermittent.
+   Fix: re-scan for waypoints every 10 s instead (a rebake cannot create waypoints). Now 4 rebakes per block, all at startup.
+3. **False arrival on a wiped path.** Every rebake toggles the surfaces, wiping agent paths; for a frame the agent reads `hasPath=false, PathComplete, remainingDistance 0`,
+   which the task-seek (and equipment-seek) arrival test took as "arrived" (caught: 56.5 m and 19.5 m from target). Fix: with no path, arrived only if really on the
+   target; otherwise re-issue the destination.
+4. **Walk-out stranded receivers on a sealed island.** `UnstickWalkOut` (a straight slide that ignores walls for people) escaped to "any mesh the agent can't reach",
+   which included a sealed strip outside the east wall (z ~55, x 11-16). Fix: `TryFindEscapePoint` also requires a complete path to >= 20% of up to 24 floor-tile
+   anchors at the agent's level (`CollectEscapeAnchors` / `ReachesAnAnchor`; waypoints are useless as anchors, there are none).
+5. **Walk-out fired on congestion.** Two receivers on one stacked lane slot blocked each other; the walled-in escalation slid each ~12 m across the building every 3 s.
+   Fix: escalate only when the path is NOT complete. And `SeekPosition` on an agent disabled by a walk-out no longer reports arrival instantly (it produced bursts of
+   12 refusals at 4.8 -> 14.4 m); the seek is stored and resumed after the slide. Instant arrival is KEPT for other disabled agents (a selector riding a jack relies on it).
+6. **Receiver stand position (handoff item 4).** `ReceivingTaskDriver.GetStandPosition` stood on the pallet's left/right, which inside a lane is the next lane, where the
+   dock stocker drops the next pallet (boxed in -> walk-out). Now: never on a lane cell; beside the pallet only where that is open floor (an edge lane), else just past the
+   lane's open end (+`DepthAxis`); two receivers never share a stand spot (`s_standSpots`, reset in a `SubsystemRegistration` hook). Pallets not on a lane: old rule.
+   Receive range = the stand spot's real distance + 1.25 m, min 3 m, **cap 6 m** (was 3 m, relaxed to 4.5 m). **Tad confirmed 6 m (2026-11-26): keep it.** A pallet
+   whose stand spot is still past the cap is NOT claimed (`StandTooFar`) until the pallets in front of it are put away; then the receiver may stand in an
+   EMPTY lane cell once nothing more is due to drop in that lane (block 75 had 16,783 refusals on one deep pallet before this).
+
+**Evening (2026-11-26) — blocks 74-76 at 3x, new company, `Small_two_door_setup_NavTesting`, all committed + pushed:**
+| Block | Score | Reliability | Shipped / late | Change tested |
+|---|---|---|---|---|
+| 74 | 63.5 | 54.5 | 2 / 1 (OG2025 fined $2,205) | receiver fixes 1-6 above |
+| 75 | 65.4 | 52.2 | 2 / 0 | ship-short valve + stock-out log |
+| 76 | **86.9** | **100 (0 bugs)** | 2 / 0 | deep-lane receiving + jack outline box |
+Block 76: 34 received, 0 refusals, 0 walk-outs, 0 not-reachable, 0 no-progress, 0 `[MheTravel]` failures. FIRST zero-bug block. Throughput still 6 plt vs 36, fill 61%.
+
+7. **Ship-short valve (`OrderService.AutoCloseLoadedOrders` + `OwedStockInbound`).** Block 74's OG2025 sat Loaded from d2 16:19 to d3 05:23 (8 h past its slot, fined) for
+   5 pallet picks of SKUs with NO stock and NOTHING inbound; the valve only cut once the driver gave up (8 h). Now it also cuts once the slot is over if no SKU the order
+   still owes is on a live inbound shipment. Block 75 OG2030: cut at slot end, shipped 17:30, deadline 17:38, not fined.
+8. **"Staging short ... (behind)" was never a path bug:** every listed pick face had qty 0 (stock-out). `OrderSelectionTaskDriver.LogShortTrip`: a face WITH stock this
+   trip couldn't take = the old bug warning; all owed faces empty = a plain `Debug.Log` stock-out line (not counted by the bot).
+9. **Deep-lane receiving (block 75: 16,783 refusals on ONE pallet, receivers 6.2-6.6 m vs the 6 m cap).** `ReceivingTaskDriver.StandTooFar`: a pallet whose stand spot
+   needs more than the cap is not claimed (logged once "too deep in its lane") until the pallets in front are put away; `TryLaneAwareStand` may then stand in an EMPTY
+   lane cell (`LaneCellHasPallet`) when `TrailerOffloadController.IsLanePendingInbound` is false.
+10. **Jack clipping (Tad's screenshot: machines rolling into a jack's 2nd pallet position, reach trucks driving over its back half).** `MheStandingObstacle` was a 0.9 m
+   capsule on the pivot; now a non-carving BOX fitted to the machine's renderers (body, forks, carried pallets; skips `VehicleShadow*` and riders with their own agent),
+   re-fitted every 0.5 s while standing. Measured live: jack 1.0 x 4.0 m, dock stocker 1.4 x 3.2, reach truck 1.3 x 2.9. Non-carving on purpose (carving would cut the
+   selector's spot beside his jack). NOT covered: a MOVING jack is still only its agent radius to others. Not yet confirmed by eye: Tad to watch a busy pick aisle.
+
+**Why fill rate is low (bot, not warehouse):** HAL releases orders for SKUs it never bought. OG2035: 5 of 18 lines (37 cs) had no stock all block (never purchased /
+received) and were cut. Economy/bot-demand work, kept OUT of travel work (see roadmap).
+
+**NEXT (in order):**
+1. **Door-end stand rule for receivers (Tad approved, NOT built).** In `ReceivingTaskDriver.TryLaneAwareStand`, also try the lane's DOOR end (step along -`DepthAxis` past
+   slot 1, onto the apron) and stand at whichever end is closer; door end only while NO truck (inbound OR outbound - check every `TruckController.DockedAt`;
+   `StagingLaneAssignmentService.HasInboundTruckDocked` checks inbound only) is docked at that door and `IsLanePendingInbound` is false. Slot-1 pallets then receive
+   from ~1.5 m; the 6 m cap stays.
+2. **Stock-out log lists only this task's share (Tad approved, NOT built).** `DescribeRemaining` uses `SelectableRemaining(order, li, taskId)`, which subtracts other
+   selectors' reservations, so OG2035's line said "2 SKUs, 9 cs" while 37 cs over 5 SKUs were cut. List the ORDER-wide remainder and tag lines held elsewhere.
+3. Test 1+2 in ONE block (both small, separate log lines), then two more clean blocks toward the step 1 gate (3 consecutive clean blocks, ideally 7-day).
+4. Tad: eyeball jacks at pick faces for clipping; if moving jacks still get hit, give moving machines a rear avoidance body too.
+5. Thanksgiving list leftovers: jack stall 1.4 m short of 01-03 (not seen since). The stuck walk-out is still a straight slide that ignores walls for people.
+
+**How the bug was caught (reuse this):** `execute_code` installs `Application.logMessageReceived` / `EditorApplication.update` hooks that persist into Play (Domain
+Reload is off for Play entry, but any compile wipes them: reinstall after every compile). They write to `Logs/NavProbe*.txt`, never the console, so the bot does not count
+them. The decisive tools were: a per-frame "seek ended far from its target" watcher (state the frame before), a door-strip -> lanes `CalculatePath` check, a
+`SamplePosition` profile along a line (found the 0.5 m gap), and `NavMeshBuilder.CollectSources` with the manager's own markups (showed door/wall meshes being baked).
+Also learned: after a forced compile, Unity can recompile AGAIN at the first asset refresh in Play (portraits written by hiring), which kills the run: use
+`refresh_unity` with scope all / mode force BEFORE Play so the import and compile happen together.
+
+## HANDOFF — Happy Thanksgiving (2026-11-26, morning; the receiver "OPEN" item below is FIXED, see LATEST above)
+
+Branch `polyperfect-men`, everything below is committed and pushed. Pull with Unity CLOSED, then open Unity.
+
+**NEXT STEPS, in order (Tad, 2026-11-26: "make a note of next steps for my next session on another PC"):**
+1. `git pull` with Unity closed; open Unity; wait for the compile; check `Logs/Editor.log` for `error CS` (expect 0). Confirm the UnityMCP bridge with `mcpforunity://instances`.
+2. **Catch the intermittent receiver navigation failure** (details under OPEN below). Run a new-company HAL block as in "How to run the test", and BEFORE the failures start install the
+   `Application.logMessageReceived` diagnostic hook via `execute_code`. When the first `is not reachable` / `cannot reach task position` warning appears, dump the reachability grid from
+   that employee's position (both agent types) and the carving-obstacle count around them, WITHOUT stopping Play. Then fix the root cause (suspects: lane-mouth carving from floor pallets,
+   a navmesh rebake in progress, an employee on the yard layer under the building).
+3. Run at 3x, not 8x, for any result you intend to trust (8x steps are 0.33 s per frame and can cause their own travel failures).
+4. Small fixes after that: the 0.2 m arrival-vs-receiving-range near-miss in `ReceiverReceivingWorkflow` (4.7 m vs max 4.5 m); the jack stall 1.4 m short of rack bay 01-03; the
+   "no reachable pick location ... staging short" warnings on big Seafood orders.
+5. Then the step 1 gate: three consecutive clean blocks (>=80% on time, no deadlocked doors, no REPEATING bugs), ideally 7-day. Throughput (0-2 pallets vs target 36) is an economy /
+   bot-demand problem, NOT travel: keep it out of the navigation work.
+6. Do NOT start the tutorial (roadmap step 2) or anything from `FUTURE_IDEAS.md` until the loop closes. Never commit the bot's report / metrics files with a code change.
+
+**Fixed today (3 commits, all compiled clean):**
+1. `4a601bb45` `ReachTruckOperator`: the "resume already assigned task" path started `PalletPickRoutine` without `TryBindPalletPickSource`, so a PalletPick with no PalletId
+   (cleared on save load) ran with an empty pallet id and aborted "missing pallet". It now binds first (or hands the task back).
+2. `b7c4f033b` `MheTravel.Leg`: the "lost path" check ran BEFORE the arrival check. A long frame (low fps / 8x: a reach truck moves 1-2 m a frame) steps the agent straight onto
+   the goal, it consumes its path (hasPath false), the leg read that as lost, re-seated the agent a frame behind the machine and failed after 12 re-asserts, 0.7-2.4 m short.
+   Arrival is now judged on the agent first. Also logs a warning "GOAL OUTSIDE BUILDING" if a leg's snapped goal fails `MHEBoundary.IsInside` (never fired yet).
+   `[MheTravel]` failures per 3-day block at 8x: **134 -> 4 -> 2 -> 2**.
+3. `41f43b54d` `AiNavigation`: no false "cannot reach task position (path invalid)" warning when the employee is already within 1 m of the target (it was a false bug incident).
+
+**HAL blocks (new company, 3 days, 8x, `Small_two_door_setup_NavTesting`, bot planner off, no code change between 75/76/77):**
+| Block | Score | Reliability | Shipped | `[MheTravel]` fails | Notes |
+|---|---|---|---|---|---|
+| 74 (before fix 2) | 28.2 | 36 | 0 | 134 | |
+| 75 | 44.4 | 21 | 2 | 4 | receiver flood (below) |
+| 76 | 60.2 | 67 | 2 | 2 | clean, 6 bug incidents |
+| 77 | 20.2 | 20 | 0 | 2 | receiver flood again: 274 unreachable-target events, 303 refused receiving |
+
+**OPEN, the next thing to do: intermittent human-receiver navigation failure.** In blocks 75 and 77 (not 74/76) two receivers (75: Ann Peterson / Ruth Murphy; 77: Joshua Ramirez /
+Jonathan Scott) log `[AiNavigation] ... task target (...) is not reachable - the partial path ends 12-17 m short` ~25x each (REPEATING), then `[ReceiverReceivingWorkflow] Arrival callback
+fired ... employee is N m away (max 4.5m) - refusing to start receiving`, `receive workflow cancelled (out of range)`. Targets are staging-lane slots (x -8..-3 and +4.6..5.6, z 43-49).
+Block 77 also had a reach truck `PathPartial` 22.7 m short of lane 2A (0.61, 50.31) from (-21.67, 54.59) (static `NavMesh.CalculatePath` also said PathPartial).
+- What was ruled out: a PERMANENT gap. In block 76 a grid of floor points (x -30..12, z 38..58) was reachable from the yard spawn (-15.3, 0.04, 18.5) AND from inside (7.7, 47) in both
+  directions. Idle employees at the yard spawn are selectors waiting for work (normal). A one-off `PathInvalid` from the yard to (5.6, 1.14, 48.1) at day 1 10:25 (block 76) was
+  gone minutes later, so the cut is TRANSIENT or crew/state dependent.
+- Prime suspects (not tested): carving `NavMeshObstacle`s on floor pallets / lane contents closing a lane mouth or aisle; a navmesh rebake in progress; an employee on the yard-level
+  layer (y ~0.03) under the building footprint (a `stuck ... (12.00m to mesh)` line at y 0.0-0.3 inside x 11-13, z 43-45).
+- How to catch it next time (this was tried once and Play ended before it fired): BEFORE the failures, install a hook with `execute_code`
+  (`Application.logMessageReceived`; on a warning containing "is not reachable" / "cannot reach task position": find the employee `GameObject`, record position, `agent.isOnNavMesh`,
+  `NavMesh.CalculatePath` status + end point to the target, `SamplePosition` of the target, count of carving obstacles within 3 m of the agent and the target). The moment a failure
+  appears, ALSO dump a reachability grid like the one above from the failing employee's position (B reachable / . not) for BOTH agent types. Do not stop Play first.
+- Smaller things: "arrival callback ... 4.7 m away (max 4.5 m)" is a 0.2 m tolerance near-miss in `ReceiverReceivingWorkflow`; "no reachable pick location ... staging short" on the big
+  Seafood orders (pick faces `(behind)` other stock); one jack stall 1.4 m short of rack bay 01-03; one jack kept being dragged back by `MHEBoundary` near (3, 48.5) in an early block-75 run.
+- The economy side is weak and separate from travel: 0-2 pallets shipped vs target 36, bot releases only 0-4 orders per block (see the demand cap notes below). Step 1 gate = three
+  consecutive 7-day blocks (>=80% on time, no deadlocked doors, no REPEATING bugs); today's 3-day blocks at 8x are a regression check only.
+
+**How to run the test (UnityMCP bridge, Unity focused, `Logs/Editor.log` is the evidence):**
+1. `mcpforunity://instances` then `set_active_instance`. Check `Library/ScriptAssemblies/GameCore.Simulation.dll` is newer than the edited `.cs` and `Logs/Editor.log` has no `error CS`.
+2. `execute_code` (edit mode): `var s = Resources.Load<GameCore.Diagnostics.PlaytestBotSettings>("PlaytestBotSettings"); s.startFromSlot = 0; s.buildOnly = false; s.gameSpeed = 8;`
+   `s.pauseAtBlockEnd = true;` then `GameCore.Diagnostics.HalBuilder.SetLaunchPrefs();` then `manage_editor play`. HAL builds a new company, hires, buys, books and runs a 3-day block.
+   These settings are changed IN MEMORY only (the asset on disk still says buildOnly 1, gameSpeed 3, startFromSlot 0). A domain reload resets them: set them again before each Play.
+   (`startFromSlot = 1` instead loads slot 0 "FreshPlaytest 11-12" but that save has no crew / POs and does nothing: do not use it for a soak.)
+3. Watch `Logs/Editor.log` by line number, NOT by text: it is cumulative across Play sessions and old "Block N started" / "BLOCK N DONE" lines match forever. Note `wc -l` before Play.
+   The `Block N started` line proves the run began; then check the clock advances (`SimulationTimeService` in `GameCore.Economy`, `.Day/.Hour/.Minute`).
+4. A script compile fired right after Play started once ("Requested script compilation ... Reloading assemblies"), which wipes the services (clock null, timeScale 0, editor looks hung).
+   If the clock is null, stop Play and start again. Never edit scripts during a run.
+5. 8x gives ~2.5 game-minutes per real second (the editor only manages 7-13 fps; each frame is capped at `maximumDeltaTime` 0.33 s), so a 3-day block is ~25-30 real minutes. Coarse steps
+   can themselves cause travel failures: re-check anything odd at 3x. A WRITTEN `Block_N.md` (in `Assets/_Project/Docs/Playtest`) has the score, bug table and stack traces; the bot also
+   rewrites `BugLog_*`, `Scoreboard.md`, `builds.csv`, `Metrics/*.json` (uncommitted noise: do not commit them with a code change).
+
+**This clone:** today ran on `C:\dev\03-29_REDO-BUILD` (UnityMCP bridge live). The other PC is `C:\Users\tadsa\Documents\GitHub\03-29_REDO-BUILD`; same repo and branch.
+
+## CURRENT WORK — NavmeshAgentRework: clean slate (2026-11-20)
 
 Tad scrapped ALL the custom machine traffic code (MheMotor, MhePlanner, MheAisleMap, MheTraffic, the NavGrid / GridPlanner family, aisle turns / gates,
 MheAvoidanceObstacle, test bench) because reach trucks crashed into everyone and jacks stuck on racks, forklifts and the foundation edge. Deleted with `git rm`
@@ -392,6 +735,7 @@ by clicking a rack (`PlacementStateMachine` → `ShowForAisle`).
 - World-blocking modals (2026-11-08): the pause menu, its settings overlay and the Save/Load window register with `UIModalGuard.PushBlocking(this, stillOpenCheck)` and `Pop` on close. While one is up, and for `UIModalGuard.WorldGraceSeconds` (0.3 s) after, `UIModalGuard.IsBlockingWorld` is true: `UIInputGuard.IsPointerOverUIToolkit` and `RaycastController.CheckIfPointerOverUI` answer true everywhere, `HandleIdleHover` hides the world tooltips, and (via `IsCapturing`) hotkeys, F5/F9 and the camera stand down. Do not rely on a scrim being "pickable" to block the world: the order-pallet cards live in the same HUD root and drew OVER the menu, and a click on the frame the menu hides used to land on the pallets behind it. Use `UIInputGuard.RaiseToFront(el)` to put an overlay above every sibling at every level. Any new full-screen modal that should freeze the world does the same.
 - The HUD renders dark UI colours LIFTED (a dark blue `rgb(46,98,140)` shows as pale cyan, white text on it is hard to read): judge colours in the Game view, not by the number. Unity's Button theme paints focused/hover buttons itself - use `!important` (the base sheet does) to win. `letter-spacing` is the valid USS property, `-unity-text-letter-spacing` is not (do NOT bulk-fix the old uses: that would switch -1px tracking on across the HUD).
 - New hotkey panel: implement `IUIPanel`, call `RegisterUI`, route the key through `UIKeyBindingManager.ToggleUI` — skipping any step fails silently. Sub-popups register as auxiliaries.
+- `RuntimePanelUtils.ScreenToPanel` wants y DOWN from the top; `Mouse.current.position` is y UP from the bottom. Always pass `new Vector2(m.x, Screen.height - m.y)` (see `BuildMenuUI.TryScreenToPanel`). Unflipped, a hit test is mirrored top-to-bottom (2026-11-27: every window blocked the camera in a mirrored patch of floor).
 - A new placeable must be added to **both** `ObjDataRegistry` and the `BuildMenuUI` category list; run `Tools/ObjData/Auto-Assign Unique IDs`.
 
 **Simulation / data**
@@ -438,7 +782,7 @@ Details also in `Assets/_Project/Docs/Playtest/Cleanup_Plan_2026-11-04.md`. Comm
 
 ## Current focus (as of 2026-11-02)
 
-**Roadmap step 1 of 7: close the CORE LOOP** (see `roadmap` skill). Step 1 closes only when, with no code changes between blocks, three consecutive 7-day HAL blocks each show ≥80% orders on time, zero deadlocked doors/lanes, zero `REPEATING` bugs, positive profit, and no manual intervention. Then step 2 (Tutorial). Latest HAL blocks 27–28 scored ~58–59. Open items: rack double-booking overlaps, unreleased big orders, click-on-avatar/equipment info cards not opening (`[ClickProbe]` logs), staged pallets not persisted, reach-truck/dock-stocker reliability near NavMesh islands.
+**Roadmap step 1 of 7: close the CORE LOOP** (see `roadmap` skill). **THE GATE WAS REWRITTEN 2026-11-28 (Tad):** step 1 closes only when THREE consecutive HAL (or player) blocks, with NO code change between them, each show: orders shipped, **zero door deadlocks, zero stuck machines** (REPEATING / VEHICLE-STATIONARY / machine outside the building / a selector's "made no progress on order" handoff), **zero lost pallets** (no record / no task / floating / overlap / ghost / "never made the trailer"), and **positive profit**. Leftovers from the loaded save (START-STATE) stay out of the SCORE but DO count against the gate (they are real save/load bugs). On-time % no longer gates (it mostly measured the bot); it stays in the score and on the table. Code: `PlaytestBot.FloorBlocker` / `BlockPassed`; the HAL summary window's PASSING/FAILING banner reads the `exit` rows from `GetGoalRows`. Then step 2 (Tutorial). Older note: HAL blocks 27–28 scored ~58–59. Open items: rack double-booking overlaps, unreleased big orders, click-on-avatar/equipment info cards not opening (`[ClickProbe]` logs), staged pallets not persisted, reach-truck/dock-stocker reliability near NavMesh islands.
 
 ---
 

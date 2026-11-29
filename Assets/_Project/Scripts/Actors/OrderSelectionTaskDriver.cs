@@ -206,7 +206,7 @@ namespace GameCore.Actors
                     // made it onto a pallet go to staging exactly like a full order and the shortfall
                     // shows in the Work Queue's Fill Rate column; billing already charges only for
                     // QuantityPicked (see OrderService.ShipOrder), so a 16/23 order bills 16.
-                    Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for its remaining line item(s) — staging short at {_currentOrder.TotalUnitsPicked}/{_currentOrder.TotalUnits} case(s).");
+                    LogShortTrip(_currentOrder);
                     FinishOrder();
                 }
                 else if (_currentTask != null && _currentTask.HasPlan && _currentOrder.TotalUnitsPicked < _currentOrder.TotalUnits)
@@ -232,7 +232,10 @@ namespace GameCore.Actors
                     // It returns to Open (unreleased) and RELEASES ITS STAGE, so the door isn't held
                     // hostage by an order that never put a pallet in it. The player then decides —
                     // cancel it, or chase the stock down and release it again.
-                    Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for any line item and nothing was picked — returning it to Open and releasing Stage {_currentOrder.AssignedDoorNumber}.");
+                    // Only a real return to Open is worth a warning: ReturnOrderToOpen ships an order whose earlier trips already staged
+                    // freight, and stands down a helper while others work it (block 1100 logged "returning it to Open" for a 488/504 order).
+                    if (WillReallyReturnToOpen())
+                        Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) has no reachable pick location for any line item and nothing was picked — returning it to Open and releasing Stage {_currentOrder.AssignedDoorNumber}.");
                     ReturnOrderToOpen();
                 }
                 return;
@@ -841,7 +844,17 @@ namespace GameCore.Actors
             // Nobody claims it again until one of its pick faces has stock (see WaitingForStock). Before this, every free
             // selector claimed it, walked to the empty faces and handed it back, round and round, for as long as the SKUs were
             // out of stock - which, with nothing in reserve to refill from, is until the player buys more.
-            if (task != null) s_waitingForStock.Add(task.TaskId);
+            // Stocked cases on NO live planned pallet (their pallet's task already ended short): this pallet takes them instead. It drops
+            // its plan and becomes an ordinary trip for whatever the order still owes, so the next selector picks the stocked cases
+            // straight away (block 1001 OG2044: 113489 x40 sat on a stocked face while the trailer waited loaded for 13 hours).
+            string orphans = task != null && _currentOrder != null ? _orderService.StockedCasesOutsideLivePlans(_currentOrder) : "";
+            if (!string.IsNullOrEmpty(orphans))
+            {
+                task.PlanText = null;
+                Debug.LogWarning($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderNumber} pallet {task.PlanNumber} of {task.PlanTotal}: its planned faces are empty " +
+                                 $"but {orphans} sit on stocked pick faces and are on no live pallet's list - this pallet takes them instead (plan dropped).");
+            }
+            else if (task != null) s_waitingForStock.Add(task.TaskId);
             _orderService.ReleasePick(task.TaskId);
             task.Status = WorkTaskStatus.Available;
             task.AssignedToEmployeeGuid = null;
@@ -877,6 +890,11 @@ namespace GameCore.Actors
             return true;
         }
 
+        /// <summary>True when <see cref="ReturnOrderToOpen"/> will actually un-release the order (not stand down a helper or ship staged freight).</summary>
+        private bool WillReallyReturnToOpen()
+            => _currentOrder != null && _currentOrder.TotalUnitsPicked <= 0
+               && !(_orderService.OtherSelectorsOnOrder(_currentOrder, _currentTask) > 0 && _pallets.Sum(p => p != null ? p.TotalCases : 0) == 0);
+
         private void ReturnOrderToOpen()
         {
             var task = _currentTask;
@@ -895,8 +913,9 @@ namespace GameCore.Actors
             {
                 foreach (var p in _pallets) if (p != null) Destroy(p.gameObject);
                 _pallets.Clear();
-                Debug.LogWarning($"[OrderSelectionTaskDriver] Order {order.OrderNumber} ({order.CustomerName}) has nothing left to pick " +
-                                 $"on this trip; earlier trips staged {order.TotalUnitsPicked}/{order.TotalUnits} - it ships with that.");
+                // A plain log: FinishOrderCleanup below files a follow-up trip for any owed cases that still have stock.
+                Debug.Log($"[OrderSelectionTaskDriver] Order {order.OrderNumber} ({order.CustomerName}) has nothing left to pick " +
+                          $"on this trip; earlier trips staged {order.TotalUnitsPicked}/{order.TotalUnits}.");
                 order.Status = TripEndStatus(order, OrderData.OrderStatus.Staged, task);
                 FinishOrderCleanup(task);
                 return;
@@ -1137,6 +1156,47 @@ namespace GameCore.Actors
 
         /// <summary>What is still owed to a case picker on this order and why it cannot be picked: each line's pick faces with their stock and
         /// whether the face is behind this trip (ascending-only). Goes into the "staging short" warning so a short trip explains itself.</summary>
+        /// <summary>A trip that ended with cases still owed: logs WHY. Stock in a pick face this trip could not take is a real problem
+        /// (warning, the bot counts it); every owed face simply empty is a stock-out the order system already reports and cuts (block 74:
+        /// all seven "staging short" sightings were faces at 0, not a navigation or path problem), so that is a plain log line.</summary>
+        private void LogShortTrip(OrderData order)
+        {
+            if (order == null) return;
+            string remaining = DescribeRemaining(order);
+            if (OwedFaceHasStock(order, out bool aheadOfTrip) && !aheadOfTrip)
+                // Every stocked face still owed is BEHIND this trip (trips only go forward, Tad 2026-10-18) or its cases belong to another selector:
+                // that is the one-way rule working, not a fault. The follow-up trip (FinishOrderCleanup -> FileContinuationSelect) picks them.
+                Debug.Log($"[OrderSelectionTaskDriver] Order {order.OrderNumber} ({order.CustomerName}): the rest of the order is behind this trip or held by other selectors - staging what is aboard at {order.TotalUnitsPicked}/{order.TotalUnits}; a follow-up trip picks the rest. Owed: {remaining}");
+            else if (OwedFaceHasStock(order, out _))
+                Debug.LogWarning($"[OrderSelectionTaskDriver] Order {order.OrderId} ({order.CustomerName}) has no reachable pick location for its remaining line item(s) — staging short at {order.TotalUnitsPicked}/{order.TotalUnits}. Still owed (pick faces with stock): {remaining}");
+            else
+                Debug.Log($"[OrderSelectionTaskDriver] Order {order.OrderNumber} ({order.CustomerName}): the pick faces for the rest of the order are empty (stock-out) - staging what is aboard at {order.TotalUnitsPicked}/{order.TotalUnits}. Owed: {remaining}");
+        }
+
+        /// <summary>True when some line still owed to a case picker has a pick face holding stock right now.</summary>
+        private bool OwedFaceHasStock(OrderData order) => OwedFaceHasStock(order, out _);
+
+        /// <summary><paramref name="aheadOfTrip"/>: at least one of those stocked faces is still AHEAD of this trip (not behind its
+        /// furthest stop), so the trip could have reached it - a real fault rather than the one-way rule.</summary>
+        private bool OwedFaceHasStock(OrderData order, out bool aheadOfTrip)
+        {
+            aheadOfTrip = false;
+            bool any = false;
+            string taskId = _currentTask != null ? _currentTask.TaskId : null;
+            foreach (var li in order.LineItems)
+            {
+                if (li == null || li.IsFullyPicked) continue;
+                if (_orderService.SelectableRemaining(order, li, taskId) <= 0) continue;
+                foreach (var addr in SlotAssignmentService.GetSlotsForSku(li.SkuId))
+                {
+                    if (!LocationRegistry.TryGet(addr, out var loc) || loc == null || loc.Quantity <= 0) continue;
+                    any = true;
+                    if (OrderPickPath.SequenceKey(addr) >= _pickFloorKey) { aheadOfTrip = true; return true; }
+                }
+            }
+            return any;
+        }
+
         private string DescribeRemaining(OrderData order)
         {
             if (order == null) return "";
@@ -1145,9 +1205,15 @@ namespace GameCore.Actors
             foreach (var li in order.LineItems)
             {
                 if (li == null || li.IsFullyPicked) continue;
-                int want = _orderService.SelectableRemaining(order, li, taskId);
+                // The WHOLE order's remainder, not this task's share: the share leaves out cases other selectors are walking to and the
+                // part of the line this pallet is not planned to carry, so OG2035's stock-out line said "2 SKUs, 9 cs" while 37 cs over
+                // 5 SKUs were cut. Lines held elsewhere are tagged.
+                int want = _orderService.SelectableRemaining(order, li);
                 if (want <= 0) continue;
-                sb.Append(li.SkuId).Append(" x").Append(want).Append(" [");
+                int mine = _orderService.SelectableRemaining(order, li, taskId);
+                sb.Append(li.SkuId).Append(" x").Append(want);
+                if (mine < want) sb.Append(mine <= 0 ? " (all held by other selectors / planned elsewhere)" : $" ({want - mine} held by other selectors / planned elsewhere)");
+                sb.Append(" [");
                 bool any = false;
                 foreach (var addr in SlotAssignmentService.GetSlotsForSku(li.SkuId))
                 {
