@@ -546,6 +546,43 @@ private DockSlot        _dock;
         if (_cab != null) _cabRest = _cab.localRotation;
         else if (articulateCab)
             Debug.LogWarning($"[TruckController] Cab child '{cabChildName}' not found — cab steering disabled.");
+
+        AddNavObstacle();
+    }
+
+    /// <summary>A box fitted to the truck's body that blocks the NavMesh only while the truck stands still (carve-only-stationary, 0.5 s).
+    /// The truck is no longer part of the NavMesh bake (NavMeshManager.BuildMarkups), so this is what keeps machines from pathing through a
+    /// docked truck; while it drives, nothing carves, so no trench is cut across the yard and the hole closes the moment it moves.
+    /// The rear 0.6 m (the dock end) is left out so the carve never cuts the doorway approach.</summary>
+    private void AddNavObstacle()
+    {
+        if (GetComponent<UnityEngine.AI.NavMeshObstacle>() != null) return;
+        bool any = false; Bounds b = default;
+        foreach (var mf in GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf == null || mf.sharedMesh == null) continue;
+            var r = mf.GetComponent<Renderer>();
+            if (r == null || !r.enabled || mf.GetComponent<TMPro.TMP_Text>() != null) continue;
+            var mb = mf.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                Vector3 local = transform.InverseTransformPoint(mf.transform.TransformPoint(corner));
+                if (!any) { b = new Bounds(local, Vector3.zero); any = true; } else b.Encapsulate(local);
+            }
+        }
+        if (!any || b.size.x < 0.5f || b.size.z < 0.5f) return;
+        // Rear end (the dock end) is local -Z: pull it in 0.6 m.
+        float minZ = b.min.z + 0.6f, maxZ = b.max.z;
+        if (maxZ - minZ < 0.5f) return;
+        var ob = gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+        ob.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+        ob.center = new Vector3(b.center.x, Mathf.Max(b.center.y, 1.2f), (minZ + maxZ) * 0.5f);
+        ob.size = new Vector3(b.size.x, Mathf.Max(b.size.y, 2.4f), maxZ - minZ);
+        ob.carving = true;
+        ob.carveOnlyStationary = true;
+        ob.carvingTimeToStationary = 0.5f;
+        ob.carvingMoveThreshold = 0.1f;
     }
 
     private Transform FindDeepChild(Transform parent, string name)

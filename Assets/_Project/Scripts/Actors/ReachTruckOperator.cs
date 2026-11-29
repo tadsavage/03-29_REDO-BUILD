@@ -2144,6 +2144,8 @@ namespace GameCore.Actors
             float extended = 0f;
             while (extended < MaxForkExtend)
             {
+                // The pallet can be destroyed under the forks (block 7: MissingReferenceException here): treat that as "could not grab".
+                if (pallet == null || _palletAnchor == null) break;
                 float dist = Vector3.Distance(pallet.position, _palletAnchor.position);
                 if (dist <= ForkGrabProximity) { got = true; break; }
 

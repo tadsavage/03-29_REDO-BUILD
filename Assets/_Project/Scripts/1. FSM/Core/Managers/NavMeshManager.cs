@@ -311,6 +311,35 @@ public class NavMeshManager : MonoBehaviour
             markups.Add(new NavMeshBuildMarkup { root = placed.transform, ignoreFromBuild = true });
         }
 
+        // Machines and people are NOT floor (2026-11-29, HAL block 6/7). The bake collects every render mesh, so a pallet jack, reach truck,
+        // dock stocker or employee standing anywhere at bake time was baked in as a solid block: a permanent hole in the mesh (measured: a
+        // 2.5 x 2.5 m hole in the aisle at (-37.5, 51.2) cut one reach truck's only route, it fought the rack-clearance clamp on the one
+        // remaining sliver and gave up legs for good; a rebake with the jack gone healed it). Moving things never belong in the bake.
+        foreach (var m in EquipmentBattery.All)
+        {
+            if (m != null) markups.Add(new NavMeshBuildMarkup { root = m.transform, ignoreFromBuild = true });
+        }
+        foreach (var nav in Object.FindObjectsByType<AiNavigation>())
+        {
+            if (nav != null) markups.Add(new NavMeshBuildMarkup { root = nav.transform, ignoreFromBuild = true });
+        }
+        // Pallets and trucks are not floor either (2026-11-29). A pallet standing in a lane or aisle mouth, or a truck docked, at bake time
+        // was baked in as a solid block and left a hole for the rest of the run (the bake only repeats when something is built). Both block
+        // LIVE instead: every pallet carries a carving NavMeshObstacle (BuildingData / OutboundPalletBuilder, off while it rides forks) and
+        // every truck a carve-only-when-stationary box (TruckController.AddNavObstacle), which opens again the moment the truck moves.
+        foreach (var link in GameCore.Inventory.PalletMasterLink.All)
+        {
+            if (link != null) markups.Add(new NavMeshBuildMarkup { root = link.transform, ignoreFromBuild = true });
+        }
+        foreach (var op in Object.FindObjectsByType<OutboundPalletBuilder>())
+        {
+            if (op != null) markups.Add(new NavMeshBuildMarkup { root = op.transform, ignoreFromBuild = true });
+        }
+        foreach (var truck in Object.FindObjectsByType<TruckController>())
+        {
+            if (truck != null) markups.Add(new NavMeshBuildMarkup { root = truck.transform, ignoreFromBuild = true });
+        }
+
         return markups;
     }
 

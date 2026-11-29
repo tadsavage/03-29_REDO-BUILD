@@ -123,3 +123,19 @@ Earlier today (already in CLAUDE.md PASS-OFF): score reset, HAL challenge from s
 ## 10. Load-time bug fixed (added last)
 
 The one start-of-block leftover in the new Slot 7 was **two real pallets saved in the same rack spot** (564219 x44 and 189432 x36 at exactly (-40.46, 3.11, 48.31); the file itself held the duplicate, left by an earlier double-booking). New `GameCore.Persistence.PalletOverlapRepair.Run()` (called at the end of the employee-respawn coroutine in `PlacementSystem`) separates any two real-SKU pallets within 0.45 m horizontally and 0.3 m vertically: the pallet the rack slot names stays, the other goes into the first free lane slot via `MHEOperatorPersistenceService.SetDownCarriedInLane`. Empty chep pallets are skipped. Seen working on Slot 7: "[PalletOverlapRepair] Two pallets were saved in the same spot ... moved pallet 057a1ca7... (44 of 564219) into lane 1A", and HAL block 6 started with no START-STATE overlap. Still unexplained: what double-booked the slot originally (a pick that aborts and returns its pallet to the origin slot after another pallet took it is the prime suspect; `ReleaseCarriedPalletToOrigin`). The phantom slot 01-04-01, ghost lane record and MHEBoundary-at-load items were from Tad's old quicksave and do not appear in the new Slot 7.
+
+## 11. 2026-11-29: the jack / reach-truck stalls were holes in the baked floor map (blocks 6-8)
+
+HAL blocks from Slot 7: block 6 = 39.6 (no code change; 24+ selector "no progress" handoffs, 2 door deadlocks), block 7 = 67.3, block 8 = 74.5.
+- **Root cause (real bug, found live with probes):** `NavMeshManager` collected EVERY render mesh into the bake, so any pallet jack, reach truck, dock stocker,
+  employee, pallet or truck standing on the floor at bake time became a solid block, a permanent hole until the next bake (the HAL runs bake ~4 times, all at
+  startup). One 2.5 x 2.5 m hole at (-37.5, 51.2) in the aisle in front of bay 01-06 left a reach truck only a thin sliver along the rack face; the
+  `MheTravel.Leg` rack-clearance clamp (1.15 m) fought the path on that sliver and the leg gave up (agent vel 4.0, machine moved 0.006 m a frame). A rebake with the jack gone healed it.
+- **Fix 1 (block 7, +27.8):** `NavMeshManager.BuildMarkups` marks every `EquipmentBattery` and `AiNavigation` root `ignoreFromBuild`.
+- **Fix 2 (block 8, +7.1):** same function also excludes pallets (`PalletMasterLink.All`, `OutboundPalletBuilder`) and `TruckController`s. Pallets already block live
+  (carving obstacles). Trucks had none: `TruckController.AddNavObstacle` adds a box (body bounds, rear 0.6 m left out) with carve-only-stationary, 0.5 s.
+  Also a null guard in `ReachTruckOperator` replenish fork loop (destroyed pallet threw a MissingReferenceException).
+- **Still open after block 8 (74.5):** 5 selector "made no progress" handoffs; ONE lost pallet (OG8126 STAGED pallet 117 cs "never made the trailer", ORPHAN-OUTBOUND 1B-5 on day 6);
+  save leftover: `Employee_Jonathan King cannot reach task position (-19.59, 1.11, 54.09)` at start. Gate still fails. OG4122 fine ($5.5k) = bot never released it.
+- Probe recipe: `Application.logMessageReceived` hook on "stalled 15 s" + an `EditorApplication.update` per-frame watcher, writing to `Logs/*.txt`; sample the NavMesh grid
+  with `NavMesh.SamplePosition` per agent type; list bake sources with `NavMeshBuilder.CollectSources` using the manager's own `BuildMarkups` (private, via reflection).
