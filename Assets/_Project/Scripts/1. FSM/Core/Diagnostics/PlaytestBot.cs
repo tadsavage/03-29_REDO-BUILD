@@ -573,7 +573,7 @@ namespace GameCore.Diagnostics
             }
 
             if (time.Day != _lastBulkDay) { _lastBulkDay = time.Day; _bulkSignedToday = 0; }
-            if (money.CurrentCapital >= S.minCashBalance * S.bulkCashMultiple && CoveredPallets() >= S.minPalletsBeforeBulk)
+            if (money.CurrentCapital >= S.minCashBalance * S.bulkCashMultiple && (BulkBuyToCover || CoveredPallets() >= S.minPalletsBeforeBulk))
                 foreach (var c in arrivals.AvailableOffers.Where(c => c.IsBulk).ToList())
                 {
                     if (_bulkSignedToday >= S.bulkOffersPerDay) break;
@@ -582,11 +582,46 @@ namespace GameCore.Diagnostics
                     int needPallets = Mathf.Max(S.minPalletsBeforeBulk, c.PalletCount > 0 ? c.PalletCount : Mathf.CeilToInt(c.EstimatedCasesPerDay / 48f));
                     // Stock already promised to open orders is not available again (block 25: three 670-730 case bulk orders were each "covered" by
                     // the same pallets, none was ever released, and the fines came to $22k). And only one bulk order is carried at a time.
-                    if (FreePallets() < needPallets) continue;
+                    // 2026-11-30 (clean-layout block 12): with no speculative buying, a start with no spare stock never had FreePallets() >= the offer's
+                    // pallets, so no bulk offer was ever signed and the day was one 450-case contract. An offer whose lines have vendors, whose
+                    // shortfall can be bought in time and whose cost fits the cash is signed: the buy-for-open-orders rule then fills it.
+                    if (BulkBuyToCover && c.BulkPreviewLines != null && c.BulkPreviewLines.Count > 0)
+                    {
+                        if (!BulkAffordable(c, money, out string why)) { continue; }
+                    }
+                    else if (FreePallets() < needPallets) continue;
                     if (ServiceLocator.TryGet<OrderService>(out var bulkOrders) && bulkOrders != null &&
                         bulkOrders.ActiveOrders.Any(o => o != null && o.IsBulk && o.Status != OrderData.OrderStatus.Shipped && o.Status != OrderData.OrderStatus.Cancelled)) continue;
                     if (arrivals.Sign(c.ContractId)) { _bulkSignedToday++; _signed++; Act($"signed bulk {c.ContractId}"); }
                 }
+        }
+
+        /// <summary>Switch: sign a bulk offer when its shortfall can be bought (vendors, lead time, cash) instead of only when the stock is already free.</summary>
+        public static bool BulkBuyToCover = true;
+
+        /// <summary>Can this bulk offer be filled by what is free plus what HAL can buy in time with half of its spendable cash?</summary>
+        bool BulkAffordable(ContractData c, MoneyService money, out string why)
+        {
+            why = null;
+            var rows = ItemAvailability.Build().ToDictionary(r => r.SkuId, r => r);
+            double cost = 0; int shortCases = 0;
+            foreach (var l in c.BulkPreviewLines)
+            {
+                if (l == null || l.Quantity <= 0) continue;
+                if (!rows.TryGetValue(l.SkuId, out var r) || r.CasesPerPallet <= 0) { why = "no row for " + l.SkuId; return false; }
+                int free = Mathf.Max(0, r.OnHand + r.Inbound - r.Pending);
+                int shortC = l.Quantity - free;
+                if (shortC <= 0) continue;
+                if (r.VendorId == null) { why = "no vendor for " + l.SkuId; return false; }
+                int plt = Mathf.CeilToInt(shortC / (float)r.CasesPerPallet);
+                cost += (double)Mathf.RoundToInt(r.PurchasePrice) * r.CasesPerPallet * plt;
+                shortCases += shortC;
+            }
+            // Same-day rush: stock that is not already here cannot be bought, received and picked in time.
+            if (shortCases > 0 && c.LeadTimeDays <= 0) { why = "same-day rush with " + shortCases + " cs still to buy"; return false; }
+            double spendable = Mathf.Max(0, money.CurrentCapital - S.minCashBalance) * 0.5;
+            if (cost > spendable) { why = $"shortfall costs ${cost:N0}, half the spendable cash is ${spendable:N0}"; return false; }
+            return true;
         }
 
         // Pallets of product that are here or on order and NOT already promised to an open order (net of demand, per item).
