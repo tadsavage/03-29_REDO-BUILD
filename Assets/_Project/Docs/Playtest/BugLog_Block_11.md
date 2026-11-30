@@ -1,0 +1,44 @@
+# Bug log - block 11
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 4 00:00 | **START-STATE WARN** | [AiNavigation] Employee_Jonathan King cannot reach task position at (-19.59, 1.11, 54.09) (path invalid) — abandoning the walk and handing the task back.
+- day 4 11:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 14:22 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4050 for 10 game minutes - staging the 9 case(s) picked and freeing the rest.
+- day 4 14:33 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4051 for 10 game minutes - staging the 42 case(s) picked and freeing the rest.
+- day 4 14:49 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG4050 for 10 game minutes - handing the task back to the queue.
+- day 4 16:24 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG4050 for 10 game minutes - staging the 9 case(s) picked and freeing the rest.
+- day 4 16:32 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 17:21 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 19:13 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 1A (try 1/4) - waiting, then trying again.
+- day 4 19:57 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4050 for 10 game minutes - handing the task back to the queue.
+- day 5 11:51 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5057 for 10 game minutes - staging the 18 case(s) picked and freeing the rest.
+- day 5 12:30 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5057 for 10 game minutes - handing the task back to the queue.
+- day 5 14:48 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - staging the 82 case(s) picked and freeing the rest.
+- day 5 14:49 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5057 for 10 game minutes - staging the 59 case(s) picked and freeing the rest.
+- day 5 15:17 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 15:48 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5057 for 10 game minutes - staging the 20 case(s) picked and freeing the rest.
+- day 5 15:50 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 16:11 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 16:35 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5057 for 10 game minutes - staging the 59 case(s) picked and freeing the rest.
+- day 5 17:10 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5057 for 10 game minutes - staging the 20 case(s) picked and freeing the rest.
+- day 5 17:15 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 17:43 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5057 for 10 game minutes - staging the 20 case(s) picked and freeing the rest.
+- day 5 17:44 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 18:29 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - staging the 82 case(s) picked and freeing the rest.
+- day 5 19:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 19:42 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5057 for 10 game minutes - staging the 59 case(s) picked and freeing the rest.
+- day 5 20:35 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 21:12 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-06: stalled 15 s, 1.7 m short of (-28.91, 1.16, 51.51) - giving the leg up. [vel 0.20, want 2.50, stopped False, prio 50, r 0.90] near: agent PltJack_FULL(Clone)(off) 1.8m r0.90; agent Employee_Jonathan King(off) 1.8m r0.25; agent Employee_Alice Beard(off) 0.0m r0.25; obstacle PltJack_FULL(Clone) 2.2m 1.5x4.0;
+- day 5 21:12 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-06: did not arrive (status PathComplete) from (-30.55, 1.11, 51.76) to (-28.91, 1.16, 51.51); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-30.55, 1.16, 51.76), destination (-28.91, 1.16, 51.51), agent on mesh: True enabled: True.
+- day 5 21:12 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 82 case(s) picked and freeing the rest.
+- day 5 23:01 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia': could not reach bay 02-06 after 5 tries with nothing picked - leaving the jack and handing the task back.
+- day 5 23:19 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5057 for 10 game minutes - staging the 59 case(s) picked and freeing the rest.
+- day 5 23:19 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Jonathan King' leaving the pallet jack (no progress) - its 59 case(s) stay on the jack for the next free selector to take over (order OG5057).
+- day 5 23:58 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 6 00:58 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - staging the 82 case(s) picked and freeing the rest.
+- day 6 00:58 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Alice Beard' leaving the pallet jack (no progress) - its 82 case(s) stay on the jack for the next free selector to take over (order OG5058).
+- day 6 01:15 | **WARN** | [OrderService] Order OG5057 closed with a IN TRANSIT pallet (20 cs) that never made the trailer - not billed, returning it to stock.
+- day 6 02:28 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 6 10:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG6156 for 10 game minutes - handing the task back to the queue.
+- day 6 12:21 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG6156 for 10 game minutes - staging the 28 case(s) picked and freeing the rest.

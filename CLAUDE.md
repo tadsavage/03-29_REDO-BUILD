@@ -1,5 +1,15 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-11-29 EVENING: seven jack / order-stock changes built for the NEXT block (compiled 0 errors, UNCOMMITTED, not yet seen in a block)
+
+HAL block 10 = 63.6 (reliability 32.8, 4 fined, OG5058 stuck Staged with 12 unpickable cases). Causes found live, all in `memory/project-aisle-bay-pair-jam-2026-11-29.md`:
+- **Jack jams in aisles** (not collisions: all machines are kinematic): a jack's heading followed the avoidance velocity (40-60 deg off its path), its 1.25 m avoidance radius left 5 cm to pass a parked jack in a 4 m aisle, a stalled jack re-rolled its avoidance priority and shoved the one in front (agent 4.1 m/s vs 1.6 desired), and the machine copied the agent with no speed limit. Fixed in `MheTravel.Leg` (jacks only), each behind a public static switch: `ShrinkJackRadius` (0.9), `JackFaceThePath`, `JackStepCap`, `JackStablePriority` all ON; `JackKeepClear` is OFF because it caused 23 stalls vs 1 in a smoke test (see the memory note for what a usable version needs).
+- **Blank reserve slot after a failed pallet pick**: the lift clears the slot, the delivery leg fails in the jam, the abort sets the pallet back but never restored the slot record, so replenishment could not see the stock and an order waited for ever. `ReachTruckOperator._carrySourceAddress` + `RestoreSlotRecord` / `ReoccupyReserve`.
+- **Restock hold with nothing to restock from** (`OrderService.ServiceAwaitingRestock`): real reason logged (`ReplenishmentService.RequestHot(sku, out reason)`), cut when `CanRestockSoon` is false and nothing is inbound, and a Staged order with everything aboard is released short (`ReleaseOrderShort` marks it Loaded) at slot end / driver give-up.
+- Not fixed: a pallet recorded in ANOTHER SKU's pick face (BBQ Sauce in 02-01-00) is invisible to replenishment; the 45 degree end-of-aisle park heading; the blocked-turn (`MheClipGuard`) freeze; the truck watchdog gaps (`CheckStuckTask` ignores a truck with no active task or one carrying a pallet).
+- **Test-Play trap:** entering Play auto-starts a player block after ~5 s and overwrites slot 7. Back up `slot_6_*`, `metadata.json` and the autosaves first and call `GameCore.Diagnostics.PlaytestBot.Instance.StopBot()` at once.
+- `OrderSelectionTaskDriver.PalletJack.cs` and `Actors/AisleFlow.cs` (one-way aisles) hold ANOTHER session's uncommitted work: commit only your own hunks.
+
 ## PASS-OFF — 2026-11-28 EVENING (Tad moved PCs): read `docs/HANDOFF_2026-11-28_core_loop_blocks.md` FIRST
 
 HAL blocks 1-5 = 48.8 / 69.3 / 62.2 / 76.2 / 60.4 (block 6 stopped). Biggest open issue: jacks and selectors stall (137 `[MheTravel]` stalls, "no progress" handoff loops hold trucks at the dock).

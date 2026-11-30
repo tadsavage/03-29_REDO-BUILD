@@ -1802,12 +1802,49 @@ namespace GameCore.Actors
             _jackLegOk = false;
             if (_jack == null) yield break;
             SetJackDrive(false, phase);
-            bool ok = false;
-            yield return MheTravel.Leg(_jack.transform, Flat(target, _jack.transform.position.y), phase, r => ok = r);
+            Vector3 goalPos = Flat(target, _jack.transform.position.y);
+            // ONE-WAY AISLES (Tad, 2026-11-29): every way into the racks starts at the low end of the lowest-numbered aisle and follows the aisles
+            // in ascending order (AisleFlow.TryRoute); a leg that is not part of the circuit still never runs down an aisle against its flow
+            // (JackSafeLeg -> AisleFlow.TryDetour).
+            if (AisleFlow.TryRoute(_jack.transform, _jack.transform.position, goalPos, _circuit, out string why))
+            {
+                Debug.Log($"[AisleFlow] '{name}' {phase}: {why}.");
+                var hops = new List<Vector3>(_circuit);
+                for (int h = 0; h < hops.Count; h++)
+                {
+                    yield return JackSafeLeg(hops[h], phase + " (aisle circuit " + (h + 1) + "/" + hops.Count + ")");
+                    if (_jack == null) yield break;
+                    if (!_safeLegOk) Debug.LogWarning($"[AisleFlow] '{name}': could not finish circuit point {h + 1}/{hops.Count} for '{phase}' - carrying on.");
+                }
+            }
+            yield return JackSafeLeg(goalPos, phase);
             if (_jack == null) yield break;
+            bool ok = _safeLegOk;
             _jackLegOk = ok;
             if (!ok) { Debug.LogWarning($"[OrderSelectionTaskDriver] '{name}': pallet jack could not finish '{phase}'."); yield break; }
             if (finalForward.sqrMagnitude > 0.0001f) yield return MheTravel.Turn(_jack.transform, finalForward);
+        }
+
+        private readonly List<Vector3> _circuit = new List<Vector3>();
+        private bool _safeLegOk;
+
+        /// <summary>One leg that never runs down an aisle against its flow: if the direct route does, it goes in by the low end of an aisle that
+        /// runs the right way first. Sets _safeLegOk to the result of the last leg to the goal.</summary>
+        private IEnumerator JackSafeLeg(Vector3 goal, string phase)
+        {
+            _safeLegOk = false;
+            if (_jack == null) yield break;
+            if (AisleFlow.TryDetour(_jack.transform, _jack.transform.position, goal, out Vector3 via, out string why))
+            {
+                Debug.Log($"[AisleFlow] '{name}' {phase}: {why}.");
+                bool viaOk = false;
+                yield return MheTravel.Leg(_jack.transform, via, phase + " (round the one-way aisles)", r => viaOk = r);
+                if (_jack == null) yield break;
+                if (!viaOk) Debug.LogWarning($"[AisleFlow] '{name}': could not reach the aisle entry for '{phase}' - trying the direct route.");
+            }
+            bool ok = false;
+            yield return MheTravel.Leg(_jack.transform, goal, phase, r => ok = r);
+            _safeLegOk = ok;
         }
 
         /// <summary>Drives to the point (a pivot point). Plain leg: the jack's root goes there.</summary>

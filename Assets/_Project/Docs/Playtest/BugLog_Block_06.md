@@ -1,0 +1,87 @@
+# Bug log - block 6
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 4 01:58 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 03:28 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 1A (try 1/4) - waiting, then trying again.
+- day 4 05:09 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 07:15 | **OVERLAP** | OVERLAP A Chep & Pallet_00_Slot0_Tier0 @(22, 86)  <<HISTORY: d4 01:23 Replenish task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d4 01:30 Replenish task Assigned->Available by ReachTruckOperator.ReleaseTaskWithBackoff | d4 01:30 Replenish task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d4 01:37 moved (22, 86)->(-1, -1) by InventoryService.MovePallet | d4 01:42 Replenish task Assigned->Cancelled by ReachTruckOperator.ReleaseTaskWithBackoff | d4 01:43 moved (-1, -1)->(22, 86) by InventoryService.MovePallet>>  <<HISTORY: d4 05:49 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d4 05:56 Putaway task Assigned->Available by ReachTruckOperator.ReleaseTaskWithBackoff | d4 06:49 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d4 06:53 moved (47, 85)->(-1, -1) by InventoryService.MovePallet | d4 07:02 moved (-1, -1)->(22, 86) by InventoryService.MovePallet | d4 07:02 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>
+- day 4 12:24 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4050 for 10 game minutes - handing the task back to the queue.
+- day 4 12:53 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 4 13:22 | **WARN** | [InventoryService] Lane 2A claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
+- day 4 14:16 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4050 for 10 game minutes - staging the 1 case(s) picked and freeing the rest.
+- day 4 14:21 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4055 for 10 game minutes - staging the 62 case(s) picked and freeing the rest.
+- day 4 14:45 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG4051 for 10 game minutes - staging the 23 case(s) picked and freeing the rest.
+- day 4 15:37 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 4 16:22 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 2C (try 1/4) - waiting, then trying again.
+- day 4 17:01 | **WARN** | [InventoryService] Lane 2C claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
+- day 4 17:07 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 17:13 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 17:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4055 for 10 game minutes - handing the task back to the queue.
+- day 4 17:38 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 01-06: stalled 15 s, 2.4 m short of (-42.08, 1.21, 43.70) - giving the leg up. [vel 1.61, want 1.41, stopped False, prio 48, r 1.25] near: agent PltJack_FULL(Clone)(off) 2.2m r1.25; agent Employee_Evelyn Garcia(on) 3.2m r0.25; agent Employee_Alice Beard(off) 0.0m r0.25; obstacle PltJack_FULL(Clone) 2.0m 1.4x4.0;
+- day 4 17:38 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 01-06: did not arrive (status PathComplete) from (-40.19, 1.11, 45.21) to (-42.08, 1.21, 43.70); start on mesh: True, a static query says PathInvalid, agent.CalculatePath says False/PathInvalid, agent pos (-40.19, 1.19, 45.21), destination (-42.30, 1.19, 43.04), agent on mesh: True enabled: True.
+- day 4 17:55 | **WARN** | [AiNavigation] Employee_Alice Beard: task target (-42.29, 1.11, 42.95) only partially reachable — stopped 0.19m short. Treating as arrived.
+- day 4 17:59 | **ERROR** | [MHEBoundary] 'PltJack_FULL(Clone)' drove OUT of the building at (-27.81, 1.11, 56.86) (cell (29, 92)). Putting it back on its last inside spot (-28.45, 1.11, 56.31). Forklifts, dock stockers and pallet jacks must stay inside.
+  ```
+  UnityEngine.Debug:LogError (object)
+  MHEBoundary:Update () (at Assets/_Project/Scripts/Actors/MHEBoundary.cs:93)
+  ```
+- day 4 18:10 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4050 for 10 game minutes - staging the 24 case(s) picked and freeing the rest.
+- day 4 18:37 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4050 for 10 game minutes - handing the task back to the queue.
+- day 4 18:38 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 19:41 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 20:10 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 20:15 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 20:40 | **WARN** | [AiNavigation] Employee_Evelyn Garcia: task target (-19.26, 1.14, 45.66) only partially reachable — stopped 0.83m short. Treating as arrived.
+- day 4 21:06 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 21:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG4051 for 10 game minutes - handing the task back to the queue.
+- day 4 21:34 | **WARN** | [AiNavigation] Employee_Alice Beard: task target (-19.26, 1.14, 45.66) only partially reachable — stopped 0.83m short. Treating as arrived.
+- day 4 22:05 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 1B (try 1/4) - waiting, then trying again.
+- day 4 22:29 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' staging lane 1B pivot point: stalled 15 s, 23.3 m short of (-19.26, 1.19, 54.13) - giving the leg up. [vel 2.50, want 2.50, stopped False, prio 51, r 1.25] near: agent Employee_Alice Beard(off) 0.0m r0.25;
+- day 4 22:29 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' staging lane 1B pivot point: did not arrive (status PathComplete) from (-40.81, 1.11, 45.20) to (-19.26, 1.19, 54.13); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-40.84, 1.19, 45.22), destination (-19.26, 1.19, 54.13), agent on mesh: True enabled: True.
+- day 4 22:36 | **WARN** | [AiNavigation] Employee_Jonathan King: task target (-19.26, 1.14, 45.66) only partially reachable — stopped 0.83m short. Treating as arrived.
+- day 4 22:49 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG4051 for 10 game minutes - staging the 24 case(s) picked and freeing the rest.
+- day 4 23:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 2C (try 1/4) - waiting, then trying again.
+- day 5 01:53 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 5 04:49 | **REPEATING** | x25 and counting: Parameter 'IsWaving' does not exist.
+- day 5 12:14 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5057 for 10 game minutes - staging the 33 case(s) picked and freeing the rest.
+- day 5 12:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 5 13:35 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 5 14:10 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 14:31 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 16:00 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG6104 for 10 game minutes - handing the task back to the queue.
+- day 5 16:11 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - handing the task back to the queue.
+- day 5 17:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 5 17:48 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' staging lane 2A pivot point: stalled 15 s, 37.6 m short of (-8.66, 1.19, 54.13) - giving the leg up. [vel 0.80, want 1.41, stopped False, prio 45, r 1.25] near: agent PltJack_FULL(Clone)(off) 2.7m r1.25; agent Employee_Jonathan King(off) 3.9m r0.25; agent Employee_Evelyn Garcia(off) 2.8m r0.25; agent Employee_Alice Beard(off) 0.0m r0.25; agent PltJack_FULL(Clone)(off) 3.9m r1.25;
+- day 5 17:48 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' staging lane 2A pivot point: did not arrive (status PathComplete) from (-44.72, 1.11, 43.45) to (-8.66, 1.19, 54.13); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-44.72, 1.18, 43.45), destination (-8.66, 1.19, 54.13), agent on mesh: True enabled: True.
+- day 5 18:50 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: stalled 15 s, 11.2 m short of (-52.39, 1.13, 43.01) - giving the leg up. [vel 3.30, want 2.22, stopped False, prio 52, r 1.00] near: agent Employee_Anna Rivers(off) 0.2m r0.25; agent PltJack_FULL(Clone)(off) 1.7m r1.25; agent Employee_Evelyn Garcia(off) 2.9m r0.25; obstacle PltJack_FULL(Clone) 1.9m 1.5x4.0;
+- day 5 18:50 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: did not arrive (status PathComplete) from (-41.22, 1.11, 43.45) to (-52.39, 1.13, 43.01); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-41.22, 1.19, 43.45), destination (-52.39, 1.13, 43.01), agent on mesh: True enabled: True.
+- day 5 19:12 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia': could not reach the mouth of lane 2B (try 1/4) - waiting, then trying again.
+- day 5 19:30 | **DOOR-DEADLOCK** | OG5057 is Staged but door 2's truck has waited 90 min with no one loading it. | lane 2A: 
+- day 5 21:34 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 5 23:03 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 00:06 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 00:36 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 01:07 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 01:38 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 02:37 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 03:07 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 03:37 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 05:23 | **WARN** | [OrderService] Order OG5058 closed with a IN TRANSIT pallet (51 cs) that never made the trailer - not billed, returning it to stock.
+- day 6 05:34 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG5058 for 10 game minutes - staging the 51 case(s) picked and freeing the rest.
+- day 6 06:18 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG6104 for 10 game minutes - staging the 91 case(s) picked and freeing the rest.
+- day 6 06:49 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG6104 for 10 game minutes - staging the 91 case(s) picked and freeing the rest.
+- day 6 07:50 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG6104 for 10 game minutes - staging the 91 case(s) picked and freeing the rest.
+- day 6 08:00 | **DOOR-DEADLOCK** | OG6104 is Loading but door 2's truck has waited 90 min with no one loading it. | lane 2B: lane 2C: 
+- day 6 08:00 | **WARN** | [OrderService] Order OG6104 closed with a IN TRANSIT pallet (91 cs) that never made the trailer - not billed, returning it to stock.
+- day 6 10:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG6106 for 10 game minutes - handing the task back to the queue.
+- day 6 10:49 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Evelyn Garcia' made no progress on order OG6105 for 10 game minutes - staging the 23 case(s) picked and freeing the rest.
+- day 6 11:37 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach bay 01-01 after 5 tries with nothing picked - leaving the jack and handing the task back.
+- day 6 12:11 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King': could not reach the mouth of lane 1C (try 1/4) - waiting, then trying again.
+- day 6 12:31 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Alice Beard': pallet jack could not finish 'bay 01-01'.
+- day 6 14:05 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 1A (try 1/4) - waiting, then trying again.
+- day 6 14:59 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not drive the jack to bay 03-01 (try 1/5) - waiting, then trying again.
+- day 6 15:04 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard' made no progress on order OG6106 for 10 game minutes - handing the task back to the queue.
+- day 6 15:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Jonathan King' made no progress on order OG6106 for 10 game minutes - handing the task back to the queue.
+- day 6 15:59 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Alice Beard': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 6 16:39 | **WARN** | [InventoryService] Lane 2A claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
