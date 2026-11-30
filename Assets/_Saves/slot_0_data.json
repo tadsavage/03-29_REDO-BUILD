@@ -4,13 +4,13 @@
     "spentToday": 365525,
     "cameraData": {
         "focusPoint": {
-            "x": -0.11329751461744308,
+            "x": -9.418815612792969,
             "y": 0.0,
-            "z": 53.982112884521484
+            "z": 41.672019958496094
         },
-        "distance": 32.0,
-        "pitch": 32.849952697753906,
-        "yaw": 917.705078125
+        "distance": 45.0,
+        "pitch": 46.04994201660156,
+        "yaw": 928.705078125
     },
     "placedObjects": [
         {
@@ -21699,7 +21699,7 @@
             "y": 37,
             "rot": 2,
             "customData": "",
-            "worldY": 0.0,
+            "worldY": 0.004999999888241291,
             "hasTransform": false,
             "pos": {
                 "x": 0.0,
@@ -21956,74 +21956,6 @@
     ],
     "devSettings": [
         {
-            "key": "VehicleThrottleAudio.hearingDistance",
-            "val": "25"
-        },
-        {
-            "key": "VehicleThrottleAudio.minPitch",
-            "val": "0.85"
-        },
-        {
-            "key": "VehicleThrottleAudio.maxPitch",
-            "val": "1"
-        },
-        {
-            "key": "VehicleThrottleAudio.engineVolume",
-            "val": "0.5"
-        },
-        {
-            "key": "VehicleThrottleAudio.pitchOffset",
-            "val": "-1"
-        },
-        {
-            "key": "VehicleThrottleAudio.fadeSpeed",
-            "val": "4"
-        },
-        {
-            "key": "VehicleThrottleAudio.backupAlarmVolume",
-            "val": "0.6"
-        },
-        {
-            "key": "AiNavigation.footstepVolume",
-            "val": "0.6"
-        },
-        {
-            "key": "AiNavigation.footstepPitch",
-            "val": "1"
-        },
-        {
-            "key": "AiNavigation.volumeAt5m",
-            "val": "1"
-        },
-        {
-            "key": "AiNavigation.volumeAt10m",
-            "val": "0.75"
-        },
-        {
-            "key": "AiNavigation.volumeAt15m",
-            "val": "0.5"
-        },
-        {
-            "key": "AiNavigation.volumeAt20m",
-            "val": "0.25"
-        },
-        {
-            "key": "AiNavigation.volumeAt30m",
-            "val": "0.1"
-        },
-        {
-            "key": "Gate_Open_Close.rot_down",
-            "val": "0"
-        },
-        {
-            "key": "Gate_Open_Close.rot_up",
-            "val": "-85"
-        },
-        {
-            "key": "Gate_Open_Close.arm_speed",
-            "val": "80"
-        },
-        {
             "key": "FreeLookCamera.dioramaDepthOfField",
             "val": "True"
         },
@@ -22074,6 +22006,114 @@
         {
             "key": "FreeLookCamera.defaultDistance",
             "val": "15"
+        },
+        {
+            "key": "AiNavigation.footstepVolume",
+            "val": "0.6"
+        },
+        {
+            "key": "AiNavigation.footstepPitch",
+            "val": "1"
+        },
+        {
+            "key": "AiNavigation.volumeAt5m",
+            "val": "1"
+        },
+        {
+            "key": "AiNavigation.volumeAt10m",
+            "val": "0.75"
+        },
+        {
+            "key": "AiNavigation.volumeAt15m",
+            "val": "0.5"
+        },
+        {
+            "key": "AiNavigation.volumeAt20m",
+            "val": "0.25"
+        },
+        {
+            "key": "AiNavigation.volumeAt30m",
+            "val": "0.1"
+        },
+        {
+            "key": "VehicleThrottleAudio.hearingDistance",
+            "val": "25"
+        },
+        {
+            "key": "VehicleThrottleAudio.minPitch",
+            "val": "0.85"
+        },
+        {
+            "key": "VehicleThrottleAudio.maxPitch",
+            "val": "1"
+        },
+        {
+            "key": "VehicleThrottleAudio.engineVolume",
+            "val": "0.5"
+        },
+        {
+            "key": "VehicleThrottleAudio.pitchOffset",
+            "val": "-1"
+        },
+        {
+            "key": "VehicleThrottleAudio.fadeSpeed",
+            "val": "4"
+        },
+        {
+            "key": "VehicleThrottleAudio.backupAlarmVolume",
+            "val": "0.6"
+        },
+        {
+            "key": "NavMeshManager._debounceTime",
+            "val": "0.5"
+        },
+        {
+            "key": "AmbientMumble.volume",
+            "val": "0.5"
+        },
+        {
+            "key": "AmbientMumble.minPitch",
+            "val": "0.85"
+        },
+        {
+            "key": "AmbientMumble.maxPitch",
+            "val": "1.5"
+        },
+        {
+            "key": "AmbientMumble.chanceToMumble",
+            "val": "50"
+        },
+        {
+            "key": "AmbientMumble.fullVolumeDistance",
+            "val": "2"
+        },
+        {
+            "key": "AmbientMumble.maxHearingDistance",
+            "val": "12"
+        },
+        {
+            "key": "WallVisibilityManager.foundationHeight",
+            "val": "1.11"
+        },
+        {
+            "key": "WallVisibilityManager.cutHeight",
+            "val": "2"
+        },
+        {
+            "key": "WallVisibilityManager.slideDuration",
+            "val": "2"
+        },
+        {
+            "key": "Gate_Open_Close.rot_down",
+            "val": "0"
+        },
+        {
+            "key": "Gate_Open_Close.rot_up",
+            "val": "-85"
+        },
+        {
+            "key": "Gate_Open_Close.arm_speed",
+            "val": "80"
         },
         {
             "key": "PalletBuilder.maxTotalHeight",
@@ -22130,30 +22170,431 @@
         {
             "key": "PalletBuilder.totalCases",
             "val": "0"
-        },
-        {
-            "key": "WallVisibilityManager.foundationHeight",
-            "val": "1.11"
-        },
-        {
-            "key": "WallVisibilityManager.cutHeight",
-            "val": "2"
-        },
-        {
-            "key": "WallVisibilityManager.slideDuration",
-            "val": "2"
-        },
-        {
-            "key": "NavMeshManager._debounceTime",
-            "val": "0.5"
         }
     ],
     "toolsWindowX": 100.0,
     "toolsWindowY": 120.0,
-    "guidanceLinesVisible": false,
+    "guidanceLinesVisible": true,
     "waypointsVisible": true,
     "hoverPopupEnabled": false,
-    "employeeRecords": [],
+    "employeeRecords": [
+        {
+            "employeeGuid": "d2ef60ea-fa25-461f-8ec1-ab9888bcbd35",
+            "employeeName": "Kenneth Martinez",
+            "employeeId": "WHSE 619",
+            "employeeIdPrefix": "WHSE",
+            "gender": 1,
+            "role": 0,
+            "currentAssignment": 3,
+            "fatigue": 76.97967529296875,
+            "safety": 62.47102355957031,
+            "morale": 55.71672821044922,
+            "skill": 32.66307067871094,
+            "skillLevel": 2,
+            "avatarResourceKey": "Custom_d2ef60ea-fa25-461f-8ec1-ab9888bcbd35",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 16.670000076293945,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "088640ac-e7c0-40a5-b169-37b623d9b6e9",
+            "employeeName": "Gloria Walker",
+            "employeeId": "WHSE 564",
+            "employeeIdPrefix": "WHSE",
+            "gender": 2,
+            "role": 0,
+            "currentAssignment": 3,
+            "fatigue": 73.01978302001953,
+            "safety": 24.914905548095703,
+            "morale": 49.76213836669922,
+            "skill": 14.812036514282227,
+            "skillLevel": 1,
+            "avatarResourceKey": "Custom_088640ac-e7c0-40a5-b169-37b623d9b6e9",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 16.43000030517578,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "1f3c8ef5-d45d-4bed-81a5-58efdcfea3a0",
+            "employeeName": "Jonathan Anderson",
+            "employeeId": "WHSE 377",
+            "employeeIdPrefix": "WHSE",
+            "gender": 1,
+            "role": 1,
+            "currentAssignment": 1,
+            "fatigue": 71.4145278930664,
+            "safety": 47.52104949951172,
+            "morale": 44.95361328125,
+            "skill": 10.512812614440918,
+            "skillLevel": 1,
+            "avatarResourceKey": "Custom_1f3c8ef5-d45d-4bed-81a5-58efdcfea3a0",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 15.829999923706055,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "2d072dc9-5fc4-4cbd-9166-81610f40c1c6",
+            "employeeName": "Anna Cartwright",
+            "employeeId": "WHSE 652",
+            "employeeIdPrefix": "WHSE",
+            "gender": 2,
+            "role": 1,
+            "currentAssignment": 1,
+            "fatigue": 48.88100051879883,
+            "safety": 37.743858337402344,
+            "morale": 58.77461242675781,
+            "skill": 28.032634735107422,
+            "skillLevel": 2,
+            "avatarResourceKey": "Custom_2d072dc9-5fc4-4cbd-9166-81610f40c1c6",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 16.579999923706055,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "e02275d6-ad8f-4a77-9dfc-bfdd68d0bc86",
+            "employeeName": "Matthew Jones",
+            "employeeId": "WHSE 311",
+            "employeeIdPrefix": "WHSE",
+            "gender": 1,
+            "role": 2,
+            "currentAssignment": 2,
+            "fatigue": 21.880796432495117,
+            "safety": 69.3029556274414,
+            "morale": 59.201683044433594,
+            "skill": 30.53471565246582,
+            "skillLevel": 2,
+            "avatarResourceKey": "Custom_e02275d6-ad8f-4a77-9dfc-bfdd68d0bc86",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 17.59000015258789,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    1,
+                    1,
+                    1,
+                    1,
+                    1,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "632de5c5-302c-4831-b834-8f5ca41947c5",
+            "employeeName": "Mary Sanders",
+            "employeeId": "WHSE 786",
+            "employeeIdPrefix": "WHSE",
+            "gender": 2,
+            "role": 2,
+            "currentAssignment": 2,
+            "fatigue": 73.47639465332031,
+            "safety": 57.312278747558594,
+            "morale": 72.00855255126953,
+            "skill": 9.936835289001465,
+            "skillLevel": 1,
+            "avatarResourceKey": "Custom_632de5c5-302c-4831-b834-8f5ca41947c5",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 15.520000457763672,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "13b10ecd-abf4-404e-8db8-9d748ceb8226",
+            "employeeName": "Mark Smith",
+            "employeeId": "WHSE 781",
+            "employeeIdPrefix": "WHSE",
+            "gender": 1,
+            "role": 4,
+            "currentAssignment": 4,
+            "fatigue": 36.748756408691406,
+            "safety": 66.4849853515625,
+            "morale": 69.2621078491211,
+            "skill": 17.28477668762207,
+            "skillLevel": 1,
+            "avatarResourceKey": "Custom_13b10ecd-abf4-404e-8db8-9d748ceb8226",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 16.479999542236328,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        },
+        {
+            "employeeGuid": "5057415c-7f0b-404c-a4de-e0dec61781ae",
+            "employeeName": "Justin Jackson",
+            "employeeId": "WHSE 653",
+            "employeeIdPrefix": "WHSE",
+            "gender": 1,
+            "role": 4,
+            "currentAssignment": 4,
+            "fatigue": 16.199230194091797,
+            "safety": 84.16356658935547,
+            "morale": 54.975311279296875,
+            "skill": 42.47024154663086,
+            "skillLevel": 3,
+            "avatarResourceKey": "Custom_5057415c-7f0b-404c-a4de-e0dec61781ae",
+            "jobIconResourceKey": "",
+            "status": 0,
+            "hourlyWage": 19.790000915527344,
+            "totalWagesPaid": 0.0,
+            "hireDateIso": "2026-11-30",
+            "separationDateIso": "",
+            "shift": 0,
+            "scheduledDaysMask": 0,
+            "isInjured": false,
+            "injuryDescription": "",
+            "injuryRecoveryDaysLeft": 0,
+            "workSchedule": {
+                "shiftsPerDay": [
+                    0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    3,
+                    3
+                ],
+                "overtimeDaysMask": 0,
+                "notes": "",
+                "effectiveDateIso": ""
+            },
+            "posX": -15.289999961853027,
+            "posY": 0.03773617744445801,
+            "posZ": 18.0,
+            "rotY": 0.0,
+            "hasSavedPosition": true,
+            "hasBoardedVehicle": false,
+            "boardedVehicleGridX": -1,
+            "boardedVehicleGridY": -1,
+            "boardedVehicleWorldX": 0.0,
+            "boardedVehicleWorldY": 0.0,
+            "boardedVehicleWorldZ": 0.0,
+            "avatarOverrides": []
+        }
+    ],
     "laneConfigs": [],
     "laneZones": [],
     "slotAssignments": [],
@@ -22890,7 +23331,7 @@
         "cases": []
     },
     "buildPhaseOver": false,
-    "playtestState": "{\"blockNo\":1002,\"startDay\":1,\"startCash\":500000,\"startIncome\":0,\"startRep\":0,\"startInventory\":0,\"startBorrowed\":0,\"startBuild\":0,\"shipped\":0,\"shippedOnTime\":0,\"late\":0,\"palletsAtStart\":0,\"cashDipHours\":0,\"cashSamples\":2,\"errors\":2,\"startKey\":1920,\"incKeys\":[],\"incCounts\":[],\"seenKeys\":[],\"seenVals\":[],\"activeKeys\":[],\"finedIds\":[],\"outCredit\":0.0,\"outWeight\":0.0,\"inOnTime\":0,\"inLate\":0,\"scoringVersion\":2,\"inJudged\":[],\"inDuePo\":[],\"inDueAt\":[],\"otLabel\":[],\"otNote\":[],\"otIn\":[],\"otW\":[],\"otCredit\":[]}",
+    "playtestState": "{\"blockNo\":1002,\"startDay\":1,\"startCash\":500000,\"startIncome\":0,\"startRep\":0,\"startInventory\":0,\"startBorrowed\":0,\"startBuild\":0,\"shipped\":0,\"shippedOnTime\":0,\"late\":0,\"palletsAtStart\":0,\"cashDipHours\":0,\"cashSamples\":3,\"errors\":2,\"startKey\":1920,\"incKeys\":[],\"incCounts\":[],\"seenKeys\":[],\"seenVals\":[],\"activeKeys\":[\"OVERLAP| StackPlts & StackPlts @(#, #)\"],\"finedIds\":[],\"outCredit\":0.0,\"outWeight\":0.0,\"inOnTime\":0,\"inLate\":0,\"scoringVersion\":2,\"inJudged\":[],\"inDuePo\":[],\"inDueAt\":[],\"otLabel\":[],\"otNote\":[],\"otIn\":[],\"otW\":[],\"otCredit\":[]}",
     "broker": {
         "offers": []
     },
@@ -22922,20 +23363,20 @@
                 "hourlyAmount": 58
             },
             {
-                "glLine": "Waypoints",
-                "hourlyAmount": 0
-            },
-            {
-                "glLine": "Pallet Lease and Repair",
-                "hourlyAmount": 10
-            },
-            {
                 "glLine": "Loss Prevention",
                 "hourlyAmount": 5
             },
             {
                 "glLine": "Grounds",
                 "hourlyAmount": 100
+            },
+            {
+                "glLine": "Waypoints",
+                "hourlyAmount": 0
+            },
+            {
+                "glLine": "Pallet Lease and Repair",
+                "hourlyAmount": 10
             }
         ],
         "fractionalByGLLine": []
