@@ -45,6 +45,31 @@ namespace GameCore.Actors
         /// <summary>Longest a turn on the spot may take (game seconds) before it is given up (a turn the clip guard keeps undoing).</summary>
         private const float TurnWaitMax = 30f;
 
+        // ── PALLET JACKS IN THE AISLES (Tad, 2026-11-29, HAL block 10) ───────────────────────────────────────────
+        // A 1.22 m jack has a 1.25 m AVOIDANCE radius in its prefab (a 2.5 m disc), the aisle walkway is 3.25 m and a parked jack's standing box takes
+        // 1.5 m of it, so a moving jack could never pass a parked one (5 cm to spare), neighbours' avoidance then slewed its body 40-60 degrees off its
+        // path (the heading followed the avoidance velocity), a stalled jack re-rolled its avoidance priority and shoved the machine in front of it
+        // (agent velocity 4.1 m/s against a 1.6 desired), and the machine copied the agent's position with no limit, so it was dragged through racks and
+        // other machines ("bumper cars"). Each fix has its own switch (public static, so execute_code can flip one for a comparison). All jacks only.
+        /// <summary>Avoidance radius for a jack's legs (m). The prefab's 1.25 is restored when the leg ends.</summary>
+        public static bool ShrinkJackRadius = true;
+        public static float JackAvoidanceRadius = 0.9f;
+        /// <summary>Face the PATH (the next corner), not the avoidance-deflected velocity, once the two differ by more than JackFacePathDeg.</summary>
+        public static bool JackFaceThePath = true;
+        public static float JackFacePathDeg = 20f;
+        /// <summary>A jack never moves further in one frame than JackStepCapFactor x its own speed: another agent's shove cannot fling it.</summary>
+        public static bool JackStepCap = true;
+        public static float JackStepCapFactor = 1.5f;
+        /// <summary>A jack does not step into another machine: a step that closes the outline gap to under JackClearance (or touches) waits this frame.
+        /// OFF BY DEFAULT: measured in a smoke test on the block-10 quicksave (2026-11-29, 3x, real crew): ON gave 23 stalls in ~165 game minutes
+        /// (the agent at full speed, the machine held), OFF gave 1 in ~118. A jack's outline is ~4 m long and the avoidance keeps queued jacks only
+        /// ~2.5 m apart, so every follower was held on every step. A usable version needs a hard floor (touching/overlapping only), a "moving away
+        /// is always allowed" exception and a clearance below the passing gap (0.9 m radius leaves only ~0.3 m between outlines).</summary>
+        public static bool JackKeepClear = false;
+        public static float JackClearance = 0.3f;
+        /// <summary>No random avoidance-priority re-roll on a stalled jack (it made the stalled one the pusher): it keeps its stable PriorityFor.</summary>
+        public static bool JackStablePriority = true;
+
         /// <summary>Per-machine avoidance priority: a stable value in 44..56 from the object's identity hash. With every machine at 50 three agents
         /// meeting at one spot yield equally and lock into a symmetric standoff (the jack triangle, 2026-11-22); distinct priorities let one go.</summary>
         public static int PriorityFor(Component c)
@@ -136,6 +161,11 @@ namespace GameCore.Actors
             // "stalled 0.9 m short" and failed (2026-11-22). The leg judges arrival itself.
             float stopWas = agent.stoppingDistance;
             agent.stoppingDistance = 0f;
+            // Pallet jack: a narrower avoidance disc so it can pass a parked jack in a 4 m aisle (see the switches above). Restored in the finally.
+            var jackSlot = machine.GetComponent<MHEOperatorSlot>();
+            bool jack = jackSlot != null && jackSlot.IsPalletJack;
+            float radiusWas = agent.radius;
+            if (jack && ShrinkJackRadius) agent.radius = Mathf.Min(radiusWas, JackAvoidanceRadius);
             MheStandingObstacle.Suspend(machine);
             agent.enabled = true;
 
@@ -253,7 +283,25 @@ namespace GameCore.Actors
                             agent.speed = speedWas * mult;
                             Vector3 next = agent.nextPosition;
                             Vector3 pos = machine.position;
-                            machine.position = new Vector3(next.x, pos.y, next.z);
+                            Vector3 stepTo = new Vector3(next.x, pos.y, next.z);
+                            if (jack)
+                            {
+                                // Another agent's avoidance can shove this agent far faster than its own speed (4.1 m/s measured against a 1.6 desired):
+                                // the machine copies the agent, so it was flung through racks and other machines. Cap the step to the jack's own pace.
+                                if (JackStepCap)
+                                {
+                                    float maxStep = Mathf.Max(agent.speed, 0.5f) * JackStepCapFactor * Time.deltaTime;
+                                    Vector3 d = stepTo - pos; d.y = 0f;
+                                    if (d.magnitude > maxStep) stepTo = pos + d.normalized * maxStep;
+                                }
+                                // Machines never drive through other machines (Tad's rule): a step that closes on another machine's outline waits.
+                                if (JackKeepClear && jackSlot != null &&
+                                    MachineClearance.VehicleSpacingBlocked(jackSlot, stepTo, machine.rotation, JackClearance, out _))
+                                    stepTo = pos;
+                                if ((stepTo - new Vector3(next.x, pos.y, next.z)).sqrMagnitude > 1e-6f)
+                                    agent.nextPosition = new Vector3(stepTo.x, next.y, stepTo.z);   // the agent stays with the machine, it does not keep pushing
+                            }
+                            machine.position = stepTo;
                             // Keep the centre RackClearance off racks / walls (agents hug rack legs). Near the goal the caller's own precise
                             // drive takes over, so a goal close to a rack is not fought.
                             if (new Vector2(machine.position.x - goal.x, machine.position.z - goal.z).sqrMagnitude > GoalNoClampMeters * GoalNoClampMeters)
@@ -266,6 +314,13 @@ namespace GameCore.Actors
                                 }
                             }
                             Vector3 want = agent.desiredVelocity; want.y = 0f;
+                            if (jack && JackFaceThePath && want.sqrMagnitude > 0.01f)
+                            {
+                                // The avoidance velocity swings 40-60 degrees off the path when neighbours crowd a jack in an aisle, and the body followed
+                                // it ("spun round"); a 4 m body slewed across a 4 m aisle blocks everyone. Face the path.
+                                Vector3 steer = agent.steeringTarget - machine.position; steer.y = 0f;
+                                if (steer.sqrMagnitude > 0.01f && Vector3.Angle(want, steer) > JackFacePathDeg) want = steer;
+                            }
                             if (want.sqrMagnitude > 0.01f)
                                 machine.rotation = Quaternion.RotateTowards(machine.rotation, Quaternion.LookRotation(want),
                                                                             TurnDegPerSec * mult * Time.deltaTime);
@@ -293,7 +348,10 @@ namespace GameCore.Actors
                                     Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds * StallGiveUpRounds:0} s, {left:0.0} m short of {goal} - giving the leg up. {Surroundings(machine, agent)}");
                                     break;
                                 }
-                                agent.avoidancePriority = Mathf.Clamp(PriorityFor(machine) + UnityEngine.Random.Range(-6, 7), 1, 99);
+                                // A jack keeps its stable priority: the random re-roll made the stalled one the pusher that shoved the jack in front.
+                                agent.avoidancePriority = jack && JackStablePriority
+                                    ? PriorityFor(machine)
+                                    : Mathf.Clamp(PriorityFor(machine) + UnityEngine.Random.Range(-6, 7), 1, 99);
                                 agent.ResetPath();
                                 agent.SetDestination(goal);
                             }
@@ -320,6 +378,7 @@ namespace GameCore.Actors
                     {
                         agent.speed = speedWas;
                         agent.stoppingDistance = stopWas;
+                        agent.radius = radiusWas;
                         if (agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
                         agent.enabled = false;
                     }

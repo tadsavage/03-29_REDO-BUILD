@@ -221,9 +221,55 @@ namespace GameCore.Actors
         // pallet (including the rack-delivery legs in DeliverPalletToRack) restores it to this pose so a
         // failed putaway drops the pallet exactly where it started instead of stranding it at the forks'
         // elevated carry height — which would otherwise ratchet it higher on every re-pick attempt.
-        private bool       _carryOriginValid;
+        // A property so that ending the carry (anywhere: success, abort, new routine) also forgets which reserve slot the pallet was lifted from.
+        private bool       _carryOriginValidField;
+        private bool       _carryOriginValid
+        {
+            get => _carryOriginValidField;
+            set { _carryOriginValidField = value; if (!value) _carrySourceAddress = null; }
+        }
         private Vector3    _carryOriginPos;
         private Quaternion _carryOriginRot;
+
+        /// <summary>Reserve slot the pallet on the forks was lifted from by a Replenish / PalletPick (the slot's record is cleared at the lift).
+        /// If the delivery then fails, <see cref="ReleaseCarriedPalletToOrigin"/> sets the pallet back down at that spot, and this is how the
+        /// slot's record is put back with it. Block 10 (2026-11-29): the abort put the pallet back but never the record, the retry then
+        /// re-occupied the blank slot as "Occupied, no item", replenishment could no longer see the stock, and an order waited for ever.</summary>
+        private string _carrySourceAddress;
+
+        /// <summary>The failure branches used to re-occupy a reserve slot from the slot's OWN fields, which are already blank when the slot was
+        /// cleared earlier (a lift that succeeded and then failed on the delivery leg): that wrote "Occupied, no item, no pallet". Intact fields
+        /// are used as before; blank ones are rebuilt from the pallet's inventory record, and a slot nothing is known about is left Available.</summary>
+        private void ReoccupyReserve(LocationData loc, string palletId, string why)
+        {
+            if (loc == null) return;
+            if (!string.IsNullOrEmpty(loc.PalletId) && !string.IsNullOrEmpty(loc.SkuId) && loc.Quantity > 0)
+            {
+                loc.Occupy(loc.PalletId, loc.SkuId, loc.Quantity, loc.ExpirationDate, loc.LoadId);
+                return;
+            }
+            RestoreSlotRecord(loc, palletId, why);
+            if (string.IsNullOrEmpty(loc.PalletId)) loc.Release();
+        }
+
+        /// <summary>Puts a reserve slot's record back from the pallet's own inventory record (only when the slot is blank or empty: never over
+        /// another pallet). Used after a failed delivery and when a pickup fails with a slot whose own fields have already been cleared.</summary>
+        private void RestoreSlotRecord(LocationData loc, string palletId, string why)
+        {
+            if (loc == null || string.IsNullOrEmpty(palletId)) return;
+            try
+            {
+                if (!string.IsNullOrEmpty(loc.PalletId) && loc.PalletId != palletId) return;   // another pallet is recorded here now: leave it
+                if (loc.PalletId == palletId && loc.Status == LocationStatus.Occupied && !string.IsNullOrEmpty(loc.SkuId) && loc.Quantity > 0) return;   // already right
+                if (!ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null) return;
+                var rec = inv.GetPallet(palletId);
+                if (rec == null || rec.Quantity <= 0) return;
+                string expiry = rec.ExpirationDayNumber >= 0 ? rec.ExpirationDayNumber.ToString() : null;
+                loc.Occupy(rec.PalletId, rec.SkuId, rec.Quantity, expiry, rec.LoadId);
+                Debug.LogWarning($"[ReachTruckOperator] '{name}': {why} - slot {loc.Address} restored to {rec.SkuId} x{rec.Quantity} (pallet {palletId}).");
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[ReachTruckOperator] '{name}': could not restore slot {loc?.Address}: {e.Message}"); }
+        }
 
         // ── Unity Lifecycle ───────────────────────────────────────────────────────────────────────
 
@@ -1487,7 +1533,7 @@ namespace GameCore.Actors
                 Debug.LogWarning($"[ReachTruckOperator] Replenish: missing pallet ({pallet != null}), reserveLoc ({reserveLoc != null}) or pickLoc ({pickLoc != null}). Aborting.");
                 pickLoc?.Release();
                 // Nothing physically moved — revert the reserve slot's lock using its own still-intact fields.
-                if (reserveLoc != null) reserveLoc.Occupy(reserveLoc.PalletId, reserveLoc.SkuId, reserveLoc.Quantity, reserveLoc.ExpirationDate);
+                if (reserveLoc != null) ReoccupyReserve(reserveLoc, palletId, "replenish aborted before the lift");
                 ReleaseTaskWithBackoff(task);
                 Restore();
                 yield break;
@@ -1521,7 +1567,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] Replenish: could not extract {palletId} from {reserveAddress}. Reverting reservations.");
                 pickLoc.Release();
-                reserveLoc.Occupy(reserveLoc.PalletId, reserveLoc.SkuId, reserveLoc.Quantity, reserveLoc.ExpirationDate);
+                ReoccupyReserve(reserveLoc, palletId, "pickup failed");
                 ReleaseTaskWithBackoff(task);
                 _carryOriginValid = false;
                 Restore();
@@ -1534,6 +1580,7 @@ namespace GameCore.Actors
             // extraction AND a static-address delivery would have to fail) accepted for now rather than
             // adding a success callback to the shared DeliverPalletToRack just to guard it.
             reserveLoc.Release();
+            _carrySourceAddress = reserveAddress;   // a failed delivery sets the pallet back here and restores this slot's record
 
             // Cargo-in-transit convention shared with PutawayRoutine: disable NavMeshObstacle/Modifier
             // and PlacedObject while carried, and park InventoryService at the transit sentinel until
@@ -1615,7 +1662,7 @@ namespace GameCore.Actors
                 // Nothing physically moved — put the reserve slot back the way it was, using its own
                 // still-intact fields, exactly as ReplenishRoutine does.
                 if (reserveLoc != null)
-                    reserveLoc.Occupy(reserveLoc.PalletId, reserveLoc.SkuId, reserveLoc.Quantity, reserveLoc.ExpirationDate);
+                    ReoccupyReserve(reserveLoc, palletId, "pallet pick aborted before the lift");
                 task.PalletId = null;   // re-resolved on the next claim
                 ReleaseTaskWithBackoff(task);
                 Restore();
@@ -1650,7 +1697,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] PalletPick: could not extract {palletId} from " +
                                  $"{reserveAddress}. Reverting reservation.");
-                reserveLoc.Occupy(reserveLoc.PalletId, reserveLoc.SkuId, reserveLoc.Quantity, reserveLoc.ExpirationDate);
+                ReoccupyReserve(reserveLoc, palletId, "pickup failed");
                 task.PalletId = null;
                 ReleaseTaskWithBackoff(task);
                 _carryOriginValid = false;
@@ -1659,6 +1706,7 @@ namespace GameCore.Actors
             }
 
             reserveLoc.Release();
+            _carrySourceAddress = reserveAddress;   // a failed delivery sets the pallet back here and restores this slot's record
 
             // Cargo-in-transit convention shared with Putaway/Replenish.
             NavMeshObstacle obstacle = pallet.GetComponent<NavMeshObstacle>();
@@ -2283,6 +2331,15 @@ namespace GameCore.Actors
             {
                 pallet.position = _carryOriginPos;
                 pallet.rotation = _carryOriginRot;
+                // The pallet is back where it was lifted from: put that reserve slot's record back with it (see _carrySourceAddress).
+                if (!string.IsNullOrEmpty(_carrySourceAddress))
+                {
+                    var link = pallet.GetComponent<PalletMasterLink>();
+                    var source = FindLocationTransform(_carrySourceAddress)?.GetComponent<LocationData>();
+                    if (link != null && source != null)
+                        RestoreSlotRecord(source, link.PalletId, "the delivery failed after the pallet was lifted from it");
+                    _carrySourceAddress = null;
+                }
                 return;
             }
             // NO ORIGIN (a pallet resumed after a save/load): leaving it where the truck stands strands it on the open floor with its record

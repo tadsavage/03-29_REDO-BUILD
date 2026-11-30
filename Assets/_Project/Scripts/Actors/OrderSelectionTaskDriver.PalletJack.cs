@@ -79,7 +79,8 @@ namespace GameCore.Actors
         private const float GrabSeconds      = 0.35f;  // reaching into the slot
         private const float PlaceSeconds     = 0.30f;  // setting the case down on the pallet
         private const float ParkOffset       = 2.1f;   // jack centreline distance from the pick face (into the aisle)
-        private const float MaxPickReach = 5f;         // a case is never carried from a slot further than this from its pallet
+        public static bool JackPickFromWhereItStopped = true;   // switch: a failed bay leg that stopped within pick reach of the slot picks from there
+        private const float MaxPickReach = 5f;        // a case is never carried from a slot further than this from its pallet
         private const float PickFaceStandOff = 0.65f;  // fallback distance from a slot pivot (the rack's depth centre) to the rack's aisle face
         private const float RackFaceClearance = 0.6f;  // selector's body (0.5 m radius) plus a margin: they stand this far OUT from the face
 
@@ -582,6 +583,15 @@ namespace GameCore.Actors
                     ComputeBayPark(bayFlat, toAisle, location, palletIndex, out Vector3 park, out Vector3 parkHeading);
                     yield return DriveBayLeg(park, parkHeading, $"bay {bayKey}", slotTooFar);
                     if (_jackLegOk) OpsMetrics.Record(OpsMetrics.Kind.JackBayMove, OpsMetrics.Now - bayMoveStart);
+                    // BLOCK 11 (aisle 2, bay 02-06): a second jack behind one already parked on the same bay pair stalled 1.6-1.7 m short of the
+                    // stop, gave the leg up 5 times, then the selectors dumped their loads on the 10-minute no-progress rule, for ~18 game hours.
+                    // The stop is only a convenience: if the pallet is already within pick reach of the slot, pick from where the jack stands.
+                    if (!_jackLegOk && JackPickFromWhereItStopped && _jack != null && builtPallet != null &&
+                        PlanarDist(builtPallet.transform.position, slotFlat) <= MaxPickReach)
+                    {
+                        Debug.LogWarning($"[OrderSelectionTaskDriver] '{name}': could not drive the jack to bay {bayKey}, but the pallet is {PlanarDist(builtPallet.transform.position, slotFlat):0.0} m from {location.Address} - picking from where it stands.");
+                        _jackLegOk = true;
+                    }
                     if (!_jackLegOk)
                     {
                         // Carrying on BY HAND glues the outbound pallets to the avatar (Tad, 2026-11-10: pallet parented to Ronald Wright and

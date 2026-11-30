@@ -247,29 +247,75 @@ namespace GameCore.Labor
         /// <summary>HOT replenishment: an order was shorted on this SKU and is waiting for its pick face to be refilled. It is an ordinary
         /// replenishment at the highest priority (900), so the next free reach truck goes for it; one already filed is raised to 900.
         /// Returns how many pick faces were filed or raised.</summary>
-        public static int RequestHot(string skuId) => _instance != null ? _instance.RequestHotInternal(skuId) : 0;
+        public static int RequestHot(string skuId) => RequestHot(skuId, out _);
 
-        private int RequestHotInternal(string skuId)
+        /// <summary>As <see cref="RequestHot(string)"/>, and says WHY nothing was filed or raised (<paramref name="reason"/> is empty when something was).
+        /// "Already on its way" is only said when a replenishment task for one of the SKU's pick faces really exists: block 10 (2026-11-29) logged it
+        /// for every zero result, including "no reserve pallet is recorded anywhere", and an order then waited for a restock nobody would ever file.</summary>
+        public static int RequestHot(string skuId, out string reason)
         {
-            if (_workQueue == null || _inventoryService == null || string.IsNullOrEmpty(skuId)) return 0;
-            int n = 0;
+            reason = "the replenishment service is not running";
+            return _instance != null ? _instance.RequestHotInternal(skuId, out reason) : 0;
+        }
+
+        private int RequestHotInternal(string skuId, out string reason)
+        {
+            reason = "";
+            if (_workQueue == null || _inventoryService == null || string.IsNullOrEmpty(skuId)) { reason = "the work queue or inventory is not available"; return 0; }
+            int n = 0, picks = 0, alreadyPending = 0, notFree = 0, noReserve = 0;
+            string firstNotFree = null;
             foreach (var pick in LocationRegistry.PickLocations)
             {
                 if (!SlotAssignmentService.TryGetSku(pick.Address, out string assigned) || assigned != skuId) continue;
+                picks++;
 
                 var pending = _workQueue.Tasks.FirstOrDefault(t => t.Type == WorkTaskType.Replenish &&
                     t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled && t.ToLocation == pick.Address);
                 if (pending != null)
                 {
+                    alreadyPending++;
                     if (pending.Priority < WorkTask.HotPriority) { pending.SetPriority(WorkTask.HotPriority); n++; }
                     continue;
                 }
-                if (!pick.IsAvailable) continue;
-                if (!TryFindOldestReserve(_inventoryService, skuId, out LocationData reserve)) continue;
+                if (!pick.IsAvailable) { notFree++; if (firstNotFree == null) firstNotFree = $"{pick.Address} is {pick.Status}"; continue; }
+                if (!TryFindOldestReserve(_inventoryService, skuId, out LocationData reserve)) { noReserve++; continue; }
                 CreateReplenishTask(pick, reserve, skuId, WorkTask.HotPriority);
                 n++;
             }
+            if (n > 0) reason = "";
+            else if (picks == 0) reason = "the item has no pick face assigned";
+            else if (alreadyPending > 0) reason = "a replenishment for it is already on its way";
+            else if (noReserve == 0 && notFree > 0) reason = $"its pick face is not free ({firstNotFree})";
+            else reason = "no reserve pallet of it is recorded in a rack slot (the stock is in a slot that is not a reserve slot, on the floor, or its slot record is blank)";
             return n;
+        }
+
+        /// <summary>True while stock of this SKU can still reach its pick face: a received pallet waiting for putaway in a dock lane, a live
+        /// replenishment to one of its pick faces, or a free pick face with a reserve pallet to fill it from. False = a restock hold would wait
+        /// for something nobody can ever file (the stock exists but is invisible to replenishment). Unknown (service not running) = true.</summary>
+        public static bool CanRestockSoon(string skuId)
+        {
+            if (_instance == null || string.IsNullOrEmpty(skuId)) return true;
+            return _instance.CanRestockSoonInternal(skuId);
+        }
+
+        private bool CanRestockSoonInternal(string skuId)
+        {
+            if (_workQueue == null || _inventoryService == null) return true;
+            if (TryFindStagedPalletAwaitingPutaway(_workQueue, _inventoryService, skuId, out _, out _)) return true;
+            bool anyFace = false;
+            foreach (var pick in LocationRegistry.PickLocations)
+            {
+                if (!SlotAssignmentService.TryGetSku(pick.Address, out string assigned) || assigned != skuId) continue;
+                anyFace = true;
+                bool pending = _workQueue.Tasks.Any(t => t.Type == WorkTaskType.Replenish &&
+                    t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled && t.ToLocation == pick.Address);
+                if (pending) return true;
+                if (pick.IsAvailable && TryFindOldestReserve(_inventoryService, skuId, out _)) return true;
+            }
+            // No pick face assigned at all is NOT hopeless: the bot (EnsurePickFaces) or the player can still slot the item, and then replenishment
+            // can fill it. Only a face that exists but cannot be filled (the stock is misplaced or its slot record is blank) is given up on.
+            return !anyFace;
         }
 
         private void CreateReplenishTask(LocationData pick, LocationData reserve, string skuId, int priority = ReplenishPriority)

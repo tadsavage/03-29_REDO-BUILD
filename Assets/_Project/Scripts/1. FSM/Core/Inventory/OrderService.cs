@@ -557,8 +557,14 @@ namespace GameCore.Inventory
             foreach (var sku in skus)
             {
                 if (!set.Add(sku)) continue;
-                int hot = GameCore.Labor.ReplenishmentService.RequestHot(sku);
-                string msg = $"Order {order.OrderNumber}: pick face for {sku} ran out - hot replenishment {(hot > 0 ? "requested" : "already on its way")}; the shorted cases go out on one hot list when it lands.";
+                int hot = GameCore.Labor.ReplenishmentService.RequestHot(sku, out string whyNot);
+                // "Already on its way" only when a replenishment task really exists (block 10, 2026-11-29: every zero result said it, including
+                // "no reserve pallet recorded anywhere", and the order waited for a restock nobody could file).
+                string msg = hot > 0
+                    ? $"Order {order.OrderNumber}: pick face for {sku} ran out - hot replenishment requested; the shorted cases go out on one hot list when it lands."
+                    : whyNot.StartsWith("a replenishment")
+                        ? $"Order {order.OrderNumber}: pick face for {sku} ran out - hot replenishment already on its way; the shorted cases go out on one hot list when it lands."
+                        : $"Order {order.OrderNumber}: pick face for {sku} ran out and NO replenishment can be filed: {whyNot}.";
                 Debug.LogWarning($"[OrderService] {msg}");
                 SystemsLogWindow.LogWarning(msg);
             }
@@ -571,6 +577,129 @@ namespace GameCore.Inventory
             var appt = ServiceLocator.TryGet<DockScheduleService>(out var sched) && sched != null ? sched.FindForOrder(order.OrderId) : null;
             if (appt == null) return int.MaxValue;
             return (appt.Day - _timeService.Day) * 1440 + appt.EndMinute - (_timeService.Hour * 60 + _timeService.Minute);
+        }
+
+        /// <summary>True when an order that is NOT Loaded has got as far as it ever will: freight is aboard its trailer, nothing of it stands in a lane
+        /// or in anyone's hands, and no pick task is live. Only then can it be released short (see <see cref="ReleaseOrderShort"/>).</summary>
+        private bool CanReleaseShort(OrderData order)
+        {
+            if (order == null) return false;
+            var s = order.Status;
+            if (s != OrderData.OrderStatus.Staged && s != OrderData.OrderStatus.Loading && s != OrderData.OrderStatus.PartiallyPicked) return false;
+            if (AnyPalletInHand(order) || StagedPalletsRemainingInLane(order) > 0) return false;
+            if (LiveTasksForOrder(order.OrderId).Any(t => t.Type == WorkTaskType.OrderSelect || t.Type == WorkTaskType.PalletPick)) return false;
+            int aboard = order.TotalUnits - order.CancelledCases - CasesNotAboard(order);
+            return aboard > 0;
+        }
+
+        /// <summary>Lets a Staged / Loading / PartiallyPicked order that can get no further ship what is aboard: it is marked Loaded, so the ordinary
+        /// close-out (AutoCloseLoadedOrders) bills what is on the trailer and the unpicked cases are cut, not billed - exactly what a Loaded order gets.
+        /// Block 10 (2026-11-29, OG5058): 12 cases (Booty Cheese, BBQ Sauce) could not be picked or restocked, every pallet was already aboard, and the
+        /// order sat "Staged" past its slot with its truck at the door until the driver gave up (the cut above only looked at Loaded orders).</summary>
+        private void ReleaseOrderShort(OrderData order)
+        {
+            if (!CanReleaseShort(order)) return;
+            string msg = $"Order {order.OrderNumber}: nothing more can be picked or loaded - released short so the trailer can leave with what is aboard.";
+            Debug.LogWarning($"[OrderService] {msg}");
+            SystemsLogWindow.LogWarning(msg);
+            MarkOrderLoaded(order.OrderId);
+        }
+
+        // ── HAL EARLY CUT (Tad, 2026-11-29) ───────────────────────────────────────────────────────────
+        // "If there's a load in the door and we've stopped loading it, and we don't have any product on hand of what we still need, just release
+        // the order - a fine and a hit beats a locked door. But if a load is coming soon enough to fill the order in full, hold the outbound up to
+        // two hours." Penalties are NOT touched (the cut cases are not billed and the late fee follows the existing rules); this only decides WHEN
+        // HAL lets the trailer go. It runs ONLY while a HAL block is deciding (a human player keeps the Release button).
+        public static bool HalEarlyCut = true;
+        public const int HalInboundHoldMinutes = 120;
+
+        private readonly Dictionary<string, int> _halHoldSince = new Dictionary<string, int>();
+
+        private static bool HalIsDeciding
+        {
+            get { var b = GameCore.Diagnostics.PlaytestBot.Instance; return b != null && b.Running && !b.ObserveOnly; }
+        }
+
+        /// <summary>Owed stock of <paramref name="skuId"/> that is on a live inbound shipment and will be here within <see cref="HalInboundHoldMinutes"/>:
+        /// receiving now, or due (or already overdue at the gate / in the yard) by then. A delayed shipment has no ETA and does not count.</summary>
+        private int InboundWithinWindow(string skuId, int nowAbs)
+        {
+            if (!ServiceLocator.TryGet<ShipmentService>(out var shipments) || shipments == null) return 0;
+            int total = 0;
+            foreach (var sh in shipments.PendingShipments)
+            {
+                if (sh == null) continue;
+                bool soon;
+                if (sh.Status == ShipmentData.ShipmentStatus.Receiving) soon = true;
+                else if (sh.Status == ShipmentData.ShipmentStatus.InTransit)
+                    soon = sh.ArrivalDayNumber * 1440 + sh.ArrivalTimeMinute <= nowAbs + HalInboundHoldMinutes;
+                else soon = false;
+                if (!soon) continue;
+                foreach (var li in sh.LineItems)
+                    if (li != null && li.SkuId == skuId) total += Mathf.Max(0, li.Quantity - li.ReceivedQuantity);
+            }
+            return total;
+        }
+
+        private void HalEarlyCutPass()
+        {
+            if (!HalEarlyCut || _timeService == null || !HalIsDeciding) return;
+            int nowAbs = _timeService.Day * 1440 + _timeService.Hour * 60 + _timeService.Minute;
+            foreach (var order in _activeOrders.ToList())
+            {
+                if (order == null || order.ReturnsMode || order.CancelledCases > 0) continue;
+                var st = order.Status;
+                if (st != OrderData.OrderStatus.Loaded && st != OrderData.OrderStatus.Staged && st != OrderData.OrderStatus.Loading &&
+                    st != OrderData.OrderStatus.PartiallyPicked) { _halHoldSince.Remove(order.OrderId); continue; }
+
+                // Loading has stopped: nothing in anyone's hands, nothing waiting in a lane, nobody working a task for it.
+                if (AnyPalletInHand(order) || StagedPalletsRemainingInLane(order) > 0) continue;
+                var live = LiveTasksForOrder(order.OrderId).ToList();
+                if (live.Any(t => t.Status == WorkTaskStatus.Assigned)) continue;
+                int aboard = order.TotalUnits - order.CancelledCases - CasesNotAboard(order);
+                if (aboard <= 0) continue;   // a trailer with none of it aboard is not "stopped loading", it has not started
+
+                // What it still owes, and whether any of that is on hand (a pick face with stock, or a reserve / dock pallet that can be restocked).
+                var owed = new List<(string sku, int want)>();
+                bool anyOnHand = false;
+                foreach (var li in order.LineItems)
+                {
+                    if (li == null || li.IsFullyPicked) continue;
+                    int want = li.QuantityRemaining;
+                    if (want <= 0) continue;
+                    owed.Add((li.SkuId, want));
+                    if (OrderPickPath.ChooseSlot(li.SkuId, want, out _) != null || GameCore.Labor.ReplenishmentService.CanRestockSoon(li.SkuId)) anyOnHand = true;
+                }
+                if (owed.Count == 0) { _halHoldSince.Remove(order.OrderId); continue; }
+                if (anyOnHand) { _halHoldSince.Remove(order.OrderId); continue; }   // there is still work to do: not this rule's business
+
+                // Nothing owed is on hand. Hold only when everything owed arrives in full within the window, and never longer than the window.
+                bool allCovered = true;
+                foreach (var (sku, want) in owed)
+                    if (InboundWithinWindow(sku, nowAbs) < want) { allCovered = false; break; }
+
+                if (allCovered)
+                {
+                    if (!_halHoldSince.TryGetValue(order.OrderId, out int since))
+                    {
+                        _halHoldSince[order.OrderId] = nowAbs;
+                        string holdMsg = $"HAL: order {order.OrderNumber} is out of what it still owes, but all of it arrives within {HalInboundHoldMinutes / 60} h - holding the truck.";
+                        Debug.LogWarning($"[OrderService] {holdMsg}");
+                        SystemsLogWindow.LogWarning(holdMsg);
+                        continue;
+                    }
+                    if (nowAbs - since < HalInboundHoldMinutes) continue;
+                }
+
+                string why = allCovered ? $"the {HalInboundHoldMinutes / 60} h hold for the inbound stock is up" : "none of what it still owes is on hand or arriving in time";
+                string cutMsg = $"HAL: order {order.OrderNumber} - loading has stopped and {why}; releasing the trailer with what is aboard (the unpicked cases are cut, not billed).";
+                Debug.LogWarning($"[OrderService] {cutMsg}");
+                SystemsLogWindow.LogWarning(cutMsg);
+                _halHoldSince.Remove(order.OrderId);
+                _awaitingRestock.Remove(order.OrderId);
+                CancelLeftoverTasks(order.OrderId);
+                if (order.Status != OrderData.OrderStatus.Loaded) ReleaseOrderShort(order);   // Loaded ones ship through the ordinary close-out
+            }
         }
 
         /// <summary>Every few game minutes: keeps the hot replenishments hot, and files the hot list when the pick faces are stocked.</summary>
@@ -590,31 +719,55 @@ namespace GameCore.Inventory
                     Debug.LogWarning($"[OrderService] {cutMsg}");
                     SystemsLogWindow.LogWarning(cutMsg);
                     _awaitingRestock.Remove(orderId);
+                    ReleaseOrderShort(order);   // a Staged order (not Loaded) needs the same push, or nothing ever ships it
                     continue;
                 }
                 // THE BOOKED SLOT WINS (as the HOT LIST note above says). Only the driver giving up (8 h past the slot) ended this hold:
                 // HAL block 1 (2026-11-28) had four LOADED trailers held 9-11 h each "for the hot restock" (OG4050, OG4055, OG5057, OG5058,
                 // all fined). Once the slot is over and nothing owed is on an inbound shipment (same test as the ship-short valve), the
                 // shorted cases are cut and the trailer leaves with what is aboard.
-                if (order.Status == OrderData.OrderStatus.Loaded && AppointmentElapsed(order) && !OwedStockInbound(order))
+                // 2026-11-29 (block 10, OG5058): this only covered LOADED orders. An order still Staged with every pallet already aboard and 12 cases
+                // unpicked (nothing left to do) waited past its slot until the driver gave up. ReleaseOrderShort promotes it so the normal close-out ships it.
+                if ((order.Status == OrderData.OrderStatus.Loaded || CanReleaseShort(order)) && AppointmentElapsed(order) && !OwedStockInbound(order))
                 {
                     string cutMsg = $"Order {order.OrderNumber}: its slot is over and the pick faces were not restocked in time - the shorted cases are cut, not billed, and the trailer leaves with what is aboard.";
                     Debug.LogWarning($"[OrderService] {cutMsg}");
                     SystemsLogWindow.LogWarning(cutMsg);
                     _awaitingRestock.Remove(orderId);
+                    ReleaseOrderShort(order);
                     continue;
                 }
                 if (LiveTasksForOrder(orderId).Any(t => t.Type == WorkTaskType.OrderSelect)) continue;   // a selector is working the order
 
                 int pickable = 0, stillShort = 0;
+                bool anyRestockable = false;
+                string hopelessSkus = "";
                 foreach (var li in order.LineItems)
                 {
                     int want = SelectableRemaining(order, li);
                     if (want <= 0) continue;
                     if (OrderPickPath.ChooseSlot(li.SkuId, want, out _) != null) pickable += want;
-                    else { stillShort += want; GameCore.Labor.ReplenishmentService.RequestHot(li.SkuId); }
+                    else
+                    {
+                        stillShort += want;
+                        GameCore.Labor.ReplenishmentService.RequestHot(li.SkuId, out _);
+                        if (GameCore.Labor.ReplenishmentService.CanRestockSoon(li.SkuId)) anyRestockable = true;
+                        else hopelessSkus += (hopelessSkus.Length > 0 ? ", " : "") + li.SkuId;
+                    }
                 }
                 if (pickable <= 0 && stillShort <= 0) { _awaitingRestock.Remove(orderId); continue; }   // nothing owed any more
+                // 2026-11-29 (block 10, OG5058): the order waited for a restock that could never be filed (the stock existed, but in no reserve slot
+                // replenishment can read) while its truck sat at the door. When nothing can refill ANY short pick face and nothing owed is inbound,
+                // waiting buys nothing: cut the shortfall now. The order is released only once it has nothing else left to do (ReleaseOrderShort).
+                if (pickable <= 0 && !anyRestockable && !OwedStockInbound(order))
+                {
+                    string cutMsg = $"Order {order.OrderNumber}: {stillShort} case(s) of {hopelessSkus} cannot be restocked (the stock is not in a rack slot replenishment can use) and none is inbound - the shorted cases are cut, not billed.";
+                    Debug.LogWarning($"[OrderService] {cutMsg}");
+                    SystemsLogWindow.LogWarning(cutMsg);
+                    _awaitingRestock.Remove(orderId);
+                    ReleaseOrderShort(order);
+                    continue;
+                }
                 if (pickable <= 0) continue;
                 // One run for everything: wait until every short line is stocked, unless the slot is nearly over - then take what can be had.
                 if (stillShort > 0 && MinutesToDriverGiveUp(order) > 60) continue;
@@ -1854,6 +2007,7 @@ namespace GameCore.Inventory
             SettleFloatingOutboundPallets();
             AssignLanesToScratchPicks();
             PromoteScratches();
+            HalEarlyCutPass();
             ServiceAwaitingRestock();
             ReclaimOrphanedFreight();
             HealPhantomStagedOrders();
