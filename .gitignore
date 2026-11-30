@@ -85,3 +85,10 @@ Assets/_Project/Docs/RefImages/screenshot-*
 # Generated employee portraits (EmployeePhotoBooth editor copy) - regenerated and pruned at runtime, never commit
 /Assets/_Project/Portraits/
 /Assets/_Project/Portraits.meta
+
+# Saves: only the slot files, metadata and settings travel through git (Assets/_Saves is the editor's save folder when non-empty).
+# Per-PC churn stays local.
+Assets/_Saves/autosave*
+Assets/_Saves/bot_block_*
+Assets/_Saves/quicksave*
+Assets/_Saves/qa_*

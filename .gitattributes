@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Saves are exact copies between PCs: never rewrite line endings.
+Assets/_Saves/*.json -text
+Assets/_Saves/*.png binary
