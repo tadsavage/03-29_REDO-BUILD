@@ -50,11 +50,14 @@ public static class LoadProgressCard
 
         ServiceLocator.TryGet<OrderService>(out var orders);
         ServiceLocator.TryGet<InventoryService>(out var inv);
-        if (orders == null || appt.Kind == AppointmentKind.Inbound || appt.OrderIds == null || appt.OrderIds.Count == 0)
+        if (appt.Kind == AppointmentKind.Inbound)
         {
-            root.Add(MakeLabel(appt.Kind == AppointmentKind.Inbound
-                ? "Inbound truck - no outbound freight to stage."
-                : "No order raised for this trailer yet, so nothing is being prepared.", 13, ColMuted, false, 6));
+            BuildInbound(root, appt, orders, inv);
+            return root;
+        }
+        if (orders == null || appt.OrderIds == null || appt.OrderIds.Count == 0)
+        {
+            root.Add(MakeLabel("No order raised for this trailer yet, so nothing is being prepared.", 13, ColMuted, false, 6));
             return root;
         }
 
@@ -68,7 +71,8 @@ public static class LoadProgressCard
 
         bool holding = list.Any(o => o.Status != OrderData.OrderStatus.Cancelled && o.Status != OrderData.OrderStatus.Shipped
                                      && orders.IsAwaitingRelease(o));
-        headerRow.Add(ReleaseBadge(!holding));
+        bool allShipped = list.All(o => o.Status == OrderData.OrderStatus.Shipped);
+        headerRow.Add(allShipped ? ShippedBadge() : ReleaseBadge(!holding));
 
         var rows = new Dictionary<string, SkuRow>();
         var ids = new HashSet<string>();
@@ -115,6 +119,12 @@ public static class LoadProgressCard
                 var pd = ob.GetComponent<PalletData>();
                 if (pd != null && !string.IsNullOrEmpty(pd.ItemNumber) && rows.TryGetValue(pd.ItemNumber, out var r)) r.StagedPlt++;
             }
+        }
+
+        if (allShipped)
+        {
+            BuildShipped(root, list, rows, pltTotal + caseTotal);
+            return root;
         }
 
         // The totals are estimates until every pallet exists; never show more staged than the estimate.
@@ -165,6 +175,174 @@ public static class LoadProgressCard
         foreach (var r in rows.Values.OrderBy(r => r.Sku != null ? r.Sku.ItemNumber : int.MaxValue))
             root.Add(BuildRow(r));
         return root;
+    }
+
+
+    // ── Shipped orders (Tad, 2026-11-30): after the truck has left, say what shipped, not what is staged ─────────────────────────────
+
+    private static Label ShippedBadge()
+    {
+        var l = ReleaseBadge(true);
+        l.text = "SHIPPED";
+        return l;
+    }
+
+    private static readonly Color ColShort = new Color(0.95f, 0.35f, 0.3f, 1f);
+
+    private static void BuildShipped(VisualElement root, List<OrderData> list, Dictionary<string, SkuRow> rows, int totalPlts)
+    {
+        var ordered = new Dictionary<string, int>(); var shipped = new Dictionary<string, int>();
+        foreach (var o in list)
+            foreach (var li in o.LineItems)
+            {
+                ordered.TryGetValue(li.SkuId, out int n); ordered[li.SkuId] = n + li.QuantityNeeded;
+                shipped.TryGetValue(li.SkuId, out int m); shipped[li.SkuId] = m + Mathf.Clamp(li.QuantityPicked, 0, li.QuantityNeeded);
+            }
+        int needAll = ordered.Values.Sum(), shipAll = shipped.Values.Sum();
+        float frac = needAll > 0 ? shipAll / (float)needAll : 0f;
+        float shippedPlts = shipAll >= needAll ? totalPlts : Mathf.Floor(frac * totalPlts * 10f) / 10f;
+
+        root.Add(Divider());
+        root.Add(MakeLabel($"Ordered {needAll} cs  |  Shipped {shipAll} cs", 13, ColMuted));
+        if (shipAll < needAll)
+            root.Add(MakeLabel($"SHORT: {needAll - shipAll} case(s) did not make the truck.", 13, ColShort, true, 2));
+
+        var totalRow = new VisualElement { pickingMode = PickingMode.Ignore };
+        totalRow.style.flexDirection = FlexDirection.Row;
+        totalRow.style.alignItems = Align.Center;
+        totalRow.style.marginTop = 6;
+        totalRow.Add(MakeBar(frac, 110, 18, 10));
+        totalRow.Add(MakeLabel($"{Fmt(shippedPlts)} out of {totalPlts} plts. shipped", 19, Color.white, true));
+        root.Add(totalRow);
+
+        root.Add(Divider());
+        foreach (var r in rows.Values.OrderBy(r => r.Sku != null ? r.Sku.ItemNumber : int.MaxValue))
+        {
+            int need = ordered.TryGetValue(r.SkuId, out var nn) ? nn : r.NeedCases;
+            int sent = shipped.TryGetValue(r.SkuId, out var ss) ? ss : 0;
+            bool full = sent >= need;
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.style.marginBottom = 3;
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.style.width = 22; icon.style.height = 22; icon.style.marginRight = 6; icon.style.flexShrink = 0;
+            if (r.Sku?.Icon != null) icon.style.backgroundImage = new StyleBackground(r.Sku.Icon);
+            row.Add(icon);
+            string name = r.Sku != null ? r.Sku.ItemDescription : "Unknown item";
+            string plt = r.FullCases > 0 ? $" ({Fmt(need / (float)r.FullCases)} plt)" : "";
+            var label = MakeLabel($"{name}: ordered {need} cs{plt}, shipped {sent} cs", 13, full ? ColText : ColShort, !full);
+            label.style.flexShrink = 1;
+            row.Add(label);
+            if (!full)
+            {
+                var tag = MakeLabel($"[Short {need - sent} cs]", 12, ColShort, true);
+                tag.style.marginLeft = 6;
+                row.Add(tag);
+            }
+            root.Add(row);
+        }
+    }
+
+    // ── Inbound trailers (Tad, 2026-11-30): what is on the PO, and which lines are needed to avoid scratching an outbound order ───────
+
+    private static string DueLabel(OrderData o, DockScheduleService schedule)
+    {
+        var a = schedule != null ? schedule.FindForOrder(o.OrderId) : null;
+        if (a != null) return $"day {a.Day} {a.StartMinute / 60:00}:{a.StartMinute % 60:00}";
+        return $"day {o.DueDay}";
+    }
+
+    private static void BuildInbound(VisualElement root, DockAppointment appt, OrderService orders, InventoryService inv)
+    {
+        ServiceLocator.TryGet<ShipmentService>(out var ship);
+        ServiceLocator.TryGet<DockScheduleService>(out var schedule);
+        ShipmentData po = null;
+        if (ship != null && !string.IsNullOrEmpty(appt.ShipmentPoNumber))
+            po = ship.PendingShipments.FirstOrDefault(x => x != null && x.PONumber == appt.ShipmentPoNumber)
+                 ?? ship.ArchivedShipments.FirstOrDefault(x => x != null && x.PONumber == appt.ShipmentPoNumber);
+        if (po == null || po.LineItems == null || po.LineItems.Count == 0)
+        {
+            root.Add(MakeLabel("Inbound truck - the purchase order is not on file.", 13, ColMuted, false, 6));
+            return;
+        }
+
+        bool pending = po.Status != ShipmentData.ShipmentStatus.Received && po.Status != ShipmentData.ShipmentStatus.Departed
+                       && po.Status != ShipmentData.ShipmentStatus.Cancelled;
+        root.Add(Divider());
+        root.Add(MakeLabel($"PO {po.PONumber} - {po.SupplierName} - {po.Status}", 13, ColMuted));
+
+        // Who is short of what, without this PO: open outbound orders, soonest due first, each taking from the same stock once.
+        var needs = new Dictionary<string, List<(OrderData order, int shortCs)>>();
+        if (pending && orders != null && inv != null)
+        {
+            var have = new Dictionary<string, int>();
+            int Have(string sku)
+            {
+                if (have.TryGetValue(sku, out int h)) return h;
+                int others = 0;
+                foreach (var sh in ship.PendingShipments)
+                {
+                    if (sh == null || sh.PONumber == po.PONumber || sh.Status == ShipmentData.ShipmentStatus.Delayed || sh.Status == ShipmentData.ShipmentStatus.Cancelled) continue;
+                    foreach (var li in sh.LineItems) if (li.SkuId == sku) others += Mathf.Max(0, li.Quantity - li.ReceivedQuantity);
+                }
+                return have[sku] = inv.TotalOnHand(sku) + others;
+            }
+            var open = orders.ActiveOrders
+                .Where(o => o != null && !o.ReturnsMode && o.Status != OrderData.OrderStatus.Shipped && o.Status != OrderData.OrderStatus.Cancelled)
+                .OrderBy(o => schedule?.FindForOrder(o.OrderId) is DockAppointment a ? a.Day * 1440 + a.StartMinute : o.DueDay * 1440)
+                .ToList();
+            foreach (var o in open)
+                foreach (var li in o.LineItems)
+                {
+                    int q = li.QuantityRemaining;
+                    if (q <= 0) continue;
+                    int h = Have(li.SkuId), take = Mathf.Min(q, h);
+                    have[li.SkuId] = h - take;
+                    if (q - take > 0)
+                    {
+                        if (!needs.TryGetValue(li.SkuId, out var l)) needs[li.SkuId] = l = new List<(OrderData, int)>();
+                        l.Add((o, q - take));
+                    }
+                }
+        }
+
+        root.Add(Divider());
+        bool anyRed = false;
+        foreach (var line in po.LineItems.OrderBy(l => inv?.GetSkuData(l.SkuId)?.ItemNumber ?? int.MaxValue))
+        {
+            var sku = inv?.GetSkuData(line.SkuId);
+            string name = sku != null ? sku.ItemDescription : line.SkuId;
+            int fullCs = orders != null ? orders.FullPalletCases(line.SkuId) : 0;
+            string plt = fullCs > 0 ? $" ({Fmt(line.Quantity / (float)fullCs)} plt)" : "";
+            int received = pending ? 0 : line.ReceivedQuantity;
+            string qty = pending ? $"{line.Quantity} cs{plt}" : $"{line.ReceivedQuantity} of {line.Quantity} cs received";
+
+            var row = new VisualElement { pickingMode = PickingMode.Ignore };
+            row.style.flexDirection = FlexDirection.Row; row.style.alignItems = Align.Center; row.style.marginBottom = 1;
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.style.width = 22; icon.style.height = 22; icon.style.marginRight = 6; icon.style.flexShrink = 0;
+            if (sku?.Icon != null) icon.style.backgroundImage = new StyleBackground(sku.Icon);
+            row.Add(icon);
+            var main = MakeLabel($"{name}  {qty}", 13, ColText);
+            main.style.flexShrink = 1;
+            row.Add(main);
+            root.Add(row);
+
+            if (!pending || !needs.TryGetValue(line.SkuId, out var list)) continue;
+            int left = line.Quantity;
+            foreach (var (order, shortCs) in list)
+            {
+                if (left <= 0) break;
+                int cover = Mathf.Min(left, shortCs);
+                left -= cover;
+                string part = cover < shortCs ? $" ({cover} of {shortCs} short)" : "";
+                var red = MakeLabel($"   {cover} needed for {order.OrderNumber ?? order.OrderId} (due {DueLabel(order, schedule)}){part}", 13, ColShort, true);
+                red.style.marginLeft = 28; red.style.marginBottom = 1;
+                root.Add(red);
+                anyRed = true;
+            }
+        }
+        if (pending && !anyRed)
+            root.Add(MakeLabel("No open outbound order is waiting on this delivery.", 12, ColMuted, false, 4));
     }
 
     /// <summary>Green RELEASED / red HOLDING pill, same test the Scheduler tile's release button uses.</summary>
