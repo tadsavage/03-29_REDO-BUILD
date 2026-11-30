@@ -2,8 +2,8 @@
 
 .slot-root {
     flex-direction: row; align-items: center;
-    height: 170px; min-height: 170px; max-height: 170px;
-    padding: 10px 14px; margin-bottom: 8px;
+    height: 300px; min-height: 300px; max-height: 300px;
+    padding: 14px 20px; margin-bottom: 14px;
     background-color: rgba(255,255,255,0.04);
     border-width: 1px; border-color: rgba(255,255,255,0.09);
     border-radius: 8px; overflow: hidden;
@@ -13,14 +13,13 @@
 }
 
 .slot-index-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 12px; letter-spacing: -4px; color: rgba(255,255,255,0.35);
-    width: 56px; min-width: 56px; -unity-text-align: middle-center; flex-shrink: 0;
+    font-size: 20px; -unity-font-style: bold; color: rgba(255,255,255,0.55);
+    width: 100px; min-width: 100px; -unity-text-align: middle-center; flex-shrink: 0;
     margin-left: 10px; margin-right: 10px;
 }
 
 .thumbnail-image {
-    width: 267px; min-width: 267px; height: 150px; min-height: 150px;
+    width: 480px; min-width: 480px; height: 270px; min-height: 270px;
     border-radius: 6px; border-width: 2px; border-color: rgba(92,155,196,0.35);
     background-color: rgba(20,28,38,0.8);
     -unity-background-scale-mode: scale-and-crop; flex-shrink: 0;
@@ -29,12 +28,11 @@
 }
 
 .empty-slot-overlay {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 267px;
+    position: absolute; left: 0; top: 0; bottom: 0; width: 480px;
     align-items: center; justify-content: center;
 }
 .empty-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 13px; letter-spacing: -4px; color: rgba(255,255,255,0.22);
+    font-size: 24px; color: rgba(255,255,255,0.4);
 }
 
 .info-column {
@@ -43,9 +41,8 @@
 }
 
 .save-name-field {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 16px; letter-spacing: -4px; color: #DCF0FF;
-    height: 34px; min-height: 34px; max-height: 34px; margin: 0; padding: 4px 8px;
+    font-size: 28px; color: #DCF0FF;
+    height: 54px; min-height: 54px; max-height: 54px; margin: 0; padding: 6px 12px;
     background-color: rgba(255,255,255,0.06);
     border-width: 1px; border-color: rgba(255,255,255,0.12); border-radius: 4px;
 }
@@ -53,25 +50,22 @@
     border-color: #5C9BC4; background-color: rgba(76,144,192,0.12);
 }
 .save-name-field > .unity-text-field__input {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 16px; letter-spacing: -4px; color: #DCF0FF;
+    font-size: 28px; color: #DCF0FF;
     background-color: transparent; border-width: 0; padding: 0; margin: 0;
 }
 
 .timestamp-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 12px; letter-spacing: -4px; color: rgba(255,255,255,0.42);
-    margin-top: 5px; padding-left: 8px;
+    font-size: 22px; color: rgba(255,255,255,0.65);
+    margin-top: 10px; padding-left: 12px;
 }
 
 .button-column {
     flex-direction: column; align-items: stretch;
-    width: 108px; min-width: 108px; flex-shrink: 0;
+    width: 190px; min-width: 190px; flex-shrink: 0;
 }
 
 .action-button {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 14px; letter-spacing: -4px; color: #FFFFFF; height: 42px;
+    font-size: 26px; -unity-font-style: bold; color: #FFFFFF; height: 78px;
     margin-bottom: 5px; background-color: rgba(76,144,192,0.38);
     border-width: 1px; border-bottom-width: 3px; border-color: #4C90C0; border-bottom-color: #2C5E82;
     border-radius: 5px; -unity-text-align: middle-center;
@@ -84,8 +78,7 @@
 }
 
 .delete-button {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 12px; letter-spacing: -4px; color: #E86060; height: 32px;
+    font-size: 22px; color: #E86060; height: 56px;
     background-color: rgba(200,55,55,0.15);
     border-width: 1px; border-color: rgba(210,60,60,0.4); border-radius: 4px;
     -unity-text-align: middle-center;

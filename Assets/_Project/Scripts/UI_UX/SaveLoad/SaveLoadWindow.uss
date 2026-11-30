@@ -7,25 +7,24 @@
 }
 
 .modal-panel {
-    width: 880px; height: 620px;
+    width: 90%; max-width: 1700px; height: 90%;
     background-color: rgba(22, 30, 40, 0.97);
     border-width: 3px; border-color: #5C9BC4; border-radius: 14px;
-    translate: 0 -3%; flex-shrink: 0; overflow: hidden;
+    flex-shrink: 0; overflow: hidden;
 }
 
 .title-bar {
     flex-direction: row; justify-content: space-between; align-items: center;
-    padding: 16px 20px 10px 20px;
+    padding: 22px 30px 14px 30px;
     border-bottom-width: 1px; border-bottom-color: rgba(92,155,196,0.35);
     flex-shrink: 0;
 }
 .title-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 26px; letter-spacing: -4px; color: #CFE2F0;
+    font-size: 42px; -unity-font-style: bold; color: #CFE2F0;
     -unity-text-align: middle-left;
 }
 .close-button {
-    width: 36px; height: 36px; font-size: 20px; color: #8AAABB;
+    width: 56px; height: 56px; font-size: 30px; color: #8AAABB;
     background-color: rgba(255,255,255,0.05);
     border-width: 1px; border-color: rgba(255,255,255,0.1); border-radius: 6px;
     -unity-text-align: middle-center;
@@ -35,13 +34,12 @@
 }
 
 .tab-bar {
-    flex-direction: row; padding: 10px 20px 4px 20px;
+    flex-direction: row; padding: 14px 30px 4px 30px;
     border-bottom-width: 1px; border-bottom-color: rgba(255,255,255,0.08);
     flex-shrink: 0;
 }
 .tab-button {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 16px; letter-spacing: -4px; padding: 7px 26px; margin-right: 10px;
+    font-size: 26px; -unity-font-style: bold; padding: 10px 40px; margin-right: 10px;
     border-radius: 6px 6px 0 0; border-width: 1px; border-bottom-width: 0;
 }
 .tab-active {
@@ -53,7 +51,7 @@
 }
 .tab-inactive:hover { color: #B8D4E8; background-color: rgba(76,144,192,0.10); }
 
-.slot-scroll-view { flex-grow: 1; padding: 10px 16px; }
+.slot-scroll-view { flex-grow: 1; padding: 14px 24px; }
 .slot-container { flex-direction: column; }
 
 .confirm-overlay {
@@ -61,7 +59,7 @@
     background-color: rgba(0,0,0,0.65); align-items: center; justify-content: center;
 }
 .confirm-panel {
-    width: 440px; padding: 28px; background-color: rgba(20, 30, 42, 0.99);
+    width: 720px; padding: 40px; background-color: rgba(20, 30, 42, 0.99);
     border-width: 3px; border-color: #5C9BC4; border-radius: 12px; align-items: center;
 }
 
@@ -75,7 +73,7 @@
     border-color: rgba(92, 155, 196, 0.5);
     border-radius: 6px;
     color: #DCF0FF;
-    font-size: 17px;
+    font-size: 26px;
     padding-left: 10px;
     -unity-text-align: middle-left;
 }
@@ -83,14 +81,12 @@
     border-color: #5C9BC4;
 }
 .confirm-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 20px; letter-spacing: -4px; color: #CFE2F0; margin-bottom: 22px;
+    font-size: 32px; color: #CFE2F0; margin-bottom: 30px;
     -unity-text-align: middle-center;
 }
 .confirm-buttons { flex-direction: row; }
 .confirm-button {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 15px; letter-spacing: -4px; padding: 10px 32px; margin: 0 8px;
+    font-size: 24px; -unity-font-style: bold; padding: 14px 48px; margin: 0 8px;
     border-radius: 5px; border-width: 1px; border-bottom-width: 3px;
 }
 .confirm-yes {
