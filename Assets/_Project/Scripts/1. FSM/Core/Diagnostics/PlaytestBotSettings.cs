@@ -14,6 +14,7 @@ namespace GameCore.Diagnostics
         [Tooltip("Game speed the bot runs at (Time.timeScale).")] public float gameSpeed = 3f;
         [Tooltip("In-game days per scored block.")] public int daysPerBlock = 7;
         [Tooltip("Pause at the end of each block so fixes can be made. Off = roll straight into the next block.")] public bool pauseAtBlockEnd = true;
+        [Tooltip("HAL blocks only: when a block finishes (report, scoreboard and save written), leave Play mode in the Editor so nobody has to remember to stop it. Overrides pauseAtBlockEnd / the next block.")] public bool stopPlayAtBlockEnd = true;
         [Tooltip("Write a quicksave slot at the end of every block (bot_block_N).")] public bool saveAtBlockEnd = true;
         [Tooltip("NOT USED any more (2026-11-12): bugs no longer pause the game, move the camera or quicksave; they go to the log only.")] public bool pauseOnBug = false;
         [Tooltip("How often (in-game minutes) the bot makes decisions.")] public int decisionIntervalMinutes = 30;

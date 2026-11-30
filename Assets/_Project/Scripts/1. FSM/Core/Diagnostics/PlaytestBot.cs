@@ -2225,6 +2225,16 @@ namespace GameCore.Diagnostics
             _status = $"block {_blockNo} done: {total:F1}";
             _blockDoneAwaitingPlan = true;
 
+#if UNITY_EDITOR
+            // HAL blocks end Play by themselves (Tad kept forgetting to stop it, 2026-11-30). Everything is on disk by now.
+            if (S.stopPlayAtBlockEnd && !ObserveOnly)
+            {
+                Time.timeScale = 0f;
+                Debug.LogWarning("[PlaytestBot] Block finished: leaving Play mode (stopPlayAtBlockEnd).");
+                UnityEditor.EditorApplication.delayCall += () => UnityEditor.EditorApplication.isPlaying = false;
+                return;
+            }
+#endif
             if (S.pauseAtBlockEnd) Time.timeScale = 0f;
             else StartBlock();
         }
