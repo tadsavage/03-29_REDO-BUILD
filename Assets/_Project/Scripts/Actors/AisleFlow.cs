@@ -143,32 +143,100 @@ namespace GameCore.Actors
             if (t >= 0 && p == t) return false;
             if (t < 0 && p < 0) return false;
 
-            var raw = new List<Vector2>();
-            if (p >= 0) raw.Add(LanePoint(s_lanes[p], s_lanes[p].Max + EntryBackOff));
+            // Each stop is (lane, high end?). The end points used to sit EntryBackOff past the rack end, which is the wall or a foundation edge on some
+            // layouts: the snapped point hugged the wall, a jack drove all the way to it, sat there, then turned a sharp 90 degrees (Tad, 2026-11-30),
+            // and one such point (bay 02-01) was cut off from the aisle (PathPartial, 5 m short, 25 stalls in block 14).
+            var raw = new List<(Lane lane, bool high)>();
+            if (p >= 0) raw.Add((s_lanes[p], true));
             if (t >= 0)
             {
                 int first = (p >= 0 && p < t) ? p + 1 : 0;
                 for (int i = first; i < t; i++)
                 {
-                    raw.Add(LanePoint(s_lanes[i], s_lanes[i].Min - EntryBackOff));
-                    raw.Add(LanePoint(s_lanes[i], s_lanes[i].Max + EntryBackOff));
+                    raw.Add((s_lanes[i], false));
+                    raw.Add((s_lanes[i], true));
                 }
-                raw.Add(LanePoint(s_lanes[t], s_lanes[t].Min - EntryBackOff));
+                raw.Add((s_lanes[t], false));
             }
 
             var f = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
             Vector3 last = from;
+            var stops = new List<Vector3>();
             foreach (var r in raw)
             {
-                if (!NavMesh.SamplePosition(new Vector3(r.x, from.y, r.y), out var hit, 3f, f)) continue;
-                if ((hit.position - last).sqrMagnitude < 1f) continue;
-                waypoints.Add(hit.position); last = hit.position;
+                if (!TryEndPoint(f, from.y, last, r.lane, r.high, out Vector3 hitPos)) continue;
+                if ((hitPos - last).sqrMagnitude < 1f) continue;
+                stops.Add(hitPos); last = hitPos;
             }
+            RoundCorners(f, from, stops, waypoints);
             if (waypoints.Count == 0) return false;
             why = t >= 0
                 ? $"the goal is in aisle {s_lanes[t].Aisle}: following the one-way circuit ({waypoints.Count} waypoint(s), in at the low end of aisle {s_lanes[p >= 0 && p < t ? p + 1 : 0].Aisle})"
                 : $"the goal is outside the racks: leaving aisle {s_lanes[p].Aisle} by its high end first";
             return true;
+        }
+
+
+        private const float WallClearance = 1.2f;     // an end point is kept at least this far from the edge of the mesh (walls, foundation edge)
+        private const float CornerRadius = 2.5f;      // corners of the circuit are eased over about this distance
+        private const float MinCornerDeg = 35f;
+
+        /// <summary>The point at one end of a lane: starts EntryBackOff past the rack end and moves back toward the aisle until it is on the
+        /// mesh, reachable from <paramref name="last"/> and off the wall. False = no usable point.</summary>
+        private static bool TryEndPoint(NavMeshQueryFilter f, float y, Vector3 last, Lane l, bool high, out Vector3 pos)
+        {
+            pos = default;
+            float baseAlong = high ? l.Max : l.Min;
+            float sign = high ? 1f : -1f;
+            Vector3 fallback = default; bool haveFallback = false;
+            for (float back = EntryBackOff; back >= 0.5f; back -= 0.6f)
+            {
+                Vector2 q = LanePoint(l, baseAlong + sign * back);
+                if (!NavMesh.SamplePosition(new Vector3(q.x, y, q.y), out var hit, 1.0f, f)) continue;
+                Vector3 c = hit.position;
+                if (NavMesh.FindClosestEdge(c, out var edge, f) && edge.distance < WallClearance)
+                {
+                    Vector3 away = edge.normal; away.y = 0f;
+                    if (away.sqrMagnitude > 0.0001f && NavMesh.SamplePosition(c + away.normalized * (WallClearance - edge.distance), out var moved, 0.6f, f)) c = moved.position;
+                }
+                if (!haveFallback) { fallback = c; haveFallback = true; }
+                var path = new NavMeshPath();
+                if (NavMesh.CalculatePath(last, c, f, path) && path.status == NavMeshPathStatus.PathComplete) { pos = c; return true; }
+            }
+            // Nothing reachable close in: the old 3 m snap, so a leg is still tried (it will report if it cannot finish).
+            if (haveFallback) { pos = fallback; return true; }
+            Vector2 q0 = LanePoint(l, baseAlong + sign * EntryBackOff);
+            if (NavMesh.SamplePosition(new Vector3(q0.x, y, q0.y), out var h0, 3f, f)) { pos = h0.position; return true; }
+            return false;
+        }
+
+        /// <summary>Copies <paramref name="stops"/> into <paramref name="outPts"/>, replacing every sharp corner by three points on a curve
+        /// (start of the turn, apex of the arc, end of the turn) so a jack eases round it instead of driving into the corner and turning on the spot.</summary>
+        private static void RoundCorners(NavMeshQueryFilter f, Vector3 from, List<Vector3> stops, List<Vector3> outPts)
+        {
+            Vector3 prev = from;
+            for (int k = 0; k < stops.Count; k++)
+            {
+                Vector3 c = stops[k];
+                if (k + 1 < stops.Count)
+                {
+                    Vector3 din = c - prev; din.y = 0f; float lin = din.magnitude;
+                    Vector3 dout = stops[k + 1] - c; dout.y = 0f; float lout = dout.magnitude;
+                    if (lin > 0.5f && lout > 0.5f && Vector3.Angle(din, dout) >= MinCornerDeg)
+                    {
+                        float r = Mathf.Min(CornerRadius, 0.4f * Mathf.Min(lin, lout));
+                        Vector3 a = c - din / lin * r, b = c + dout / lout * r, m = 0.25f * a + 0.5f * c + 0.25f * b;
+                        bool ok = true; var arc = new Vector3[3];
+                        var pts = new[] { a, m, b };
+                        for (int i = 0; i < 3 && ok; i++)
+                        {
+                            if (NavMesh.SamplePosition(pts[i], out var h, 0.8f, f)) arc[i] = h.position; else ok = false;
+                        }
+                        if (ok) { foreach (var v in arc) outPts.Add(v); prev = arc[2]; continue; }
+                    }
+                }
+                outPts.Add(c); prev = c;
+            }
         }
 
         private static bool Inside(Lane l, Vector2 p, float margin)
