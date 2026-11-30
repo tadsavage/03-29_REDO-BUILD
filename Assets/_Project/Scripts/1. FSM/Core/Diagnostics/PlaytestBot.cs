@@ -917,8 +917,28 @@ namespace GameCore.Diagnostics
             {
                 if (pending >= S.maxPendingPOs) break;
                 var vendor = VendorRegistry.Load()?.GetById(g.Key);
-                if (TryRaisePO(ship, time, g.Select(x => (x.row, x.pallets)).ToList(), g.Key, vendor != null ? vendor.DisplayName : g.Key, 1, ref owedBudget, false, vendor != null ? vendor.MinimumOrderCases : 0))
-                { pending++; _purchases++; return; }   // one PO per decision; the next tick re-reads what is now on order
+                var want = g.Select(x => (x.row, x.pallets)).ToList();
+                int minCases = vendor != null ? vendor.MinimumOrderCases : 0;
+                // 2026-11-30 (clean-layout block 12): vendors have a minimum per PO (240 cases; Golden Grove's three short SKUs came to 130), and the exact
+                // shortfall never met it, so TryRaisePO refused silently every tick and nothing was bought after day 1 while orders went uncovered.
+                // Top the PO up to the minimum with extra pallets of SKUs it already contains (round robin); the surplus stays in stock.
+                int have = want.Sum(w => w.row.CasesPerPallet * w.pallets);
+                bool padded = false;
+                if (have < minCases && want.Count > 0)
+                {
+                    for (int guard = 0; have < minCases && guard < 60; guard++)
+                    {
+                        int i = guard % want.Count;
+                        want[i] = (want[i].row, want[i].pallets + 1);
+                        have += want[i].row.CasesPerPallet;
+                    }
+                    padded = true;
+                }
+                if (TryRaisePO(ship, time, want, g.Key, vendor != null ? vendor.DisplayName : g.Key, 1, ref owedBudget, false, minCases))
+                {
+                    if (padded) Act($"topped {(vendor != null ? vendor.DisplayName : g.Key)} up to its {minCases}-case minimum ({have} cs)");
+                    pending++; _purchases++; return;   // one PO per decision; the next tick re-reads what is now on order
+                }
             }
 
             // No speculative restock (Tad, 2026-11-01): HAL buys only what open orders need, rounded up to whole pallets. Block 29 placed
