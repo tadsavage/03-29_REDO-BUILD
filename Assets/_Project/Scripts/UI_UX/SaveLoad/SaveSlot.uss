@@ -1,7 +1,7 @@
 /* Slot cards — blue/gray palette, larger layout */
 
 .slot-root {
-    flex-direction: row; align-items: center;
+    flex-direction: row; align-items: flex-start;
     height: 300px; min-height: 300px; max-height: 300px;
     padding: 14px 20px; margin-bottom: 14px;
     background-color: rgba(255,255,255,0.04);
@@ -14,8 +14,8 @@
 
 .slot-index-label {
     font-size: 20px; -unity-font-style: bold; color: rgba(255,255,255,0.55);
-    width: 100px; min-width: 100px; -unity-text-align: middle-center; flex-shrink: 0;
-    margin-left: 10px; margin-right: 10px;
+    width: 110px; min-width: 110px; -unity-text-align: upper-left; flex-shrink: 0;
+    align-self: flex-start; margin-top: 0; margin-left: 44px; margin-right: 44px;
 }
 
 .thumbnail-image {
@@ -36,13 +36,13 @@
 }
 
 .info-column {
-    flex-grow: 1; flex-shrink: 1; justify-content: center;
+    flex-grow: 1; flex-shrink: 1; justify-content: flex-start; align-self: stretch;
     margin-right: 14px; overflow: hidden;
 }
 
 .save-name-field {
-    font-size: 28px; color: #DCF0FF;
-    height: 54px; min-height: 54px; max-height: 54px; margin: 0; padding: 6px 12px;
+    font-size: 19px; color: #DCF0FF;
+    height: 38px; min-height: 38px; max-height: 38px; margin: 0; padding: 4px 10px;
     background-color: rgba(255,255,255,0.06);
     border-width: 1px; border-color: rgba(255,255,255,0.12); border-radius: 4px;
 }
@@ -50,7 +50,7 @@
     border-color: #5C9BC4; background-color: rgba(76,144,192,0.12);
 }
 .save-name-field > .unity-text-field__input {
-    font-size: 28px; color: #DCF0FF;
+    font-size: 19px; color: #DCF0FF;
     background-color: transparent; border-width: 0; padding: 0; margin: 0;
 }
 
@@ -61,7 +61,7 @@
 
 .button-column {
     flex-direction: column; align-items: stretch;
-    width: 190px; min-width: 190px; flex-shrink: 0;
+    width: 190px; min-width: 190px; flex-shrink: 0; align-self: center;
 }
 
 .action-button {

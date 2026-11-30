@@ -535,3 +535,23 @@
 .slot-load-btn-blue   { background-color: #4C90C0; border-bottom-color: #2C5E82; color: #FFFFFF; }
 .slot-load-btn-orange { background-color: #4C90C0; border-bottom-color: #2C5E82; color: #FFFFFF; }
 .slot-load-btn-purple { background-color: #4C90C0; border-bottom-color: #2C5E82; color: #FFFFFF; }
+
+/* ── RESUME SHIFT: same big layout and typeface as the in-game Save/Load window (2026-11-30) ─────────── */
+#load-popup {
+    left: 5%; right: 5%; top: 5%; width: auto; height: 90%;
+    background-color: rgba(22, 30, 40, 0.97);
+    border-width: 3px; border-color: #5C9BC4; border-radius: 14px;
+    padding: 22px 30px;
+}
+#load-popup .popup-title { font-size: 42px; -unity-font-style: bold; -unity-text-letter-spacing: 0; -unity-text-align: middle-left; margin-bottom: 4px; }
+#load-popup .popup-hint { font-size: 24px; -unity-text-align: middle-left; margin-bottom: 14px; }
+#load-popup .save-slot-list { flex-grow: 1; max-height: none; overflow: visible; }
+#load-popup .popup-btn { font-size: 26px; -unity-font-style: bold; -unity-text-letter-spacing: 0; height: 64px; }
+#load-popup .save-slot-card { height: 300px; min-height: 300px; padding: 14px 20px; margin-bottom: 14px; align-items: flex-start; }
+#load-popup .slot-thumb { width: 480px; height: 270px; flex-shrink: 0; }
+#load-popup .slot-thumb-label { font-size: 24px; }
+#load-popup .slot-info { margin-left: 44px; margin-right: 44px; align-self: stretch; justify-content: flex-start; }
+#load-popup .slot-name { font-size: 26px; -unity-font-style: bold; }
+#load-popup .slot-filename { font-size: 22px; margin-top: 10px; }
+#load-popup .slot-timestamp { font-size: 22px; margin-top: 10px; color: rgba(207, 226, 240, 0.7); }
+#load-popup .slot-load-btn { font-size: 26px; -unity-font-style: bold; -unity-text-letter-spacing: 0; height: 78px; min-width: 190px; align-self: center; }
