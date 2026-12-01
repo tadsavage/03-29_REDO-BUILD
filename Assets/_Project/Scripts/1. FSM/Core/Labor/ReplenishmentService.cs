@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using GameCore.Inventory;
 using GameCore.Services;
@@ -71,6 +72,7 @@ namespace GameCore.Labor
                 if (HasPendingReplenishment(pick.Address)) continue; // already in flight
 
                 if (!TryFindOldestReserve(_inventoryService, skuId, out LocationData reserve)) continue;
+                if (PalletStandingAtFace(pick, skuId)) continue;
 
                 CreateReplenishTask(pick, reserve, skuId);
             }
@@ -279,6 +281,7 @@ namespace GameCore.Labor
                 }
                 if (!pick.IsAvailable) { notFree++; if (firstNotFree == null) firstNotFree = $"{pick.Address} is {pick.Status}"; continue; }
                 if (!TryFindOldestReserve(_inventoryService, skuId, out LocationData reserve)) { noReserve++; continue; }
+                if (PalletStandingAtFace(pick, skuId)) { notFree++; if (firstNotFree == null) firstNotFree = $"{pick.Address} has a pallet standing on it"; continue; }
                 CreateReplenishTask(pick, reserve, skuId, WorkTask.HotPriority);
                 n++;
             }
@@ -316,6 +319,35 @@ namespace GameCore.Labor
             // No pick face assigned at all is NOT hopeless: the bot (EnsurePickFaces) or the player can still slot the item, and then replenishment
             // can fill it. Only a face that exists but cannot be filled (the stock is misplaced or its slot record is blank) is given up on.
             return !anyFace;
+        }
+
+        private static readonly Dictionary<string, float> _standingWarnedAt = new Dictionary<string, float>();
+
+        /// <summary>True when a pallet is physically standing at this pick face although its record says Available. Dropping a replenishment
+        /// onto it stacks a second pallet on the first (block 18, 2026-11-30: 01-16-00 held a half-picked pallet, its record read free, the
+        /// reach truck set another on top = OVERLAP, third block in a row with one). Same radius / height test as
+        /// LocationRegistry.ReleasePhantomOccupancy. The task is simply not filed; the log names the pallet so the cause can be found.</summary>
+        private static bool PalletStandingAtFace(LocationData pick, string skuId)
+        {
+            if (pick == null) return false;
+            const float RadiusSq = 0.9f * 0.9f;
+            Vector3 lp = pick.transform.position;
+            foreach (var link in PalletMasterLink.All)
+            {
+                if (link == null) continue;
+                Vector3 pp = link.transform.position;
+                if (Mathf.Abs(pp.y - lp.y) > 0.8f) continue;
+                float dx = pp.x - lp.x, dz = pp.z - lp.z;
+                if (dx * dx + dz * dz > RadiusSq) continue;
+                if (!_standingWarnedAt.TryGetValue(pick.Address, out float at) || Time.unscaledTime - at > 60f)
+                {
+                    _standingWarnedAt[pick.Address] = Time.unscaledTime;
+                    Debug.LogWarning($"[ReplenishmentService] Pick face {pick.Address} reads {pick.Status} but pallet '{link.PalletId}' stands on it ({link.name}); " +
+                                     $"not replenishing it with SKU {skuId} (it would stack a second pallet on the first). The face's record disagrees with the shelf.");
+                }
+                return true;
+            }
+            return false;
         }
 
         private void CreateReplenishTask(LocationData pick, LocationData reserve, string skuId, int priority = ReplenishPriority)

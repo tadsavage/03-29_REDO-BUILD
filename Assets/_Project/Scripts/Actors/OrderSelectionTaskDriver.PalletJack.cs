@@ -1118,8 +1118,16 @@ namespace GameCore.Actors
         {
             if (_jack == null) yield break;
             var attempted = new HashSet<PalletJackParkingSpot>();
+            float parkStart = Time.time;
             while (_jack != null)
             {
+                // Never park for longer than the no-progress watchdog allows (scaled seconds: 18 s = 6 game minutes): two jacks holding each
+                // other in the bays used to run it out, hand the order back and log a stuck machine. Leave the jack where it stands instead.
+                if (Time.time - parkStart > 18f)
+                {
+                    Debug.Log($"[OrderSelectionTaskDriver] '{name}' could not get into a parking bay in time - leaving the jack where it stands.");
+                    yield break;
+                }
                 var spot = PalletJackParkingSpot.FindNearestFree(_jack.transform.position, _jack, attempted);
                 if (spot == null)
                 {

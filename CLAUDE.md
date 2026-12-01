@@ -1,5 +1,31 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-11-30 NIGHT (Tad moving to another PC): step 1 gate count is 0, next = start-up then run block 19 (do NOT run it before pulling)
+
+**Setup this session.** Tad built a clean two-door layout, saved in window "Slot 1" (`Assets/_Saves/slot_0_data.json`, "Clean Start Block", no orders). `PlaytestBotSettings.asset` has `startFromSlot: 1`
+(window numbering). **Saves, blocks, metrics and scoreboards are now tracked in git** (`Assets/_Saves/*`; autosave*/bot_block_*/quicksave*/qa_* ignored), so a pull brings everything. HAL blocks now **stop Play by themselves**
+at block end (`stopPlayAtBlockEnd`, `FinishBlock`). Block numbers come from the scoreboards (next HAL block = 19).
+
+**HAL blocks on the new layout (3 days, 3x, slot 1, planner off):** 12-16 earlier, then 16 = 92.9, 17 = 85.8, 18 = 90.0. What changed between them:
+- Block 16: after the AisleFlow corner fix (`5081a47ef`: aisle-end points 1.2 m off the wall, reachable, eased corners) the aisle-2 PathPartial jam stopped. HAL buys up to vendor minimums (`d508b86c8`) and signs bulk offers it can cover (`a5eb72024`, `BulkBuyToCover`).
+- **Block 17** (4 x "made no progress on order", 3 orders): the stall was in the jack PARKING phase after staging. Two jacks held each other behind `MheClipGuard`; `MheTravel.Turn` / `Straight` waited 30 / 45 SCALED seconds
+  = 10 / 15 GAME minutes (1 scaled s = 20 game s), which equals the selector's 10-game-minute no-progress watchdog, so the watchdog fired first and logged a stuck machine. **Fix (block 18 proved it: 0 handoffs):**
+  `TurnWaitMax` 30 -> 15, `StraightWaitMax` 45 -> 18 (`MheTravel.cs`), and `ParkJack` gives up after 18 scaled s and leaves the jack where it stands (`OrderSelectionTaskDriver.PalletJack.cs`). Rule: a scripted wait must stay well under 10 game minutes.
+- **Block 18 = 90.0** (54 plt, +$96.9k, 0 fined, reliability 80) but one **OVERLAP** at (22, 82), d3 13:45: pick face 01-16-00 held a half-picked pallet (74 cs left) while its record read Available, so a hot replenish (SKU 864209 from 02-01-A1)
+  set a second pallet on it. Seen in blocks 14, 15, 18 at different cells = repeating. SKUs 864209 / 983721 also log "no pick slot assigned - using limbo fallback" (a pick-face assignment gap; related to the open "pallet recorded in ANOTHER SKU's pick face").
+- **Fix just built (compiled, UNCOMMITTED until this note's commit, NOT yet seen in a block):** `ReplenishmentService.PalletStandingAtFace` (same 0.9 m / 0.8 m-height test as `LocationRegistry.ReleasePhantomOccupancy`) skips a pick face that has a pallet standing on it
+  in both `ScanForReplenishmentNeeds` and `RequestHotInternal`. Log to look for: "[ReplenishmentService] Pick face X reads Available but pallet 'id' stands on it ... not replenishing it" (throttled 60 s). It only PREVENTS the stack;
+  it does not repair the record. If that warning shows up, the real cause is whatever left the face's record free while a pallet stood there (suspects: the pallet's record under another SKU's face, or a status reset). Find it from the pallet id in the line.
+- **Tooltips (UI, seen working, commit `55d9387f8` pushed):** inbound truck card lists PO items with red "N needed for OG#### (due ...)" lines; a shipped outbound order shows "N out of M plts. shipped" and ordered vs shipped per SKU (`LoadProgressCard.cs`).
+- Tad's other requests this session are done (bigger Save/Load window + Nunito Sans, Resume Shift popup matches it, aisle-end curve).
+
+**Gate status:** 0 of 3. Block 17 failed on stuck-machine handoffs, block 18 on the overlap. Three consecutive blocks with NO code change must each show shipped orders, zero door deadlocks, zero stuck machines, zero lost pallets, positive profit.
+**Start-up on the new PC:** close Unity, `git pull` (branch `polyperfect-men`), open Unity, wait for compile (0 `error CS`; `Library/ScriptAssemblies/GameCore.Simulation.dll` newer than the `.cs` files), UnityMCP `set_active_instance`, then `refresh_unity` (force/all/compile) BEFORE Play,
+then `execute_code`: `var s = UnityEngine.Resources.Load<GameCore.Diagnostics.PlaytestBotSettings>("PlaytestBotSettings"); s.startFromSlot = 1; s.buildOnly = false; s.gameSpeed = 3; s.pauseAtBlockEnd = false; s.plannerEnabled = false; s.stopPlayAtBlockEnd = true; GameCore.Diagnostics.HalBuilder.SetLaunchPrefs(); GameCore.Diagnostics.PlaytestBot.AutoObserveSuppressed = true;`
+then `manage_editor play`; the log line "Block N started on day 1 at 3x" proves it began (read `%LOCALAPPDATA%\Unity\Editor\Editor.log`). A block takes ~70-75 real minutes and ends itself. Reports: `Assets/_Project/Docs/Playtest/Block_N.md` + `BugLog_Block_N.md`.
+**Still open / not built:** pick-face record vs shelf disagreement (above); the 45 degree end-of-aisle park heading; possible blocked-turn freezes beyond the timeouts above; one-off receiver refusal at 12.7 m (block 14/15, not seen since); HAL-as-competitor AI is roadmap step 7, do not build unasked.
+Tad still wants the single biggest issue in plain English after each block, classed real bug / bot decision / detector noise / save leftover.
+
 ## PASS-OFF — 2026-11-29 EVENING: seven jack / order-stock changes built for the NEXT block (compiled 0 errors, UNCOMMITTED, not yet seen in a block)
 
 HAL block 10 = 63.6 (reliability 32.8, 4 fined, OG5058 stuck Staged with 12 unpickable cases). Causes found live, all in `memory/project-aisle-bay-pair-jam-2026-11-29.md`:

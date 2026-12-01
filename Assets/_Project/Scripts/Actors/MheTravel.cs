@@ -41,9 +41,12 @@ namespace GameCore.Actors
         public const float ZoneWaitMax = 60f;
         private const float ZoneLookAhead = 2.2f;
         /// <summary>A straight scripted move stops this far (outline gap, m) short of another machine and waits at most <see cref="StraightWaitMax"/>.</summary>
-        private const float StraightClearance = 0.3f, StraightWaitMax = 45f;
+        // Waits are SCALED seconds (Time.time): 1 s = 20 game seconds, so the old 45 s = 15 game minutes and 30 s = 10 game minutes, which
+        // equals or beats the selector's 10-game-minute no-progress watchdog (blocks 16-17: "made no progress" in the parking bays while two
+        // jacks held each other behind MheClipGuard). Kept well under it (2026-11-30): 18 s = 6 game minutes, 15 s = 5 game minutes.
+        private const float StraightClearance = 0.3f, StraightWaitMax = 18f;
         /// <summary>Longest a turn on the spot may take (game seconds) before it is given up (a turn the clip guard keeps undoing).</summary>
-        private const float TurnWaitMax = 30f;
+        private const float TurnWaitMax = 15f;
 
         // ── PALLET JACKS IN THE AISLES (Tad, 2026-11-29, HAL block 10) ───────────────────────────────────────────
         // A 1.22 m jack has a 1.25 m AVOIDANCE radius in its prefab (a 2.5 m disc), the aisle walkway is 3.25 m and a parked jack's standing box takes
