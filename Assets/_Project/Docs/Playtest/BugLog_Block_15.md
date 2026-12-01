@@ -1,0 +1,6 @@
+# Bug log - block 15
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 3 18:30 | **OVERLAP** | OVERLAP Pallet_05_Slot3_Tier1 & Pallet_01_Slot1_Tier0 @(22, 93)  <<HISTORY: d2 23:10 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 00:08 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 00:38 moved (50, 88)->(-1, -1) by InventoryService.MovePallet | d3 00:46 moved (-1, -1)->(22, 93) by InventoryService.MovePallet | d3 00:46 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 00:48 Putaway task Complete->Available by ReachTruckOperator.ReleaseTaskWithBackoff>>  <<HISTORY: d3 17:50 Putaway task created (STG1E-4->) by ReceiverReceivingWorkflow.CreatePutawayTask | d3 17:50 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 18:06 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 18:10 moved (50, 89)->(-1, -1) by InventoryService.MovePallet | d3 18:15 moved (-1, -1)->(22, 93) by InventoryService.MovePallet | d3 18:15 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>
+- day 3 20:53 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 16613565-d8b4-4bf6-9995-dc3ca99c8608 but the employee is 12.7m away (max 4.5m) — refusing to start receiving.

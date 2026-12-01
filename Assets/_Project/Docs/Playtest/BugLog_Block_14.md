@@ -1,0 +1,16 @@
+# Bug log - block 14
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 2 13:58 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Gloria Walker' made no progress on order OG2193 for 10 game minutes - handing the task back to the queue.
+- day 2 18:51 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG2193 for 10 game minutes - handing the task back to the queue.
+- day 2 20:15 | **OVERLAP** | OVERLAP Pallet_07_Slot5_Tier1 & Pallet_01_Slot0_Tier1 @(31, 87)  <<HISTORY: d1 11:07 Putaway task created (STG1E-2->) by ReceiverReceivingWorkflow.CreatePutawayTask | d1 11:07 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d1 11:53 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 11:56 moved (50, 87)->(-1, -1) by InventoryService.MovePallet | d1 12:01 moved (-1, -1)->(32, 87) by InventoryService.MovePallet | d1 12:01 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>  <<HISTORY: d2 19:48 Putaway task created (STG2E-6->) by ReceiverReceivingWorkflow.CreatePutawayTask | d2 19:48 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d2 19:54 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d2 19:57 moved (42, 90)->(-1, -1) by InventoryService.MovePallet | d2 20:01 moved (-1, -1)->(32, 87) by InventoryService.MovePallet | d2 20:01 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>
+- day 3 00:15 | **DOOR-DEADLOCK** | OG2193 is Staged but door 1's truck has waited 90 min with no one loading it. | lane 1A: lane 1B: 
+- day 3 03:16 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG4196 for 10 game minutes - handing the task back to the queue.
+- day 3 03:45 | **DOOR-DEADLOCK** | OG2193 is Staged but door 1's truck has waited 90 min with no one loading it. | lane 1A: lane 1B: 
+- day 3 06:00 | **DOOR-DEADLOCK** | OG2193 is Staged but door 1's truck has waited 90 min with no one loading it. | lane 1A: lane 1B: 
+- day 3 06:55 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG3199 for 10 game minutes - handing the task back to the queue.
+- day 3 14:09 | **WARN** | [AiNavigation] Employee_Justin Jackson: task target (1.04, 2.30, 50.96) only partially reachable — stopped 1.13m short. Treating as arrived.
+- day 3 18:27 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-03 (aisle circuit 7/7): stalled 15 s, 5.1 m short of (-43.52, 1.11, 54.94) - giving the leg up. [vel 1.29, want 0.63, stopped False, prio 50, r 0.90] near: agent Employee_Gloria Walker(off) 0.0m r0.25; agent PltJack_FULL(Clone)(on) 1.7m r0.90; agent Employee_Kenneth Martinez(off) 1.7m r0.25;
+- day 3 18:27 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-01 (aisle circuit 4/4): did not arrive (status PathPartial) from (-40.01, 1.11, 54.94) to (-43.52, 1.11, 54.94); start on mesh: True, a static query says PathPartial, agent.CalculatePath says True/PathPartial, agent pos (-40.01, 1.16, 54.94), destination (-40.61, 1.16, 54.94), agent on mesh: True enabled: True.
+- day 3 22:10 | **REPEATING** | x25 and counting: [AisleFlow] 'Employee_Gloria Walker': could not finish circuit point 4/4 for 'bay 02-01' - carrying on.

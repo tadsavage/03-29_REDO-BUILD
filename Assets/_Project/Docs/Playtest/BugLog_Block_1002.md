@@ -1,0 +1,7 @@
+# Bug log - block 1002
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 1 08:00 | **START-STATE EXCEPTION** | ArgumentNullException: Value cannot be null.
+- day 1 08:00 | **START-STATE WARN** | To Debug, run app with -diag-job-temp-memory-leak-validation cmd line argument. This will output the callstacks of the leaked allocations.
+- day 1 08:00 | **START-STATE OVERLAP** | OVERLAP StackPlts & StackPlts @(43, 96)  <<HISTORY: d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect | d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect>>  <<HISTORY: d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect | d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect>>

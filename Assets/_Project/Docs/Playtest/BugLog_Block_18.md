@@ -1,0 +1,5 @@
+# Bug log - block 18
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 3 13:45 | **OVERLAP** | OVERLAP Pallet_01_Slot0_Tier1 & Pallet_00_Slot0_Tier0 @(22, 82)  <<HISTORY: d2 23:02 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 13:31 Replenish task created (02-01-A1->01-16-00) by ReplenishmentService.CreateReplenishTask | d3 13:32 Replenish task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 13:41 moved (20, 93)->(-1, -1) by InventoryService.MovePallet | d3 13:44 moved (-1, -1)->(22, 82) by InventoryService.MovePallet | d3 13:44 Replenish task Assigned->Complete by WorkQueueSystem.CompleteTask>>  <<HISTORY: d3 12:03 picked 1 (left 79) by InventoryService.PickFromPallet | d3 12:04 picked 1 (left 78) by InventoryService.PickFromPallet | d3 12:05 picked 1 (left 77) by InventoryService.PickFromPallet | d3 12:05 picked 1 (left 76) by InventoryService.PickFromPallet | d3 12:06 picked 1 (left 75) by InventoryService.PickFromPallet | d3 12:07 picked 1 (left 74) by InventoryService.PickFromPallet>>
