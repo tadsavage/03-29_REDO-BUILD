@@ -203,10 +203,10 @@ namespace GameCore.Actors
                 var path = new NavMeshPath();
                 if (NavMesh.CalculatePath(last, c, f, path) && path.status == NavMeshPathStatus.PathComplete) { pos = c; return true; }
             }
-            // Nothing reachable close in: the old 3 m snap, so a leg is still tried (it will report if it cannot finish).
-            if (haveFallback) { pos = fallback; return true; }
-            Vector2 q0 = LanePoint(l, baseAlong + sign * EntryBackOff);
-            if (NavMesh.SamplePosition(new Vector3(q0.x, y, q0.y), out var h0, 3f, f)) { pos = h0.position; return true; }
+            // Nothing reachable: SKIP this stop (block 19, 2026-12-01: the old fallback sent the jack at an unreachable point 3 m past the aisle end;
+            // each such leg stalled 15 scaled s = 5 game min, two in a row = the selector's 10-game-minute no-progress watchdog, OG3200 handed off).
+            // The caller moves on to the next stop (or the plain goal), so a cut-off end point costs nothing.
+            _ = fallback; _ = haveFallback;
             return false;
         }
 
