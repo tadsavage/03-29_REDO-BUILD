@@ -1706,6 +1706,87 @@
                 1
             ],
             "startStateKeys": []
+        },
+        {
+            "block": 19,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 89.84437561035156,
+            "onTime": 85.9784927368164,
+            "fill": 97.78270721435547,
+            "throughput": 86.1111068725586,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 85.71428680419922,
+            "reputation": 100.0,
+            "revenueTotal": 115679,
+            "repStart": 0,
+            "repEnd": 157,
+            "utilReceiver": 0.1434108465909958,
+            "utilReach": 0.2868216931819916,
+            "utilDock": 0.1705426424741745,
+            "utilSelector": 0.15374673902988434,
+            "headReceiver": 2,
+            "headReach": 2,
+            "headDock": 2,
+            "headSelector": 3,
+            "doors": 2,
+            "machines": 6,
+            "backlogReceive": 0.05426356568932533,
+            "backlogPutaway": 2.5852713584899902,
+            "backlogPick": 0.23643410205841064,
+            "backlogLoad": 0.027131782844662666,
+            "backlogOrders": 0.8333333134651184,
+            "waitingTrucks": 0.24806201457977295,
+            "shipFrac": 0.0,
+            "ordersShipped": 4,
+            "ordersLate": 1,
+            "palletsShipped": 31,
+            "bugIncidents": 2,
+            "errors": 0,
+            "cashStart": 178075,
+            "cashEnd": 147031,
+            "inventoryStart": 0,
+            "inventoryEnd": 79886,
+            "netProfit": 48842,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                112795,
+                2884
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Maintenance",
+                "Fines",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention"
+            ],
+            "expenseVals": [
+                135883,
+                3128,
+                2782,
+                2716,
+                1094,
+                1026,
+                63,
+                31
+            ],
+            "bugKeys": [
+                "WARN|[ReceiverReceivingWorkflow] Arrival callback fired for pallet #-f#ea#-bd### but the employee is #m away (max #m) — refusing to start receiving.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest."
+            ],
+            "bugCounts": [
+                1,
+                1
+            ],
+            "startStateKeys": []
         }
     ]
 }
