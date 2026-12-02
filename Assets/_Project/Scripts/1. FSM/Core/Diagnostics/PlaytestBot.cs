@@ -262,6 +262,20 @@ namespace GameCore.Diagnostics
                 SaveChallengeStart();
                 return;
             }
+            // Every HAL test block runs on TOASTER (Tad, 2026-12-02): block 22 ran on Ultra at 7 fps, and a frame that long covers so much game
+            // time that it distorts travel and watchdog results. The player's saved choice (PlayerPrefs) is put back, so this never changes it.
+            try
+            {
+                var gp = GraphicsPresetManager.Instance;
+                if (gp != null)
+                {
+                    int saved = PlayerPrefs.GetInt("GraphicsPreset", (int)GraphicsPresetManager.Preset.Ultra);
+                    gp.ApplyPreset(GraphicsPresetManager.Preset.Toaster, notify: false);
+                    PlayerPrefs.SetInt("GraphicsPreset", saved);
+                    Debug.LogWarning("[PlaytestBot] Graphics forced to Toaster for this HAL block.");
+                }
+            }
+            catch (System.Exception e) { Debug.LogWarning("[PlaytestBot] Could not switch graphics to Toaster: " + e.Message); }
             Time.timeScale = Mathf.Max(0.1f, S.gameSpeed);
             SystemsLogWindow.LogHal($"HAL 9000 initiated. Block {_blockNo}, day {_startDay}, cash ${_startCash:N0}.");
             Debug.LogWarning($"[PlaytestBot] Block {_blockNo} started on day {_startDay} at {S.gameSpeed}x, cash ${_startCash:N0}.");
