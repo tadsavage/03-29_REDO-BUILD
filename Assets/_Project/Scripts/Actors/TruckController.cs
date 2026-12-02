@@ -478,6 +478,8 @@ private DockSlot        _dock;
     private Transform   _driverDoor;
     private Transform   _passDoor;
     private bool        _doorsOpen;
+    private Transform   _driverSwing;   // hinge pivot the driver-side door hangs from
+    private Transform   _passSwing;     // hinge pivot the passenger-side door hangs from
     private bool        _useBezier;
 
     // Cab steering (articulated tractor)
@@ -537,10 +539,13 @@ private DockSlot        _dock;
         _passDoor = FindDeepChild(transform, "TrailerDoor.Pass");
         if (_passDoor == null) _passDoor = FindDeepChild(transform, "TrailerDoor.001");
 
-        // Door fit (Tad, 2026-11-20): the doors sit slightly taller (Y scale 1.12) and a hair off the trailer's rear edge. They live inside the
-        // Truck_SavageDev FBX, so the values are applied here instead of through a prefab override.
-        if (_driverDoor != null) { _driverDoor.localPosition = new Vector3(-1.1f, 2.413f, -5.8f); _driverDoor.localScale = new Vector3(1f, 1.12f, 1f); }
-        if (_passDoor != null)   { _passDoor.localPosition   = new Vector3(1.25f, 2.371f, -5.801f); _passDoor.localScale   = new Vector3(1f, 1.12f, 1f); }
+        // Door fit (measured in Play 2026-12-02): each door's mesh centre sits on the trailer's rear face, its outer face flush with
+        // the rear face and centred on the trailer body's height. The mesh origin is ~8.4 m from the mesh centre, so each door swings
+        // from a hinge on its outer edge (BuildDoorHinge), not from its origin.
+        if (_driverDoor != null) { _driverDoor.localPosition = new Vector3(-1.10f, 0.81f, -0.62f); _driverDoor.localScale = new Vector3(1f, 1.12f, 1f); }
+        if (_passDoor != null)   { _passDoor.localPosition   = new Vector3( 1.25f, 0.81f, -0.62f); _passDoor.localScale   = new Vector3(1f, 1.12f, 1f); }
+        _driverSwing = BuildDoorHinge(_driverDoor);
+        _passSwing   = BuildDoorHinge(_passDoor);
 
         _cab = FindDeepChild(transform, cabChildName);
         if (_cab != null) _cabRest = _cab.localRotation;
@@ -3294,9 +3299,32 @@ private DockSlot        _dock;
         _doorsOpen = false;
     }
 
+    // Puts a pivot on the door's outer vertical edge (the side away from the trailer centreline) and parents the door to it, so the door
+    // swings about its hinge. Returns the pivot, or the door itself if it cannot be built.
+    private Transform BuildDoorHinge(Transform door)
+    {
+        if (door == null || door.parent == null) return door;
+        if (door.parent.name.StartsWith("DoorHinge")) return door.parent;
+
+        var rend = door.GetComponent<Renderer>();
+        if (rend == null) return door;
+        var b = rend.bounds;
+        float hingeX = b.center.x > 0f ? b.max.x : b.min.x;
+        var hingeWorld = new Vector3(hingeX, b.center.y, b.center.z);
+
+        // Parented to the truck root, not the trailer mesh: the trailer is rotated, so its local Y is not vertical. The root's local Y is
+        // the truck's up, so the hinge turns the door about a vertical axis.
+        var pivot = new GameObject("DoorHinge" + door.name.Replace("TrailerDoor", "")).transform;
+        pivot.SetParent(transform, false);
+        pivot.position = hingeWorld;
+        pivot.rotation = transform.rotation;
+        door.SetParent(pivot, true);
+        return pivot;
+    }
+
     private void UpdateDoors()
     {
-        if (_driverDoor == null || _passDoor == null) return;
+        if (_driverSwing == null || _passSwing == null) return;
 
         float targetDriver = _doorsOpen ? driverDoorOpenAngle : 0f;
         float targetPass   = _doorsOpen ? passengerDoorOpenAngle : 0f;
@@ -3304,8 +3332,8 @@ private DockSlot        _dock;
         Quaternion drRot = Quaternion.Euler(0, targetDriver, 0);
         Quaternion paRot = Quaternion.Euler(0, targetPass, 0);
 
-        _driverDoor.localRotation = Quaternion.RotateTowards(_driverDoor.localRotation, drRot, doorOpenSpeed * Time.deltaTime);
-        _passDoor.localRotation   = Quaternion.RotateTowards(_passDoor.localRotation, paRot, doorOpenSpeed * Time.deltaTime);
+        _driverSwing.localRotation = Quaternion.RotateTowards(_driverSwing.localRotation, drRot, doorOpenSpeed * Time.deltaTime);
+        _passSwing.localRotation   = Quaternion.RotateTowards(_passSwing.localRotation, paRot, doorOpenSpeed * Time.deltaTime);
     }
 
     // ── Teardown ──────────────────────────────────────────────────────────────────
