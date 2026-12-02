@@ -539,11 +539,8 @@ private DockSlot        _dock;
         _passDoor = FindDeepChild(transform, "TrailerDoor.Pass");
         if (_passDoor == null) _passDoor = FindDeepChild(transform, "TrailerDoor.001");
 
-        // Door fit (measured in Play 2026-12-02): each door's mesh centre sits on the trailer's rear face, its outer face flush with
-        // the rear face and centred on the trailer body's height. The mesh origin is ~8.4 m from the mesh centre, so each door swings
-        // from a hinge on its outer edge (BuildDoorHinge), not from its origin.
-        if (_driverDoor != null) { _driverDoor.localPosition = new Vector3(-1.10f, 0.81f, -0.62f); _driverDoor.localScale = new Vector3(1f, 1.12f, 1f); }
-        if (_passDoor != null)   { _passDoor.localPosition   = new Vector3( 1.25f, 0.81f, -0.62f); _passDoor.localScale   = new Vector3(1f, 1.12f, 1f); }
+        // The doors keep the position and scale the prefab gives them (the prefab is correct). Each swings from a hinge on its outer edge
+        // (BuildDoorHinge), because the mesh origin sits well away from the mesh.
         _driverSwing = BuildDoorHinge(_driverDoor);
         _passSwing   = BuildDoorHinge(_passDoor);
 
