@@ -1877,7 +1877,6 @@
             "utilReach": 0.2616279125213623,
             "utilDock": 0.1666666716337204,
             "utilSelector": 0.0671834796667099,
-
             "headReceiver": 2,
             "headReach": 2,
             "headDock": 2,
@@ -1901,7 +1900,6 @@
             "inventoryStart": 0,
             "inventoryEnd": 111400,
             "netProfit": 80462,
-
             "incomeKeys": [
                 "Case Pick",
                 "Handling"
@@ -1909,7 +1907,6 @@
             "incomeVals": [
                 121312,
                 4328
-
             ],
             "expenseKeys": [
                 "Inventory",
@@ -1924,7 +1921,6 @@
                 148454,
                 3128,
                 2782,
-
                 1094,
                 1026,
                 63,
@@ -1932,7 +1928,91 @@
             ],
             "bugKeys": [],
             "bugCounts": [],
-
+            "startStateKeys": []
+        },
+        {
+            "block": 22,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 82.65159606933594,
+            "onTime": 100.0,
+            "fill": 98.73816680908203,
+            "throughput": 94.44444274902344,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 66.66667175292969,
+            "reputation": 100.0,
+            "revenueTotal": 78190,
+            "repStart": 0,
+            "repEnd": 215,
+            "utilReceiver": 0.11627907305955887,
+            "utilReach": 0.30426356196403503,
+            "utilDock": 0.14922480285167694,
+            "utilSelector": 0.08139540255069733,
+            "headReceiver": 2,
+            "headReach": 2,
+            "headDock": 2,
+            "headSelector": 3,
+            "doors": 2,
+            "machines": 6,
+            "backlogReceive": 0.07751937955617905,
+            "backlogPutaway": 0.8488371968269348,
+            "backlogPick": 0.3217054307460785,
+            "backlogLoad": 0.03100775182247162,
+            "backlogOrders": 0.0,
+            "waitingTrucks": 0.22480620443820953,
+            "shipFrac": 0.0,
+            "ordersShipped": 4,
+            "ordersLate": 0,
+            "palletsShipped": 34,
+            "bugIncidents": 5,
+            "errors": 0,
+            "cashStart": 178075,
+            "cashEnd": 92924,
+            "inventoryStart": 0,
+            "inventoryEnd": 107705,
+            "netProfit": 22554,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                76541,
+                1649
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention"
+            ],
+            "expenseVals": [
+                155217,
+                3128,
+                2782,
+                1094,
+                1026,
+                63,
+                31
+            ],
+            "bugKeys": [
+                "VEHICLE-STATIONARY|RT_Full(Clone) has a driver, hasn't moved in #s while # task(s) it could take wait",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Gloria Walker' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest.",
+                "WARN|[AisleFlow] 'Employee_Gloria Walker': could not reach the aisle entry for 'bay ## (aisle circuit #/#)' - trying the direct route.",
+                "WARN|[InventoryService] Lane #B claim by reach truck RT_Full(Clone) (Anna Cartwright, PalletPick) was held for over #s - treating it as leaked."
+            ],
+            "bugCounts": [
+                1,
+                1,
+                1,
+                1,
+                1
+            ],
             "startStateKeys": []
         }
     ]
