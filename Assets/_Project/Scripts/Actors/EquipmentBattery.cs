@@ -246,7 +246,7 @@ public class EquipmentBattery : MonoBehaviour
     private const float RestlessWiggleDeg = 20f;       // heading eased at most this far off the wall line (a full turn doesn't fit the apron)
     private const float RestlessTrafficRadius = 4f;    // a moving jack / reach truck this close: keep still
     private const float MakeWayAfterReal = 1.0f;       // another machine held behind this one this long (REAL s): move out of its way
-    private float _restlessT, _restlessAfter = 30f, _makeWayCheckT;
+    private float _restlessT, _restlessAfter = 30f, _makeWayCheckT, _nextMakeWayAt;
     private Vector3 _restlessHome, _restlessAxis;
     private Vector3? _avoidPocket;
     private float _dsLapT, _dsLapAfter = 300f;
@@ -605,6 +605,27 @@ public class EquipmentBattery : MonoBehaviour
         {
             bool parkedAtSpot = _idlePos.HasValue && Flat(BodyCentre - _idlePos.Value).magnitude < 1.5f && PalletJackParkingSpot.ChargerAt(BodyCentre) == null;
             bool wantsCharge = Charge01 <= ChargeAt01 && PalletJackParkingSpot.FindNearestFree(BodyCentre, Slot) != null;
+
+            // MAKE WAY (reach trucks and jacks, block 20): an idle machine standing in someone's path never moved. A jack's loaded turn at the
+            // lane 2A pivot was held 10 game minutes by an idle reach truck 2.5 m ahead (OG2260 handoff); only dock stockers answered the
+            // "asking it to make way" request. Same rule: held up behind it for a second -> pick a new out-of-the-way spot (IdleRoutine).
+            if (!DockStockerHome.IsDockStocker(this) && !CarryingPallet && PalletJackParkingSpot.ChargerAt(BodyCentre) == null)
+            {
+                _makeWayCheckT += Time.unscaledDeltaTime;
+                if (_makeWayCheckT >= 0.5f)
+                {
+                    _makeWayCheckT = 0f;
+                    if (Time.time >= _nextMakeWayAt && DockStockerHome.SomeoneWaitingOn(this, MakeWayAfterReal))
+                    {
+                        _nextMakeWayAt = Time.time + 20f;   // scaled s: not again straight away if the new spot is no better
+                        Debug.Log($"[EquipmentBattery] {name}: another machine is waiting on it - moving to a spot out of the way.");
+                        _idlePos = null; _idleName = null; _idleWait = 0f;
+                        _idle = StartCoroutine(IdleRoutine());
+                        return;
+                    }
+                }
+            }
+
             if (parkedAtSpot && !wantsCharge && DockStockerHome.IsDockStocker(this))
             {
                 // A dock stocker never takes a lap (laps drove it round the busiest floor): it stays in its door pocket and is just
