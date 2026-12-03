@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using TMPro;
+using GameCore.Inventory;
 
 /// <summary>
 /// Handles the complete aisle initialization workflow:
@@ -910,6 +911,21 @@ public class AisleInitializer : MonoBehaviour
         var designations = AisleRegistry.GetDesignations(aisle);
         Vector3 travelDir = AisleTravelDir(ground);
 
+        // Every slot's address BEFORE the relabel, with the slot object that holds its contents. Stock records, pick faces
+        // and tasks are keyed by address, so they are moved to the new names after the relabel (RackAddressMigration).
+        // Racks with no bay yet (the just-placed one, bay 0) carry no state.
+        var oldLabels = new List<(TextMeshPro label, string address, LocationData slot)>();
+        foreach (var po in racks)
+        {
+            if (po == null || po.rackBay < 1) continue;
+            foreach (var tmp in po.GetComponentsInChildren<TextMeshPro>(false))
+            {
+                if (string.IsNullOrEmpty(tmp.text)) continue;
+                LocationRegistry.TryGet(tmp.text, out var slot);
+                oldLabels.Add((tmp, tmp.text, slot));
+            }
+        }
+
         // Shared origin (aisle start) + bay pitch across BOTH sides.
         float minProj = float.MaxValue;
         foreach (var g in ground)
@@ -937,6 +953,16 @@ public class AisleInitializer : MonoBehaviour
             int bay = 2 * slot + (parity == 0 ? 2 : 1);
             RelabelColumn(g, racks, aisle, bay, travelDir, designations);
         }
+
+        var renames = new Dictionary<string, string>();
+        var slotByOld = new Dictionary<string, LocationData>();
+        foreach (var (label, address, slot) in oldLabels)
+        {
+            if (label == null || !label.gameObject.activeInHierarchy || label.text == address) continue;
+            renames[address] = label.text;
+            if (slot != null) slotByOld[address] = slot;
+        }
+        RackAddressMigration.ApplyBatch(renames, slotByOld);
     }
 
     /// <summary>Relabels a whole vertical column: ground gets the new bay + travel-ordered positions,

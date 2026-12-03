@@ -130,6 +130,16 @@ namespace GameCore.Actors
         private WorkTask _activeTask;
         private float _activeTaskStart;
         private string _activeReservedAddress;   // rack slot a putaway has reserved but not yet stamped on the task
+        private LocationData _activeReservedSlot;   // the same slot as an object, so its name stays right after an aisle renumber
+
+        /// <summary>The CURRENT name of a rack slot held across frames. Extending a live aisle at its low end renumbers every bay
+        /// (AisleInitializer.RenumberAisle); the slot OBJECT stays with the shelf and is renamed (RackAddressMigration), a name held in a
+        /// local is not. Block 24 (2026-12-02): a putaway resolved before the renumber was seated on another, full slot.</summary>
+        private static string SlotName(LocationData slot, string fallback) =>
+            slot != null && !string.IsNullOrEmpty(slot.Address) ? slot.Address : fallback;
+
+        private static LocationData SlotFor(string address) =>
+            !string.IsNullOrEmpty(address) && LocationRegistry.TryGet(address, out var slot) ? slot : null;
 
         private static string TaskBlockKey(WorkTask t) => t == null ? null : "task:" + t.TaskId;
 
@@ -145,6 +155,7 @@ namespace GameCore.Actors
             _activeTask = t;
             _activeTaskStart = Time.time;
             _activeReservedAddress = null;
+            _activeReservedSlot = null;
         }
 
         // How many times each task has failed. A task that can never succeed (a pallet that isn't where its slot says) must not be
@@ -201,8 +212,9 @@ namespace GameCore.Actors
 
             if (!string.IsNullOrEmpty(_activeReservedAddress))
             {
-                var locData = FindLocationTransform(_activeReservedAddress)?.GetComponent<LocationData>();
-                if (locData != null) locData.Release(); else _putawayLogic?.CancelPutaway(_activeReservedAddress);
+                string reserved = SlotName(_activeReservedSlot, _activeReservedAddress);
+                var locData = _activeReservedSlot != null ? _activeReservedSlot : FindLocationTransform(reserved)?.GetComponent<LocationData>();
+                if (locData != null) locData.Release(); else _putawayLogic?.CancelPutaway(reserved);
             }
             if (stuck.Type == WorkTaskType.Replenish)
             {
@@ -226,7 +238,7 @@ namespace GameCore.Actors
         private bool       _carryOriginValid
         {
             get => _carryOriginValidField;
-            set { _carryOriginValidField = value; if (!value) _carrySourceAddress = null; }
+            set { _carryOriginValidField = value; if (!value) { _carrySourceAddress = null; _carrySourceSlot = null; } }
         }
         private Vector3    _carryOriginPos;
         private Quaternion _carryOriginRot;
@@ -236,6 +248,7 @@ namespace GameCore.Actors
         /// slot's record is put back with it. Block 10 (2026-11-29): the abort put the pallet back but never the record, the retry then
         /// re-occupied the blank slot as "Occupied, no item", replenishment could no longer see the stock, and an order waited for ever.</summary>
         private string _carrySourceAddress;
+        private LocationData _carrySourceSlot;   // the same slot as an object (renamed with the shelf by an aisle renumber)
 
         /// <summary>The failure branches used to re-occupy a reserve slot from the slot's OWN fields, which are already blank when the slot was
         /// cleared earlier (a lift that succeeded and then failed on the delivery leg): that wrote "Occupied, no item, no pallet". Intact fields
@@ -1023,7 +1036,9 @@ namespace GameCore.Actors
             string palletId = task.PalletId;
             Vector2 approachXZ = new Vector2(pallet.position.x, pallet.position.z);
             string toAddress = _putawayLogic?.AssignPutawayDestination(palletId, approachXZ);
+            LocationData toSlot = SlotFor(toAddress);   // the name is re-read from the slot after every wait (SlotName)
             _activeReservedAddress = toAddress;
+            _activeReservedSlot = toSlot;
             if (string.IsNullOrEmpty(toAddress))
             {
                 Debug.LogWarning($"[ReachTruckOperator] No rack destination for {palletId} (warehouse full) — leaving it in lane {door}{lane}, retrying in {NoDestinationBackoff:F0}s.");
@@ -1056,7 +1071,7 @@ namespace GameCore.Actors
             if (!reachedLane || NoOperatorAboard())
             {
                 // No path — do NOT plow through. Release the reserved slot and re-queue the task.
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 _blockedUntil[palletId] = Time.time + NoDestinationBackoff;
                 yield return AbortRoutine(task, null, null);
                 yield break;
@@ -1073,7 +1088,7 @@ namespace GameCore.Actors
             if (!gotLane)
             {
                 // Nothing picked up yet, so this is the same clean give-up as "no path": free the slot, back off, re-queue.
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 _blockedUntil[palletId] = Time.time + NoDestinationBackoff;
                 yield return AbortRoutine(task, null, null);
                 yield break;
@@ -1092,7 +1107,7 @@ namespace GameCore.Actors
                 Debug.LogWarning($"[ReachTruckOperator] Lane {door}{lane} changed while '{name}' was travelling — " +
                                  $"{palletId} is no longer the accessible pallet (now '{freshPalletId ?? "none"}'). " +
                                  "Releasing the reservation and re-queueing rather than reaching past whatever's now on top.");
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 _blockedUntil[palletId] = Time.time + NoDestinationBackoff;
                 yield return AbortRoutine(task, null, null);
                 yield break;
@@ -1105,7 +1120,7 @@ namespace GameCore.Actors
             if (exitAnchor == null)
             {
                 Debug.LogWarning($"[ReachTruckOperator] Pallet {palletId} missing anchors.");
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 yield return AbortRoutine(task, palletId, toAddress);
                 yield break;
             }
@@ -1180,7 +1195,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] Could not seat {palletId} after {MaxGrabAttempts} attempts — restoring it and aborting.");
                 ReleaseCarriedPalletToOrigin(pallet);
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 yield return AbortRoutine(task, palletId, toAddress);
                 yield break;
             }
@@ -1196,7 +1211,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] {palletId} is no longer topmost in its cell (something landed on it during the grab) — releasing and re-queueing instead of lifting through it.");
                 ReleaseCarriedPalletToOrigin(pallet);
-                _putawayLogic?.CancelPutaway(toAddress);
+                _putawayLogic?.CancelPutaway(toAddress = SlotName(toSlot, toAddress));
                 _blockedUntil[palletId] = Time.time + NoDestinationBackoff;
                 yield return AbortRoutine(task, null, null);
                 yield break;
@@ -1260,7 +1275,7 @@ namespace GameCore.Actors
 
             // Now that the pallet is physically seated on the forks, stamp the (already-reserved)
             // destination onto the task — this is the point where save/load should resume delivery.
-            task.AssignToLocation(toAddress);
+            task.AssignToLocation(toAddress = SlotName(toSlot, toAddress));
 
             // Retract the forks back to rest and raise to travel height before backing out -- clears
             // the load from the lane below/behind it so the reverse leg can't snag a neighbouring stack.
@@ -1282,7 +1297,7 @@ namespace GameCore.Actors
             // 7-9. Leg 2 rack travel + putdown — shared with ResumeDeliverToRack (a save/load
             // mid-carry restores the pallet already seated on the forks with toAddress already
             // known, so it re-enters here directly instead of repeating the lane pickup above).
-            yield return DeliverPalletToRack(pallet, palletId, toAddress, task, obstacle);
+            yield return DeliverPalletToRack(pallet, palletId, SlotName(toSlot, toAddress), task, obstacle);
         }
 
         /// <summary>
@@ -1292,6 +1307,7 @@ namespace GameCore.Actors
         /// </summary>
         private IEnumerator DeliverPalletToRack(Transform pallet, string palletId, string toAddress, WorkTask task, NavMeshObstacle obstacle)
         {
+            LocationData toSlot = SlotFor(toAddress);   // re-read the name after each wait: an aisle renumber renames the slot (SlotName)
             // 7. Leg 2 Rack Travel ----------------------------------------------------------------
             Transform locApproach = FindLocApproachAnchor(toAddress);
             if (locApproach == null)
@@ -1313,6 +1329,7 @@ namespace GameCore.Actors
 
             bool reachedRack = false;
             yield return RtLeg(locApproach.position, $"deliver: → location {toAddress} anchor", r => reachedRack = r);
+            toAddress = SlotName(toSlot, toAddress);
             if (!reachedRack || NoOperatorAboard())
             {
                 // No path (or operator gone mid-carry) — do NOT plow through. Put the pallet back
@@ -1373,6 +1390,7 @@ namespace GameCore.Actors
                 yield return null;
             }
 
+            toAddress = SlotName(toSlot, toAddress);
             if (!varianceMet)
             {
                 Debug.LogWarning($"[ReachTruckOperator] MISS! Variance {new Vector2(pallet.position.x - locationTr.position.x, pallet.position.z - locationTr.position.z).magnitude:F2}m > {_placeVariance}m. Aborting.");
@@ -1385,6 +1403,7 @@ namespace GameCore.Actors
             // 9. Completion ------------------------------------------------------------------------
             if (_forks != null)
                 yield return LiftForks(_forks, _forks.localPosition.y - ForkDepositDrop);
+            toAddress = SlotName(toSlot, toAddress);
 
             pallet.SetParent(null, worldPositionStays: true);
 
@@ -1460,8 +1479,8 @@ namespace GameCore.Actors
             Vector2Int toGrid = Vector2Int.zero;
             PlacedObject rackPO = locationTr.GetComponentInParent<PlacedObject>();
             if (rackPO != null) toGrid = new Vector2Int(rackPO.gridX, rackPO.gridY);
-            else if (SlotRegistry.TryGet(toAddress, out var toSlot) && toSlot.Rack != null)
-                toGrid = new Vector2Int(toSlot.Rack.gridX, toSlot.Rack.gridY);
+            else if (SlotRegistry.TryGet(toAddress, out var toRegSlot) && toRegSlot.Rack != null)
+                toGrid = new Vector2Int(toRegSlot.Rack.gridX, toRegSlot.Rack.gridY);
 
             // Re-enable the pallet's PlacedObject now that it has a real resting cell (toGrid), writing
             // that cell in FIRST so PalletInventoryTracker's next heartbeat sees it already agreeing with
@@ -1561,7 +1580,7 @@ namespace GameCore.Actors
             _carryOriginValid = true;
 
             bool grabbed = false;
-            yield return PickupFromReserve(reserveAddress, pallet, r => grabbed = r);
+            yield return PickupFromReserve(SlotName(reserveLoc, reserveAddress), pallet, r => grabbed = r);
 
             if (!grabbed)
             {
@@ -1580,7 +1599,8 @@ namespace GameCore.Actors
             // extraction AND a static-address delivery would have to fail) accepted for now rather than
             // adding a success callback to the shared DeliverPalletToRack just to guard it.
             reserveLoc.Release();
-            _carrySourceAddress = reserveAddress;   // a failed delivery sets the pallet back here and restores this slot's record
+            _carrySourceAddress = SlotName(reserveLoc, reserveAddress);   // a failed delivery sets the pallet back here and restores this slot's record
+            _carrySourceSlot = reserveLoc;
 
             // Cargo-in-transit convention shared with PutawayRoutine: disable NavMeshObstacle/Modifier
             // and PlacedObject while carried, and park InventoryService at the transit sentinel until
@@ -1609,7 +1629,7 @@ namespace GameCore.Actors
             }
 
             // Delivery leg is physically identical to a normal putaway rack delivery.
-            yield return DeliverPalletToRack(pallet, palletId, pickAddress, task, obstacle);
+            yield return DeliverPalletToRack(pallet, palletId, SlotName(pickLoc, pickAddress), task, obstacle);
         }
 
         // ── Pallet pick (reserve -> outbound staging lane) ───────────────────────────────────────
@@ -1691,7 +1711,7 @@ namespace GameCore.Actors
             _carryOriginValid = true;
 
             bool grabbed = false;
-            yield return PickupFromReserve(reserveAddress, pallet, r => grabbed = r);
+            yield return PickupFromReserve(SlotName(reserveLoc, reserveAddress), pallet, r => grabbed = r);
 
             if (!grabbed)
             {
@@ -1706,7 +1726,8 @@ namespace GameCore.Actors
             }
 
             reserveLoc.Release();
-            _carrySourceAddress = reserveAddress;   // a failed delivery sets the pallet back here and restores this slot's record
+            _carrySourceAddress = SlotName(reserveLoc, reserveAddress);   // a failed delivery sets the pallet back here and restores this slot's record
+            _carrySourceSlot = reserveLoc;
 
             // Cargo-in-transit convention shared with Putaway/Replenish.
             NavMeshObstacle obstacle = pallet.GetComponent<NavMeshObstacle>();
@@ -2144,6 +2165,7 @@ namespace GameCore.Actors
                 yield break;
             }
 
+            LocationData reserveSlot = SlotFor(reserveAddress);   // re-read the name after the drive (SlotName)
             Transform locApproach = FindLocApproachAnchor(reserveAddress);
             if (locApproach == null)
             {
@@ -2160,6 +2182,7 @@ namespace GameCore.Actors
 
             bool reachedReserve = false;
             yield return RtLeg(locApproach.position, $"replenish: → reserve {reserveAddress} anchor", r => reachedReserve = r);
+            reserveAddress = SlotName(reserveSlot, reserveAddress);
             if (!reachedReserve || NoOperatorAboard())
             {
                 onDone?.Invoke(false);
@@ -2335,10 +2358,11 @@ namespace GameCore.Actors
                 if (!string.IsNullOrEmpty(_carrySourceAddress))
                 {
                     var link = pallet.GetComponent<PalletMasterLink>();
-                    var source = FindLocationTransform(_carrySourceAddress)?.GetComponent<LocationData>();
+                    var source = _carrySourceSlot != null ? _carrySourceSlot : FindLocationTransform(_carrySourceAddress)?.GetComponent<LocationData>();
                     if (link != null && source != null)
                         RestoreSlotRecord(source, link.PalletId, "the delivery failed after the pallet was lifted from it");
                     _carrySourceAddress = null;
+                    _carrySourceSlot = null;
                 }
                 return;
             }
@@ -2678,6 +2702,7 @@ namespace GameCore.Actors
             _busy = false;
             _activeTask = null;
             _activeReservedAddress = null;
+            _activeReservedSlot = null;
             // Job over (done or aborted): the forks go back down. They used to stay wherever the last step left them, so an idle truck
             // drove and parked with its forks half up.
             if (_forks != null && isActiveAndEnabled) StartCoroutine(LowerForksWhenIdle());
