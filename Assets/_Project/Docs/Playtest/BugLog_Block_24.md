@@ -1,0 +1,7 @@
+# Bug log - block 24
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 2 13:59 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG2292 for 10 game minutes - handing the task back to the queue.
+- day 3 12:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Gloria Walker' made no progress on order OG3297 for 10 game minutes - staging the 45 case(s) picked and freeing the rest.
+- day 3 20:00 | **OVERLAP** | OVERLAP Pallet_00_Slot0_Tier0 & Pallet_04_Slot4_Tier0 @(22, 82)  <<HISTORY: d2 23:36 Putaway task created (STG2E-3->) by ReceiverReceivingWorkflow.CreatePutawayTask | d2 23:36 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d2 23:47 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d2 23:52 moved (42, 87)->(-1, -1) by InventoryService.MovePallet | d2 23:57 moved (-1, -1)->(22, 82) by InventoryService.MovePallet | d2 23:57 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>  <<HISTORY: d3 19:16 Putaway task created (STG1E-1->) by ReceiverReceivingWorkflow.CreatePutawayTask | d3 19:16 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 19:36 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 19:41 moved (50, 86)->(-1, -1) by InventoryService.MovePallet | d3 19:47 moved (-1, -1)->(22, 82) by InventoryService.MovePallet | d3 19:47 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>
