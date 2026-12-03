@@ -541,8 +541,8 @@ private DockSlot        _dock;
 
         // The doors keep the position and scale the prefab gives them (the prefab is correct). Each swings from a hinge on its outer edge
         // (BuildDoorHinge), because the mesh origin sits well away from the mesh.
-        _driverSwing = BuildDoorHinge(_driverDoor);
-        _passSwing   = BuildDoorHinge(_passDoor);
+        _driverSwing = BuildDoorHinge(_driverDoor, hingeOnInnerEdge: true);
+        _passSwing   = BuildDoorHinge(_passDoor, hingeOnInnerEdge: false);
 
         _cab = FindDeepChild(transform, cabChildName);
         if (_cab != null) _cabRest = _cab.localRotation;
@@ -3298,7 +3298,7 @@ private DockSlot        _dock;
 
     // Puts a pivot on the door's outer vertical edge (the side away from the trailer centreline) and parents the door to it, so the door
     // swings about its hinge. Returns the pivot, or the door itself if it cannot be built.
-    private Transform BuildDoorHinge(Transform door)
+    private Transform BuildDoorHinge(Transform door, bool hingeOnInnerEdge)
     {
         if (door == null || door.parent == null) return door;
         if (door.parent.name.StartsWith("DoorHinge")) return door.parent;
@@ -3306,7 +3306,10 @@ private DockSlot        _dock;
         var rend = door.GetComponent<Renderer>();
         if (rend == null) return door;
         var b = rend.bounds;
-        float hingeX = b.center.x > 0f ? b.max.x : b.min.x;
+        // Outer edge = the side away from the trailer centreline; inner = the side toward it.
+        bool towardPlusX = b.center.x > 0f;
+        bool useMax = hingeOnInnerEdge ? !towardPlusX : towardPlusX;
+        float hingeX = useMax ? b.max.x : b.min.x;
         var hingeWorld = new Vector3(hingeX, b.center.y, b.center.z);
 
         // Parented to the truck root, not the trailer mesh: the trailer is rotated, so its local Y is not vertical. The root's local Y is
