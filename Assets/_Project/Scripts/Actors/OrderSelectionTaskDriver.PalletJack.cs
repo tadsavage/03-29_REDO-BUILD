@@ -596,7 +596,7 @@ namespace GameCore.Actors
                     {
                         // Carrying on BY HAND glues the outbound pallets to the avatar (Tad, 2026-11-10: pallet parented to Ronald Wright and
                         // dragged down the pick path). A failed leg is usually traffic: wait a moment and try again before giving up.
-                        if (++_bayLegFailures <= BayLegRetries)
+                        if (WaitingBehindWorkingMachine() || ++_bayLegFailures <= BayLegRetries)   // queued behind a working machine: wait, do not burn the retries
                         {
                             Debug.LogWarning($"[OrderSelectionTaskDriver] '{name}': could not drive the jack to bay {bayKey} (try {_bayLegFailures}/{BayLegRetries}) - waiting, then trying again.");
                             yield return new WaitForSecondsRealtime(2f);
@@ -630,7 +630,7 @@ namespace GameCore.Actors
                             yield return DriveBayLeg(park, parkHeading, $"bay {bayKey} (reach)", true);
                             if (!_jackLegOk)
                             {
-                                if (++_bayLegFailures <= BayLegRetries)
+                                if (WaitingBehindWorkingMachine() || ++_bayLegFailures <= BayLegRetries)   // queued behind a working machine: wait, do not burn the retries
                                 {
                                     Debug.LogWarning($"[OrderSelectionTaskDriver] '{name}': could not re-park the jack at bay {bayKey} (try {_bayLegFailures}/{BayLegRetries}) - waiting, then trying again.");
                                     yield return new WaitForSecondsRealtime(2f);
@@ -1371,6 +1371,28 @@ namespace GameCore.Actors
         // door - fined $581, two in-transit pallets missed the trailer.
         private const float NoProgressGameMinutes = 10f;   // counted with GameClock.DeltaMinutes (20 game s per real s: 30 real s at 1x)
         private float _noProgressSeconds;
+        /// <summary>Game minutes this jack has spent queued behind a machine that is working (see <see cref="WaitingBehindWorkingMachine"/>).</summary>
+        private float _heldWaitGameMin;
+        private const float HeldWaitCapGameMinutes = 25f;
+        private const float HeldWaitLookScaledSeconds = 25f;
+
+        /// <summary>True while this jack's last stalled leg was held up by a standing machine that is WORKING and not waiting on us: another
+        /// selector's jack that has moved or picked within the last half watchdog (and does not itself hold us up), or a busy reach truck.
+        /// Bounded by <see cref="HeldWaitCapGameMinutes"/> so one stuck machine cannot hold a jack for ever.</summary>
+        private bool WaitingBehindWorkingMachine()
+        {
+            if (_jack == null || _heldWaitGameMin >= HeldWaitCapGameMinutes) return false;
+            if (!MheTravel.RecentlyHeldBy(_jack.transform, HeldWaitLookScaledSeconds, out var blocker) || blocker == null) return false;
+            foreach (var d in s_allDrivers)
+            {
+                if (d == null || d == this || d._jack == null || d._jack.transform != blocker) continue;
+                if (!d._taskInProgress || d._noProgressSeconds >= NoProgressGameMinutes * 0.5f) return false;   // it is stuck too
+                if (MheTravel.RecentlyHeldBy(blocker, HeldWaitLookScaledSeconds, out var theirBlocker) && theirBlocker == _jack.transform) return false;   // head to head
+                return true;
+            }
+            var bat = blocker.GetComponentInParent<EquipmentBattery>();
+            return bat != null && !bat.Slot.IsPalletJack && bat.IsBusy;   // a reach truck on a task
+        }
         private Vector3 _progressAnchor;
         private Vector3 _progressBodyAnchor;
         private int _progressPicked = -1;
@@ -1403,6 +1425,16 @@ namespace GameCore.Actors
             if (_progressTask != _currentTask || picked != _progressPicked || PlanarDist(pos, _progressAnchor) > 1f || PlanarDist(body, _progressBodyAnchor) > 1f)
             {
                 _progressTask = _currentTask; _progressPicked = picked; _progressAnchor = pos; _progressBodyAnchor = body; _noProgressSeconds = 0f;
+                _heldWaitGameMin = 0f;
+                return;
+            }
+            // QUEUED BEHIND A MACHINE THAT IS WORKING (block 27, 2026-12-03: two "made no progress" handoffs in aisle 1): a jack that cannot pass
+            // a jack whose selector is picking a bay, or a reach truck on a task, is waiting, not stuck. Real life waits. The clock does not run
+            // while that holds (up to HeldWaitCapGameMinutes); two jacks holding each other, or a blocker that is idle, still trip the watchdog.
+            if (WaitingBehindWorkingMachine())
+            {
+                _heldWaitGameMin += GameClock.DeltaMinutes;
+                _noProgressSeconds = 0f;
                 return;
             }
             _noProgressSeconds += GameClock.DeltaMinutes;   // game minutes (the constant above)

@@ -1,5 +1,13 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-12-03: gate streak 0 again (blocks 25, 26 passed, 27 failed); jack "queued behind a working machine" fix built, NOT yet seen in a block
+
+- **Blocks 25 / 26 / 27 on Screamer (slot 1, 3x, planner off):** 100.0 PASS (5 shipped, 0 bugs; the rack-renumber fix ran live twice at the start, "Moved ... 96 / 100 rack address(es)"), 95.8 PASS (4 shipped, 0 bugs, throughput 21 plt = bot demand), **92.9 FAIL** (57 plt, +$46k, two "made no progress on order" handoffs: Gloria Walker OG3333, Kenneth Martinez OG3329, both in the aisle-1 low end, same area as block 24's).
+- **Cause:** a jack queued behind another jack whose selector was working a bay (or a reach truck on a task) stalled 15 s per leg, burned its 5 bay-leg retries, and the 10-game-minute watchdog (30 scaled s) fired. Waiting behind a working machine was treated as "stuck". Gloria's jack then stood in the aisle and blocked Kenneth's.
+- **Fix (UNCOMMITTED, compiled 0 errors, NOT yet seen in a block; a warehouse/machine change, so the streak restarts at 0 on the next block):** `MheTravel.RecentlyHeldBy` (new `s_lastHeld`, set in `NoteHeldBy`, survives the gap between a failed leg and its retry). `OrderSelectionTaskDriver.WaitingBehindWorkingMachine` (PalletJack.cs): true while the last stall was held by another selector's jack that moved/picked within 5 game min and is not itself held by us, or by a BUSY reach truck. While true, `CheckNoProgress` does not run the clock and the two bay-leg retry counters do not burn; cap `HeldWaitCapGameMinutes` = 25 game min per wait (`_heldWaitGameMin`, reset when the jack moves/picks).
+- **Not covered:** head-to-head jacks (each held by the other) and an idle blocker still trip the watchdog as before. If a block still shows a "made no progress" with "held up by 'PltJack_FULL'" lines before it, the next step is a real yield (one jack reverses out / waits outside the bay pair), i.e. Tad's two-bay rule below. The `GaveUp` paths (`gave up reaching bay`) are untouched.
+- Next: run blocks with NO code change until 3 in a row pass. The gate-check helper used this session (`node gate_check.js scoreboard.json <block>`, same rules as `PlaytestBot.FloorBlocker`) lives in `%LOCALAPPDATA%\Temp\claude\gate\` and is not in git.
+
 ## PASS-OFF — 2026-12-01: step 1 gate streak is 1 of 3 (block 21 clean), next = run block 22 with NO code change
 
 **Results on this PC (`C:\Users\tadsa\Documents\GitHub\03-29_REDO-BUILD`, slot 1, 3x, planner off).** Numbers continue from the scoreboard (the other PC's block 19 never reached git):

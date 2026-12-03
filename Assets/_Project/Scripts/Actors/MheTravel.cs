@@ -83,7 +83,22 @@ namespace GameCore.Actors
 
         private static readonly HashSet<Transform> s_active = new HashSet<Transform>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); }
+        private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); s_lastHeld.Clear(); }
+
+        /// <summary>Waiting machine -> (the standing machine it was last held up by, scaled game time). Unlike <see cref="s_heldBy"/> this is NOT cleared
+        /// when a leg ends, so it survives the pause between a failed leg and its retry. Block 27 (2026-12-03): a jack queued behind another
+        /// jack that was WORKING a bay (selector off picking) gave the leg up three times and the 10-game-minute watchdog handed the order away.</summary>
+        private static readonly Dictionary<Transform, (Transform blocker, float at)> s_lastHeld = new Dictionary<Transform, (Transform, float)>();
+
+        /// <summary>True when <paramref name="waiter"/> was held up by a standing machine within the last <paramref name="withinScaledSeconds"/> (scaled s).</summary>
+        public static bool RecentlyHeldBy(Transform waiter, float withinScaledSeconds, out Transform blocker)
+        {
+            blocker = null;
+            if (waiter == null || !s_lastHeld.TryGetValue(waiter, out var h)) return false;
+            if (h.blocker == null || Time.time - h.at > withinScaledSeconds) return false;
+            blocker = h.blocker;
+            return true;
+        }
 
         // ── Who is holding whom up (2026-11-27) ──────────────────────────────────────────────────────────────
         // Block 1101: a dock stocker's battery trip along the dock apron stalled 65 times, 11 m short, beside a second dock stocker parked in its
@@ -130,6 +145,7 @@ namespace GameCore.Actors
                 if (d < bestD) { bestD = d; best = owner.transform; }
             }
             if (best == null) return;
+            s_lastHeld[machine] = (best, Time.time);
             if (!s_heldBy.TryGetValue(best, out var h) || h.waiter != machine)
             {
                 s_heldBy[best] = (machine, Time.realtimeSinceStartup);
