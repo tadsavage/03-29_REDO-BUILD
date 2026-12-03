@@ -30,6 +30,7 @@ Income **$86,537**. Expenses **$139,285** (stock bought shows as Inventory). Loa
 | Inventory | 131,161 |
 | Wages | 3,128 |
 | Maintenance | 2,782 |
+
 | Groundskeeping | 1,094 |
 | Lease / Mortgage | 1,026 |
 | Pallet Lease and Repair | 63 |
@@ -44,6 +45,7 @@ Income **$86,537**. Expenses **$139,285** (stock bought shows as Inventory). Loa
 
 | Incidents | Bug |
 |---|---|
+
 
 ## Present when the block started (0, not in the score, but they DO count against the step 1 gate)
 
@@ -140,3 +142,4 @@ _none_
 - d3 2 item(s) need a pick face but no free pick slot fits
 - d3 2 item(s) need a pick face but no free pick slot fits
 - d3 released 1 order(s): OG4257 (trailer 5.0 h away; 3.1 h work + 2 h)
+
