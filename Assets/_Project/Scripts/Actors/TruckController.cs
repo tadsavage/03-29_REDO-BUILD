@@ -485,6 +485,9 @@ private DockSlot        _dock;
     // Cab steering (articulated tractor)
     private Transform   _cab;
     private Quaternion  _cabRest;
+    // The truck's UP axis in the cab's PARENT space. Truck_SavageDev's cab sits under a Blender node rotated (270,180,0),
+    // whose local Y is the truck's FORWARD axis, so a plain Euler(0, yaw, 0) rolled the cab about Z (Tad, 2026-12-02).
+    private Vector3     _cabYawAxis = Vector3.up;
     private float       _cabYaw;
     private float       _prevYaw;
     private bool        _cabInit;
@@ -545,7 +548,12 @@ private DockSlot        _dock;
         _passSwing   = BuildDoorHinge(_passDoor, hingeOnInnerEdge: false);
 
         _cab = FindDeepChild(transform, cabChildName);
-        if (_cab != null) _cabRest = _cab.localRotation;
+        if (_cab != null)
+        {
+            _cabRest = _cab.localRotation;
+            Vector3 axis = _cab.parent != null ? _cab.parent.InverseTransformDirection(transform.up) : Vector3.up;
+            _cabYawAxis = axis.sqrMagnitude > 1e-6f ? axis.normalized : Vector3.up;
+        }
         else if (articulateCab)
             Debug.LogWarning($"[TruckController] Cab child '{cabChildName}' not found — cab steering disabled.");
 
@@ -2059,7 +2067,7 @@ private DockSlot        _dock;
         float steerTarget = Mathf.Clamp(yawRate * cabSteerGain, -maxCabSteer, maxCabSteer);
         _cabYaw           = Mathf.MoveTowards(_cabYaw, steerTarget, cabSteerSlew * dt);
 
-        _cab.localRotation = Quaternion.Euler(0f, _cabYaw, 0f) * _cabRest;
+        _cab.localRotation = Quaternion.AngleAxis(_cabYaw, _cabYawAxis) * _cabRest;
     }
 
     // ── Forward movement (straight or Bézier) ─────────────────────────────────────
@@ -2309,7 +2317,7 @@ private DockSlot        _dock;
         if (_cab == null) return;
         float target = Mathf.Clamp(-yawRate * backInCabSteer, -maxCabSteer, maxCabSteer);
         _cabYaw = Mathf.MoveTowards(_cabYaw, target, 40f * dt);
-        _cab.localRotation = Quaternion.Euler(0f, _cabYaw, 0f) * _cabRest;
+        _cab.localRotation = Quaternion.AngleAxis(_cabYaw, _cabYawAxis) * _cabRest;
     }
 
     public void GuardClearedToEnter()
