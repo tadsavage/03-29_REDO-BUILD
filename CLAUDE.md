@@ -1,5 +1,30 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-12-04: STEP 1 GATE CLOSED (blocks 34, 35, 36 passed in a row, no warehouse/machine code change between them)
+
+**Blocks on this PC "Screamer" (slot 1, 3x, planner off), all on the code of commit `a97844d54` / `56f7a0b24`:**
+| Block | Score | Gate | Notes |
+|---|---|---|---|
+| 31 | 80.0 | FAIL | 5 incidents / 8 total, 6 shipped (ran overnight, committed as `lastNight`) |
+| 32 | 92.9 | FAIL | 2 incidents, 5 shipped |
+| 33 | 96.2 | FAIL | 1 incident: a "made no progress" handoff (Kenneth) |
+| 34 | 96.2 | PASS | 5 shipped, 0 fined; 1 incident = receiver refusal at 24.2 m (not a gate category) |
+| 35 | 100.0 | PASS | 5 shipped / 37 plt, 0 bugs, +$49.7k |
+| 36 | 81.4 | PASS | 7 shipped / 75 plt, 0 fined, +$64.2k; 3 incidents, none in a gate category (see below) |
+Gate rule (`PlaytestBot.FloorBlocker` / `BlockPassed`): orders shipped, zero door deadlocks, zero stuck machines, zero lost pallets, positive profit. Blocks 34-36 each met it with no code change between them, so roadmap step 1 can close.
+
+**Caveat:** the open-side detour (`93072b122`), the turn yield (`fa156264c`) and the straight yield (`1523e6b33`) never visibly fired in blocks 34-36. The clean run may be partly luck (blocks 31-33 on the same code failed or had a handoff). If a "made no progress" / "held up by 'PltJack_FULL'" handoff returns, the next step is Tad's unbuilt two-bay rule (a jack waits outside the aisle's low-end entrance while another working jack / reach truck is in that bay pair, with a time cap).
+
+**Open, found in block 36 (real bugs, NOT gate categories, not yet investigated):**
+- `TRUCK-STALLED` x2, state `DepartToApproach` 180 s: Truck for PO_IG2538 at (-2.0, 0, 33.0) on day 2 18:30 (PO IG2544 then got its door 28 min late), and the outbound truck for door 2 at (-12.6, 0, 33.0) on day 3 05:00. Cost 37 reliability points (score 100 -> 81.4). Blocks 34-35 had none.
+- Receiver false-arrival refusal ("Arrival callback fired ... refusing to start receiving"): 12.7 m earlier, 24.2 m in block 34; not seen in 35-36. The guard works; the cause of the early arrival callback is unconfirmed.
+- One `[AiNavigation] ... cannot reach task position (path invalid)` for Mark Smith (block 36 d1 14:33): minor.
+- Still open from before: SKUs "no pick slot assigned - using limbo fallback" (may be fixed by the added pick slots; drop if the line does not recur), the 45 degree end-of-aisle park heading (intentional, added 2026-10-18 in `ComputeBayPark`; leave unless a jack is held by a parked jack at an aisle end).
+
+**Next:** per `roadmap`, step 2 is the Tutorial, but do not start it unasked. Ask Tad whether to look at the truck stall first. Standing wishes: plain-English "biggest issue" after every block (real bug / bot decision / detector noise / save leftover), and a ding when a block fails the gate.
+**Start-up facts and gate-check notes are in the 2026-12-03 sections below.** Block numbers come from `scoreboard.json` (next = 37).
+
+
 ## PASS-OFF — 2026-12-03 NIGHT (Tad moving to another PC): gate streak 0 of 3, three machine/warehouse fixes committed + pushed, NEXT = run block 31 with NO code change
 
 **Read this section first; the older 2026-12-03 section below has the start-up facts and the gate-check helper note.**
