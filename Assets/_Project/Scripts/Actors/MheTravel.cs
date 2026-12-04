@@ -607,6 +607,7 @@ namespace GameCore.Actors
             // waits instead. Backing out of a lane with something behind it therefore stops, it does not drive through.
             var slot = machine.GetComponent<MHEOperatorSlot>();
             float blockedSince = -1f;
+            int yieldsDone = 0;
             // NO SIDEWAYS SLIDING (Tad, 2026-11-22: reach trucks glided across the floor "as if on ice"): a slide that is neither forwards nor
             // backwards for the machine (more than SlideAxisDeg off both) first turns the machine to face the way it is going, drives, then
             // turns back to the heading it had, so the caller's pose contract still holds. Straight along the machine's own axis (reversing
@@ -634,6 +635,33 @@ namespace GameCore.Actors
                 if (slot != null && MachineClearance.VehicleSpacingBlocked(slot, next, machine.rotation, StraightClearance, out var blocker))
                 {
                     if (blockedSince < 0f) blockedSince = Time.time;
+                    // JACK YIELD, straight moves (2026-12-03, block 30: two jacks held each other in the low end of aisle 2, one waited the full
+                    // 18 s and then stood until the watchdog fired). A jack blocked for a few seconds (staggered per machine so the pair does
+                    // not both back off in one frame) moves up to 1.5 m the other way along its own axis, away from the blocker, then tries
+                    // again. At most twice per move; a move that is still blocked after that gives up as before.
+                    if (slot.IsPalletJack && blocker != null && yieldsDone < 2 &&
+                        Time.time - blockedSince > 3f + (Mathf.Abs((int)(machine.position.x * 100f + machine.position.z * 37f)) & 3) * 0.75f)
+                    {
+                        Vector3 ax = machine.forward; ax.y = 0f; ax.Normalize();
+                        Vector3 away = machine.position - blocker.transform.position; away.y = 0f;
+                        Vector3 outDir = Vector3.Dot(ax, away) >= 0f ? ax : -ax;
+                        Vector3 goal = machine.position + outDir * 1.5f;
+                        Debug.Log($"[MheTravel] '{machine.name}': its straight move is held by '{blocker.name}' - backing 1.5 m out of the way, then going on.");
+                        yieldsDone++;
+                        float yStart = Time.time;
+                        while (machine != null && Time.time - yStart < 6f)
+                        {
+                            Vector3 yFlat = new Vector3(goal.x, machine.position.y, goal.z);
+                            if ((yFlat - machine.position).magnitude <= 0.03f) break;
+                            Vector3 yNext = Vector3.MoveTowards(machine.position, yFlat, 1.2f * EquipmentBattery.SpeedMultiplierFor(machine) * Time.deltaTime);
+                            if (MachineClearance.VehicleSpacingBlocked(slot, yNext, machine.rotation, StraightClearance, out _)) break;
+                            machine.position = yNext;
+                            yield return null;
+                        }
+                        blockedSince = Time.time;
+                        yield return new WaitForSeconds(0.5f);   // let the other machine through before trying again
+                        continue;
+                    }
                     if (Time.time - blockedSince > StraightWaitMax)
                     {
                         Debug.LogWarning($"[MheTravel] '{machine.name}': straight move blocked by '{(blocker != null ? blocker.name : "a machine")}' for {StraightWaitMax:0} s - stopping where it stands.");
