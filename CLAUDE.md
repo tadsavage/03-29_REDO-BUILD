@@ -1,5 +1,32 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-12-03 NIGHT (Tad moving to another PC): gate streak 0 of 3, three machine/warehouse fixes committed + pushed, NEXT = run block 31 with NO code change
+
+**Read this section first; the older 2026-12-03 section below has the start-up facts and the gate-check helper note.**
+
+**Blocks since the last note (slot 1, 3x, planner off, all on this PC "Screamer"):**
+| Block | Score | Gate | Why |
+|---|---|---|---|
+| 28 | 87.4 | FAIL | DOOR-DEADLOCK: OG3343 sat Loaded 3.5 h "held for the hot restock" of SKUs 903561 / 999999 that had NO pick face (so no restock could ever be filed). |
+| 29 | 96.2 | FAIL | One "made no progress" handoff (Kenneth OG2348): at the lane 1A pivot the jack's turn was held by another jack within 0.25 m (`MheClipGuard`), gave up after 15 s, stood until the watchdog fired. 7 shipped, 0 fined. |
+| 30 | 90.0 | FAIL | Three handoffs (Kenneth OG3365, Gloria OG3360 x2): two jacks held each other in the low end of aisle 2; a straight move waited the full 18 s, the leg stalled 17 m short, watchdog fired. 6 shipped, 0 fined, +$66k. The turn yield below fired ~18 times in this block and each blocked turn resolved. |
+
+**Fixes committed + pushed on `polyperfect-men` (all compiled 0 errors; each is a machine/warehouse change, so the streak restarts):**
+1. `4d8161fc1` restock hold (`OrderService.ServiceAwaitingRestock`, `ReplenishmentService.HasNoPickFace`): a shorted SKU with NO pick face and nothing inbound is treated as hopeless after 60 game min (`NoFaceGiveUpMinutes`, `_noFaceSince`), so the order is released short and the trailer leaves. Seen working: block 29 and 30 had no restock deadlock. It has NOT visibly fired (no order was held on a faceless SKU).
+2. `fa156264c` `MheTravel.Turn` jack yield: a jack whose turn makes no progress for 3-5 s (staggered by position) and is held by another machine drives 1 m straight along its own axis away from it, then turns again (max 2 per turn). Log: "its turn is held by 'X' - moving 1 m out of the way, then turning again." Proven live in block 30.
+3. `1523e6b33` `MheTravel.Straight` jack yield: a jack whose STRAIGHT move is blocked 3-5 s backs up to 1.5 m away from the blocker, pauses 0.5 s, retries (max 2 per move). Log: "its straight move is held by 'X' - backing 1.5 m out of the way, then going on." NOT yet seen in a block.
+Earlier today (still in the code): `c4e108799` "queued behind a working machine" (`WaitingBehindWorkingMachine`, `MheTravel.RecentlyHeldBy`), the rack-renumber migration (`RackAddressMigration`).
+
+**Gate status: 0 of 3.** Blocks 31, 32 and 33 must each pass with NO warehouse/machine code change between them (harness-only changes are fine); the earliest the gate can close is block 33. A pass = orders shipped, zero door deadlocks, zero stuck machines (incl. any "made no progress on order" handoff), zero lost pallets, positive profit (`PlaytestBot.FloorBlocker` / `BlockPassed`).
+
+**Next steps on the other PC:**
+1. `git pull` with Unity CLOSED (branch `polyperfect-men`), open Unity, wait for compile (0 `error CS`; `Library/ScriptAssemblies/GameCore.Simulation.dll` newer than the `.cs` files), then follow the start-up in the 2026-11-30 NIGHT section (`refresh_unity` force/all/compile, `execute_code` with the settings line, `manage_editor play`, watch for "Block 31 started on day 1 at 3x" and "Graphics forced to Toaster for this HAL block."). Block numbers come from `scoreboard.json` (next = 31). Block 25-30 reports and the scoreboards are committed with this note so numbering carries over.
+2. Run block 31 with NO code change; Tad wants a ding / push notification the moment a block fails the gate, and auto-continue to the next block only while the gate is passing. Also explain the single biggest issue in plain English after each block (real bug / bot decision / detector noise / save leftover).
+3. If a block still shows "made no progress" with "held up by 'PltJack_FULL'" lines and no "backing 1.5 m" / "moving 1 m" yield lines before it, the yields did not cover it. The next step is Tad's full two-bay rule: a jack waits OUTSIDE the aisle's low-end entrance while another working jack (or a working reach truck) is in that bay pair, with a time cap so one stuck machine cannot hold the aisle. Not built.
+4. Still open (unchanged): the pick-face record vs shelf disagreement; SKUs 864209 / 983721 (and 903561 / 999999 in block 28) "no pick slot assigned - using limbo fallback" / "2 item(s) need a pick face but no free pick slot fits" (the restock fix above only stops the hold, it does not give those SKUs a face); the 45 degree end-of-aisle park heading; one-off 12.7 m receiver refusal.
+**Uncommitted on purpose:** `Assets/_Saves/slot_6_*` (a stray Test-Play save), `Assets/_Saves/metadata.json`, `BugLog_Block_1002/1003`: leave them.
+**Gotchas this session:** `GetInstanceID()` is an error in this Unity (CS0619): do not use it. Every jack is named `PltJack_FULL(Clone)`, so name-based staggering does nothing (the yields stagger by position). The Monitor tool expires after 30 min: re-arm it. The Play-mode block replays old log lines to a `tail -n +N -F` watch, so count from a fixed start line.
+
 ## PASS-OFF — 2026-12-03: gate streak 0 again (blocks 25, 26 passed, 27 failed); jack "queued behind a working machine" fix built, NOT yet seen in a block
 
 - **Blocks 25 / 26 / 27 on Screamer (slot 1, 3x, planner off):** 100.0 PASS (5 shipped, 0 bugs; the rack-renumber fix ran live twice at the start, "Moved ... 96 / 100 rack address(es)"), 95.8 PASS (4 shipped, 0 bugs, throughput 21 plt = bot demand), **92.9 FAIL** (57 plt, +$46k, two "made no progress on order" handoffs: Gloria Walker OG3333, Kenneth Martinez OG3329, both in the aisle-1 low end, same area as block 24's).

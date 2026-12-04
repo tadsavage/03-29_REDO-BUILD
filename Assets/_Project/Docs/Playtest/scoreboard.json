@@ -2178,7 +2178,6 @@
             "score": 100.0,
             "onTime": 100.0,
             "fill": 100.0,
-
             "throughput": 100.0,
             "revenue": 100.0,
             "profit": 100.0,
@@ -2192,7 +2191,6 @@
             "utilReach": 0.21705426275730133,
             "utilDock": 0.13759690523147583,
             "utilSelector": 0.0671834647655487,
-
             "headReceiver": 2,
             "headReach": 2,
             "headDock": 2,
@@ -2216,7 +2214,6 @@
             "inventoryStart": 0,
             "inventoryEnd": 91015,
             "netProfit": 46438,
-
             "incomeKeys": [
                 "Case Pick",
                 "Handling"
@@ -2224,14 +2221,12 @@
             "incomeVals": [
                 105403,
                 2043
-
             ],
             "expenseKeys": [
                 "Inventory",
                 "Wages",
                 "Maintenance",
                 "Racking",
-
                 "Groundskeeping",
                 "Lease / Mortgage",
                 "Pallet Lease and Repair",
@@ -2242,7 +2237,6 @@
                 3128,
                 2820,
                 2550,
-
                 1094,
                 1026,
                 63,
@@ -2345,7 +2339,6 @@
             "utilReach": 0.21899224817752838,
             "utilDock": 0.14147286117076874,
             "utilSelector": 0.06459949910640717,
-
             "headReceiver": 2,
             "headReach": 2,
             "headDock": 2,
@@ -2448,7 +2441,6 @@
             "inventoryStart": 0,
             "inventoryEnd": 124261,
             "netProfit": 74599,
-
             "incomeKeys": [
                 "Case Pick",
                 "Handling"
@@ -2456,7 +2448,6 @@
             "incomeVals": [
                 147379,
                 2797
-
             ],
             "expenseKeys": [
                 "Inventory",
@@ -2471,7 +2462,6 @@
                 191714,
                 3128,
                 2782,
-
                 1094,
                 1026,
                 63,
@@ -2479,9 +2469,166 @@
             ],
             "bugKeys": [
                 "DOOR-DEADLOCK|OG# is Loading but door #'s truck has waited # min with no one loading it. | lane #A: "
-
             ],
             "bugCounts": [
+                1
+            ],
+            "startStateKeys": []
+        },
+        {
+            "block": 29,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 96.15384674072266,
+            "onTime": 100.0,
+            "fill": 100.0,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 92.30769348144531,
+            "reputation": 100.0,
+            "revenueTotal": 157848,
+            "repStart": 0,
+            "repEnd": 247,
+            "utilReceiver": 0.1472868174314499,
+            "utilReach": 0.29263564944267273,
+            "utilDock": 0.17635658383369446,
+            "utilSelector": 0.07235144823789597,
+            "headReceiver": 2,
+            "headReach": 2,
+            "headDock": 2,
+            "headSelector": 3,
+            "doors": 2,
+            "machines": 6,
+            "backlogReceive": 0.07364340871572495,
+            "backlogPutaway": 1.3139535188674927,
+            "backlogPick": 0.6279069781303406,
+            "backlogLoad": 0.01550387591123581,
+            "backlogOrders": 0.007751937955617905,
+            "waitingTrucks": 0.1589147299528122,
+            "shipFrac": 0.0,
+            "ordersShipped": 7,
+            "ordersLate": 0,
+            "palletsShipped": 72,
+            "bugIncidents": 1,
+            "errors": 0,
+            "cashStart": 176375,
+            "cashEnd": 143922,
+            "inventoryStart": 0,
+            "inventoryEnd": 116314,
+            "netProfit": 83861,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                154436,
+                3412
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention"
+            ],
+            "expenseVals": [
+                182151,
+                3128,
+                2808,
+                1094,
+                1026,
+                63,
+                31
+            ],
+            "bugKeys": [
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG# for # game minutes - handing the task back to the queue."
+            ],
+            "bugCounts": [
+                1
+            ],
+            "startStateKeys": []
+        },
+        {
+            "block": 30,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 90.0,
+            "onTime": 100.0,
+            "fill": 100.0,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 80.0,
+            "reputation": 100.0,
+            "revenueTotal": 137416,
+            "repStart": 0,
+            "repEnd": 210,
+            "utilReceiver": 0.10465116053819656,
+            "utilReach": 0.1821705400943756,
+            "utilDock": 0.1627907007932663,
+            "utilSelector": 0.13049089908599854,
+            "headReceiver": 2,
+            "headReach": 2,
+            "headDock": 2,
+            "headSelector": 3,
+            "doors": 2,
+            "machines": 6,
+            "backlogReceive": 0.05038759857416153,
+            "backlogPutaway": 0.38372093439102173,
+            "backlogPick": 0.24418604373931885,
+            "backlogLoad": 0.011627906933426857,
+            "backlogOrders": 0.3759689927101135,
+            "waitingTrucks": 0.151162788271904,
+            "shipFrac": 0.0,
+            "ordersShipped": 6,
+            "ordersLate": 0,
+            "palletsShipped": 54,
+            "bugIncidents": 3,
+            "errors": 0,
+            "cashStart": 176375,
+            "cashEnd": 143470,
+            "inventoryStart": 0,
+            "inventoryEnd": 99407,
+            "netProfit": 66502,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                134743,
+                2673
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention"
+            ],
+            "expenseVals": [
+                162171,
+                3128,
+                2808,
+                1094,
+                1026,
+                63,
+                31
+            ],
+            "bugKeys": [
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kenneth Martinez' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Gloria Walker' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Gloria Walker' made no progress on order OG# for # game minutes - handing the task back to the queue."
+            ],
+            "bugCounts": [
+                1,
+                1,
                 1
             ],
             "startStateKeys": []
