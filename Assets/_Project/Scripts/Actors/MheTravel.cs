@@ -559,6 +559,15 @@ namespace GameCore.Actors
             // MheClipGuard undoes a turn that would swing the outline into another machine, so a blocked turn makes no progress: give it
             // a limit (game seconds) and leave the machine as it stands rather than snapping it into the other machine.
             float startedAt = Time.time;
+            // JACK YIELD (2026-12-03, block 29: Kenneth's turn at the lane 1A pivot was held by another jack within 0.25 m for 15 s, then the
+            // jack stood until the watchdog fired). A pallet jack whose turn has been blocked by another machine for a few seconds backs
+            // (or drives) 1 m straight along its own axis, away from that machine, then tries the turn again. The wait is staggered per
+            // machine so two jacks blocking each other do not both back off in the same frame. At most twice per turn.
+            var turnSlot = machine.GetComponent<MHEOperatorSlot>();
+            bool isJack = turnSlot != null && turnSlot.IsPalletJack;
+            float yieldAfter = 3f + (Mathf.Abs((int)(machine.position.x * 100f + machine.position.z * 37f)) & 3) * 0.75f;
+            int yields = 0;
+            float stuckSince = -1f;
             while (machine != null && Quaternion.Angle(machine.rotation, want) > 0.5f)
             {
                 if (Time.time - startedAt > TurnWaitMax)
@@ -566,8 +575,26 @@ namespace GameCore.Actors
                     Debug.LogWarning($"[MheTravel] '{machine.name}': turn did not finish in {TurnWaitMax:0} s (blocked) - leaving it as it stands.");
                     yield break;
                 }
+                Quaternion before = machine.rotation;
                 machine.rotation = Quaternion.RotateTowards(machine.rotation, want, degPerSec * EquipmentBattery.SpeedMultiplierFor(machine) * Time.deltaTime);
                 yield return null;
+                if (machine == null) yield break;
+                // MheClipGuard (LateUpdate) put the rotation back if the swing would clip another machine: no change = blocked.
+                bool noProgress = isJack && Quaternion.Angle(machine.rotation, before) < 0.01f && Quaternion.Angle(machine.rotation, want) > 0.5f;
+                if (!noProgress) { stuckSince = -1f; continue; }
+                if (stuckSince < 0f) stuckSince = Time.time;
+                if (yields >= 2 || Time.time - stuckSince < yieldAfter) continue;
+                Quaternion step = Quaternion.RotateTowards(machine.rotation, want, 5f);
+                if (!MachineClearance.VehicleSpacingBlocked(turnSlot, machine.position, step, MheClipGuard.Clearance, out var blockedBy) || blockedBy == null) { stuckSince = Time.time; continue; }
+                Vector3 away = machine.position - blockedBy.transform.position; away.y = 0f;
+                Vector3 axis = machine.forward; axis.y = 0f; axis.Normalize();
+                Vector3 dirOut = Vector3.Dot(axis, away) >= 0f ? axis : -axis;
+                Debug.Log($"[MheTravel] '{machine.name}': its turn is held by '{blockedBy.name}' - moving 1 m out of the way, then turning again.");
+                yields++;
+                yield return Straight(machine, machine.position + dirOut * 1.0f, 1.2f);
+                stuckSince = -1f;
+                startedAt = Time.time;
+                if (machine == null) yield break;
             }
             if (machine != null) machine.rotation = want;
         }
