@@ -302,6 +302,15 @@ namespace GameCore.Labor
             return _instance.CanRestockSoonInternal(skuId);
         }
 
+        /// <summary>True when no pick face is assigned to the SKU (block 28, 2026-12-03: OG3343 sat Loaded 3.5 h held for SKUs 903561 / 999999 that had none).</summary>
+        public static bool HasNoPickFace(string skuId)
+        {
+            if (string.IsNullOrEmpty(skuId)) return false;
+            foreach (var pick in LocationRegistry.PickLocations)
+                if (SlotAssignmentService.TryGetSku(pick.Address, out string assigned) && assigned == skuId) return false;
+            return true;
+        }
+
         private bool CanRestockSoonInternal(string skuId)
         {
             if (_workQueue == null || _inventoryService == null) return true;

@@ -702,6 +702,9 @@ namespace GameCore.Inventory
             }
         }
 
+        private readonly Dictionary<string, int> _noFaceSince = new Dictionary<string, int>();
+        private const int NoFaceGiveUpMinutes = 60;
+
         /// <summary>Every few game minutes: keeps the hot replenishments hot, and files the hot list when the pick faces are stocked.</summary>
         private void ServiceAwaitingRestock()
         {
@@ -751,7 +754,17 @@ namespace GameCore.Inventory
                     {
                         stillShort += want;
                         GameCore.Labor.ReplenishmentService.RequestHot(li.SkuId, out _);
-                        if (GameCore.Labor.ReplenishmentService.CanRestockSoon(li.SkuId)) anyRestockable = true;
+                        bool restockable = GameCore.Labor.ReplenishmentService.CanRestockSoon(li.SkuId);
+                        // 2026-12-03 (block 28, OG3343): a SKU with NO pick face counts as "restockable" (the bot or player may still slot it), but when
+                        // it stays faceless for 60 game minutes while the order waits, nobody is going to: give up on it like any hopeless SKU.
+                        if (restockable && GameCore.Labor.ReplenishmentService.HasNoPickFace(li.SkuId))
+                        {
+                            int nowAbs = LoadedHoldNowAbs();
+                            string key = orderId + "|" + li.SkuId;
+                            if (!_noFaceSince.TryGetValue(key, out int since)) { _noFaceSince[key] = nowAbs; since = nowAbs; }
+                            if (nowAbs - since >= NoFaceGiveUpMinutes && !OwedStockInbound(order)) restockable = false;
+                        }
+                        if (restockable) anyRestockable = true;
                         else hopelessSkus += (hopelessSkus.Length > 0 ? ", " : "") + li.SkuId;
                     }
                 }
