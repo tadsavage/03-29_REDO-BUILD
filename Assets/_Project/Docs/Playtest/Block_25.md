@@ -14,6 +14,7 @@
 | Reputation (0 to 204) | 10% | 100.0 (0.0) |
 
 Orders shipped **5**, late/fined **0**, pallets shipped **36**. Cash $178,075 → $130,948 (-47,127). Stock at cost $0 → $91,015 (offsets stock bought in Net Profit).
+
 Bot did: 5 contracts signed, 32 dock bookings, 6 orders released, 29 POs, 0 rush POs.
 
 ## Where the money went
@@ -31,6 +32,7 @@ Income **$107,446**. Expenses **$154,573** (stock bought shows as Inventory). Lo
 | Wages | 3,128 |
 | Maintenance | 2,820 |
 | Racking | 2,550 |
+
 | Groundskeeping | 1,094 |
 | Lease / Mortgage | 1,026 |
 | Pallet Lease and Repair | 63 |
@@ -141,3 +143,4 @@ _none_
 - d3 PO IG3514 Anchor Point Foods: 1 plt $768
 - d3 placed parked Inbound Anchor Point Foods day 3 block 41 door 2
 - d3 released 1 order(s): OG4315 (trailer 5.0 h away; 3.5 h work + 2 h)
+

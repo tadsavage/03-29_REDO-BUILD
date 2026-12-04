@@ -83,7 +83,7 @@ namespace GameCore.Actors
 
         private static readonly HashSet<Transform> s_active = new HashSet<Transform>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); s_lastHeld.Clear(); }
+        private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); s_lastHeld.Clear(); s_obstacleCache = System.Array.Empty<NavMeshObstacle>(); s_obstacleCacheAt = -10f; }
 
         /// <summary>Waiting machine -> (the standing machine it was last held up by, scaled game time). Unlike <see cref="s_heldBy"/> this is NOT cleared
         /// when a leg ends, so it survives the pause between a failed leg and its retry. Block 27 (2026-12-03): a jack queued behind another
@@ -151,6 +151,88 @@ namespace GameCore.Actors
                 s_heldBy[best] = (machine, Time.realtimeSinceStartup);
                 Debug.Log($"[MheTravel] '{machine.name}' is held up by '{best.name}' standing {bestD:0.0} m ahead - asking it to make way.");
             }
+        }
+
+        // ── OPEN-SIDE DETOUR (Tad, 2026-12-03, screenshot) ───────────────────────────────────────────────────
+        // A reach truck's leg tried to pass a standing pallet jack on the side between the jack and a rack, where there is not room for it.
+        // The leg's path comes from the NavMesh, which knows nothing of a standing machine (its obstacle is non-carving, on purpose), and the
+        // agent's local avoidance only nudges round the box: it never asks whether the gap on that side is wide enough. This asks.
+        /// <summary>Switch for the open-side detour (public so execute_code can flip it for a comparison).</summary>
+        public static bool OpenSideDetour = true;
+        private const float DetourLookAhead = 7f, DetourSideMargin = 0.25f, DetourMaxReal = 12f;
+        private static NavMeshObstacle[] s_obstacleCache = System.Array.Empty<NavMeshObstacle>();
+        private static float s_obstacleCacheAt = -10f;
+
+        /// <summary>If a STANDING machine ahead leaves too little room on the side the path takes (the mesh has no spot there for this machine's
+        /// width) but room on the other side, queue two waypoints that take the machine round the open side. One detour per standing machine per leg.</summary>
+        private static bool TryOpenSideDetour(Transform machine, NavMeshAgent agent, bool jack, NavMeshQueryFilter filter,
+                                               HashSet<Transform> done, Queue<Vector3> outPts)
+        {
+            if (!OpenSideDetour || !agent.hasPath) return false;
+            Vector3 p = machine.position;
+            Vector3 dir = agent.steeringTarget - p; dir.y = 0f;
+            if (dir.sqrMagnitude < 0.04f) return false;
+            dir.Normalize();
+            Vector3 n = Vector3.Cross(Vector3.up, dir);   // to the machine's right
+            float half = (jack ? 1.0f : 1.5f) * 0.5f + DetourSideMargin;
+
+            if (Time.unscaledTime - s_obstacleCacheAt > 1f)
+            {
+                s_obstacleCacheAt = Time.unscaledTime;
+                s_obstacleCache = UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None);
+            }
+            foreach (var o in s_obstacleCache)
+            {
+                if (o == null || !o.enabled || o.carving || o.shape != NavMeshObstacleShape.Box || o.transform.IsChildOf(machine)) continue;
+                var owner = o.GetComponentInParent<EquipmentBattery>();
+                if (owner == null || owner.transform == machine || done.Contains(owner.transform)) continue;
+
+                Vector3 c = o.transform.TransformPoint(o.center); c.y = p.y;
+                Vector3 to = c - p;
+                float f = Vector3.Dot(to, dir), l = Vector3.Dot(to, n);
+                Vector3 sc = o.transform.lossyScale;
+                Vector3 ax = o.transform.right; ax.y = 0f; Vector3 az = o.transform.forward; az.y = 0f;
+                ax.Normalize(); az.Normalize();
+                float hx = o.size.x * 0.5f * Mathf.Abs(sc.x), hz = o.size.z * 0.5f * Mathf.Abs(sc.z);
+                float extN = Mathf.Abs(Vector3.Dot(ax, n)) * hx + Mathf.Abs(Vector3.Dot(az, n)) * hz;
+                float extD = Mathf.Abs(Vector3.Dot(ax, dir)) * hx + Mathf.Abs(Vector3.Dot(az, dir)) * hz;
+                if (f < -extD || f - extD > DetourLookAhead) continue;      // behind us, or too far ahead to matter yet
+                if (Mathf.Abs(l) > extN + half + 0.3f) continue;            // the path already clears it by a wide margin
+
+                // Where this machine's CENTRE would pass on each side of the box, level with the box's middle.
+                Vector3 right = c + n * (extN + half + 0.05f), left = c - n * (extN + half + 0.05f);
+                bool rightOk = StandsOnMesh(right, filter), leftOk = StandsOnMesh(left, filter);
+                // The path passes on the side AWAY from the box centre (l > 0 = box on the right = path on its left).
+                bool pathOnLeft = l > 0f;
+                bool pathSideOk = pathOnLeft ? leftOk : rightOk;
+                bool otherSideOk = pathOnLeft ? rightOk : leftOk;
+                if (pathSideOk || !otherSideOk) continue;   // room where it already goes, or nowhere better: leave it to the avoidance
+
+                Vector3 side = pathOnLeft ? n : -n;          // toward the open side
+                float off = extN + half + 0.05f;
+                Vector3 w1 = c + side * off - dir * (extD + 0.6f);
+                Vector3 w2 = c + side * off + dir * (extD + 0.6f);
+                if (!StandsOnMesh(w1, filter, 0.5f) || !StandsOnMesh(w2, filter, 0.5f)) continue;
+                outPts.Clear();
+                outPts.Enqueue(SnapToMesh(w1, p.y, filter));
+                outPts.Enqueue(SnapToMesh(w2, p.y, filter));
+                done.Add(owner.transform);
+                Debug.Log($"[MheTravel] '{machine.name}' would have to squeeze past '{owner.name}' with no room on that side - taking the open side instead.");
+                return true;
+            }
+            return false;
+        }
+
+        private static bool StandsOnMesh(Vector3 pt, NavMeshQueryFilter filter, float tol = 0.25f)
+        {
+            if (!NavMesh.SamplePosition(pt, out var h, tol, filter)) return false;
+            return new Vector2(h.position.x - pt.x, h.position.z - pt.z).magnitude <= tol;
+        }
+
+        private static Vector3 SnapToMesh(Vector3 pt, float y, NavMeshQueryFilter filter)
+        {
+            if (NavMesh.SamplePosition(pt, out var h, 0.6f, filter)) return new Vector3(h.position.x, y, h.position.z);
+            return new Vector3(pt.x, y, pt.z);
         }
 
         /// <summary>True while a <see cref="Leg"/> owns this machine's agent: anything that parks / idles / disables the agent must wait.</summary>
@@ -236,6 +318,11 @@ namespace GameCore.Actors
                         int reasserts = 0;
                         Vector3 stallPos = machine.position; float stallAt = Time.time; int stallRounds = 0;
                         float zoneHoldSince = -1f, zoneIgnoreUntil = 0f;
+                        // OPEN-SIDE DETOUR (Tad, 2026-12-03): where the destination the agent is steering at now (the goal, or a detour point).
+                        Vector3 steerGoal = goal;
+                        var detourPts = new Queue<Vector3>();
+                        float detourSince = 0f, nextDetourScan = 0f;
+                        var detoured = new HashSet<Transform>();
                         while (machine != null && Time.realtimeSinceStartup - started < TimeoutReal)
                         {
                             yield return null;
@@ -269,7 +356,7 @@ namespace GameCore.Actors
                                 agent.updateRotation = false;
                                 agent.Warp(machine.position);
                                 agent.isStopped = false;
-                                agent.SetDestination(goal);
+                                agent.SetDestination(steerGoal);
                                 continue;
                             }
                             if (agent.pathPending) continue;
@@ -297,6 +384,30 @@ namespace GameCore.Actors
                                 else zoneHoldSince = -1f;
                             }
                             if (agent.isStopped) agent.isStopped = false;
+
+                            // A standing machine ahead whose gap to a rack / wall is too tight for this machine on the side the path takes:
+                            // go round the OPEN side instead (two points: level with the standing machine's near end, then its far end).
+                            if (detourPts.Count == 0 && Time.unscaledTime >= nextDetourScan)
+                            {
+                                nextDetourScan = Time.unscaledTime + 0.3f;
+                                if (TryOpenSideDetour(machine, agent, jack, filter, detoured, detourPts))
+                                {
+                                    detourSince = Time.unscaledTime;
+                                    steerGoal = detourPts.Dequeue();
+                                    agent.SetDestination(steerGoal);
+                                }
+                            }
+                            if (steerGoal != goal)
+                            {
+                                bool reached = new Vector2(machine.position.x - steerGoal.x, machine.position.z - steerGoal.z).magnitude < 0.8f;
+                                if (reached || Time.unscaledTime - detourSince > DetourMaxReal)
+                                {
+                                    steerGoal = (reached && detourPts.Count > 0) ? detourPts.Dequeue() : goal;
+                                    if (steerGoal == goal) detourPts.Clear();
+                                    detourSince = Time.unscaledTime;
+                                    agent.SetDestination(steerGoal);
+                                }
+                            }
 
                             float mult = EquipmentBattery.SpeedMultiplierFor(machine);
                             agent.speed = speedWas * mult;
@@ -345,7 +456,7 @@ namespace GameCore.Actors
                                                                             TurnDegPerSec * mult * Time.deltaTime);
 
                             float left = new Vector2(machine.position.x - goal.x, machine.position.z - goal.z).magnitude;
-                            if (left <= arrive || agent.remainingDistance <= arrive) { ok = true; break; }
+                            if (left <= arrive || (steerGoal == goal && agent.remainingDistance <= arrive)) { ok = true; break; }
                             if (agent.pathStatus == NavMeshPathStatus.PathPartial && !agent.hasPath) break;
 
                             // Stall watchdog (game time, so a paused game never trips it).
@@ -372,7 +483,7 @@ namespace GameCore.Actors
                                     ? PriorityFor(machine)
                                     : Mathf.Clamp(PriorityFor(machine) + UnityEngine.Random.Range(-6, 7), 1, 99);
                                 agent.ResetPath();
-                                agent.SetDestination(goal);
+                                agent.SetDestination(steerGoal);
                             }
                         }
                         if (!ok && machine != null)

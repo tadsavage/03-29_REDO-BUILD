@@ -30,6 +30,7 @@ Income **$34,394**. Expenses **$133,495** (stock bought shows as Inventory). Loa
 | Inventory | 125,371 |
 | Wages | 3,128 |
 | Maintenance | 2,782 |
+
 | Groundskeeping | 1,094 |
 | Lease / Mortgage | 1,026 |
 | Pallet Lease and Repair | 63 |
@@ -43,6 +44,7 @@ Income **$34,394**. Expenses **$133,495** (stock bought shows as Inventory). Loa
 
 | Incidents | Bug |
 |---|---|
+
 
 ## Present when the block started (0, not in the score, but they DO count against the step 1 gate)
 
@@ -146,3 +148,4 @@ _none_
 - d3 PO IG3544 Anchor Point Foods: 1 plt $672
 - d3 placed parked Inbound Anchor Point Foods day 3 block 39 door 1
 - d3 2 item(s) need a pick face but no free pick slot fits
+
