@@ -3405,6 +3405,95 @@
                 1
             ],
             "startStateKeys": []
+        },
+        {
+            "block": 40,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 81.57894897460938,
+            "onTime": 100.0,
+            "fill": 100.0,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 63.15789031982422,
+            "reputation": 100.0,
+            "revenueTotal": 147253,
+            "repStart": 0,
+            "repEnd": 262,
+            "utilReceiver": 0.11369510740041733,
+            "utilReach": 0.16182170808315277,
+            "utilDock": 0.0744185820221901,
+            "utilSelector": 0.11085271090269089,
+            "headReceiver": 3,
+            "headReach": 4,
+            "headDock": 5,
+            "headSelector": 5,
+            "doors": 5,
+            "machines": 13,
+            "backlogReceive": 0.01550387591123581,
+            "backlogPutaway": 0.25193798542022705,
+            "backlogPick": 0.1434108465909958,
+            "backlogLoad": 0.023255813866853714,
+            "backlogOrders": 0.24806201457977295,
+            "waitingTrucks": 0.22868217527866364,
+            "shipFrac": 0.0,
+            "ordersShipped": 8,
+            "ordersLate": 0,
+            "palletsShipped": 60,
+            "bugIncidents": 7,
+            "errors": 0,
+            "cashStart": 438245,
+            "cashEnd": 411135,
+            "inventoryStart": 0,
+            "inventoryEnd": 101649,
+            "netProfit": 74539,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                144585,
+                2668
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention",
+                "Sanitation"
+            ],
+            "expenseVals": [
+                159209,
+                6394,
+                4503,
+                2112,
+                1980,
+                128,
+                31,
+                6
+            ],
+            "bugKeys": [
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG# for # game minutes - handing the task back to the queue.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kimberly Taylor': could not reach the mouth of lane #A (try #/#) - waiting, then trying again.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG# for # game minutes - handing the task back to the queue.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG# for # game minutes - staging the # case(s) picked and freeing the rest.",
+                "WARN|[InventoryService] Lane #A claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over #s - treating it as leaked.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG# for # game minutes - handing the task back to the queue."
+            ],
+            "bugCounts": [
+                2,
+                1,
+                1,
+                1,
+                1,
+                1
+            ],
+            "startStateKeys": []
         }
     ]
 }

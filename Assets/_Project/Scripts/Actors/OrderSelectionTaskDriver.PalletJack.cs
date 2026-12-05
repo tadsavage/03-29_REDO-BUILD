@@ -1470,6 +1470,7 @@ namespace GameCore.Actors
 
             if (_jack != null) Debug.Log($"[OrderSelectionTaskDriver] '{name}' no-progress detail: {MheTravel.DescribeNeighbours(_jack.transform)}; jack loaded {JackLoaded}, staging-loaded {_stagingLoaded}, last held by: {(MheTravel.RecentlyHeldBy(_jack.transform, 600f, out Transform heldBy) ? heldBy.name + " at " + heldBy.position.ToString("F1") : "nobody")}.");
 
+            ReleaseChepClaim();
             StopAllCoroutines();
             _nav.CancelSeekPosition();
             DestroyHeldCase();
