@@ -1,0 +1,48 @@
+# Bug log - block 37
+
+Every incident as it happened. Format: day hour:minute | category | what.
+
+- day 2 09:52 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: stalled 15 s, 10.5 m short of (-0.71, 1.20, 53.61) - giving the leg up. [vel 4.00, want 4.00, stopped False, prio 60, r 1.00] near: agent Employee_Donald Martinez(off) 0.2m r0.25;
+- day 2 09:52 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: did not arrive (status PathComplete) from (9.74, 1.11, 54.53) to (-0.71, 1.20, 53.61); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (9.74, 1.17, 54.53), destination (-0.71, 1.20, 53.61), agent on mesh: True enabled: True.
+- day 2 10:22 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 12:50 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 12:50 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 15:10 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-03 (aisle circuit 10/13): stalled 15 s, 26.6 m short of (-13.96, 1.18, 42.45) - giving the leg up. [vel 2.50, want 2.50, stopped False, prio 44, r 0.90] near: agent Employee_Kimberly Taylor(off) 0.0m r0.25; agent Employee_Melissa Bennett(on) 1.2m r0.25;
+- day 2 15:10 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' bay 02-03 (aisle circuit 10/13): did not arrive (status PathComplete) from (9.74, 1.11, 54.48) to (-13.96, 1.18, 42.45); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (9.74, 1.17, 54.48), destination (-13.96, 1.18, 42.45), agent on mesh: True enabled: True.
+- day 2 15:21 | **REPEATING** | x25 and counting: [AisleFlow] 'Employee_Kimberly Taylor': could not finish circuit point 12/13 for 'bay 02-03' - carrying on.
+- day 2 15:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 15:27 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 15:34 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez': could not reach the mouth of lane 1A (try 1/4) - waiting, then trying again.
+- day 2 17:13 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 17:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 17:34 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 18:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 19:01 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 19:24 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 19:48 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a3b4fec8-fbda-4167-ab59-886a285b4475 but the employee is 26.5m away (max 4.5m) — refusing to start receiving.
+- day 2 20:05 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 2 23:05 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2373 for 10 game minutes - handing the task back to the queue.
+- day 3 03:00 | **DOOR-DEADLOCK** | OG2373 is Staged but door 1's truck has waited 90 min with no one loading it. | lane 1A: 
+- day 3 09:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3379 for 10 game minutes - handing the task back to the queue.
+- day 3 11:32 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 11:32 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3379 for 10 game minutes - handing the task back to the queue.
+- day 3 13:00 | **VEHICLE-STATIONARY** | PltJack_FULL(Clone) has a driver, hasn't moved in 180s while 3 task(s) it could take wait
+- day 3 13:10 | **WARN** | [AisleFlow] 'Employee_Kimberly Taylor': could not reach the aisle entry for 'bay 01-04' - trying the direct route.
+- day 3 13:46 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 7f2f7edd-9101-43dd-8c72-175b177a518a but the employee is 17.1m away (max 4.5m) — refusing to start receiving.
+- day 3 14:39 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3374 for 10 game minutes - handing the task back to the queue.
+- day 3 15:26 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor': could not reach the mouth of lane 3A (try 1/4) - waiting, then trying again.
+- day 3 15:48 | **WARN** | [InventoryService] Lane 3A claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
+- day 3 15:51 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 16:45 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 19:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3379 for 10 game minutes - handing the task back to the queue.
+- day 3 19:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 20:15 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 20:15 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3374 for 10 game minutes - handing the task back to the queue.
+- day 3 20:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3379 for 10 game minutes - handing the task back to the queue.
+- day 3 21:13 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 21:29 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3379 for 10 game minutes - staging the 3 case(s) picked and freeing the rest.
+- day 3 22:00 | **DOOR-DEADLOCK** | OG3374 is Staged but door 1's truck has waited 90 min with no one loading it. | lane 1A: lane 1B: 
+- day 3 22:15 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' chep stack (empty pallets): stalled 15 s, 6.8 m short of (3.41, 1.20, 52.11) - giving the leg up. [vel 0.60, want 0.60, stopped False, prio 56, r 0.90] near: agent Employee_Melissa Bennett(off) 0.0m r0.25;
+- day 3 22:15 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' chep stack (empty pallets): did not arrive (status PathComplete) from (9.83, 1.11, 54.49) to (3.41, 1.20, 52.11); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (9.83, 1.17, 54.49), destination (3.41, 1.20, 52.11), agent on mesh: True enabled: True.
+- day 3 23:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG6381 for 10 game minutes - handing the task back to the queue.
+- day 3 23:38 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG6381 for 10 game minutes - handing the task back to the queue.

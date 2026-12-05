@@ -26,6 +26,7 @@ namespace GameCore.Actors
         /// <summary>A scripted slide further than this off the machine's own forward AND backward axis turns the machine to face the way it goes first.</summary>
         private const float SlideAxisDeg = 25f;
         private const float RackClearance = 1.15f;
+        private const float NarrowGapClearance = 0.55f;
         /// <summary>Within this distance of the leg's goal the rack clamp is off (the caller's precise drive finishes the approach).</summary>
         private const float GoalNoClampMeters = 1.5f;
         /// <summary>A stalled leg that is this close to its goal counts as arrived (the caller's precise drive does the last bit).</summary>
@@ -317,6 +318,10 @@ namespace GameCore.Actors
                         float started = Time.realtimeSinceStartup;
                         int reasserts = 0;
                         Vector3 stallPos = machine.position; float stallAt = Time.time; int stallRounds = 0;
+                        // NARROW GAP (block 37, 5-door layout): the 1.15 m wall clamp below pushed a jack back out of a 1.3 m gap between a cone and a wall
+                        // as fast as the agent moved it in, so it stood pinned for the whole leg (path complete, velocity wanted, no movement). After the
+                        // first stall round the clamp relaxes to the mesh's own edge margin (0.55 m); the NavMesh already keeps the agent off the wall.
+                        float clampClearance = RackClearance;
                         float zoneHoldSince = -1f, zoneIgnoreUntil = 0f;
                         // OPEN-SIDE DETOUR (Tad, 2026-12-03): where the destination the agent is steering at now (the goal, or a detour point).
                         Vector3 steerGoal = goal;
@@ -436,7 +441,7 @@ namespace GameCore.Actors
                             // drive takes over, so a goal close to a rack is not fought.
                             if (new Vector2(machine.position.x - goal.x, machine.position.z - goal.z).sqrMagnitude > GoalNoClampMeters * GoalNoClampMeters)
                             {
-                                Vector3 pushed = MachineClearance.KeepOffSolids(machine.position, RackClearance);
+                                Vector3 pushed = MachineClearance.KeepOffSolids(machine.position, clampClearance);
                                 if ((pushed - machine.position).sqrMagnitude > 1e-6f)
                                 {
                                     machine.position = pushed;
@@ -464,6 +469,11 @@ namespace GameCore.Actors
                             else if (Time.time - stallAt >= StallSeconds)
                             {
                                 stallAt = Time.time;
+                                if (jack && clampClearance > NarrowGapClearance)
+                                {
+                                    clampClearance = NarrowGapClearance;
+                                    Debug.Log($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds:0} s with the wall clamp on - relaxing it to {NarrowGapClearance:0.00} m and trying again (narrow gap).");
+                                }
                                 NoteHeldBy(machine, agent);   // a standing machine in the way is asked to make way (EquipmentBattery make-way rule)
                                 if (++stallRounds >= StallGiveUpRounds)
                                 {
