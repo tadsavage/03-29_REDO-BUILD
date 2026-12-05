@@ -323,6 +323,7 @@ namespace GameCore.Actors
                         // first stall round the clamp relaxes to the mesh's own edge margin (0.55 m); the NavMesh already keeps the agent off the wall.
                         float clampClearance = RackClearance;
                         float zoneHoldSince = -1f, zoneIgnoreUntil = 0f;
+                        var pathWatch = new PathWatchState();   // DIAGNOSTIC (2026-12-05, block 41): why do legs stand / flip direction?
                         // OPEN-SIDE DETOUR (Tad, 2026-12-03): where the destination the agent is steering at now (the goal, or a detour point).
                         Vector3 steerGoal = goal;
                         var detourPts = new Queue<Vector3>();
@@ -364,6 +365,7 @@ namespace GameCore.Actors
                                 agent.SetDestination(steerGoal);
                                 continue;
                             }
+                            WatchPath(machine, agent, goal, phase, pathWatch);
                             if (agent.pathPending) continue;
 
                             // Stop short of a lane mouth another machine is working and wait for it to clear (a machine already inside keeps moving,
@@ -485,7 +487,7 @@ namespace GameCore.Actors
                                         ok = true;
                                         break;
                                     }
-                                    Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds * StallGiveUpRounds:0} s, {left:0.0} m short of {goal} - giving the leg up. {Surroundings(machine, agent)}");
+                                    Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: stalled {StallSeconds * StallGiveUpRounds:0} s, {left:0.0} m short of {goal} - giving the leg up. {PathState(agent)} {Surroundings(machine, agent)}");
                                     break;
                                 }
                                 // A jack keeps its stable priority: the random re-roll made the stalled one the pusher that shoved the jack in front.
@@ -526,6 +528,88 @@ namespace GameCore.Actors
                 }
             }
             onDone?.Invoke(ok);
+        }
+
+        private sealed class PathWatchState
+        {
+            public float Len = -1f, NextCheck, NoPathSince = -1f;
+            public bool NoPathLogged;
+            public Vector3 Head, Pos;
+        }
+        private static int s_pathLogs;
+        private const int PathLogCap = 300;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetPathLogs() { s_pathLogs = 0; }
+
+        private static string PathState(NavMeshAgent agent)
+        {
+            if (agent == null || !agent.enabled || !agent.isOnNavMesh) return "[path: agent off]";
+            return $"[path: hasPath {agent.hasPath}, pending {agent.pathPending}, status {agent.pathStatus}, corners {agent.path.corners.Length}, steering {agent.steeringTarget:F1}]";
+        }
+
+        private static float PathLength(NavMeshAgent agent)
+        {
+            var c = agent.path.corners; float len = 0f;
+            for (int i = 1; i < c.Length; i++) len += Vector3.Distance(c[i - 1], c[i]);
+            return len;
+        }
+
+        /// <summary>DIAGNOSTIC (2026-12-05, block 41 / 5-door layout): reach trucks stood 15 s with a complete path and wanted speed, 55-66 m short of
+        /// their goal, and a probe truck turned back mid-leg (46 m left, 8 m away). Logs (capped, see PathLogCap) (1) a leg with NO path for over
+        /// 2 real seconds and (2) a path FLIP: the route got 12+ m longer than the distance driven explains, or its heading reversed. Each line names
+        /// the carving obstacles near the truck (the dynamic suspects) and the machines around it.</summary>
+        private static void WatchPath(Transform machine, NavMeshAgent agent, Vector3 goal, string phase, PathWatchState w)
+        {
+            if (s_pathLogs >= PathLogCap || machine == null || agent == null || !agent.enabled || !agent.isOnNavMesh) return;
+            float now = Time.unscaledTime;
+            bool noPath = agent.pathPending || !agent.hasPath;
+            if (noPath)
+            {
+                if (w.NoPathSince < 0f) w.NoPathSince = now;
+                else if (!w.NoPathLogged && now - w.NoPathSince > 2f)
+                {
+                    w.NoPathLogged = true; s_pathLogs++;
+                    Debug.LogWarning($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: no path for {now - w.NoPathSince:0.0} real s at {machine.position:F1}, goal {goal:F1}, {PathState(agent)}. {NearCarvers(machine.position)} {DescribeNeighbours(machine)}");
+                }
+                return;
+            }
+            w.NoPathSince = -1f; w.NoPathLogged = false;
+            if (now < w.NextCheck) return;
+            w.NextCheck = now + 0.5f;
+            float len = PathLength(agent);
+            Vector3 head = agent.steeringTarget - machine.position; head.y = 0f;
+            if (w.Len >= 0f)
+            {
+                float moved = Vector3.Distance(machine.position, w.Pos);
+                float jump = len - (w.Len - moved);
+                bool reversed = head.sqrMagnitude > 1f && w.Head.sqrMagnitude > 1f && Vector3.Dot(head.normalized, w.Head.normalized) < -0.3f;
+                if (jump > 12f || reversed)
+                {
+                    s_pathLogs++;
+                    Vector3 flat = goal - machine.position; flat.y = 0f;
+                    Debug.LogWarning($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: PATH FLIP at {machine.position:F1}: route {w.Len:0.0} m -> {len:0.0} m after driving {moved:0.0} m (+{jump:0.0} m), " +
+                                     $"heading {(reversed ? "REVERSED" : "same way")}, straight to goal {flat.magnitude:0.0} m, steering {agent.steeringTarget:F1}. {NearCarvers(machine.position)} {DescribeNeighbours(machine)}");
+                }
+            }
+            w.Len = len; w.Head = head; w.Pos = machine.position;
+        }
+
+        /// <summary>Carving obstacles within 7 m, counted by name (events only: the full scan is not cheap).</summary>
+        private static string NearCarvers(Vector3 at)
+        {
+            var counts = new Dictionary<string, int>();
+            foreach (var ob in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+            {
+                if (ob == null || !ob.enabled || !ob.carving) continue;
+                Vector3 d = ob.transform.position - at; d.y = 0f;
+                if (d.magnitude > 7f) continue;
+                string n = ob.name.Replace("(Clone)", "");
+                counts[n] = counts.TryGetValue(n, out int c) ? c + 1 : 1;
+            }
+            if (counts.Count == 0) return "carving within 7 m: none.";
+            var sb = new System.Text.StringBuilder("carving within 7 m:");
+            foreach (var kv in counts) sb.Append($" {kv.Key} x{kv.Value}");
+            return sb.Append('.').ToString();
         }
 
         /// <summary>DIAGNOSTIC (2026-12-04, block 39): every other machine within 8 m of this one - where it is, whether it is working, held,

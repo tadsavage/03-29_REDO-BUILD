@@ -1164,7 +1164,7 @@ namespace GameCore.Inventory
 
         /// <summary>Chance per delivery day that a recurring account sends a SECOND order (its own order number and trailer).
         /// Tad, 2026-11-05: "ramp it up by around 25-30 percent frequency".</summary>
-        private const int SecondOrderChancePercent = 28;
+        private const int SecondOrderChancePercent = 56;
 
         /// <summary>Shaves the order's biggest line until its pick estimate is under <see cref="MaxPickPrepHours"/>: by about a tenth,
         /// or by one full pallet when <paramref name="wholePallets"/> (bulk stays full pallets). A line is dropped only when it
@@ -1317,6 +1317,8 @@ namespace GameCore.Inventory
                 GenerateFor(contract, d, signed, shortNotice);
                 // Occasionally a second, separate order for the same day (its own order number; DockScheduleService gives every
                 // order its own trailer). Deterministic per contract+day so a save/load can't re-roll it.
+                // Tad, 2026-12-05: order frequency x2 for the 5-door layout (was 1 + 28% = ~1.28/day, now 2 + 56% = ~2.56/day).
+                GenerateFor(contract, d, signed, false);
                 if (RollsSecondOrder(signed.ContractId, d)) GenerateFor(contract, d, signed, false);
             }
         }

@@ -2,4 +2,96 @@
 
 Every incident as it happened. Format: day hour:minute | category | what.
 
-- day 2 14:40 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2422 for 10 game minutes - handing the task back to the queue.
+- day 1 13:02 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet c4a6db21-4dc7-4a9a-a1ab-8f115e864772 but the employee is 43.8m away (max 4.5m) — refusing to start receiving.
+- day 1 13:11 | **WARN** | [AiNavigation] Employee_Abigail Gutierrez cannot reach task position at (8.14, 1.23, 41.69) (path invalid) — abandoning the walk and handing the task back.
+- day 1 13:35 | **WARN** | [AiNavigation] Employee_Sam Rodriguez cannot reach task position at (1.04, 2.30, 43.01) (path invalid) — abandoning the walk and handing the task back.
+- day 1 14:00 | **TRUCK-STALLED** | TRUCK-STALLED Truck→PO_IG1562 state=DepartToApproach 270s at (40.4, 0.0, 25.1)
+- day 1 15:04 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 3d5baca5-2c84-4eda-bac9-ff5431867a87 but the employee is 22.6m away (max 4.5m) — refusing to start receiving.
+- day 1 15:06 | **WARN** | [AiNavigation] Employee_Julie Ritter cannot reach task position at (9.89, 1.18, 37.93) (path invalid) — abandoning the walk and handing the task back.
+- day 1 15:40 | **WARN** | [AiNavigation] Employee_Sam Rodriguez cannot reach task position at (34.16, 1.16, 44.34) (path invalid) — abandoning the walk and handing the task back.
+- day 1 15:49 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet dac5c025-1ffc-42a8-8753-368e0306ac6a but the employee is 30.6m away (max 4.5m) — refusing to start receiving.
+- day 1 16:05 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 61d61387-3215-45a5-8eb1-7f082f632286 but the employee is 26.1m away (max 4.5m) — refusing to start receiving.
+- day 1 18:00 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 42 task(s) it could take wait
+- day 1 21:20 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' putaway: → lane 1E exit: did not arrive (status PathComplete) from (-23.03, 1.11, 50.96) to (43.01, 1.16, 46.34); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-23.03, 1.11, 50.96), destination (43.01, 1.16, 46.34), agent on mesh: True enabled: True.
+- day 1 21:28 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' putaway: → lane 3E exit: stalled 15 s, 21.2 m short of (21.81, 1.19, 46.34) - giving the leg up. [vel 0.00, want 4.00, stopped False, prio 49, r 1.00] near: agent Employee_Donald Martinez(off) 0.2m r0.25;
+- day 1 21:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 26 task(s) it could take wait
+- day 1 21:42 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor': could not reach the mouth of lane 3A (try 1/4) - waiting, then trying again.
+- day 1 21:42 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' putaway: → lane 5D exit: stalled 15 s, 14.4 m short of (-0.71, 1.23, 46.34) - giving the leg up. [vel 0.00, want 4.00, stopped False, prio 51, r 1.00] near: agent Employee_Pamela White(off) 0.2m r0.25;
+- day 1 21:42 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' putaway: → lane 5D exit: did not arrive (status PathComplete) from (-14.31, 1.11, 50.96) to (-0.71, 1.23, 46.34); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (-14.31, 1.15, 50.96), destination (-0.71, 1.23, 46.34), agent on mesh: True enabled: True.
+- day 1 22:15 | **REPEATING** | x25 and counting: [MheTravel] 'DS_FULL(Clone)' battery trip: stalled 15 s, 12.6 m short of (24.46, 1.19, 46.99) - giving the leg up. [vel 0.00, want 3.00, stopped False, prio 46, r 1.25] near: agent Employee_Stephen Rogers(off) 0.4m r0.25;
+- day 1 22:15 | **REPEATING** | x25 and counting: [MheTravel] 'DS_FULL(Clone)' battery trip: did not arrive (status PathComplete) from (12.54, 1.11, 50.96) to (24.46, 1.19, 46.99); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (12.54, 1.18, 50.96), destination (24.46, 1.19, 46.99), agent on mesh: True enabled: True.
+- day 1 23:15 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 1 23:34 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 1 23:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 27 task(s) it could take wait
+- day 1 23:55 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 00:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 27 task(s) it could take wait
+- day 2 01:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 28 task(s) it could take wait
+- day 2 02:39 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 02:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 27 task(s) it could take wait
+- day 2 03:01 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 03:38 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 03:59 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 04:00 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 26 task(s) it could take wait
+- day 2 04:20 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 04:29 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: stalled 15 s, 28.0 m short of (15.19, 1.21, 43.01) - giving the leg up. [vel 0.00, want 4.00, stopped False, prio 50, r 1.00] near: agent Employee_Donald Martinez(off) 0.2m r0.25;
+- day 2 04:29 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' battery trip: did not arrive (status PathComplete) from (43.01, 1.11, 46.34) to (15.19, 1.21, 43.01); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (43.01, 1.16, 46.34), destination (15.19, 1.21, 43.01), agent on mesh: True enabled: True.
+- day 2 04:45 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 05:00 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 27 task(s) it could take wait
+- day 2 05:53 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 06:15 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 28 task(s) it could take wait
+- day 2 06:30 | **REPEATING** | x25 and counting: [MheTravel] 'DS_FULL(Clone)' dig: → source lane 5D: stalled 15 s, 19.3 m short of (-0.71, 1.14, 36.54) - giving the leg up. [vel 0.00, want 3.00, stopped False, prio 58, r 1.25] near: agent Employee_Brian Barton(off) 0.4m r0.25;
+- day 2 06:30 | **REPEATING** | x25 and counting: [MheTravel] 'DS_FULL(Clone)' dig: → source lane 5D: did not arrive (status PathComplete) from (18.56, 1.11, 36.24) to (-0.71, 1.14, 36.54); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (18.56, 1.20, 36.24), destination (-0.71, 1.14, 36.54), agent on mesh: True enabled: True.
+- day 2 06:55 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 07:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 27 task(s) it could take wait
+- day 2 07:55 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 08:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 27 task(s) it could take wait
+- day 2 09:21 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 09:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 09:43 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 09:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 27 task(s) it could take wait
+- day 2 10:30 | **VEHICLE-STATIONARY** | PltJack_FULL(Clone) has a driver, hasn't moved in 225s while 5 task(s) it could take wait
+- day 2 10:38 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 10:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 181s while 26 task(s) it could take wait
+- day 2 10:47 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 11:03 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 11:31 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 11:32 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 11:39 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 11:52 | **WARN** | [OrderService] Order OG3286 closed with a IN TRANSIT pallet (60 cs) that never made the trailer - not billed, returning it to stock.
+- day 2 12:00 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 224s while 30 task(s) it could take wait
+- day 2 12:02 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG3286 for 10 game minutes - staging the 60 case(s) picked and freeing the rest.
+- day 2 12:18 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 13:15 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 27 task(s) it could take wait
+- day 2 14:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 26 task(s) it could take wait
+- day 2 14:45 | **VEHICLE-STATIONARY** | PltJack_FULL(Clone) has a driver, hasn't moved in 226s while 4 task(s) it could take wait
+- day 2 15:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 30 task(s) it could take wait
+- day 2 15:45 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Deborah Smith' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 16:00 | **VEHICLE-STATIONARY** | PltJack_FULL(Clone) has a driver, hasn't moved in 180s while 5 task(s) it could take wait
+- day 2 16:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 28 task(s) it could take wait
+- day 2 16:54 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 17:30 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 180s while 29 task(s) it could take wait
+- day 2 18:01 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 18:14 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 2150692d-3020-41ce-938c-a99139bfa65c but the employee is 19.2m away (max 5.012501m) — refusing to start receiving.
+- day 2 18:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 36 task(s) it could take wait
+- day 2 19:00 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 19:03 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 279d15ab-fda4-4e3d-a506-d0ac2fa54205 but the employee is 10.4m away (max 4.5m) — refusing to start receiving.
+- day 2 19:15 | **VEHICLE-STATIONARY** | PltJack_FULL(Clone) has a driver, hasn't moved in 360s while 4 task(s) it could take wait
+- day 2 19:21 | **REPEATING** | x25 and counting: [MheTravel] 'RT_Full(Clone)' deliver: → location 02-02-01 anchor: did not arrive (status PathComplete) from (43.01, 1.11, 46.34) to (-22.26, 1.13, 41.69); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (43.01, 1.16, 46.34), destination (-22.26, 1.13, 41.69), agent on mesh: True enabled: True.
+- day 2 20:00 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 37 task(s) it could take wait
+- day 2 20:08 | **REPEATING** | x25 and counting: [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG2282 for 10 game minutes - handing the task back to the queue.
+- day 2 20:10 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet 4862e9c2-8979-4dce-8005-1a3f6b262013 but the employee is 17.5m away (max 4.5m) — refusing to start receiving.
+- day 2 20:18 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' battery trip: stalled 15 s, 22.2 m short of (26.08, 1.16, 52.29) - giving the leg up. [vel 0.00, want 2.50, stopped False, prio 54, r 0.90] near: nothing
+- day 2 20:18 | **REPEATING** | x25 and counting: [MheTravel] 'PltJack_FULL(Clone)' battery trip: did not arrive (status PathComplete) from (3.84, 1.11, 52.20) to (26.08, 1.16, 52.29); start on mesh: True, a static query says PathComplete, agent.CalculatePath says True/PathComplete, agent pos (3.84, 1.20, 52.20), destination (26.08, 1.16, 52.29), agent on mesh: True enabled: True.
+- day 3 03:00 | **OVERLAP** | OVERLAP Pallet_01_Slot0_Tier1 & Pallet_02_Slot1_Tier0 @(30, 88)  <<HISTORY: d2 19:15 Putaway task created (STG4E-5->) by ReceiverReceivingWorkflow.CreatePutawayTask | d2 19:15 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 02:28 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 02:35 moved (58, 83)->(-1, -1) by InventoryService.MovePallet | d3 02:54 moved (-1, -1)->(30, 88) by InventoryService.MovePallet | d3 02:54 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>  <<HISTORY: d1 12:13 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d1 19:52 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 20:04 moved (58, 79)->(-1, -1) by InventoryService.MovePallet | d1 20:30 moved (-1, -1)->(30, 88) by InventoryService.MovePallet | d1 20:30 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d1 20:32 Putaway task Complete->Available by ReachTruckOperator.ReleaseTaskWithBackoff>>
+- day 3 04:08 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez': could not reach the mouth of lane 1A (try 1/4) - waiting, then trying again.
+- day 3 11:23 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett' made no progress on order OG3284 for 10 game minutes - handing the task back to the queue.
+- day 3 12:02 | **WARN** | [AisleFlow] 'Employee_Melissa Bennett': could not reach the aisle entry for 'bay 02-04 (aisle circuit 7/13)' - trying the direct route.
+- day 3 13:17 | **WARN** | [AisleFlow] 'Employee_Mary Lopez': could not reach the aisle entry for 'bay 02-03 (aisle circuit 4/10)' - trying the direct route.
+- day 3 13:18 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG3283 for 10 game minutes - staging the 31 case(s) picked and freeing the rest.
+- day 3 16:32 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Melissa Bennett': could not reach the mouth of lane 2A (try 1/4) - waiting, then trying again.
+- day 3 17:11 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor': could not reach the mouth of lane 3A (try 1/4) - waiting, then trying again.
+- day 3 17:40 | **WARN** | [InventoryService] Lane 3A claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
+- day 3 20:00 | **OVERLAP** | OVERLAP Pallet_05_Slot2_Tier1 & Pallet_02_Slot2_Tier0 @(41, 88)  <<HISTORY: d1 19:24 Putaway task Assigned->Available by ReachTruckOperator.ReleaseTaskWithBackoff | d1 19:36 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 19:45 moved (58, 79)->(-1, -1) by InventoryService.MovePallet | d1 20:15 moved (-1, -1)->(41, 88) by InventoryService.MovePallet | d1 20:15 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d1 20:16 Putaway task Complete->Available by ReachTruckOperator.ReleaseTaskWithBackoff>>  <<HISTORY: d3 18:53 Putaway task created (STG4E-4->) by ReceiverReceivingWorkflow.CreatePutawayTask | d3 18:53 Receive task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 19:25 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 19:33 moved (58, 82)->(-1, -1) by InventoryService.MovePallet | d3 19:57 moved (-1, -1)->(41, 88) by InventoryService.MovePallet | d3 19:57 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask>>
+- day 3 23:03 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Kimberly Taylor' made no progress on order OG5291 for 10 game minutes - handing the task back to the queue.
+- day 3 23:24 | **WARN** | [OrderSelectionTaskDriver] 'Employee_Mary Lopez' made no progress on order OG5291 for 10 game minutes - handing the task back to the queue.
+- day 3 23:45 | **VEHICLE-STATIONARY** | RT_Full(Clone) has a driver, hasn't moved in 225s while 43 task(s) it could take wait
