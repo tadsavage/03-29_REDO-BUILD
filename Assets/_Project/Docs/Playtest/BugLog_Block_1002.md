@@ -13,3 +13,5 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE OVERLAP** | OVERLAP StackPlts & StackPlts @(43, 96)  <<HISTORY: d2 12:37 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect | d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect>>  <<HISTORY: d2 12:37 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect | d1 08:00 restored from save at (43, 96) 1xStackPlts by InventoryService.RegisterPalletDirect>>
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 02-02-01 names 7acef590 - no object
