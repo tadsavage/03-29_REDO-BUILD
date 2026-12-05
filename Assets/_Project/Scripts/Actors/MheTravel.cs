@@ -528,6 +528,29 @@ namespace GameCore.Actors
             onDone?.Invoke(ok);
         }
 
+        /// <summary>DIAGNOSTIC (2026-12-04, block 39): every other machine within 8 m of this one - where it is, whether it is working, held,
+        /// and whether its agent is on - so a "made no progress" handoff says who was in the way.</summary>
+        public static string DescribeNeighbours(Transform machine)
+        {
+            var sb = new System.Text.StringBuilder();
+            if (machine == null) return "";
+            sb.Append($"at {machine.position:F1} facing {machine.eulerAngles.y:0} deg, in aisle: {AisleFlow.IsInAisle(machine.position)}; machines within 8 m:");
+            int n = 0;
+            var all = EquipmentBattery.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (b == null || b.transform == machine) continue;
+                Vector3 d = b.BodyCentre - machine.position; d.y = 0f;
+                if (d.magnitude > 8f) continue;
+                bool held = s_lastHeld.TryGetValue(b.transform, out _);
+                sb.Append($" [{(b.Slot != null && b.Slot.IsPalletJack ? "jack" : "other")} {d.magnitude:0.0} m at {b.BodyCentre:F1}, yaw {b.transform.eulerAngles.y:0}, busy {b.IsBusy}, travelling {IsTravelling(b.transform)}, holding-up-someone {IsHoldingUp(b.transform, 1f)}]");
+                if (++n >= 6) break;
+            }
+            if (n == 0) sb.Append(" none");
+            return sb.ToString();
+        }
+
         /// <summary>What is around a stalled machine: its agent's own state, other agents and obstacles within 4 m (so the next stall says WHY).</summary>
         private static string Surroundings(Transform machine, NavMeshAgent agent)
         {

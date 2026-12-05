@@ -1468,6 +1468,8 @@ namespace GameCore.Actors
             SystemsLogWindow.LogWarning($"{name.Replace("Employee_", "")} was stuck on order {number} for {NoProgressGameMinutes:0} minutes - " +
                                         (picked > 0 ? "staging what was picked; the rest goes back on the queue." : "the pick goes back on the queue."));
 
+            if (_jack != null) Debug.Log($"[OrderSelectionTaskDriver] '{name}' no-progress detail: {MheTravel.DescribeNeighbours(_jack.transform)}; jack loaded {JackLoaded}, staging-loaded {_stagingLoaded}, last held by: {(MheTravel.RecentlyHeldBy(_jack.transform, 600f, out Transform heldBy) ? heldBy.name + " at " + heldBy.position.ToString("F1") : "nobody")}.");
+
             StopAllCoroutines();
             _nav.CancelSeekPosition();
             DestroyHeldCase();
