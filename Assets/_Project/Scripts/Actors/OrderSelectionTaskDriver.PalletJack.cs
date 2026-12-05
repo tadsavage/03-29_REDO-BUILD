@@ -1896,8 +1896,57 @@ namespace GameCore.Actors
         /// <summary>A pick stop.</summary>
         private IEnumerator DriveBayLeg(Vector3 park, Vector3 heading, string phase, bool allowReverse)
         {
+            yield return WaitOutsideWorkingTruckZone(park, phase);
             yield return DriveJackTo(park, heading, phase, allowReverse);
         }
+
+        // TWO-BAY RULE (Tad, 2026-12-04; blocks 31-33 each failed on a jack and a WORKING reach truck blocking each other at a bay pair, and the
+        // 1 m / 1.5 m yields only shuffled them). Real life: a reach truck working a bay has right of way and the jacks keep two bays clear of it.
+        // A jack about to drive to a stop within TwoBayZoneMeters of a BUSY reach truck waits where it stands (outside the zone) until the truck moves
+        // off, for at most TwoBayWaitCapSeconds (scaled seconds, 12 s = 4 game min, well under the 10-game-minute watchdog), so one stuck truck can
+        // never hold a jack for ever. A jack already inside the zone does not wait (it would freeze beside the truck).
+        private const float TwoBayZoneMeters = 6f;
+        private const float TwoBayWaitCapSeconds = 12f;
+        private bool _twoBayLogged;
+
+        private IEnumerator WaitOutsideWorkingTruckZone(Vector3 park, string phase)
+        {
+            if (_jack == null) yield break;
+            float waited = 0f;
+            while (waited < TwoBayWaitCapSeconds)
+            {
+                if (_jack == null) yield break;
+                EquipmentBattery truck = BusyReachTruckNear(park, _jack.transform.position);
+                if (truck == null) yield break;
+                if (!_twoBayLogged)
+                {
+                    _twoBayLogged = true;
+                    Debug.Log($"[OrderSelectionTaskDriver] '{name}': '{truck.name}' is working within {TwoBayZoneMeters:0} m of {phase} - waiting outside until it moves off (max {TwoBayWaitCapSeconds:0} s).");
+                }
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            _twoBayLogged = false;
+        }
+
+        /// <summary>A reach truck on a task whose body is within the zone of <paramref name="park"/>, while the jack at <paramref name="jackPos"/> is outside its zone.</summary>
+        private static EquipmentBattery BusyReachTruckNear(Vector3 park, Vector3 jackPos)
+        {
+            var all = EquipmentBattery.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var b = all[i];
+                if (b == null || b.Slot == null || b.Slot.IsPalletJack || !b.IsBusy) continue;
+                if (b.GetComponent<ReachTruckOperator>() == null) continue;   // reach trucks only (dock stockers are scripted at the doors)
+                Vector3 p = b.BodyCentre;
+                if (PlanarDistStatic(p, park) > TwoBayZoneMeters) continue;
+                if (PlanarDistStatic(p, jackPos) <= TwoBayZoneMeters) continue;   // already beside it: do not freeze there
+                return b;
+            }
+            return null;
+        }
+
+        private static float PlanarDistStatic(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
 
         /// <summary>A parked jack is found away from where it stopped (hit by another machine): it drives back to its stop
         /// and squares up again before the next case. Checked between cases.</summary>
