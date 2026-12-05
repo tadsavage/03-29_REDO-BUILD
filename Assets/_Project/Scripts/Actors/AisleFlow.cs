@@ -119,6 +119,14 @@ namespace GameCore.Actors
             return best;
         }
 
+        /// <summary>True when the point is inside an aisle's lane (between two rack rows). Jacks never back up there: the aisles are one-way
+        /// (Tad, 2026-12-04: enter at the low-bay end, keep moving forward, never reverse or turn round in an aisle).</summary>
+        public static bool IsInAisle(Vector3 p)
+        {
+            EnsureBuilt();
+            return s_lanes.Count > 0 && LaneAt(new Vector2(p.x, p.z), 0.3f) >= 0;
+        }
+
         private static Vector2 LanePoint(Lane l, float along) => l.Dir * along + l.Perp * l.PerpAt;
 
         /// <summary>
@@ -164,7 +172,11 @@ namespace GameCore.Actors
             var stops = new List<Vector3>();
             foreach (var r in raw)
             {
-                if (!TryEndPoint(f, from.y, last, r.lane, r.high, out Vector3 hitPos)) continue;
+                if (!TryEndPoint(f, from.y, last, r.lane, r.high, out Vector3 hitPos))
+                {
+                    Debug.Log($"[AisleFlow] '{machine.name}': the {(r.high ? "high" : "low")}-end point of aisle {r.lane.Aisle} is not reachable from {last:F1} - skipped (the leg may enter that aisle by the shorter way).");
+                    continue;
+                }
                 if ((hitPos - last).sqrMagnitude < 1f) continue;
                 stops.Add(hitPos); last = hitPos;
             }

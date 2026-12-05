@@ -594,6 +594,7 @@ namespace GameCore.Actors
                 if (!noProgress) { stuckSince = -1f; continue; }
                 if (stuckSince < 0f) stuckSince = Time.time;
                 if (yields >= 2 || Time.time - stuckSince < yieldAfter) continue;
+                if (AisleFlow.IsInAisle(machine.position)) continue;   // one-way aisles: a jack never moves backwards in one, it waits
                 Quaternion step = Quaternion.RotateTowards(machine.rotation, want, 5f);
                 if (!MachineClearance.VehicleSpacingBlocked(turnSlot, machine.position, step, MheClipGuard.Clearance, out var blockedBy) || blockedBy == null) { stuckSince = Time.time; continue; }
                 Vector3 away = machine.position - blockedBy.transform.position; away.y = 0f;
@@ -649,7 +650,7 @@ namespace GameCore.Actors
                     // 18 s and then stood until the watchdog fired). A jack blocked for a few seconds (staggered per machine so the pair does
                     // not both back off in one frame) moves up to 1.5 m the other way along its own axis, away from the blocker, then tries
                     // again. At most twice per move; a move that is still blocked after that gives up as before.
-                    if (slot.IsPalletJack && blocker != null && yieldsDone < 2 &&
+                    if (slot.IsPalletJack && blocker != null && yieldsDone < 2 && !AisleFlow.IsInAisle(machine.position) &&
                         Time.time - blockedSince > 3f + (Mathf.Abs((int)(machine.position.x * 100f + machine.position.z * 37f)) & 3) * 0.75f)
                     {
                         Vector3 ax = machine.forward; ax.y = 0f; ax.Normalize();

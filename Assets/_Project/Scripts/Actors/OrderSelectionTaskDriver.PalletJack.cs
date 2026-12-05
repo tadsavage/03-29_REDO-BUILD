@@ -1854,7 +1854,20 @@ namespace GameCore.Actors
                 {
                     yield return JackSafeLeg(hops[h], phase + " (aisle circuit " + (h + 1) + "/" + hops.Count + ")");
                     if (_jack == null) yield break;
-                    if (!_safeLegOk) Debug.LogWarning($"[AisleFlow] '{name}': could not finish circuit point {h + 1}/{hops.Count} for '{phase}' - carrying on.");
+                    if (!_safeLegOk)
+                    {
+                        // One more try; the circuit is the one-way rule (Tad, 2026-12-04), so a jack that cannot finish it does NOT take the
+                        // shortest path to the bay (that enters the aisle by whichever end has the bigger opening): the leg fails and the task retries.
+                        Debug.Log($"[AisleFlow] '{name}': circuit point {h + 1}/{hops.Count} for '{phase}' not reached - trying it once more.");
+                        yield return JackSafeLeg(hops[h], phase + " (aisle circuit " + (h + 1) + "/" + hops.Count + ", retry)");
+                        if (_jack == null) yield break;
+                        if (!_safeLegOk)
+                        {
+                            Debug.LogWarning($"[AisleFlow] '{name}': could not finish circuit point {h + 1}/{hops.Count} for '{phase}' - leg failed, not entering the aisle the short way.");
+                            _jackLegOk = false;
+                            yield break;
+                        }
+                    }
                 }
             }
             yield return JackSafeLeg(goalPos, phase);
