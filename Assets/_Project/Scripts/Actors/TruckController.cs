@@ -1987,28 +1987,7 @@ private DockSlot        _dock;
 
             case TruckState.DepartToApproach:
                 // Pull out forward to Xform 2, then on to Xform 5 without stopping.
-                if (DriveToward(_currentTarget))
-                {
-                    // Truck has now physically cleared the dock stall — safe to free the door for
-                    // another truck. Deferred from BeginDeparture/ForceLeaveNow (see their comments)
-                    // so the door doesn't read as free, and get claimed by a waiting/newly-spawned
-                    // truck, while this truck is still backing/pulling out of that same physical space.
-                    if (_dock != null)
-                    {
-                        _dock.LightController?.SetOccupied(false);
-                        _dock.Release();
-                        _dock = null;
-                    }
-
-                    if (_gateLeaveNoTurn.HasValue)
-                    {
-                        Vector3 afterGate = _exitWaypoint ?? _gateLeaveNoTurn.Value;
-                        SetTargetCurved(TruckState.ToLeaveNoTurn, _gateLeaveNoTurn.Value,
-                                        afterGate - _gateLeaveNoTurn.Value);
-                    }
-                    else
-                        StartExiting();
-                }
+                if (DriveToward(_currentTarget) || DepartureFrozen()) FinishDepartToApproach();
                 break;
 
             case TruckState.ToLeaveNoTurn:
@@ -2024,6 +2003,45 @@ private DockSlot        _dock;
                 }
                 break;
         }
+    }
+
+    // ── Departure watchdog (2026-12-04, block 36: two TRUCK-STALLED in DepartToApproach, 180 s, ~3.4 m out from the door) ──
+    // Cause not found by reading the code (DriveToward has no blocker), so a pulling-out truck that has not moved 0.3 m for
+    // DepartFrozenSeconds (scaled) logs its state once and is sent on as if it had arrived: the door frees and the truck leaves.
+    private const float DepartFrozenSeconds = 20f;
+    private Vector3 _departRef;
+    private float _departRefTime = -1f;
+
+    private bool DepartureFrozen()
+    {
+        Vector3 p = transform.position;
+        if (_departRefTime < 0f || (p - _departRef).sqrMagnitude > 0.09f) { _departRef = p; _departRefTime = Time.time; return false; }
+        if (Time.time - _departRefTime < DepartFrozenSeconds) return false;
+        Debug.LogWarning($"[TruckController] '{name}' pulling out of door {(_dock != null ? _dock.DoorNumber : -1)} has not moved for {DepartFrozenSeconds:0} s at {p:F1} " +
+                         $"(target {_currentTarget:F1}, bezier={_useBezier} t={_bzT:F2} len={_bzArcLen:F1}, heading error to target " +
+                         $"{Quaternion.Angle(transform.rotation, Quaternion.LookRotation(Vector3.ProjectOnPlane(_currentTarget - p, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.ProjectOnPlane(_currentTarget - p, Vector3.up) : transform.forward)):0} deg, " +
+                         $"timeScale={Time.timeScale:0.0}) - sending it on.");
+        _useBezier = false;
+        return true;
+    }
+
+    /// <summary>The truck has cleared the dock stall: free the door and head for the gate.</summary>
+    private void FinishDepartToApproach()
+    {
+        _departRefTime = -1f;
+        if (_dock != null)
+        {
+            _dock.LightController?.SetOccupied(false);
+            _dock.Release();
+            _dock = null;
+        }
+        if (_gateLeaveNoTurn.HasValue)
+        {
+            Vector3 afterGate = _exitWaypoint ?? _gateLeaveNoTurn.Value;
+            SetTargetCurved(TruckState.ToLeaveNoTurn, _gateLeaveNoTurn.Value, afterGate - _gateLeaveNoTurn.Value);
+        }
+        else
+            StartExiting();
     }
 
     // ── Cab steering (articulated tractor) ────────────────────────────────────────
@@ -2176,6 +2194,7 @@ private DockSlot        _dock;
 
     private void SetTargetCurved(TruckState next, Vector3 destination, Vector3 endForward)
     {
+        _departRefTime = -1f;
         _state         = next;
         _currentTarget = destination;
 
