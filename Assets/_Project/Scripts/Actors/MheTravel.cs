@@ -569,7 +569,7 @@ namespace GameCore.Actors
                 else if (!w.NoPathLogged && now - w.NoPathSince > 2f)
                 {
                     w.NoPathLogged = true; s_pathLogs++;
-                    Debug.LogWarning($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: no path for {now - w.NoPathSince:0.0} real s at {machine.position:F1}, goal {goal:F1}, {PathState(agent)}. {NearCarvers(machine.position)} {DescribeNeighbours(machine)}");
+                    Debug.Log($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: no path for {now - w.NoPathSince:0.0} real s at {machine.position:F1}, goal {goal:F1}, {PathState(agent)}. {NearCarvers(machine.position)} {DescribeNeighbours(machine)}");
                 }
                 return;
             }
@@ -587,7 +587,7 @@ namespace GameCore.Actors
                 {
                     s_pathLogs++;
                     Vector3 flat = goal - machine.position; flat.y = 0f;
-                    Debug.LogWarning($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: PATH FLIP at {machine.position:F1}: route {w.Len:0.0} m -> {len:0.0} m after driving {moved:0.0} m (+{jump:0.0} m), " +
+                    Debug.Log($"[MheTravel] PATH-WATCH '{machine.name}' {phase}: PATH FLIP at {machine.position:F1}: route {w.Len:0.0} m -> {len:0.0} m after driving {moved:0.0} m (+{jump:0.0} m), " +
                                      $"heading {(reversed ? "REVERSED" : "same way")}, straight to goal {flat.magnitude:0.0} m, steering {agent.steeringTarget:F1}. {NearCarvers(machine.position)} {DescribeNeighbours(machine)}");
                 }
             }

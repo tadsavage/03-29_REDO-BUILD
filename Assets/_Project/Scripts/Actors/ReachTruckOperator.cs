@@ -169,6 +169,7 @@ namespace GameCore.Actors
         private void ReleaseTaskWithBackoff(WorkTask task)
         {
             if (task == null) return;
+            if (task.Status == WorkTaskStatus.Complete) return;   // a finished task is never re-opened
             if (_taskFailCount.Count > 500) _taskFailCount.Clear();
             _taskFailCount.TryGetValue(task.TaskId, out int fails);
             fails++;
@@ -201,6 +202,19 @@ namespace GameCore.Actors
             if (FindCarriedPallet() != null) { _activeTaskStart = Time.time; return; }
 
             var stuck = _activeTask;
+            // ALREADY DONE (block 42, d3 14:49 overlap): the task completed and the pallet is in its slot; only the fork retract / Restore was
+            // slow. Unwinding it here freed the slot the pallet now stands in and re-opened the finished task, so a second pallet was put there.
+            if (stuck.Status == WorkTaskStatus.Complete)
+            {
+                Debug.LogWarning($"[ReachTruckOperator] '{name}' finished {stuck.Type} task {stuck.TaskId} but was still winding down after {StuckTaskSeconds:F0}s - finishing the wind-down without touching the slot.");
+                StopAllCoroutines();
+                ReleaseLaneLock();
+                ReleaseStagingReservation();
+                ReleaseStagingLaneClaim();
+                _carryOriginValid = false;
+                Restore();
+                return;
+            }
             Debug.LogWarning($"[ReachTruckOperator] '{name}' has been on {stuck.Type} task {stuck.TaskId} for over {StuckTaskSeconds:F0}s without finishing — releasing it and re-evaluating the queue.");
             StopAllCoroutines();
             // StopAllCoroutines never runs the routine's own cleanup, so hand back the lane entry lock and any staging

@@ -3663,6 +3663,89 @@
                 1
             ],
             "startStateKeys": []
+        },
+        {
+            "block": 42,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 84.59210968017578,
+            "onTime": 92.97989654541016,
+            "fill": 100.0,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 70.5882339477539,
+            "reputation": 100.0,
+            "revenueTotal": 384952,
+            "repStart": 0,
+            "repEnd": 319,
+            "utilReceiver": 0.1821705549955368,
+            "utilReach": 0.3856589198112488,
+            "utilDock": 0.1209302470088005,
+            "utilSelector": 0.25813937187194824,
+            "headReceiver": 3,
+            "headReach": 4,
+            "headDock": 5,
+            "headSelector": 5,
+            "doors": 5,
+            "machines": 13,
+            "backlogReceive": 0.10465116053819656,
+            "backlogPutaway": 1.9186046123504639,
+            "backlogPick": 1.2364341020584106,
+            "backlogLoad": 0.09302325546741486,
+            "backlogOrders": 1.9186046123504639,
+            "waitingTrucks": 0.2868216931819916,
+            "shipFrac": 0.0,
+            "ordersShipped": 12,
+            "ordersLate": 3,
+            "palletsShipped": 105,
+            "bugIncidents": 2,
+            "errors": 0,
+            "cashStart": 451220,
+            "cashEnd": 560694,
+            "inventoryStart": 0,
+            "inventoryEnd": 130316,
+            "netProfit": 239790,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                373152,
+                11800
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Fines",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention",
+                "Sanitation"
+            ],
+            "expenseVals": [
+                255531,
+                6394,
+                5050,
+                4311,
+                2112,
+                1980,
+                63,
+                31,
+                6
+            ],
+            "bugKeys": [
+                "OVERLAP| Pallet_#_Slot#_Tier# & Pallet_#_Slot#_Tier# @(#, #)",
+                "REPEATING|x# and counting: [MheTravel] PATH-WATCH 'RT_Full(Clone)' deliver: → location ##-A# anchor: PATH FLIP at (#, #, #): route # m -> # m after driving # m (+# m), heading REVERSED, straight to goal # m, steering (#, #, #). carving within # m: Rack-FullOrange# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x# Pallet_#_Slot#_Tier# x#. at (#, #, #) facing # deg, in aisle: True; machines within # m: [jack # m at (#, #, #), yaw #, busy True, travelling False, holding-up-someone False]"
+            ],
+            "bugCounts": [
+                1,
+                1
+            ],
+            "startStateKeys": []
         }
     ]
 }
