@@ -1062,6 +1062,7 @@ namespace GameCore.Actors
             ReleaseJackLaneLock();
             s_stagingClaims.Remove(this);
             MheLaneZone.Release(_jack);   // pulled out to the pivot: the mouth is open again
+            _stagedWindingDown = true;    // the pallets are in the lane: only parking / stepping off is left (see CheckNoProgress)
 
             Debug.Log($"[OrderSelectionTaskDriver] Order {order.OrderId} ({order.CustomerName}) staged in {door}{resolvedLane} by pallet jack.");
 
@@ -1236,6 +1237,7 @@ namespace GameCore.Actors
         private void ReleaseJack()
         {
             _stagingLoaded = false;
+            _stagedWindingDown = false;
             ReleaseJackLaneLock();
             DestroyHeldCase();
             DropSpareChep();
@@ -1399,6 +1401,8 @@ namespace GameCore.Actors
         private WorkTask _progressTask;
         /// <summary>Set once JackStageRoutine has live pallets to stage; cleared when the pallets are dropped or the jack is let go.</summary>
         private bool _stagingLoaded;
+        /// <summary>The order's pallets are already staged in the lane; the selector is only parking the jack / stepping off. Cleared by ReleaseJack.</summary>
+        private bool _stagedWindingDown;
         private string _stagingHoldLoggedFor;
 
         private void CheckNoProgress()
@@ -1452,6 +1456,19 @@ namespace GameCore.Actors
                     _stagingHoldLoggedFor = num;
                     Debug.Log($"[OrderSelectionTaskDriver] '{name}' made no progress staging order {num} for {NoProgressGameMinutes:0} game minutes - staying aboard the loaded jack (StagingHold).");
                 }
+                return;
+            }
+            // ALREADY STAGED (block 40/41, OG3412 / OG2422): the pallets are in the lane and the selector only stalled while parking / stepping off.
+            // Handing the task back re-queued a finished order and logged a stuck machine. Finish it the way the routine would have.
+            if (_stagedWindingDown && !JackLoaded && _currentTask != null)
+            {
+                Debug.Log($"[OrderSelectionTaskDriver] '{name}' stalled after staging order {_currentOrder.OrderNumber ?? _currentOrder.OrderId} (parking / stepping off) - finishing the order and releasing the jack.");
+                var done = _currentTask;
+                ReleaseChepClaim();
+                StopAllCoroutines();
+                _nav.CancelSeekPosition();
+                ReleaseJack();
+                FinishOrderCleanup(done);
                 return;
             }
             RecoverFromNoProgress();
