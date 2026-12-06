@@ -869,10 +869,24 @@ public class EquipmentBattery : MonoBehaviour
 
     // ── Driving itself to a charger ──────────────────────────────────────────────
 
+    /// <summary>TWO DRIVERS ON ONE JACK (block 45, 2026-12-05, Kimberly Taylor / OG3500): a full jack left standing off a charger started a
+    /// "park at a station" trip, and the selector who had just boarded it was given her next pick on that same jack. Both drove it at once
+    /// (the trip to the charger at x 41, the pick run to the chep stack at x 4): every time one leg re-issued its destination the other's
+    /// path flipped, the jack shuttled up and down the corridor for 19 game minutes and the no-progress watchdog handed the order back.
+    /// A pick run's claim wins: the trip is dropped where it stands and the selector drives the jack. True = drop the trip now.</summary>
+    private bool YieldToPickRun()
+    {
+        if (!PickRunHasJack()) return false;
+        if (!NeedsCharge) _wantPark = false;
+        Debug.Log($"[EquipmentBattery] {name}#{LinkId}: a selector's pick run took this jack - dropping the trip to the charger (the selector drives it now).");
+        return true;
+    }
+
     private IEnumerator ChargeTrip()
     {
         while (WantsStation && this != null)
         {
+            if (YieldToPickRun()) break;
             // Already standing on a charger: just charge.
             if (Station != null || PalletJackParkingSpot.ChargerAt(BodyCentre) != null)
             {
@@ -910,6 +924,7 @@ public class EquipmentBattery : MonoBehaviour
             bool ok = false;
             yield return NavTo(approach, r => ok = r);
             Debug.Log($"[EquipmentBattery] {name}#{LinkId} ChargeTrip: NavTo approach ok={ok} at {transform.position}");
+            if (YieldToPickRun()) break;
             if (!ok)
             {
                 // Couldn't path there: try the bay itself directly (short hops fail on the mesh more than long ones).
@@ -922,11 +937,12 @@ public class EquipmentBattery : MonoBehaviour
             // The approach point can sit off the mesh (a rack or another bay in the way), so the agent stopped at the nearest mesh point,
             // which may be 4-6 m from the bay. Navigate to the bay itself before the short hand-driven finish. Up to twice: a jack
             // that is still outside the hand-drive reach after one leg gets a second leg, not a refusal.
-            for (int navTry = 0; navTry < 2 && Flat(transform.position - park).magnitude > MaxHandDriveMeters - 0.5f; navTry++)
+            for (int navTry = 0; navTry < 2 && !PickRunHasJack() && Flat(transform.position - park).magnitude > MaxHandDriveMeters - 0.5f; navTry++)
             {
                 bool okBay = false;
                 yield return NavTo(park, r => okBay = r);
             }
+            if (YieldToPickRun()) break;
             yield return Face(fwd);
             yield return MoveStraight(park);
             // BAY CENTRE (Tad, 2026-11-16: "line up good"): the hand-driven finish lands exactly on the bay's park pose, so anything
@@ -1301,7 +1317,9 @@ public class EquipmentBattery : MonoBehaviour
         if (_nav != null) { _nav.CancelSeekPosition(); _nav.SetTaskBusy(true); }
         _inNavTo = true;
         bool ok = false;
-        yield return GameCore.Actors.MheTravel.Leg(transform, target, "battery trip", r => ok = r, 1.8f, abort);
+        // A selector's pick run that claims this jack mid-trip owns it from then on: the leg ends at once (see YieldToPickRun).
+        System.Func<bool> stop = () => (abort != null && abort()) || PickRunHasJack();
+        yield return GameCore.Actors.MheTravel.Leg(transform, target, "battery trip", r => ok = r, 1.8f, stop);
         _inNavTo = false;
         if (this == null) { done(false); yield break; }
         if (_nav != null) _nav.SetTaskBusy(false);

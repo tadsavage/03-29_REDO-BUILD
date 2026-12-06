@@ -1,16 +1,16 @@
 {
     "saveName": "slot_save",
-    "money": 450995,
+    "money": 451220,
     "spentToday": 664655,
     "cameraData": {
         "focusPoint": {
-            "x": -18.58740234375,
+            "x": -10.978168487548828,
             "y": 0.0,
-            "z": 52.462406158447266
+            "z": 61.46003341674805
         },
         "distance": 31.0,
-        "pitch": 63.04994201660156,
-        "yaw": 898.265869140625
+        "pitch": 66.94998931884766,
+        "yaw": 536.265869140625
     },
     "placedObjects": [
         {
@@ -42185,7 +42185,7 @@
         },
         {
             "key": "AmbientMumble.maxPitch",
-            "val": "1.5"
+            "val": "1.15"
         },
         {
             "key": "AmbientMumble.chanceToMumble",
@@ -42228,10 +42228,6 @@
             "val": "0.1"
         },
         {
-            "key": "NavMeshManager._debounceTime",
-            "val": "0.5"
-        },
-        {
             "key": "VehicleThrottleAudio.hearingDistance",
             "val": "25"
         },
@@ -42270,6 +42266,22 @@
         {
             "key": "Gate_Open_Close.arm_speed",
             "val": "80"
+        },
+        {
+            "key": "NavMeshManager._debounceTime",
+            "val": "0.5"
+        },
+        {
+            "key": "WallVisibilityManager.foundationHeight",
+            "val": "1.11"
+        },
+        {
+            "key": "WallVisibilityManager.cutHeight",
+            "val": "2"
+        },
+        {
+            "key": "WallVisibilityManager.slideDuration",
+            "val": "2"
         },
         {
             "key": "FreeLookCamera.dioramaDepthOfField",
@@ -42322,18 +42334,6 @@
         {
             "key": "FreeLookCamera.defaultDistance",
             "val": "15"
-        },
-        {
-            "key": "WallVisibilityManager.foundationHeight",
-            "val": "1.11"
-        },
-        {
-            "key": "WallVisibilityManager.cutHeight",
-            "val": "2"
-        },
-        {
-            "key": "WallVisibilityManager.slideDuration",
-            "val": "2"
         },
         {
             "key": "PalletBuilder.maxTotalHeight",
@@ -43967,7 +43967,7 @@
         "cases": []
     },
     "buildPhaseOver": false,
-    "playtestState": "{\"blockNo\":1003,\"startDay\":1,\"startCash\":500000,\"startIncome\":0,\"startRep\":0,\"startInventory\":0,\"startBorrowed\":0,\"startBuild\":0,\"shipped\":0,\"shippedOnTime\":0,\"late\":0,\"palletsAtStart\":0,\"cashDipHours\":0,\"cashSamples\":4,\"errors\":0,\"startKey\":1920,\"incKeys\":[],\"incCounts\":[],\"seenKeys\":[],\"seenVals\":[],\"activeKeys\":[\"NO-TASK| lane pallet #B# sku=StackPlts load=\"],\"finedIds\":[],\"outCredit\":0.0,\"outWeight\":0.0,\"inOnTime\":0,\"inLate\":0,\"scoringVersion\":2,\"inJudged\":[],\"inDuePo\":[],\"inDueAt\":[],\"otLabel\":[],\"otNote\":[],\"otIn\":[],\"otW\":[],\"otCredit\":[]}",
+    "playtestState": "{\"blockNo\":1003,\"startDay\":1,\"startCash\":500000,\"startIncome\":0,\"startRep\":0,\"startInventory\":0,\"startBorrowed\":0,\"startBuild\":0,\"shipped\":0,\"shippedOnTime\":0,\"late\":0,\"palletsAtStart\":0,\"cashDipHours\":0,\"cashSamples\":5,\"errors\":0,\"startKey\":1920,\"incKeys\":[],\"incCounts\":[],\"seenKeys\":[],\"seenVals\":[],\"activeKeys\":[\"OVERLAP| StackPlts & StackPlts @(#, #)\"],\"finedIds\":[],\"outCredit\":0.0,\"outWeight\":0.0,\"inOnTime\":0,\"inLate\":0,\"scoringVersion\":2,\"inJudged\":[],\"inDuePo\":[],\"inDueAt\":[],\"otLabel\":[],\"otNote\":[],\"otIn\":[],\"otW\":[],\"otCredit\":[]}",
     "broker": {
         "offers": []
     },
@@ -44024,7 +44024,7 @@
             },
             {
                 "glLine": "Pallet Lease and Repair",
-                "hourlyAmount": 20
+                "hourlyAmount": 10
             }
         ],
         "fractionalByGLLine": []
@@ -44037,19 +44037,6 @@
     },
     "workQueue": [],
     "pallets": [
-        {
-            "palletId": "2a168c1d-8b6a-41f3-9fdd-f81c0bd15896",
-            "loadId": "",
-            "skuId": "StackPlts",
-            "quantity": 1,
-            "receivedDayNumber": 1,
-            "expirationDayNumber": -1,
-            "isContaminated": false,
-            "locationX": 47,
-            "locationY": 90,
-            "worldHeightY": 1.149999976158142,
-            "stagingLaneId": ""
-        },
         {
             "palletId": "49751543-b709-40d3-be49-185ef5e48f14",
             "loadId": "",
@@ -44065,31 +44052,6 @@
         }
     ],
     "dockPallets": [
-        {
-            "objDataId": 64,
-            "worldPosition": {
-                "x": -3.362501621246338,
-                "y": 1.105597734451294,
-                "z": 53.61250305175781
-            },
-            "worldRotation": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0,
-                "w": 1.0
-            },
-            "worldSpaceYHeight": 1.105597734451294,
-            "inventoryPalletId": "2a168c1d-8b6a-41f3-9fdd-f81c0bd15896",
-            "loadId": "",
-            "caseObjDataId": -1,
-            "skuId": "StackPlts",
-            "casePositions": [],
-            "caseRotations": [],
-            "capturedTi": 0,
-            "capturedHi": 0,
-            "outboundOrderId": "",
-            "outboundCases": 0
-        },
         {
             "objDataId": 64,
             "worldPosition": {

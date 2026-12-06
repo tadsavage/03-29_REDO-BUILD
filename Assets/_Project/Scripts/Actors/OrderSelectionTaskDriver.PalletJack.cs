@@ -1861,6 +1861,14 @@ namespace GameCore.Actors
         {
             _jackLegOk = false;
             if (_jack == null) yield break;
+            // TWO DRIVERS ON ONE JACK (block 45, OG3500): this jack may still be on a battery "park at a charger" leg that began before the
+            // run claimed it. That leg ends itself once it sees the claim (EquipmentBattery.YieldToPickRun); let it finish (its cleanup switches
+            // the jack's navigation back) before this run's own leg starts, so the two never steer one agent at once.
+            float otherLeg = 0f;
+            while (_jack != null && MheTravel.IsTravelling(_jack) && otherLeg < OtherLegWaitSeconds) { otherLeg += Time.deltaTime; yield return null; }
+            if (_jack == null) yield break;
+            if (otherLeg > 0f)
+                Debug.Log($"[OrderSelectionTaskDriver] '{name}' {phase}: the jack was still on another trip (battery / parking) - waited {otherLeg:0.0} s for it to let go.");
             SetJackDrive(false, phase);
             Vector3 goalPos = Flat(target, _jack.transform.position.y);
             // ONE-WAY AISLES (Tad, 2026-11-29): every way into the racks starts at the low end of the lowest-numbered aisle and follows the aisles
@@ -1900,6 +1908,8 @@ namespace GameCore.Actors
 
         private readonly List<Vector3> _circuit = new List<Vector3>();
         private bool _safeLegOk;
+        /// <summary>Longest wait (scaled s, 3 s = 1 game minute) for another routine's leg on this jack to end before the run drives it.</summary>
+        private const float OtherLegWaitSeconds = 3f;
 
         /// <summary>One leg that never runs down an aisle against its flow: if the direct route does, it goes in by the low end of an aisle that
         /// runs the right way first. Sets _safeLegOk to the result of the last leg to the goal.</summary>

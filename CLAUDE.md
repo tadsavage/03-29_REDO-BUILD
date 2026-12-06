@@ -1,5 +1,13 @@
 # CLAUDE.md
 
+## PASS-OFF — 2026-12-05 NIGHT: 5-door layout, block 45 FAILED (86.2), two-drivers-on-one-jack fix built + tested, NOT yet seen in a block
+
+- **Setup now:** HAL starts from window **Slot 2** = `slot_1_data.json` "Clean Start Block 5dr" (`startFromSlot = 2` in the execute_code settings line; the asset on disk still says 1). Orders +35% since block 44 (`OrderArrivalService`, commit `84ac655ee`).
+- **Blocks:** 43 = 98.9 PASS, 44 = 100.0 PASS (after the +35% order change), **45 = 86.2 FAIL**: 11 shipped / 87 plt, 7 fined ($14.2k), +$134k. Gate breakers: (1) Kimberly Taylor "made no progress on order OG3500" (stuck machine), (2) OG6513 "closed with a LOADING pallet (8 cs) that never made the trailer" (lost pallet, not investigated). Fines: day-3 trailers held Loaded for hours by ONE open OrderSelect task nobody claimed (OG3502 waited 7.5 h) - not investigated.
+- **OG3500 cause (real bug):** jack #4 was on TWO MheTravel legs at once: EquipmentBattery's "park at a station" ChargeTrip (started for a full jack left off a charger, helper = the selector) and her pick run's chep-stack leg on the same jack. Each re-issued its own destination, the path "flipped" (PATH-WATCH lines: steering alternated between the chep park spot and the charger route), the jack shuttled x 6-26 for 19 game min, watchdog fired. The static NavMesh was fine (probe: straight PathComplete from every point).
+- **Fix (UNCOMMITTED, compiled 0 errors, tested live with Mary Lopez on jack #1):** `EquipmentBattery.YieldToPickRun` + `NavTo` aborts its leg when `PickRunHasJack()`; `ChargeTrip` drops the trip (log: "a selector's pick run took this jack - dropping the trip to the charger"). `OrderSelectionTaskDriver.DriveJackTo` waits up to 3 s for any other leg on the jack to end ("waited N s for it to let go"). `MheTravel.Leg` warns "another travel leg is already driving this machine - two legs at once" if it ever happens again. Machine change: the gate streak restarts at block 46.
+- Logs written by code run INSIDE `execute_code` do not reach Editor.log (hook `Application.logMessageReceived` in the same call to see them); coroutine logs started there do.
+
 ## PASS-OFF — 2026-12-04: STEP 1 GATE CLOSED (blocks 34, 35, 36 passed in a row, no warehouse/machine code change between them)
 
 **Blocks on this PC "Screamer" (slot 1, 3x, planner off), all on the code of commit `a97844d54` / `56f7a0b24`:**

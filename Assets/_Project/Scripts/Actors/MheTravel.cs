@@ -251,7 +251,10 @@ namespace GameCore.Actors
                 yield break;
             }
 
-            s_active.Add(machine);
+            // Two legs steering one agent re-issue each other's destinations every few metres and the machine shuttles back and forth (block 45:
+            // a battery trip and a pick run on one jack, OG3500). Each caller must end its leg before another starts; this says when one did not.
+            if (!s_active.Add(machine))
+                Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: another travel leg is already driving this machine - two legs at once.");
             bool navWas = nav != null && nav.enabled;
             if (nav != null) { nav.CancelSeekPosition(); nav.DriverOwnsMovement = true; nav.enabled = false; }
             float speedWas = agent.speed;
