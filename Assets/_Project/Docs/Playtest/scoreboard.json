@@ -3746,6 +3746,83 @@
                 1
             ],
             "startStateKeys": []
+        },
+        {
+            "block": 43,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 98.87788391113281,
+            "onTime": 88.77887725830078,
+            "fill": 100.0,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 100.0,
+            "reputation": 100.0,
+            "revenueTotal": 366044,
+            "repStart": 0,
+            "repEnd": 298,
+            "utilReceiver": 0.16795863211154938,
+            "utilReach": 0.3478682041168213,
+            "utilDock": 0.12790697813034058,
+            "utilSelector": 0.25038743019104004,
+            "headReceiver": 3,
+            "headReach": 4,
+            "headDock": 5,
+            "headSelector": 5,
+            "doors": 5,
+            "machines": 13,
+            "backlogReceive": 0.13178294897079468,
+            "backlogPutaway": 1.7945736646652222,
+            "backlogPick": 1.4418604373931885,
+            "backlogLoad": 0.13953489065170288,
+            "backlogOrders": 2.1434109210968018,
+            "waitingTrucks": 0.38372093439102173,
+            "shipFrac": 0.0,
+            "ordersShipped": 11,
+            "ordersLate": 4,
+            "palletsShipped": 101,
+            "bugIncidents": 0,
+            "errors": 0,
+            "cashStart": 451220,
+            "cashEnd": 530443,
+            "inventoryStart": 0,
+            "inventoryEnd": 124917,
+            "netProfit": 204140,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                356022,
+                10022
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Fines",
+                "Wages",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Pallet Lease and Repair",
+                "Loss Prevention",
+                "Sanitation"
+            ],
+            "expenseVals": [
+                264911,
+                7013,
+                6394,
+                4311,
+                2112,
+                1980,
+                63,
+                31,
+                6
+            ],
+            "bugKeys": [],
+            "bugCounts": [],
+            "startStateKeys": []
         }
     ]
 }
