@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 namespace GameCore.TitleMenu
 {
     /// <summary>
-    /// PACIFIC PALLET title screen (scene TitleMenu). Drives the UI Toolkit menu (TitleMenu.uxml / .uss), its own
+    /// The title screen (scene TitleMenu; the logo carries the player's company, see CompanyBrand). Drives the UI Toolkit menu (TitleMenu.uxml / .uss), its own
     /// selection model (mouse, keyboard WASD / arrows / Enter / Esc, gamepad d-pad / stick / A / B) and hand-rolled tweens,
     /// and tells <see cref="TitleCameraController"/> which focal point to glide to for each sub-menu.
     ///
@@ -162,6 +162,7 @@ namespace GameCore.TitleMenu
             _halScroll = _root.Q<ScrollView>("hal-scroll");
             _fade = _root.Q("fade");
             _logo = _root.Q("logo");
+            ApplyBrand(null);
             _radio = _root.Q("radio");
             _radioEq = _root.Q("radio-eq");
             _radioTrack = _root.Q<Label>("radio-track");
@@ -339,6 +340,7 @@ namespace GameCore.TitleMenu
             field.AddToClassList("tm-name-field");
             field.value = string.IsNullOrEmpty(_playerName) ? "Tug Dudley" : _playerName;
             nameRow.content.Add(field);
+            field.RegisterValueChangedCallback(e => ApplyBrand(e.newValue));   // the logo follows the name as it is typed
             nameRow.value.style.display = DisplayStyle.None;
             nameRow.text = field;
 
@@ -1355,12 +1357,42 @@ namespace GameCore.TitleMenu
             UpdateTrackLabel();
         }
 
+        /// <summary>Writes the player's company ("TAD" / "DISTRIBUTION") onto the shipping-label logo. Null = the saved name.</summary>
+        private void ApplyBrand(string playerName)
+        {
+            if (_root == null) return;
+            string owner = CompanyBrand.Owner(playerName);
+            var sender = _root.Q<Label>("logo-sender");
+            if (sender != null) sender.text = CompanyBrand.Sender(playerName);
+            SetLogoLine(_root.Q<Label>("logo-line1"), owner, -18f);
+            SetLogoLine(_root.Q<Label>("logo-line2"), CompanyBrand.Kind, -10f);
+        }
+
+        private static void SetLogoLine(Label line, string text, float baseMarginBottom)
+        {
+            if (line == null) return;
+            line.text = text;
+            // 78 px fits about 7 letters across the 470 px label; longer words shrink to fit.
+            int size = CompanyBrand.FitSize(text, 78, 7f, 34);
+            line.style.fontSize = size;
+            line.style.letterSpacing = 6f * size / 78f;
+            line.style.marginBottom = size < 78 ? -2f : baseMarginBottom;   // a shrunk line keeps clear of the line below
+        }
+
         private void UpdateTrackLabel()
         {
             if (_radioTrack == null) return;
             if (!_radioOn) _radioTrack.text = "Radio off";
-            else if (_radioSrc != null && _radioSrc.clip != null && _radioSrc.isPlaying) _radioTrack.text = radioTitles != null && _track >= 0 && _track < radioTitles.Length && !string.IsNullOrEmpty(radioTitles[_track]) ? radioTitles[_track] : Pretty(_radioSrc.clip.name);
+            else if (_radioSrc != null && _radioSrc.clip != null && _radioSrc.isPlaying) _radioTrack.text = radioTitles != null && _track >= 0 && _track < radioTitles.Length && !string.IsNullOrEmpty(radioTitles[_track]) ? BrandTitle(radioTitles[_track]) : Pretty(_radioSrc.clip.name);
             else _radioTrack.text = "Static on 88.1  ·  no tapes loaded";
+        }
+
+        /// <summary>The theme song is the company's: "Company Theme" (or the old "Pacific Pallet Theme") -> "Tad Distribution Theme".</summary>
+        private static string BrandTitle(string title)
+        {
+            string owner = CompanyBrand.Owner();
+            string company = owner.Substring(0, 1) + owner.Substring(1).ToLowerInvariant() + " Distribution";
+            return title.Replace("Pacific Pallet", company).Replace("Company Theme", company + " Theme");
         }
 
         private static string Pretty(string clipName) => clipName.Replace('_', ' ').Replace('-', ' ');

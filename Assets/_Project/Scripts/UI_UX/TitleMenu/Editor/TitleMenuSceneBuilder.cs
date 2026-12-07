@@ -1066,7 +1066,7 @@ public static class TitleMenuSceneBuilder
     private const string MusicDir = "Assets/_Project/Audio/BackgroundMusic";
     private static readonly (string file, string title)[] RadioPlaylist =
     {
-        ("MainMenuCartoonMusic.mp3", "Pacific Pallet Theme  ·  The House Band"),
+        ("MainMenuCartoonMusic.mp3", "Company Theme  ·  The House Band"),
         ("nengjemping-lofi-music-background-hits-352712.mp3", "Loading Dock Lo-Fi"),
         ("coma-media-beautiful-relaxing-commerce-backgrounds_unity-93760.mp3", "Golden Hour Commerce"),
         ("coma-media-light-upbeat_silent-bloom-12790.mp3", "Forklift Sunrise"),

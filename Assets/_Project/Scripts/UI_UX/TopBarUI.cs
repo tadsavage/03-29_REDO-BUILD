@@ -401,7 +401,7 @@ public class TopBarUI : MonoBehaviour
     private void GoToMainMenu()
     {
         MainMenuManager.SkipIntro = true;
-        GameCore.TitleMenu.TitleMenuScene.Load();   // the Pacific Pallet title screen (the old MainMenu scene is retired)
+        GameCore.TitleMenu.TitleMenuScene.Load();   // the title screen (the old MainMenu scene is retired)
     }
 
     // ── TopBar labels ─────────────────────────────────────────────

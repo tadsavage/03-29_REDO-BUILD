@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// Full-screen loading screen in the Pacific Pallet title style (golden hour, shipping labels, hazard stripes).
+/// Full-screen loading screen in the title-screen style (golden hour, shipping labels, hazard stripes).
 ///
 /// Layers, back to front: the save's picture (slow zoom) or a warm gradient, a warm grade, turning sun rays, dust motes,
 /// the logo label (top left), the headline block with a scanned barcode (left), the save's "polaroid" (right), a
@@ -392,9 +392,10 @@ public class LoadingScreenManager : MonoBehaviour
         srt.anchorMin = new Vector2(0f, 1f); srt.anchorMax = new Vector2(1f, 1f); srt.pivot = new Vector2(0.5f, 1f);
         srt.sizeDelta = new Vector2(0f, 10f); srt.anchoredPosition = new Vector2(0f, -28f);
         stripe.uvRect = new Rect(0, 0, 330f / 20f, 10f / 20f);
-        Label(card, "PACIFIC PALLET CO.", Font(1), 15, Ink, new Vector2(18f, -8f), new Vector2(300f, 20f), TextAnchor.UpperLeft);
-        Label(card, "PACIFIC", Font(0), 40, Ink, new Vector2(16f, -42f), new Vector2(320f, 46f), TextAnchor.UpperLeft);
-        Label(card, "PALLET", Font(0), 40, Orange, new Vector2(16f, -80f), new Vector2(320f, 46f), TextAnchor.UpperLeft);
+        string owner = GameCore.TitleMenu.CompanyBrand.Owner(), kind = GameCore.TitleMenu.CompanyBrand.Kind;   // "TAD" / "DISTRIBUTION"
+        Label(card, GameCore.TitleMenu.CompanyBrand.Sender(), Font(1), 15, Ink, new Vector2(18f, -8f), new Vector2(300f, 20f), TextAnchor.UpperLeft);
+        Label(card, owner, Font(0), GameCore.TitleMenu.CompanyBrand.FitSize(owner, 40, 9f, 22), Ink, new Vector2(16f, -42f), new Vector2(320f, 46f), TextAnchor.UpperLeft);
+        Label(card, kind, Font(0), GameCore.TitleMenu.CompanyBrand.FitSize(kind, 40, 9f, 22), Orange, new Vector2(16f, -80f), new Vector2(320f, 46f), TextAnchor.UpperLeft);
     }
 
     private void BuildHeadline()
@@ -411,7 +412,7 @@ public class LoadingScreenManager : MonoBehaviour
         AddShadow(head.gameObject, 6f);
         _headline = head.rectTransform;
 
-        string title = string.IsNullOrEmpty(_info.title) ? "Pacific Pallet Co." : _info.title;
+        string title = string.IsNullOrEmpty(_info.title) ? GameCore.TitleMenu.CompanyBrand.Sender() : _info.title;
         Label(_block, title.ToUpper(), Font(1), 34, Orange, new Vector2(80f, -180f), new Vector2(900f, 44f), TextAnchor.UpperLeft, 2);
         if (!string.IsNullOrEmpty(_info.detail))
             Label(_block, _info.detail, Font(3), 24, new Color(0.95f, 0.88f, 0.78f, 0.85f), new Vector2(80f, -226f), new Vector2(900f, 34f), TextAnchor.UpperLeft);

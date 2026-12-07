@@ -12,7 +12,7 @@
                 <ui:VisualElement class="tm-logo__top">
                     <ui:VisualElement class="tm-logo__from">
                         <ui:Label text="FROM:" class="tm-logo__tiny" />
-                        <ui:Label text="PACIFIC PALLET CO." class="tm-logo__small" />
+                        <ui:Label name="logo-sender" text="TUG DISTRIBUTION CO." class="tm-logo__small" />
                         <ui:Label text="2201 HARBOR AVE · LONG BEACH, CA" class="tm-logo__tiny" />
                     </ui:VisualElement>
                     <ui:VisualElement class="tm-logo__badge">
@@ -21,8 +21,8 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement class="tm-logo__stripe" />
-                <ui:Label text="PACIFIC" class="tm-logo__title" />
-                <ui:Label text="PALLET" class="tm-logo__title tm-logo__title--second" />
+                <ui:Label name="logo-line1" text="TUG" class="tm-logo__title" />
+                <ui:Label name="logo-line2" text="DISTRIBUTION" class="tm-logo__title tm-logo__title--second" />
                 <ui:Label text="WAREHOUSE OPERATIONS  ·  SINCE 1987" class="tm-logo__sub" />
                 <ui:VisualElement class="tm-logo__bottom">
                     <ui:VisualElement class="tm-logo__barcode-col">
