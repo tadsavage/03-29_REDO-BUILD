@@ -135,8 +135,21 @@ public class MainMenuManager : MonoBehaviour
         ApplyStoredSettings();
         HideAllPopups();
         ApplyLogoImage();
-        StartMenuMusic();
-        PlayTitleIntro();
+
+        // First menu of the session (not a return from a game): the boot splash plays on top (studio sting, title card,
+        // dock door). The menu's title is already landed underneath; the music starts when the splash's "!" lands.
+        if (!SkipIntro && TitleSplash.ShouldRun)
+        {
+            var title = _root.Q<Label>("title-label");
+            title?.RemoveFromClassList("title-label--intro");
+            StyleFontDefinition font = title != null ? title.style.unityFontDefinition : default;
+            TitleSplash.Show(doc, font, onTitleImpact: StartMenuMusic, onFinished: null);
+        }
+        else
+        {
+            StartMenuMusic();
+            PlayTitleIntro();
+        }
 
         // Restore player name if it exists
         _playerName = PlayerPrefs.GetString("PlayerName", "");
