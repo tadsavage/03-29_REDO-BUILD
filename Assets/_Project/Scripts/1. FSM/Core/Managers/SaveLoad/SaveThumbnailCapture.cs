@@ -7,8 +7,8 @@ namespace SaveLoadSystem
 {
     public class SaveThumbnailCapture : MonoBehaviour
     {
-        private const int THUMB_WIDTH = 320;
-        private const int THUMB_HEIGHT = 180;
+        private const int THUMB_WIDTH = 960;   // was 320 x 180: the title screen shows it large
+        private const int THUMB_HEIGHT = 540;
 
         public void CaptureThumbnail(string saveFolderPath, string fileName,
                                      Action<Texture2D> onComplete)
@@ -33,13 +33,43 @@ namespace SaveLoadSystem
         {
             yield return new WaitForEndOfFrame();
 
-            // 1. Full-res screenshot
-            Texture2D screenCapture = ScreenCapture.CaptureScreenshotAsTexture();
+            // 1. The world as the game camera sees it, WITHOUT the HUD or the save window (overlay UI is not part of a
+            //    camera render). The title screen's Load Manifest shows this picture large. Falls back to a screen grab.
+            Texture source = null;
+            RenderTexture camRT = null;
+            Texture2D screenCapture = null;
+            var cam = Camera.main;
+            if (cam != null && cam.isActiveAndEnabled)
+            {
+                camRT = RenderTexture.GetTemporary(THUMB_WIDTH * 2, THUMB_HEIGHT * 2, 24, RenderTextureFormat.ARGB32);
+                var prevTarget = cam.targetTexture;
+                try
+                {
+                    cam.targetTexture = camRT;
+                    cam.Render();
+                    source = camRT;
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[SaveThumbnailCapture] Camera render failed, using a screen grab: {e.Message}");
+                }
+                finally
+                {
+                    cam.targetTexture = prevTarget;
+                    cam.ResetAspect();
+                }
+            }
+            if (source == null)
+            {
+                screenCapture = ScreenCapture.CaptureScreenshotAsTexture();
+                source = screenCapture;
+            }
 
             // 2. Downsample via temporary RT
             RenderTexture resizeRT = RenderTexture.GetTemporary(
                 THUMB_WIDTH, THUMB_HEIGHT, 0, RenderTextureFormat.ARGB32);
-            Graphics.Blit(screenCapture, resizeRT);
+            Graphics.Blit(source, resizeRT);
+            if (camRT != null) RenderTexture.ReleaseTemporary(camRT);
 
             // 3. Read back into thumbnail texture
             Texture2D thumbnail = new Texture2D(THUMB_WIDTH, THUMB_HEIGHT,
@@ -52,7 +82,7 @@ namespace SaveLoadSystem
             // 4. Cleanup
             RenderTexture.active = previousActive;
             RenderTexture.ReleaseTemporary(resizeRT);
-            Destroy(screenCapture);
+            if (screenCapture != null) Destroy(screenCapture);
 
             // 5. Write PNG
             byte[] pngBytes = thumbnail.EncodeToPNG();

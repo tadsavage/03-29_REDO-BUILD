@@ -264,7 +264,7 @@ public class GameContext : MonoBehaviour
                 // "Continue" with nothing to continue (first run, or the save was deleted) is not an
                 // error — send the player to the main menu to start or pick a game.
                 Debug.Log("[GameContext.Start] No quicksave to continue — returning to the main menu.");
-                UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+                GameCore.TitleMenu.TitleMenuScene.Load();
                 return;
             }
             else

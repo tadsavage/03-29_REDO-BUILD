@@ -1,0 +1,158 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" editor-extension-mode="False">
+    <Style src="TitleMenu.uss" />
+    <ui:VisualElement name="tm-root" class="tm-root" picking-mode="Ignore">
+
+        <!-- Readability shading over the 3D scene (textures are made in code) -->
+        <ui:VisualElement name="shade-left" class="tm-shade-left" picking-mode="Ignore" />
+        <ui:VisualElement name="shade-bottom" class="tm-shade-bottom" picking-mode="Ignore" />
+
+        <!-- Left column: shipping-label logo, then the menu "stage" where the button stack and the sub-panels swap -->
+        <ui:VisualElement name="left-column" class="tm-left" picking-mode="Ignore">
+            <ui:VisualElement name="logo" class="tm-logo" picking-mode="Ignore">
+                <ui:VisualElement class="tm-logo__top">
+                    <ui:VisualElement class="tm-logo__from">
+                        <ui:Label text="FROM:" class="tm-logo__tiny" />
+                        <ui:Label text="PACIFIC PALLET CO." class="tm-logo__small" />
+                        <ui:Label text="2201 HARBOR AVE · LONG BEACH, CA" class="tm-logo__tiny" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tm-logo__badge">
+                        <ui:Label text="DOCK" class="tm-logo__badge-small" />
+                        <ui:Label text="04" class="tm-logo__badge-big" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="tm-logo__stripe" />
+                <ui:Label text="PACIFIC" class="tm-logo__title" />
+                <ui:Label text="PALLET" class="tm-logo__title tm-logo__title--second" />
+                <ui:Label text="WAREHOUSE OPERATIONS  ·  SINCE 1987" class="tm-logo__sub" />
+                <ui:VisualElement class="tm-logo__bottom">
+                    <ui:VisualElement class="tm-logo__barcode-col">
+                        <ui:VisualElement name="barcode" class="tm-logo__barcode" />
+                        <ui:Label name="barcode-digits" text="0 48213 77651 9" class="tm-logo__digits" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tm-logo__handle">
+                        <ui:Label text="HANDLE WITH" class="tm-logo__tiny" />
+                        <ui:Label text="CARE" class="tm-logo__care" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="stage" class="tm-stage" picking-mode="Ignore">
+                <ui:VisualElement name="main-stack" class="tm-stack" picking-mode="Ignore">
+                    <ui:VisualElement name="btn-continue" class="tm-item tm-item--primary">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="CONTINUE SHIFT" class="tm-item__label" picking-mode="Ignore" />
+                            <ui:Label name="continue-sub" text="Reading the logbook..." class="tm-item__sub" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-new" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="NEW CAREER" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-load" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="LOAD MANIFEST" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-sandbox" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="SANDBOX MODE" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-settings" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="SETTINGS" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-quit" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="CLOCK OUT" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+
+                <!-- Sub-panels: a manifest card each. Rows are built in code (TitleMenuController). -->
+                <ui:VisualElement name="panel" class="tm-panel">
+                    <ui:VisualElement class="tm-panel__clip" picking-mode="Ignore" />
+                    <ui:VisualElement class="tm-panel__head" picking-mode="Ignore">
+                        <ui:Label name="panel-title" text="SETTINGS" class="tm-panel__title" picking-mode="Ignore" />
+                        <ui:Label name="panel-form" text="FORM PP-114 · REV 3" class="tm-panel__form" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:Label name="panel-note" text="" class="tm-panel__note" picking-mode="Ignore" />
+                    <ui:ScrollView name="panel-body" class="tm-panel__body" />
+                    <ui:Label name="panel-stamp" text="RECEIVED" class="tm-panel__stamp" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Load Manifest: a big photo of the highlighted save, pinned beside the list (filled in code) -->
+        <ui:VisualElement name="preview" class="tm-preview" picking-mode="Ignore">
+            <ui:VisualElement name="preview-photo" class="tm-preview__photo" picking-mode="Ignore">
+                <ui:Label name="preview-nophoto" text="NO PHOTO ON FILE" class="tm-preview__nophoto" picking-mode="Ignore" />
+                <ui:Label name="preview-slot" text="SLOT 1" class="tm-preview__slot" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="tm-preview__caption" picking-mode="Ignore">
+                <ui:Label name="preview-name" text="SAVE NAME" class="tm-preview__name" picking-mode="Ignore" />
+                <ui:Label name="preview-clock" text="Day 1 · 8:00 AM" class="tm-preview__clock" picking-mode="Ignore" />
+                <ui:VisualElement class="tm-preview__stats" picking-mode="Ignore">
+                    <ui:VisualElement class="tm-preview__stat" picking-mode="Ignore">
+                        <ui:Label text="CASH ON HAND" class="tm-preview__stat-head" picking-mode="Ignore" />
+                        <ui:Label name="preview-cash" text="-" class="tm-preview__stat-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tm-preview__stat" picking-mode="Ignore">
+                        <ui:Label text="TITLE" class="tm-preview__stat-head" picking-mode="Ignore" />
+                        <ui:Label name="preview-title" text="-" class="tm-preview__stat-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="tm-preview__stat tm-preview__stat--last" picking-mode="Ignore">
+                        <ui:Label text="SAVED" class="tm-preview__stat-head" picking-mode="Ignore" />
+                        <ui:Label name="preview-saved" text="-" class="tm-preview__stat-value" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="tm-preview__tape tm-preview__tape--left" picking-mode="Ignore" />
+            <ui:VisualElement class="tm-preview__tape tm-preview__tape--right" picking-mode="Ignore" />
+            <ui:Label name="preview-stamp" text="HAL 9000" class="tm-preview__stamp" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Bottom-left: dock radio -->
+        <ui:VisualElement name="radio" class="tm-radio">
+            <ui:VisualElement name="radio-eq" class="tm-radio__eq" picking-mode="Ignore" />
+            <ui:VisualElement class="tm-radio__text" picking-mode="Ignore">
+                <ui:Label text="NOW PLAYING  ·  KPAL 88.1 FM" class="tm-radio__head" picking-mode="Ignore" />
+                <ui:Label name="radio-track" text="Off air" class="tm-radio__track" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Bottom-right: input hints and version -->
+        <ui:Label name="input-hints" text="" class="tm-hints" picking-mode="Ignore" />
+        <ui:Label name="version" text="v0.0.0" class="tm-version" picking-mode="Ignore" />
+
+        <!-- Clock Out confirmation -->
+        <ui:VisualElement name="modal-quit" class="tm-modal">
+            <ui:VisualElement class="tm-modal__card">
+                <ui:VisualElement class="tm-panel__head" picking-mode="Ignore">
+                    <ui:Label text="CLOCK OUT?" class="tm-panel__title" picking-mode="Ignore" />
+                    <ui:Label text="TIME CARD" class="tm-panel__form" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label text="Punch out and head home? Anything since your last save stays on the dock." class="tm-modal__text" picking-mode="Ignore" />
+                <ui:VisualElement name="quit-choices" class="tm-modal__choices" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- HAL 9000 / Balance settings (reuses HalDevTabs) -->
+        <ui:VisualElement name="hal-overlay" class="tm-hal">
+            <ui:VisualElement class="tm-hal__card">
+                <ui:ScrollView name="hal-scroll" class="tm-hal__scroll" />
+                <ui:VisualElement name="hal-close-row" class="tm-hal__close-row" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="fade" class="tm-fade" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>

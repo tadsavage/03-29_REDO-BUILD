@@ -51,7 +51,7 @@ public class BankruptcyModal : MonoBehaviour
         if (Time.unscaledTime < _nextPoll) return;
         _nextPoll = Time.unscaledTime + 0.4f;
 
-        if (SceneManager.GetActiveScene().name == "MainMenu") return;
+        if (GameCore.TitleMenu.TitleMenuScene.IsActive || SceneManager.GetActiveScene().name == "MainMenu") return;
         if (!ServiceLocator.TryGet<MoneyService>(out var money) || money == null) return;
 
         // A closed episode re-arms as soon as cash is back to zero or better.
@@ -150,7 +150,7 @@ public class BankruptcyModal : MonoBehaviour
     {
         Time.timeScale = 1f;   // the menu must not inherit the pause
         MainMenuManager.SkipIntro = true;
-        SceneManager.LoadScene("MainMenu");
+        GameCore.TitleMenu.TitleMenuScene.Load();
     }
 
     // ── pause / resume ─────────────────────────────────────────────────────

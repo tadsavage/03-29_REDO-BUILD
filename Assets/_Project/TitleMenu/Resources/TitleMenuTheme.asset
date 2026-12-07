@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c61c2e8d5588961499aee4db86b3e1d7, type: 3}
+  m_Name: TitleMenuTheme
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.TitleMenu.TitleMenuTheme
+  black: {fileID: 12800000, guid: aeddff87631aa734484bd3c881d85f7a, type: 3}
+  extraBold: {fileID: 12800000, guid: d2e5acd8398402c4ab61589640793b2f, type: 3}
+  bold: {fileID: 12800000, guid: a3debaccb941b104690d5fe22f0528d9, type: 3}
+  medium: {fileID: 12800000, guid: 7a1a61ff8a5da564bba8778e2e0462f0, type: 3}
+  tips:
+  - Full pallets go out on a reach truck. Loose cases need a selector and a jack.
+  - 'Book the dock before you release an order: a trailer that waits past its slot costs you a fine.'
+  - Keep a pick face stocked for every item you sell, or selectors walk off short.
+  - A jack with a flat battery parks itself. Give it a charger before the rush.
+  - Staging lanes are first in, first out. Load the oldest pallets first.
+  - Reach trucks never drive with their forks up. Neither should you.
+  - Overtime starts after eight hours. Payroll notices before you do.
+  - Buying in bulk is cheaper, but only if you have racks to put it in.
+  statusLines:
+  - Sweeping the dock
+  - Charging the pallet jacks
+  - Counting cases
+  - Unlocking the roll-up doors
+  - Printing pick labels
+  - Brewing the break-room coffee
+  - Waking up the night shift
+  - Checking the manifest twice
