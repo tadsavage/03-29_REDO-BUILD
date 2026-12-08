@@ -104,6 +104,18 @@ public class GraphicsPresetManager : MonoBehaviour
     [System.NonSerialized] VolumeProfile[] _profiles;
     UniversalAdditionalCameraData _camData;
 
+    // UniversalRenderPipelineAsset.gpuResidentDrawerMode, read by reflection: its enum lives in
+    // Unity.RenderPipelines.GPUDriven.Runtime, which this assembly does not reference. 0 = Disabled.
+    static readonly System.Reflection.PropertyInfo s_residentDrawerMode =
+        typeof(UniversalRenderPipelineAsset).GetProperty("gpuResidentDrawerMode");
+
+    /// <summary>True when <paramref name="asset"/> runs the GPU Resident Drawer.</summary>
+    static bool ResidentDrawerOn(RenderPipelineAsset asset)
+    {
+        if (!(asset is UniversalRenderPipelineAsset urp) || s_residentDrawerMode == null) return false;
+        return System.Convert.ToInt32(s_residentDrawerMode.GetValue(urp)) != 0;
+    }
+
     /// <summary>Runs <paramref name="render"/> with the ULTRA pipeline asset active, then restores the player's asset.
     /// The photo booth uses this so portraits look identical on every profile.</summary>
     public static void RenderWithUltraPipeline(System.Action render)
@@ -111,17 +123,21 @@ public class GraphicsPresetManager : MonoBehaviour
         var gp = Instance;
         if (gp == null || gp.urpUltra == null || gp.CurrentPreset == Preset.Ultra) { render(); return; }
         var prev = QualitySettings.renderPipeline;
+        // With the GPU Resident Drawer on, every pipeline swap disposes and rebuilds the drawer for the whole
+        // warehouse (~35k objects): ~40 portraits after a fresh start froze the game for minutes (2026-12-08).
+        // Then the portrait keeps the player's pipeline and only gets Ultra's lighting values below.
+        bool swapPipeline = !ResidentDrawerOn(prev);
         var prevAmbient = RenderSettings.ambientLight;
         var prevReflection = RenderSettings.reflectionIntensity;
         var prevGloss = Shader.GetGlobalFloat(GlossScaleId);
         Shader.SetGlobalFloat(GlossScaleId, Table[(int)Preset.Ultra].glossScale);
-        QualitySettings.renderPipeline = gp.urpUltra;
+        if (swapPipeline) QualitySettings.renderPipeline = gp.urpUltra;
         if (DayNightCycle.HasUltraAmbient) RenderSettings.ambientLight = DayNightCycle.UltraAmbient;
         RenderSettings.reflectionIntensity = Table[(int)Preset.Ultra].reflectionIntensity;
         try { render(); }
         finally
         {
-            QualitySettings.renderPipeline = prev;
+            if (swapPipeline) QualitySettings.renderPipeline = prev;
             RenderSettings.ambientLight = prevAmbient;
             RenderSettings.reflectionIntensity = prevReflection;
             Shader.SetGlobalFloat(GlossScaleId, prevGloss);

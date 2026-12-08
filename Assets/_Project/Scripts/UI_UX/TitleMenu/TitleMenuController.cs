@@ -1162,18 +1162,25 @@ namespace GameCore.TitleMenu
         private IEnumerator LoadAsync()
         {
             var screen = LoadingScreenManager.Spawn(_loadInfo);
-            Application.backgroundLoadingPriority = ThreadPriority.High;
-            var op = SceneManager.LoadSceneAsync(gameSceneName);
-            op.allowSceneActivation = false;
-            while (op.progress < 0.9f)
+            // The game's pipeline goes back in BEFORE the scene change, behind the loading screen: swapping it during
+            // the change crashed Unity with the GPU Resident Drawer on. A few frames let the drawer settle first.
+            // The title's own 3D set is switched off first, a few frames before the scene change, so the GPU Resident
+            // Drawer lets go of its thousands of renderers in ordinary frames instead of all at once while the scene
+            // unloads (that crashed Unity natively, 2026-12-07/08). The loading screen hides the empty view.
+
+            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+                if (r.gameObject.scene == gameObject.scene) r.enabled = false;
+            for (int i = 0; i < 3; i++) yield return null;
+            if (TitlePipelineOverride.Instance != null)
             {
-                screen?.SetProgress(op.progress * 0.25f);
-                yield return null;
+                TitlePipelineOverride.Instance.SwitchToGamePipeline();
+                for (int i = 0; i < 3; i++) yield return null;
             }
-            screen?.SetProgress(0.25f);
-            op.allowSceneActivation = true;
-            Application.backgroundLoadingPriority = ThreadPriority.Normal;
-            // GameContext takes over the loading screen from here.
+            // A plain (blocking) load, like pressing Play on Main. LoadSceneAsync crashed Unity natively with the GPU
+            // Resident Drawer on (ObjectDispatcher job, 3 times, 2026-12-07/08), and bought nothing: GameContext loads
+            // the save in one blocking frame anyway. The loading screen stays up (DontDestroyOnLoad); GameContext
+            // closes it when the game is ready.
+            SceneManager.LoadScene(gameSceneName);
         }
 
         private IEnumerator FadeOutRadio(float seconds)

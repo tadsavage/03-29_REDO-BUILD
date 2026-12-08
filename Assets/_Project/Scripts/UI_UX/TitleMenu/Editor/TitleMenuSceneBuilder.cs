@@ -72,10 +72,11 @@ public static class TitleMenuSceneBuilder
         var rig = BuildCamera();
         var po = new GameObject("PipelineOverride").AddComponent<TitlePipelineOverride>();
         po.pipeline = BuildPipeline();
+        po.gamePresets = GamePresetPipelines();
         BuildUi(rig);
 
         foreach (Transform t in statics.GetComponentsInChildren<Transform>(true))
-            GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+            GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);   // no BatchingStatic: static batches + the GPU Resident Drawer crashed Unity when this scene unloaded (2026-12-08)
 
         RenderSettings.sun = sun;
         EditorSceneManager.MarkSceneDirty(scene);
@@ -898,6 +899,22 @@ public static class TitleMenuSceneBuilder
         imp.textureCompression = TextureImporterCompression.Uncompressed;
         imp.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    /// <summary>The game's preset pipelines in GraphicsPresetManager.Preset order (Ultra, Good, Toaster).</summary>
+    public static RenderPipelineAsset[] GamePresetPipelines()
+    {
+        var names = new[] { "Ultra_URP", "Good_URP", "Toaster_URP" };
+        var list = new RenderPipelineAsset[names.Length];
+        for (int i = 0; i < names.Length; i++)
+            foreach (var guid in AssetDatabase.FindAssets(names[i] + " t:UniversalRenderPipelineAsset"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (System.IO.Path.GetFileNameWithoutExtension(path) != names[i]) continue;
+                list[i] = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(path);
+                break;
+            }
+        return list;
     }
 
     /// <summary>A copy of the Ultra pipeline + renderer for the title scene, without the game's cavity outline and full-screen passes.</summary>
