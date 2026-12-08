@@ -53,3 +53,13 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 2 09:18 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 2 09:18 | **START-STATE GHOST-SLOT** | RECORD 4f20ff8f 856320 x40 cell=(-1, -1) lane= - no object
+- day 2 09:18 | **START-STATE GHOST-SLOT** | RECORD 4f20ff8f 856320 x40 cell=(-1, -1) lane= - no object
+- day 2 09:18 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 2 09:18 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 2 09:18 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 2 09:18 | **START-STATE GHOST-SLOT** | RECORD 4f20ff8f 856320 x40 cell=(-1, -1) lane= - no object
+- day 2 09:18 | **START-STATE GHOST-SLOT** | RECORD 4f20ff8f 856320 x40 cell=(-1, -1) lane= - no object
+- day 2 09:18 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 2 09:18 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
