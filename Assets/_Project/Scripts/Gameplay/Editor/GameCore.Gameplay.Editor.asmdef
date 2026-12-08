@@ -2,7 +2,9 @@
     "name": "GameCore.Gameplay.Editor",
     "rootNamespace": "",
     "references": [
-        "GameCore.Simulation"
+        "GameCore.Simulation",
+        "Unity.AI.Navigation",
+        "Unity.RenderPipelines.Core.Runtime"
     ],
     "includePlatforms": [
         "Editor"
