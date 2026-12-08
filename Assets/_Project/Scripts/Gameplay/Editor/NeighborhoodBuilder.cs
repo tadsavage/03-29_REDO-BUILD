@@ -42,6 +42,7 @@ public static class NeighborhoodBuilder
     const float LotHalf = 75f;                   // YardGroundPlane: 150 m square
     const float DrivewayEndZ = -15f;             // just past the guard shack's gate arms
     const int Seed = 20261207;
+    const int TrafficCars = 6;
 
     enum C : byte { Free, Road, Walk, Lot }
     static C[,] _cell;
@@ -153,10 +154,17 @@ public static class NeighborhoodBuilder
         var sky = rootGo.AddComponent<NeighborhoodSky>();
         sky.Configure(_dome, _horizon, bulbRenderer, _lampHeads.ToArray(), _clouds);
 
+        // A few cars that drive the street grid (NeighborhoodTraffic moves them at runtime).
+        var traffic = Child("Traffic");
+        var trafficCars = new List<Transform>();
+        for (int k = 0; k < TrafficCars; k++) trafficCars.Add(Put(Car, traffic, new Vector3(AvenueX + k * 6f, 0f, 80f), 90f, RoadY, false));
+        var lineData = Lines.Select(l => new Vector4(l.alongX ? 1f : 0f, l.c, l.a, l.b)).ToArray();
+        rootGo.AddComponent<NeighborhoodTraffic>().Configure(lineData, trafficCars.ToArray());
+
         foreach (var t in rootGo.GetComponentsInChildren<Transform>(true))
         {
             t.gameObject.layer = _sceneryLayer;
-            bool moves = t.IsChildOf(_clouds) || (_domeRoot != null && t.IsChildOf(_domeRoot));
+            bool moves = t.IsChildOf(_clouds) || t.IsChildOf(traffic) || (_domeRoot != null && t.IsChildOf(_domeRoot));
             if (!moves && t != _root)
                 GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic);
         }

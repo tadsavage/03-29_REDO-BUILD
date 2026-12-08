@@ -51,7 +51,10 @@ public class WallVisibilityManager : MonoBehaviour
     {
         public Transform transform;
         public List<Renderer> renderers;
-        public List<Material[]> originalMaterials; 
+        // Renderers that were switched off when the wall was first tracked (e.g. the ShippingDoor's
+        // debug TruckPivot / TruckNavPoint spheres). Raising the walls must never switch these on.
+        public HashSet<Renderer> originallyHidden = new();
+        public List<Material[]> originalMaterials;
         public Vector3 originalPosition;
         public float originalWorldTopY;
         public Collider mainCollider;
@@ -116,6 +119,7 @@ public class WallVisibilityManager : MonoBehaviour
             if (r == null) continue;
 
             wall.originalMaterials.Add(r.sharedMaterials);
+            if (!r.enabled || !r.gameObject.activeInHierarchy) wall.originallyHidden.Add(r);
 
             if (!set) { b = r.bounds; set = true; }
             else b.Encapsulate(r.bounds);
@@ -208,7 +212,8 @@ public class WallVisibilityManager : MonoBehaviour
 
             if (_currentMode == WallVisibilityMode.Full)
             {
-                SetRenderersEnabled(wall.renderers, true);
+                foreach (var r in wall.renderers)
+                    if (r != null && !wall.originallyHidden.Contains(r)) r.enabled = true;
                 SetWallMaterials(wall, false);
                 foreach (var decor in _dynamicallyFoundDecor) if (decor != null) decor.enabled = true;
                 RestoreGhostedLights();
@@ -293,11 +298,6 @@ public class WallVisibilityManager : MonoBehaviour
                 }
             }
         }
-    }
-
-    private void SetRenderersEnabled(List<Renderer> rends, bool state)
-    {
-        foreach (var r in rends) if (r != null) r.enabled = state;
     }
 
     private void HideFloatingObjectsAbove(Collider wallCollider)
