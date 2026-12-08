@@ -574,13 +574,14 @@ namespace GameCore.TitleMenu
         {
             var s = OpenPanel("settings", "SETTINGS", "FORM PP-114 · REV 3", null, null, "clipboard");
             BuildSettingsRows(s);
-            s.back = () => { SaveSettingsJson(); PlayerPrefs.Save(); ClosePanel(); };
+            s.back = () => { CancelListen(); SaveSettingsJson(); PlayerPrefs.Save(); ClosePanel(); };
             ShowPanel(s);
         }
 
         private void BuildSettingsRows(MenuScreen s)
         {
             int keep = s.index;
+            CancelListen();
             foreach (var it in s.items) it.el.RemoveFromHierarchy();
             s.items.Clear();
             s.index = -1;
@@ -625,13 +626,18 @@ namespace GameCore.TitleMenu
                     });
                     break;
                 default:
-                    AddSection(s, "ON THE FLOOR");
-                    AddKeys("Dev console / Hiring / Roster / Staff list", "1  2  3  4");
-                    AddKeys("Shifts / Contracts / Work queue / New item", "5  6  7  8");
-                    AddKeys("Purchasing / Scheduler", "9  0");
-                    AddKeys("Close every panel", "TAB");
+                    AddSection(s, "ON THE FLOOR  ·  CLICK A ROW, THEN PRESS A KEY");
+                    _bindRows.Clear();
+                    foreach (var act in KeyBindings.All) AddBindRow(s, act);
+                    var reset = AddRow(s, "RESET ALL TO DEFAULTS", null, "");
+                    reset.activate = () =>
+                    {
+                        CancelListen();
+                        KeyBindings.ResetAll();
+                        foreach (var r in _bindRows.Values) { r.sub.style.display = DisplayStyle.None; r.refresh?.Invoke(); }
+                    };
+                    AddSection(s, "FIXED");
                     AddKeys("Undo / Redo", "CTRL+Z  CTRL+Y");
-                    AddKeys("Quicksave / Save window / Quickload", "F5  F6  F9");
                     AddKeys("Cancel tool / back out", "ESC  ·  RMB");
                     AddSection(s, "IN THIS MENU");
                     AddKeys("Move", "W S  ·  ARROWS  ·  D-PAD");
@@ -644,7 +650,78 @@ namespace GameCore.TitleMenu
             if (keep == 0) s.index = -1;
         }
 
-        private static int CurrentPreset() => Mathf.Clamp(PlayerPrefs.GetInt("GraphicsPreset", 0), 0, 2);
+        // ── Key rebinding ────────────────────────────────────────────────────────────────
+        private readonly Dictionary<GameAction, Item> _bindRows = new Dictionary<GameAction, Item>();
+        private GameAction? _listenFor;
+
+        private void AddBindRow(MenuScreen s, GameAction act)
+        {
+            var it = AddRow(s, KeyBindings.ActionName(act), null, null);
+            it.refresh = () =>
+            {
+                bool listening = _listenFor == act;
+                it.value.text = listening ? "PRESS A KEY..." : $"[ {KeyBindings.KeyName(KeyBindings.Get(act))} ]";
+                it.value.EnableInClassList("tm-row__value--changed", !listening && !KeyBindings.IsDefault(act));
+            };
+            it.activate = () => StartListen(act);
+            it.refresh();
+            _bindRows[act] = it;
+        }
+
+        private void StartListen(GameAction act)
+        {
+            CancelListen();
+            _listenFor = act;
+            foreach (var r in _bindRows.Values) r.sub.style.display = DisplayStyle.None;
+            _bindRows[act].refresh();
+            if (_hints != null) _hints.text = "PRESS A KEY     [ESC] CANCEL     [BACKSPACE] DEFAULT";
+        }
+
+        private void CancelListen()
+        {
+            if (_listenFor == null) return;
+            var was = _listenFor.Value;
+            _listenFor = null;
+            if (_bindRows.TryGetValue(was, out var row)) row.refresh?.Invoke();
+            UpdateHints();
+        }
+
+        /// <summary>While a row waits for a key: takes the next key press (ESC cancels, BACKSPACE resets that row). Returns true while listening.</summary>
+        private bool HandleListen()
+        {
+            if (_listenFor == null) return false;
+            if (Current == null || Current.id != "settings" || !_bindRows.ContainsKey(_listenFor.Value)) { CancelListen(); return false; }
+            var kb = Keyboard.current;
+            if (kb == null) return true;
+            var act = _listenFor.Value;
+            foreach (var kc in kb.allKeys)
+            {
+                if (!kc.wasPressedThisFrame) continue;
+                var key = kc.keyCode;
+                if (key == Key.Escape) { Click(); CancelListen(); return true; }
+                GameAction? swapped;
+                if (key == Key.Backspace || key == Key.Delete)
+                {
+                    swapped = KeyBindings.OwnerOf(KeyBindings.DefaultKey(act), act);
+                    KeyBindings.ResetOne(act);
+                }
+                else if (KeyBindings.CanBind(key)) swapped = KeyBindings.Rebind(act, key);
+                else { Beep(); return true; }   // a reserved key (ENTER, SHIFT...): keep waiting
+                Click();
+                _listenFor = null;
+                foreach (var r in _bindRows.Values) r.refresh?.Invoke();
+                if (swapped.HasValue && _bindRows.TryGetValue(act, out var row))
+                {
+                    row.sub.text = $"{KeyBindings.ActionName(swapped.Value)} now uses {KeyBindings.KeyName(KeyBindings.Get(swapped.Value))}";
+                    row.sub.style.display = DisplayStyle.Flex;
+                }
+                UpdateHints();
+                return true;
+            }
+            return true;
+        }
+
+        private static int CurrentPreset() =>Mathf.Clamp(PlayerPrefs.GetInt("GraphicsPreset", 0), 0, 2);
         private static int ResolutionIndex() => Mathf.Clamp(PlayerPrefs.GetInt("ResolutionIndex", 1), 0, Resolutions.Length - 1);
 
         private void AddKeys(string what, string keys)
@@ -981,6 +1058,7 @@ namespace GameCore.TitleMenu
         {
             var s = Current;
             if (s == null) return;
+            if (HandleListen()) return;   // a Controls row is waiting for its new key
             var kb = Keyboard.current;
             var gp = Gamepad.current;
             var mouse = Mouse.current;

@@ -270,7 +270,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
 
     private void Update()
     {
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit1Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.DevConsole))
         {
             // Route through UIKeyBindingManager for exclusivity
             if (UIKeyBindingManager.Instance != null)

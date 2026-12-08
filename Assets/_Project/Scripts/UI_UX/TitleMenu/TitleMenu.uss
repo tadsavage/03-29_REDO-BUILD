@@ -273,6 +273,8 @@
     flex-shrink: 0;
     white-space: nowrap;
 }
+.tm-row__value--changed { color: rgb(30, 120, 70); }
+.tm-row.is-selected .tm-row__value--changed { color: rgb(30, 23, 18); }
 .tm-row__section-label {
     font-size: 12px;
     letter-spacing: 3px;
@@ -426,8 +428,12 @@
 .tm-modal__choices { flex-direction: row; padding: 8px 10px 16px 10px; }
 .tm-modal__choices .tm-row { flex-grow: 1; flex-basis: 0; border-bottom-width: 0; }
 .tm-modal__choices .tm-row__content { justify-content: center; padding-left: 0; padding-right: 0; }
-.tm-modal__choices .tm-row__left, .tm-modal__choices .tm-row__text-col { flex-grow: 0; }
-.tm-hal__close-row .tm-row__left, .tm-hal__close-row .tm-row__text-col { flex-grow: 0; }
+/* Centred button rows. The label column FILLS the row and the text is centred in it: with flex-grow 0 the
+   column (overflow hidden, min-width 0) collapsed to a few letters and the labels read "ST..." / "CLOCK O...". */
+.tm-modal__choices .tm-row__left, .tm-modal__choices .tm-row__text-col,
+.tm-hal__close-row .tm-row__left, .tm-hal__close-row .tm-row__text-col { flex-grow: 1; }
+.tm-modal__choices .tm-row__label, .tm-hal__close-row .tm-row__label { -unity-text-align: middle-center; }
+.tm-modal__choices .tm-row__value, .tm-hal__close-row .tm-row__value { display: none; }
 
 /* ── HAL overlay ────────────────────────────────────────────── */
 .tm-hal {

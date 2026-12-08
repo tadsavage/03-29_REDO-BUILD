@@ -107,7 +107,7 @@ public class PlacementSystem : MonoBehaviour
         bool modalCapturing = UIModalGuard.IsCapturing;
 
         // Quicksave (F5)
-        if (!modalCapturing && Keyboard.current.f5Key.wasPressedThisFrame && quicksaveTimer <= 0f)
+        if (!modalCapturing && KeyBindings.Pressed(GameAction.Quicksave) && quicksaveTimer <= 0f)
         {
             if (SaveLoadSystem.SaveManager.Instance != null)
             {
@@ -124,7 +124,7 @@ public class PlacementSystem : MonoBehaviour
         }
 
         // Quickload (F9)
-        if (!modalCapturing && Keyboard.current.f9Key.wasPressedThisFrame && quicksaveTimer <= 0f)
+        if (!modalCapturing && KeyBindings.Pressed(GameAction.Quickload) && quicksaveTimer <= 0f)
         {
             bool usedSaveManager = SaveLoadSystem.SaveManager.Instance != null;
             QuickLoad();
@@ -137,7 +137,7 @@ public class PlacementSystem : MonoBehaviour
         }
 
         // Save/Load window (F6)
-        if (Keyboard.current.f6Key.wasPressedThisFrame)
+        if (KeyBindings.Pressed(GameAction.SaveWindow))
         {
             if (saveLoadWindowController.IsOpen)
                 saveLoadWindowController.Close();

@@ -142,7 +142,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
     private void Update()
     {
         if (!_enableHotkey || UIModalGuard.IsCapturing) return;
-        if (Keyboard.current != null && Keyboard.current.digit3Key.wasPressedThisFrame)
+        if (KeyBindings.Pressed(GameAction.EmployeeRoster))
         {
             // Route through UIKeyBindingManager for exclusivity
             if (UIKeyBindingManager.Instance != null)

@@ -233,7 +233,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
     {
         if (!_enableHotkey || UIModalGuard.IsCapturing) return;
 
-        if (Keyboard.current != null && Keyboard.current.digit2Key.wasPressedThisFrame)
+        if (KeyBindings.Pressed(GameAction.HiringBoard))
         {
             // Route through UIKeyBindingManager for exclusivity. Passing `this` re-asserts the
             // registration, so a manager rebuilt by a scene load can't leave this key dead.

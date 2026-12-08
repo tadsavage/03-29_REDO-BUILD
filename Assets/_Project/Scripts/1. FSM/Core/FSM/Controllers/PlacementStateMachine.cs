@@ -329,7 +329,7 @@ if (_currentState != _idleState)
         // -----------------------------------------------------
         // CLOSE ALL UI PANELS (TAB)
         // -----------------------------------------------------
-        if (Keyboard.current.tabKey.wasPressedThisFrame)
+        if (KeyBindings.Pressed(GameAction.CloseAllPanels))
         {
             // ShiftManagerPanel (key 6) needs special handling: TryClose saves changes if dirty
             var shiftManager = _topBar != null ? _topBar.ShiftManagerPanel : null;

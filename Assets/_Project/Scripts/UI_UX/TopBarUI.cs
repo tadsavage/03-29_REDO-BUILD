@@ -224,28 +224,28 @@ public class TopBarUI : MonoBehaviour
             UIToast.Show(on ? "Tooltips ON  (F1)" : "Tooltips OFF  (F1)", 1.5f);
         }
 
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit5Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.ShiftManager))
             keys.ToggleUI(5);
 
         // 6 opens the Shift Manager. The Slot Assignment panel that used to live here is still
         // reachable by clicking a rack (PlacementStateMachine -> ShowForAisle); it just no longer has
         // a number key of its own.
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit6Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.Contracts))
             keys.ToggleUI(6);
 
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit7Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.WorkQueue))
             keys.ToggleUI(7);
 
         // 8 opens ORDERS (the Contracts panel, relabeled) — kept next to Purchasing on 9.
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit8Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.NewItem))
             keys.ToggleUI(8);
 
         // 9 opens PURCHASING — the inbound counterpart to Orders on 8.
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit9Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.Purchasing))
             keys.ToggleUI(9);
 
         // 0 opens the standalone Scheduler panel (dock appointment grid).
-        if (!UIModalGuard.IsCapturing && Keyboard.current.digit0Key.wasPressedThisFrame)
+        if (!UIModalGuard.IsCapturing && KeyBindings.Pressed(GameAction.Scheduler))
             keys.ToggleUI(0);
 
         if (Keyboard.current.escapeKey.wasPressedThisFrame)

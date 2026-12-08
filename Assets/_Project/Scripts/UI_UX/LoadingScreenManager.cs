@@ -539,9 +539,13 @@ public class LoadingScreenManager : MonoBehaviour
             r.anchorMin = new Vector2(edge.Item1, edge.Item2); r.anchorMax = new Vector2(edge.Item3, edge.Item4);
             r.sizeDelta = new Vector2(edge.Item1 == edge.Item3 ? 10f : 0f, edge.Item2 == edge.Item4 ? 10f : 0f);
         }
-        var l = Label(_stamp, "ON THE CLOCK", Font(0), 84, red, Vector2.zero, new Vector2(620f, 150f), TextAnchor.MiddleCenter, 4, new Vector2(0.5f, 0.5f));
+        var l = Label(_stamp, "ON THE CLOCK", Font(0), 84, red, Vector2.zero, new Vector2(620f, 150f), TextAnchor.MiddleCenter, 2, new Vector2(0.5f, 0.5f));
         l.rectTransform.pivot = new Vector2(0.5f, 0.5f);
         l.rectTransform.anchoredPosition = Vector2.zero;
+        // The text overflows its box (horizontalOverflow), so shrink it until it sits inside the border with a margin:
+        // at 84 pt with double-space tracking it ran ~300 px past both edges of the 620 px stamp.
+        const float stampInner = 620f - 2f * 10f - 2f * 28f;
+        while (l.fontSize > 24 && l.preferredWidth > stampInner) l.fontSize -= 2;
         _stamp.gameObject.SetActive(false);
     }
 

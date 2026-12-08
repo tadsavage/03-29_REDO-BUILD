@@ -544,7 +544,9 @@ public static class TitleMenuSceneBuilder
         Box(yard, "Asphalt", new Vector3(10, g - 0.1f, 80), new Vector3(420, 0.2f, 128), Mat("Asphalt", new Color(0.44f, 0.37f, 0.33f), 0.15f));
         Box(yard, "Sand", new Vector3(10, g - 0.15f, 330), new Vector3(1000, 0.1f, 380), Mat("Sand", new Color(0.78f, 0.6f, 0.44f), 0.05f));
         Box(yard, "Apron", new Vector3(0, g, 21), new Vector3(36, 0.02f, 9.4f), Mat("ApronConcrete", new Color(0.62f, 0.56f, 0.5f), 0.2f));
-        Box(yard, "BuildingFoundation", new Vector3(0, -0.65f, 3), new Vector3(24.6f, 1.3f, 26.6f), Mat("WallPanel", new Color(0.34f, 0.43f, 0.43f), 0.12f));
+        // Top face 2 cm BELOW the building's concrete floor (y 0): at exactly y 0 the two top faces were coplanar and z-fought
+        // (a flicker on the floor whenever the camera moved).
+        Box(yard, "BuildingFoundation", new Vector3(0, -0.67f, 3), new Vector3(24.6f, 1.3f, 26.6f), Mat("WallPanel", new Color(0.34f, 0.43f, 0.43f), 0.12f));
         var white = Mat("FloorWhite", new Color(0.9f, 0.88f, 0.82f), 0.3f);
         for (float x = -14f; x <= 26f; x += 3.6f)
             Box(yard, "ParkLine", new Vector3(x, g + 0.012f, 30f), new Vector3(0.12f, 0.01f, 5.5f), white);

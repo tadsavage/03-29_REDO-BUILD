@@ -141,7 +141,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             if (Keyboard.current.digit4Key.wasPressedThisFrame) Debug.Log("[EmployeeListPanelController.Update] digit4Key detected!");
         }
 
-        if (Keyboard.current != null && Keyboard.current.digit4Key.wasPressedThisFrame)
+        if (KeyBindings.Pressed(GameAction.EmployeeList))
         {
             Debug.Log("[EmployeeListPanelController] Digit4Key triggered, calling ToggleUI(4)");
             // Route through UIKeyBindingManager for exclusivity
