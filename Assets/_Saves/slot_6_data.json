@@ -15,22 +15,6 @@
     "placedObjects": [],
     "devSettings": [
         {
-            "key": "NavMeshManager._debounceTime",
-            "val": "0.5"
-        },
-        {
-            "key": "WallVisibilityManager.foundationHeight",
-            "val": "1.11"
-        },
-        {
-            "key": "WallVisibilityManager.cutHeight",
-            "val": "2"
-        },
-        {
-            "key": "WallVisibilityManager.slideDuration",
-            "val": "2"
-        },
-        {
             "key": "FreeLookCamera.dioramaDepthOfField",
             "val": "True"
         },
@@ -81,6 +65,22 @@
         {
             "key": "FreeLookCamera.defaultDistance",
             "val": "15"
+        },
+        {
+            "key": "NavMeshManager._debounceTime",
+            "val": "0.5"
+        },
+        {
+            "key": "WallVisibilityManager.foundationHeight",
+            "val": "1.11"
+        },
+        {
+            "key": "WallVisibilityManager.cutHeight",
+            "val": "2"
+        },
+        {
+            "key": "WallVisibilityManager.slideDuration",
+            "val": "2"
         }
     ],
     "toolsWindowX": 100.0,
@@ -104,124 +104,124 @@
         "prices": [
             {
                 "skuId": "102435",
-                "price": 13,
+                "price": 14,
                 "history": [
-                    13,
-                    13,
-                    13,
-                    13,
-                    13,
+                    15,
+                    15,
+                    15,
                     14,
-                    13
+                    13,
+                    13,
+                    14
                 ]
             },
             {
                 "skuId": "105672",
-                "price": 29,
+                "price": 24,
                 "history": [
                     25,
-                    25,
-                    24,
-                    24,
-                    25,
-                    27,
-                    29
+                    23,
+                    23,
+                    22,
+                    23,
+                    23,
+                    24
                 ]
             },
             {
                 "skuId": "113489",
-                "price": 52,
+                "price": 56,
                 "history": [
-                    56,
-                    58,
-                    58,
-                    56,
+                    52,
+                    51,
+                    50,
+                    52,
+                    55,
                     53,
-                    56,
-                    52
+                    56
                 ]
             },
             {
                 "skuId": "118432",
-                "price": 20,
+                "price": 18,
                 "history": [
                     18,
-                    17,
-                    17,
+                    19,
+                    19,
                     18,
-                    19,
-                    19,
-                    20
+                    18,
+                    18,
+                    18
                 ]
             },
             {
                 "skuId": "122495",
-                "price": 15,
+                "price": 14,
                 "history": [
-                    16,
-                    16,
-                    15,
-                    15,
+                    14,
                     14,
                     15,
-                    15
+                    15,
+                    15,
+                    15,
+                    14
                 ]
             },
             {
                 "skuId": "129481",
-                "price": 45,
+                "price": 51,
                 "history": [
-                    45,
-                    42,
-                    44,
-                    43,
-                    43,
-                    41,
-                    45
+                    49,
+                    51,
+                    50,
+                    47,
+                    49,
+                    47,
+                    51
                 ]
             },
             {
                 "skuId": "134958",
-                "price": 45,
+                "price": 61,
                 "history": [
-                    55,
-                    52,
-                    49,
-                    47,
-                    45,
-                    44,
-                    45
+                    51,
+                    53,
+                    54,
+                    56,
+                    59,
+                    61,
+                    61
                 ]
             },
             {
                 "skuId": "141256",
-                "price": 27,
+                "price": 24,
                 "history": [
+                    24,
                     25,
                     23,
                     25,
-                    27,
-                    25,
-                    26,
-                    27
+                    24,
+                    24,
+                    24
                 ]
             },
             {
                 "skuId": "145982",
-                "price": 16,
+                "price": 14,
                 "history": [
                     15,
-                    15,
-                    14,
                     14,
                     15,
                     16,
-                    16
+                    16,
+                    15,
+                    14
                 ]
             },
             {
                 "skuId": "148972",
-                "price": 4,
+                "price": 5,
                 "history": [
                     5,
                     5,
@@ -229,46 +229,46 @@
                     5,
                     5,
                     5,
-                    4
+                    5
                 ]
             },
             {
                 "skuId": "152431",
-                "price": 15,
+                "price": 14,
                 "history": [
                     15,
-                    16,
-                    16,
-                    15,
                     14,
                     14,
-                    15
+                    13,
+                    13,
+                    13,
+                    14
                 ]
             },
             {
                 "skuId": "158942",
-                "price": 15,
+                "price": 16,
                 "history": [
-                    14,
-                    14,
-                    14,
+                    18,
+                    18,
                     16,
                     16,
                     15,
-                    15
+                    17,
+                    16
                 ]
             },
             {
                 "skuId": "164923",
-                "price": 20,
+                "price": 21,
                 "history": [
+                    24,
+                    23,
+                    23,
+                    22,
                     21,
-                    20,
-                    21,
-                    20,
-                    20,
-                    21,
-                    20
+                    22,
+                    21
                 ]
             },
             {
@@ -276,90 +276,90 @@
                 "price": 18,
                 "history": [
                     18,
+                    19,
+                    19,
+                    20,
+                    19,
                     18,
-                    17,
-                    17,
-                    16,
-                    17,
                     18
                 ]
             },
             {
                 "skuId": "178439",
-                "price": 21,
+                "price": 20,
                 "history": [
+                    22,
+                    22,
+                    21,
                     20,
                     21,
                     20,
-                    20,
-                    20,
-                    21,
-                    21
+                    20
                 ]
             },
             {
                 "skuId": "182491",
-                "price": 27,
+                "price": 30,
                 "history": [
-                    25,
                     28,
-                    27,
-                    26,
-                    26,
+                    29,
+                    31,
+                    30,
+                    30,
                     28,
-                    27
+                    30
                 ]
             },
             {
                 "skuId": "189432",
-                "price": 16,
+                "price": 20,
                 "history": [
                     18,
-                    17,
-                    16,
-                    16,
-                    17,
-                    17,
-                    16
+                    18,
+                    18,
+                    18,
+                    18,
+                    19,
+                    20
                 ]
             },
             {
                 "skuId": "193587",
-                "price": 14,
+                "price": 13,
                 "history": [
-                    16,
-                    15,
-                    15,
-                    16,
-                    15,
-                    15,
-                    14
+                    14,
+                    14,
+                    13,
+                    13,
+                    12,
+                    13,
+                    13
                 ]
             },
             {
                 "skuId": "194831",
-                "price": 20,
+                "price": 21,
+                "history": [
+                    22,
+                    23,
+                    24,
+                    22,
+                    20,
+                    20,
+                    21
+                ]
+            },
+            {
+                "skuId": "198432",
+                "price": 19,
                 "history": [
                     22,
                     23,
                     22,
                     21,
-                    21,
-                    21,
-                    20
-                ]
-            },
-            {
-                "skuId": "198432",
-                "price": 26,
-                "history": [
-                    25,
-                    26,
-                    25,
-                    26,
-                    27,
-                    24,
-                    26
+                    20,
+                    20,
+                    19
                 ]
             },
             {
@@ -369,217 +369,217 @@
                     24,
                     26,
                     24,
-                    26,
-                    27,
+                    24,
+                    25,
                     25,
                     25
                 ]
             },
             {
                 "skuId": "209875",
-                "price": 14,
+                "price": 15,
                 "history": [
-                    15,
-                    16,
+                    14,
+                    13,
+                    13,
+                    14,
                     14,
                     15,
-                    14,
-                    15,
-                    14
+                    15
                 ]
             },
             {
                 "skuId": "215678",
                 "price": 21,
                 "history": [
-                    17,
-                    19,
-                    19,
-                    19,
                     20,
+                    20,
+                    20,
+                    21,
+                    21,
                     21,
                     21
                 ]
             },
             {
                 "skuId": "248905",
-                "price": 22,
-                "history": [
-                    21,
-                    22,
-                    24,
-                    23,
-                    24,
-                    25,
-                    22
-                ]
-            },
-            {
-                "skuId": "276945",
-                "price": 33,
-                "history": [
-                    32,
-                    32,
-                    34,
-                    35,
-                    35,
-                    34,
-                    33
-                ]
-            },
-            {
-                "skuId": "304759",
-                "price": 26,
-                "history": [
-                    30,
-                    31,
-                    30,
-                    32,
-                    30,
-                    27,
-                    26
-                ]
-            },
-            {
-                "skuId": "347610",
-                "price": 21,
-                "history": [
-                    25,
-                    26,
-                    25,
-                    24,
-                    23,
-                    22,
-                    21
-                ]
-            },
-            {
-                "skuId": "421698",
                 "price": 20,
                 "history": [
-                    21,
-                    21,
-                    21,
-                    21,
-                    21,
+                    22,
+                    24,
+                    22,
+                    20,
+                    20,
                     21,
                     20
                 ]
             },
             {
-                "skuId": "435689",
+                "skuId": "276945",
+                "price": 37,
+                "history": [
+                    35,
+                    34,
+                    33,
+                    34,
+                    33,
+                    34,
+                    37
+                ]
+            },
+            {
+                "skuId": "304759",
                 "price": 27,
                 "history": [
-                    26,
-                    29,
+                    30,
+                    31,
+                    32,
+                    33,
+                    30,
                     27,
-                    26,
-                    27,
-                    28,
                     27
                 ]
             },
             {
-                "skuId": "482913",
-                "price": 18,
+                "skuId": "347610",
+                "price": 25,
                 "history": [
-                    17,
-                    16,
-                    16,
-                    16,
-                    16,
-                    16,
-                    18
+                    27,
+                    28,
+                    29,
+                    27,
+                    25,
+                    24,
+                    25
                 ]
             },
             {
-                "skuId": "517634",
+                "skuId": "421698",
+                "price": 24,
+                "history": [
+                    23,
+                    25,
+                    26,
+                    28,
+                    26,
+                    26,
+                    24
+                ]
+            },
+            {
+                "skuId": "435689",
                 "price": 30,
                 "history": [
-                    31,
-                    32,
-                    30,
-                    31,
+                    27,
+                    26,
                     29,
-                    31,
+                    29,
+                    30,
+                    29,
                     30
                 ]
             },
             {
-                "skuId": "520894",
-                "price": 13,
+                "skuId": "482913",
+                "price": 17,
                 "history": [
-                    13,
-                    12,
-                    12,
-                    13,
+                    19,
+                    18,
+                    18,
+                    18,
+                    18,
+                    19,
+                    17
+                ]
+            },
+            {
+                "skuId": "517634",
+                "price": 35,
+                "history": [
+                    31,
+                    31,
+                    33,
+                    35,
+                    35,
+                    34,
+                    35
+                ]
+            },
+            {
+                "skuId": "520894",
+                "price": 14,
+                "history": [
                     14,
                     14,
-                    13
+                    15,
+                    14,
+                    13,
+                    14,
+                    14
                 ]
             },
             {
                 "skuId": "564219",
                 "price": 21,
                 "history": [
-                    20,
-                    20,
-                    21,
-                    21,
+                    24,
+                    23,
+                    23,
                     22,
+                    21,
                     22,
                     21
                 ]
             },
             {
                 "skuId": "615873",
-                "price": 17,
+                "price": 18,
                 "history": [
-                    19,
                     18,
                     18,
                     19,
+                    20,
+                    21,
                     19,
-                    18,
-                    17
+                    18
                 ]
             },
             {
                 "skuId": "638412",
-                "price": 32,
+                "price": 31,
                 "history": [
+                    30,
+                    33,
+                    31,
+                    33,
+                    33,
                     32,
-                    29,
-                    30,
-                    30,
-                    31,
-                    31,
-                    32
+                    31
                 ]
             },
             {
                 "skuId": "649320",
-                "price": 55,
+                "price": 54,
                 "history": [
-                    57,
-                    57,
-                    57,
-                    57,
-                    61,
                     55,
-                    55
+                    52,
+                    51,
+                    52,
+                    53,
+                    54,
+                    54
                 ]
             },
             {
                 "skuId": "659083",
                 "price": 18,
                 "history": [
-                    18,
                     17,
-                    16,
-                    16,
                     18,
-                    18,
+                    16,
+                    17,
+                    17,
+                    17,
                     18
                 ]
             },
@@ -587,203 +587,203 @@
                 "skuId": "678132",
                 "price": 19,
                 "history": [
-                    18,
-                    17,
+                    20,
                     18,
                     19,
-                    20,
-                    20,
+                    17,
+                    19,
+                    18,
                     19
                 ]
             },
             {
                 "skuId": "732408",
-                "price": 40,
+                "price": 37,
                 "history": [
+                    45,
+                    43,
+                    43,
                     41,
-                    39,
-                    39,
                     38,
-                    37,
-                    40,
-                    40
+                    36,
+                    37
                 ]
             },
             {
                 "skuId": "750426",
-                "price": 21,
+                "price": 19,
                 "history": [
-                    20,
-                    19,
-                    19,
-                    19,
-                    20,
+                    21,
                     22,
-                    21
+                    21,
+                    21,
+                    20,
+                    19,
+                    19
                 ]
             },
             {
                 "skuId": "792146",
-                "price": 17,
+                "price": 19,
                 "history": [
-                    20,
-                    19,
-                    20,
+                    21,
                     20,
                     20,
-                    18,
-                    17
+                    20,
+                    20,
+                    21,
+                    19
                 ]
             },
             {
                 "skuId": "801236",
                 "price": 10,
                 "history": [
+                    11,
+                    10,
                     10,
                     10,
                     11,
-                    11,
-                    10,
                     10,
                     10
                 ]
             },
             {
                 "skuId": "856320",
-                "price": 13,
+                "price": 11,
                 "history": [
-                    11,
-                    11,
                     12,
-                    13,
-                    13,
-                    13,
-                    13
+                    12,
+                    12,
+                    12,
+                    12,
+                    11,
+                    11
                 ]
             },
             {
                 "skuId": "864209",
-                "price": 28,
+                "price": 27,
                 "history": [
+                    24,
+                    23,
+                    24,
+                    24,
+                    24,
                     25,
-                    26,
-                    27,
-                    27,
-                    26,
-                    28,
-                    28
+                    27
                 ]
             },
             {
                 "skuId": "897034",
-                "price": 12,
+                "price": 11,
                 "history": [
+                    11,
+                    11,
                     11,
                     12,
                     13,
-                    13,
-                    13,
                     12,
-                    12
+                    11
                 ]
             },
             {
                 "skuId": "903561",
-                "price": 23,
+                "price": 25,
                 "history": [
-                    23,
                     24,
-                    23,
-                    21,
-                    21,
-                    23,
-                    23
+                    24,
+                    25,
+                    25,
+                    24,
+                    24,
+                    25
                 ]
             },
             {
                 "skuId": "912457",
-                "price": 19,
+                "price": 20,
                 "history": [
-                    19,
-                    20,
-                    20,
-                    20,
+                    22,
                     21,
-                    20,
-                    19
+                    19,
+                    18,
+                    19,
+                    19,
+                    20
                 ]
             },
             {
                 "skuId": "975031",
                 "price": 16,
                 "history": [
+                    15,
+                    15,
+                    14,
+                    15,
                     16,
-                    17,
-                    17,
-                    15,
-                    15,
-                    15,
+                    16,
                     16
                 ]
             },
             {
                 "skuId": "983721",
-                "price": 46,
+                "price": 47,
                 "history": [
-                    44,
-                    41,
                     43,
-                    41,
-                    44,
-                    44,
-                    46
+                    43,
+                    45,
+                    48,
+                    50,
+                    49,
+                    47
                 ]
             },
             {
                 "skuId": "999999",
-                "price": 21,
+                "price": 18,
                 "history": [
                     20,
-                    21,
-                    19,
                     19,
                     20,
-                    21,
-                    21
+                    19,
+                    20,
+                    20,
+                    18
                 ]
             }
         ],
         "deals": [
             {
-                "id": "948c0ce4",
-                "skuId": "897034",
-                "vendorId": "Vendor_RiversideHousewares",
+                "id": "0e821329",
+                "skuId": "903561",
+                "vendorId": "Vendor_HighlandReserve",
+                "pallets": 3,
+                "casesPerPallet": 24,
+                "unitPrice": 15,
+                "listPriceWhenOffered": 25,
+                "expiresAfterDay": 1,
+                "claimed": false
+            },
+            {
+                "id": "b611f72d",
+                "skuId": "649320",
+                "vendorId": "Vendor_SteadySupply",
                 "pallets": 4,
-                "casesPerPallet": 40,
-                "unitPrice": 7,
-                "listPriceWhenOffered": 12,
+                "casesPerPallet": 60,
+                "unitPrice": 39,
+                "listPriceWhenOffered": 54,
                 "expiresAfterDay": 1,
                 "claimed": false
             },
             {
-                "id": "8cd68889",
-                "skuId": "209875",
-                "vendorId": "Vendor_HomesteadMarket",
-                "pallets": 2,
+                "id": "aa54aecf",
+                "skuId": "158942",
+                "vendorId": "Vendor_VesselVine",
+                "pallets": 3,
                 "casesPerPallet": 48,
-                "unitPrice": 11,
-                "listPriceWhenOffered": 14,
-                "expiresAfterDay": 1,
-                "claimed": false
-            },
-            {
-                "id": "c989cccf",
-                "skuId": "678132",
-                "vendorId": "Vendor_BulkBasin",
-                "pallets": 5,
-                "casesPerPallet": 32,
-                "unitPrice": 16,
-                "listPriceWhenOffered": 19,
+                "unitPrice": 10,
+                "listPriceWhenOffered": 16,
                 "expiresAfterDay": 1,
                 "claimed": false
             }
@@ -796,7 +796,7 @@
     "loans": {
         "loans": [
             {
-                "id": "004d6c0a60264bf8b8c22104c0de3709",
+                "id": "e9024a5300a74f52bd3a394af81e39c8",
                 "offerId": "mortgage",
                 "name": "Warehouse Mortgage",
                 "amount": 500000,
@@ -846,8 +846,8 @@
     "trucks": [],
     "carriedPallets": [],
     "outboundPallets": [],
-    "gameVolume": 0.2460000067949295,
-    "musicVolume": 0.029999999329447746,
+    "gameVolume": 0.0,
+    "musicVolume": 0.0,
     "graphicsPreset": "Toaster",
     "difficulty": 0,
     "resolutionIndex": 2,

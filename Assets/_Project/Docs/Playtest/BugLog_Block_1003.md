@@ -50,3 +50,6 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 3 01:29 | **WARN** | [InventoryService] Lane 2B claim by pallet jack PltJack_FULL(Clone) (WorkerNew, staging) was held for over 120s - treating it as leaked.
 - day 3 06:11 | **WARN** | [OrderService] Order OG2073 closed with a IN TRANSIT pallet (57 cs) that never made the trailer - not billed, returning it to stock.
 - day 3 07:15 | **WARN** | [OrderService] Order OG2085 closed with a IN TRANSIT pallet (42 cs) that never made the trailer - not billed, returning it to stock.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
