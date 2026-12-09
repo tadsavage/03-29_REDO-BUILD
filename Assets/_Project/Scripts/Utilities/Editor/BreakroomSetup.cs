@@ -69,7 +69,10 @@ public static class BreakroomSetup
         // Nothing in the room needs its own collider; strip any the importer made.
         foreach (var c in visual.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
 
-        // Walls (thin, tall meshes) get solid colliders so the room is physically closed on those sides.
+        // Walls (thin, tall meshes) get solid colliders so the room is physically closed on those sides, and go on the
+        // Walls layer so the wall toggle (WallVisibilityManager) slides them down and WallSeeThrough treats them as walls.
+        int wallsLayer = LayerMask.NameToLayer("Walls");
+        var walls = new System.Collections.Generic.List<Renderer>();
         foreach (var r in visual.GetComponentsInChildren<MeshRenderer>(true))
         {
             var s = r.bounds.size;
@@ -78,7 +81,11 @@ public static class BreakroomSetup
             var box = r.gameObject.AddComponent<BoxCollider>();
             var mf = r.GetComponent<MeshFilter>();
             if (mf != null && mf.sharedMesh != null) { box.center = mf.sharedMesh.bounds.center; box.size = mf.sharedMesh.bounds.size; }
+            if (wallsLayer >= 0) r.gameObject.layer = wallsLayer;
+            walls.Add(r);
         }
+
+        MarkWallMountedDecor(visual, walls);
 
         // Root trigger = the click / hover / highlight target (same pattern as the guard shack and benches).
         var trigger = root.AddComponent<BoxCollider>();
@@ -93,6 +100,81 @@ public static class BreakroomSetup
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         Object.DestroyImmediate(root);
         return prefab;
+    }
+
+    // Things hung on a wall (window, upper cabinets, clock, notice boards) are hidden while that wall is lowered below them,
+    // instead of floating in the air. An item = the pieces that touch each other, so a window goes as a whole.
+    //   anchor:   flat on the wall (within 0.1 m of it) and starting 1.2 m or more above the floor;
+    //   attached: starting 1.3 m or more up, within 0.5 m of the wall, touching an anchor (cabinet doors, pins on a board).
+    // Countertop things (coffee maker, tap, microwave) start lower and are never touched.
+    const float AnchorMinHeight = 1.2f, AnchorMaxGap = 0.1f;
+    const float AttachedMinHeight = 1.3f, AttachedMaxGap = 0.5f;
+
+    static void MarkWallMountedDecor(GameObject visual, System.Collections.Generic.List<Renderer> walls)
+    {
+        var all = visual.GetComponentsInChildren<MeshRenderer>(true).Where(r => !walls.Contains(r)).ToList();
+        Renderer NearestWall(Renderer r) => walls.OrderBy(w => Gap(r.bounds, w.bounds)).FirstOrDefault();
+
+        var wallOf = new System.Collections.Generic.Dictionary<Renderer, Renderer>();
+        foreach (var r in all)
+        {
+            var w = NearestWall(r);
+            if (w != null && r.bounds.min.y >= AnchorMinHeight && Gap(r.bounds, w.bounds) <= AnchorMaxGap) wallOf[r] = w;
+        }
+        bool grew = true;
+        while (grew)
+        {
+            grew = false;
+            foreach (var r in all)
+            {
+                if (wallOf.ContainsKey(r) || r.bounds.min.y < AttachedMinHeight) continue;
+                var w = NearestWall(r);
+                if (w == null || Gap(r.bounds, w.bounds) > AttachedMaxGap) continue;
+                var touching = wallOf.Keys.FirstOrDefault(m => Touch(m.bounds, r.bounds));
+                if (touching == null) continue;
+                wallOf[r] = wallOf[touching];
+                grew = true;
+            }
+        }
+
+        // Group = pieces that touch, on the same wall.
+        var members = wallOf.Keys.ToList();
+        var group = new System.Collections.Generic.Dictionary<Renderer, int>();
+        int next = 0;
+        foreach (var seed in members)
+        {
+            if (group.ContainsKey(seed)) continue;
+            var stack = new System.Collections.Generic.Stack<Renderer>();
+            stack.Push(seed); group[seed] = next;
+            while (stack.Count > 0)
+            {
+                var a = stack.Pop();
+                foreach (var b in members)
+                    if (!group.ContainsKey(b) && wallOf[b] == wallOf[a] && Touch(a.bounds, b.bounds)) { group[b] = next; stack.Push(b); }
+            }
+            next++;
+        }
+
+        foreach (var kv in wallOf)
+        {
+            var d = kv.Key.gameObject.AddComponent<WallMountedDecor>();
+            d.wall = kv.Value.transform;
+            d.group = group[kv.Key];
+        }
+    }
+
+    static bool Touch(Bounds a, Bounds b)
+    {
+        a.Expand(0.02f);
+        return a.Intersects(b);
+    }
+
+    // Largest per-axis gap between two boxes (0 when they touch or overlap).
+    static float Gap(Bounds a, Bounds b)
+    {
+        float gx = Mathf.Max(0f, Mathf.Max(a.min.x - b.max.x, b.min.x - a.max.x));
+        float gz = Mathf.Max(0f, Mathf.Max(a.min.z - b.max.z, b.min.z - a.max.z));
+        return Mathf.Max(gx, gz);
     }
 
     static Bounds Bounds(GameObject go)

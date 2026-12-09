@@ -38,6 +38,8 @@ public class WallVisibilityManager : MonoBehaviour
 
     private List<WallData> _trackedWalls = new();
     private List<Renderer> _dynamicallyFoundDecor = new();
+    // Renderers of WallMountedDecor items hidden because their wall was lowered below them.
+    private readonly List<Renderer> _hiddenMountedDecor = new();
     private Dictionary<Renderer, Material[]> _ghostedLightOriginalMaterials = new();
     private WallVisibilityMode _currentMode = WallVisibilityMode.Full;
     private Coroutine _activeSlideCoroutine;
@@ -191,6 +193,11 @@ public class WallVisibilityManager : MonoBehaviour
         float referenceTopY = GetMostCommonTopY();
         float midTargetTopY = Mathf.Lerp(referenceTopY, targetTopY, 0.5f);
 
+        // Wall-mounted items are judged again on every move: show them all, then hide the ones the new wall top no longer covers.
+        foreach (var r in _hiddenMountedDecor) if (r != null) r.enabled = true;
+        _hiddenMountedDecor.Clear();
+        var endTopY = new Dictionary<Transform, float>();
+
         foreach (var wall in _trackedWalls)
         {
             if (wall.transform == null) continue;
@@ -209,6 +216,7 @@ public class WallVisibilityManager : MonoBehaviour
 
             Vector3 targetPos = new Vector3(wall.originalPosition.x, wall.originalPosition.y + appliedDelta, wall.originalPosition.z);
             endPositions[wall] = targetPos;
+            endTopY[wall.transform] = wall.originalWorldTopY + appliedDelta;
 
             if (_currentMode == WallVisibilityMode.Full)
             {
@@ -264,6 +272,9 @@ public class WallVisibilityManager : MonoBehaviour
         if (_currentMode == WallVisibilityMode.Lowered)
             GhostAllLightFixtures();
 
+        if (_currentMode != WallVisibilityMode.Full)
+            HideMountedDecorAbove(endTopY);
+
         if (_currentMode == WallVisibilityMode.Full) _dynamicallyFoundDecor.Clear();
         if (_audioSource != null) _audioSource.Stop();
         _activeSlideCoroutine = null;
@@ -300,6 +311,31 @@ public class WallVisibilityManager : MonoBehaviour
         }
     }
 
+    // Things hung on a lowered wall (WallMountedDecor) that would now stick up above its top are hidden;
+    // the next move shows them again first. Runs once per toggle, not per frame.
+    private void HideMountedDecorAbove(Dictionary<Transform, float> wallTopY)
+    {
+        var decor = Object.FindObjectsByType<WallMountedDecor>();
+        var sticksUp = new HashSet<(Transform, int)>();
+        foreach (var d in decor)
+        {
+            if (d.wall == null || !wallTopY.TryGetValue(d.wall, out float top)) continue;
+            foreach (var r in d.GetComponentsInChildren<Renderer>(false))
+                if (r.enabled && r.bounds.max.y > top + 0.02f) { sticksUp.Add((d.wall, d.group)); break; }
+        }
+        if (sticksUp.Count == 0) return;
+        foreach (var d in decor)
+        {
+            if (d.wall == null || !sticksUp.Contains((d.wall, d.group))) continue;
+            foreach (var r in d.GetComponentsInChildren<Renderer>(false))
+            {
+                if (!r.enabled) continue;
+                r.enabled = false;
+                _hiddenMountedDecor.Add(r);
+            }
+        }
+    }
+
     private void HideFloatingObjectsAbove(Collider wallCollider)
     {
         Bounds b = wallCollider.bounds;
@@ -313,6 +349,8 @@ public class WallVisibilityManager : MonoBehaviour
         foreach (var hit in hits)
         {
             if (hit.gameObject == wallCollider.gameObject || hit.transform.IsChildOf(wallCollider.transform)) continue;
+            // A wall never hides the building it belongs to (e.g. the break room's room-sized click trigger).
+            if (wallCollider.transform.IsChildOf(hit.transform)) continue;
             Renderer r = hit.GetComponent<Renderer>() ?? hit.GetComponentInChildren<Renderer>();
             if (r == null || !r.enabled || IsLightFixtureRenderer(r)) continue;
 

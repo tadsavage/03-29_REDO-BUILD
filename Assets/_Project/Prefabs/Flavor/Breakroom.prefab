@@ -137,6 +137,7 @@ GameObject:
   - component: {fileID: 8549788115512141469}
   - component: {fileID: 4298880914689626032}
   - component: {fileID: 1925349544608480049}
+  - component: {fileID: 4535657407856942180}
   m_Layer: 0
   m_Name: Mesh_153
   m_TagString: Untagged
@@ -216,6 +217,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4535657407856942180
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 118915687778879766}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &129241105465335077
 GameObject:
   m_ObjectHideFlags: 0
@@ -830,6 +845,7 @@ GameObject:
   - component: {fileID: 5372045699259512260}
   - component: {fileID: 1223834377336586508}
   - component: {fileID: 7861791998119744345}
+  - component: {fileID: 3406973352056044177}
   m_Layer: 0
   m_Name: Mesh_156
   m_TagString: Untagged
@@ -909,6 +925,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3406973352056044177
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 666417139875869750}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &762499989915917449
 GameObject:
   m_ObjectHideFlags: 0
@@ -1081,6 +1111,7 @@ GameObject:
   - component: {fileID: 4537967590791811892}
   - component: {fileID: 6280643355739099453}
   - component: {fileID: 9034471476641609563}
+  - component: {fileID: 2094743288716171437}
   m_Layer: 0
   m_Name: Mesh_10
   m_TagString: Untagged
@@ -1160,6 +1191,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2094743288716171437
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 845240590965817865}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &850822730555909444
 GameObject:
   m_ObjectHideFlags: 0
@@ -1351,6 +1396,7 @@ GameObject:
   - component: {fileID: 8492558270230524381}
   - component: {fileID: 6037796172915619245}
   - component: {fileID: 1777882637696708487}
+  - component: {fileID: 7898101793570923443}
   m_Layer: 0
   m_Name: Mesh_147
   m_TagString: Untagged
@@ -1430,6 +1476,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7898101793570923443
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 878628311963629605}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &887207598237074016
 GameObject:
   m_ObjectHideFlags: 0
@@ -2282,6 +2342,7 @@ GameObject:
   - component: {fileID: 706929691674428117}
   - component: {fileID: 7960526772599888552}
   - component: {fileID: 4346403147602334487}
+  - component: {fileID: 9061696441956106082}
   m_Layer: 0
   m_Name: Mesh_162
   m_TagString: Untagged
@@ -2361,6 +2422,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &9061696441956106082
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1219339095796663543}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 2
 --- !u!1 &1221621653776963908
 GameObject:
   m_ObjectHideFlags: 0
@@ -2372,6 +2447,7 @@ GameObject:
   - component: {fileID: 1672486593483988589}
   - component: {fileID: 2369017967644826411}
   - component: {fileID: 152358964014857139}
+  - component: {fileID: 1175235352952788763}
   m_Layer: 0
   m_Name: Mesh_9
   m_TagString: Untagged
@@ -2451,6 +2527,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &1175235352952788763
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1221621653776963908}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &1235257012566788827
 GameObject:
   m_ObjectHideFlags: 0
@@ -2732,6 +2822,7 @@ GameObject:
   - component: {fileID: 5586164009614922291}
   - component: {fileID: 3733764006612124514}
   - component: {fileID: 1472129906369657901}
+  - component: {fileID: 4044557024855936350}
   m_Layer: 0
   m_Name: Mesh_8
   m_TagString: Untagged
@@ -2811,6 +2902,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4044557024855936350
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1295096542587785340}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &1332749753716002510
 GameObject:
   m_ObjectHideFlags: 0
@@ -2912,6 +3017,7 @@ GameObject:
   - component: {fileID: 1449759481697564622}
   - component: {fileID: 7904143290865757360}
   - component: {fileID: 1228801032840178159}
+  - component: {fileID: 4504618195807799328}
   m_Layer: 0
   m_Name: Mesh_165
   m_TagString: Untagged
@@ -2991,6 +3097,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4504618195807799328
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1335169044598407956}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 4
 --- !u!1 &1370639857437941097
 GameObject:
   m_ObjectHideFlags: 0
@@ -3092,6 +3212,7 @@ GameObject:
   - component: {fileID: 6975880526727367426}
   - component: {fileID: 428899992413893884}
   - component: {fileID: 5897894329564969158}
+  - component: {fileID: 8480862813899603201}
   m_Layer: 0
   m_Name: Mesh_13
   m_TagString: Untagged
@@ -3171,6 +3292,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8480862813899603201
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1396174087283633395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &1522496485796534850
 GameObject:
   m_ObjectHideFlags: 0
@@ -3632,6 +3767,7 @@ GameObject:
   - component: {fileID: 3834789874664514748}
   - component: {fileID: 7041264784577007936}
   - component: {fileID: 7231385644163191709}
+  - component: {fileID: 7399438590667277015}
   m_Layer: 0
   m_Name: Mesh_144
   m_TagString: Untagged
@@ -3711,6 +3847,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7399438590667277015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1682004121055771255}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &1727871399211799140
 GameObject:
   m_ObjectHideFlags: 0
@@ -4262,6 +4412,7 @@ GameObject:
   - component: {fileID: 2373939625956625711}
   - component: {fileID: 4455314732939452485}
   - component: {fileID: 6690614421540556767}
+  - component: {fileID: 3787706058038060849}
   m_Layer: 0
   m_Name: Mesh_15
   m_TagString: Untagged
@@ -4341,6 +4492,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3787706058038060849
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1970236288664499176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &2121027150027077947
 GameObject:
   m_ObjectHideFlags: 0
@@ -5574,6 +5739,7 @@ GameObject:
   - component: {fileID: 3247246304255605787}
   - component: {fileID: 1378233415229803952}
   - component: {fileID: 372430451771030815}
+  - component: {fileID: 8202553807081606937}
   m_Layer: 0
   m_Name: Mesh_150
   m_TagString: Untagged
@@ -5653,6 +5819,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8202553807081606937
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2577719744530423558}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &2676247009194464109
 GameObject:
   m_ObjectHideFlags: 0
@@ -6058,6 +6238,7 @@ GameObject:
   - component: {fileID: 5027143139833501860}
   - component: {fileID: 3434288169569764098}
   - component: {fileID: 7397697985692014358}
+  - component: {fileID: 1279440379337462194}
   m_Layer: 0
   m_Name: Mesh_34
   m_TagString: Untagged
@@ -6137,6 +6318,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &1279440379337462194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2836861760689129923}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &2849054331857880919
 GameObject:
   m_ObjectHideFlags: 0
@@ -7541,6 +7736,7 @@ GameObject:
   - component: {fileID: 4348146983607484916}
   - component: {fileID: 9061963040550669926}
   - component: {fileID: 9128457442806081133}
+  - component: {fileID: 9090425667321081637}
   m_Layer: 0
   m_Name: Mesh_161
   m_TagString: Untagged
@@ -7620,6 +7816,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &9090425667321081637
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3415685771311756066}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &3425754999016369628
 GameObject:
   m_ObjectHideFlags: 0
@@ -7631,6 +7841,7 @@ GameObject:
   - component: {fileID: 6440846682374131951}
   - component: {fileID: 4722322235861424045}
   - component: {fileID: 9008738186769137217}
+  - component: {fileID: 954649886536599546}
   m_Layer: 0
   m_Name: Mesh_152
   m_TagString: Untagged
@@ -7710,6 +7921,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &954649886536599546
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3425754999016369628}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &3430909656824449886
 GameObject:
   m_ObjectHideFlags: 0
@@ -8112,6 +8337,7 @@ GameObject:
   - component: {fileID: 8214894305312162800}
   - component: {fileID: 1487566768304988339}
   - component: {fileID: 6904608728494824519}
+  - component: {fileID: 6883284277984087471}
   m_Layer: 0
   m_Name: Mesh_159
   m_TagString: Untagged
@@ -8191,6 +8417,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6883284277984087471
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3580437281256646289}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &3588290611782344950
 GameObject:
   m_ObjectHideFlags: 0
@@ -10097,6 +10337,7 @@ GameObject:
   - component: {fileID: 6241323888748217171}
   - component: {fileID: 7590990946147645175}
   - component: {fileID: 5613770524102703545}
+  - component: {fileID: 2327385865973192448}
   m_Layer: 0
   m_Name: Mesh_164
   m_TagString: Untagged
@@ -10176,6 +10417,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2327385865973192448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4463664371015498867}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 4
 --- !u!1 &4488221971319704976
 GameObject:
   m_ObjectHideFlags: 0
@@ -10586,7 +10841,7 @@ GameObject:
   - component: {fileID: 7327055456210905060}
   - component: {fileID: 6673318402148090237}
   - component: {fileID: 8309569322261248524}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Mesh_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -11057,6 +11312,7 @@ GameObject:
   - component: {fileID: 355864641211202077}
   - component: {fileID: 1482777097965537162}
   - component: {fileID: 1976232929350102786}
+  - component: {fileID: 6568781135763045739}
   m_Layer: 0
   m_Name: Mesh_154
   m_TagString: Untagged
@@ -11136,6 +11392,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6568781135763045739
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4937333745384082510}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &4950092784871258679
 GameObject:
   m_ObjectHideFlags: 0
@@ -11365,6 +11635,7 @@ GameObject:
   - component: {fileID: 6883906983743049376}
   - component: {fileID: 2860818677982959961}
   - component: {fileID: 3462730656254033728}
+  - component: {fileID: 7979753239607533759}
   m_Layer: 0
   m_Name: Mesh_168
   m_TagString: Untagged
@@ -11444,6 +11715,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7979753239607533759
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5359767397242528562}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 3
 --- !u!1 &5367163463831604617
 GameObject:
   m_ObjectHideFlags: 0
@@ -11947,6 +12232,7 @@ GameObject:
   - component: {fileID: 3543717855871366157}
   - component: {fileID: 6204684977574610754}
   - component: {fileID: 2341600324313434760}
+  - component: {fileID: 3162721748686196526}
   m_Layer: 0
   m_Name: Mesh_163
   m_TagString: Untagged
@@ -12026,6 +12312,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3162721748686196526
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5911374805693191763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 4
 --- !u!1 &5970414434999921549
 GameObject:
   m_ObjectHideFlags: 0
@@ -12626,6 +12926,7 @@ GameObject:
   - component: {fileID: 8438897271052464478}
   - component: {fileID: 4578730081841876248}
   - component: {fileID: 33870685917955813}
+  - component: {fileID: 8264896999012857683}
   m_Layer: 0
   m_Name: Mesh_145
   m_TagString: Untagged
@@ -12705,6 +13006,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8264896999012857683
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6275251894926218218}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &6289156847082185241
 GameObject:
   m_ObjectHideFlags: 0
@@ -13512,6 +13827,7 @@ GameObject:
   - component: {fileID: 7629306671299384472}
   - component: {fileID: 128684027310081815}
   - component: {fileID: 357711429633095988}
+  - component: {fileID: 8329644663181433983}
   m_Layer: 0
   m_Name: Mesh_151
   m_TagString: Untagged
@@ -13591,6 +13907,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8329644663181433983
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6725744335600195521}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &6726076224591632140
 GameObject:
   m_ObjectHideFlags: 0
@@ -13717,6 +14047,7 @@ GameObject:
   - component: {fileID: 4874664458013813160}
   - component: {fileID: 5616187995377506330}
   - component: {fileID: 2978673608080481462}
+  - component: {fileID: 507192080573430774}
   m_Layer: 0
   m_Name: Mesh_160
   m_TagString: Untagged
@@ -13796,6 +14127,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &507192080573430774
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6726517085435014022}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &6737293534877448180
 GameObject:
   m_ObjectHideFlags: 0
@@ -15369,6 +15714,7 @@ GameObject:
   - component: {fileID: 5460697917238313447}
   - component: {fileID: 2286296512843194649}
   - component: {fileID: 2496394386597080957}
+  - component: {fileID: 2476249248721066372}
   m_Layer: 0
   m_Name: Mesh_12
   m_TagString: Untagged
@@ -15448,6 +15794,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &2476249248721066372
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7031257538007802215}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &7034234717345286430
 GameObject:
   m_ObjectHideFlags: 0
@@ -15459,6 +15819,7 @@ GameObject:
   - component: {fileID: 2086494328260782939}
   - component: {fileID: 8659224627528009225}
   - component: {fileID: 3165647068493452841}
+  - component: {fileID: 3828890230215148051}
   m_Layer: 0
   m_Name: Mesh_166
   m_TagString: Untagged
@@ -15538,6 +15899,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3828890230215148051
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7034234717345286430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 4
 --- !u!1 &7055748425280825804
 GameObject:
   m_ObjectHideFlags: 0
@@ -15880,6 +16255,7 @@ GameObject:
   - component: {fileID: 7251377383133432139}
   - component: {fileID: 7130719255310189078}
   - component: {fileID: 1842287296978398945}
+  - component: {fileID: 3987952594074250333}
   m_Layer: 0
   m_Name: Mesh_148
   m_TagString: Untagged
@@ -15959,6 +16335,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &3987952594074250333
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7426158324716021431}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &7472901527236564842
 GameObject:
   m_ObjectHideFlags: 0
@@ -15970,6 +16360,7 @@ GameObject:
   - component: {fileID: 8569745859683229213}
   - component: {fileID: 4184920649389215879}
   - component: {fileID: 7506614957731617382}
+  - component: {fileID: 6455977484732938998}
   m_Layer: 0
   m_Name: Mesh_11
   m_TagString: Untagged
@@ -16049,6 +16440,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6455977484732938998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7472901527236564842}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &7492930391863789606
 GameObject:
   m_ObjectHideFlags: 0
@@ -16240,6 +16645,7 @@ GameObject:
   - component: {fileID: 7171240990717334317}
   - component: {fileID: 8551808711684387553}
   - component: {fileID: 8550269206285543753}
+  - component: {fileID: 5950951731634532067}
   m_Layer: 0
   m_Name: Mesh_158
   m_TagString: Untagged
@@ -16319,6 +16725,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &5950951731634532067
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7536353067746927264}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &7554426394683482222
 GameObject:
   m_ObjectHideFlags: 0
@@ -17472,6 +17892,7 @@ GameObject:
   - component: {fileID: 8769924562698454429}
   - component: {fileID: 966157471334859774}
   - component: {fileID: 4421114219651131502}
+  - component: {fileID: 7404728591425232956}
   m_Layer: 0
   m_Name: Mesh_149
   m_TagString: Untagged
@@ -17551,6 +17972,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7404728591425232956
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8042033913683589419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &8068390021135101038
 GameObject:
   m_ObjectHideFlags: 0
@@ -17562,6 +17997,7 @@ GameObject:
   - component: {fileID: 4821442665454035100}
   - component: {fileID: 680349662516766773}
   - component: {fileID: 6816324879740317714}
+  - component: {fileID: 8855973584323600172}
   m_Layer: 0
   m_Name: Mesh_14
   m_TagString: Untagged
@@ -17641,6 +18077,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &8855973584323600172
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8068390021135101038}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &8164880989133560944
 GameObject:
   m_ObjectHideFlags: 0
@@ -17832,6 +18282,7 @@ GameObject:
   - component: {fileID: 440764340585546141}
   - component: {fileID: 5713926359136546550}
   - component: {fileID: 1486516360910950369}
+  - component: {fileID: 7331271503822787085}
   m_Layer: 0
   m_Name: Mesh_146
   m_TagString: Untagged
@@ -17911,6 +18362,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7331271503822787085
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8233815427731348636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &8242335153503684840
 GameObject:
   m_ObjectHideFlags: 0
@@ -18372,6 +18837,7 @@ GameObject:
   - component: {fileID: 7442677127606637788}
   - component: {fileID: 7403013348696853715}
   - component: {fileID: 6806385769414951213}
+  - component: {fileID: 7323693132672191238}
   m_Layer: 0
   m_Name: Mesh_167
   m_TagString: Untagged
@@ -18451,6 +18917,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7323693132672191238
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8364962296609856148}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 4
 --- !u!1 &8436051952644956309
 GameObject:
   m_ObjectHideFlags: 0
@@ -18643,7 +19123,7 @@ GameObject:
   - component: {fileID: 5535875765950105553}
   - component: {fileID: 1568483322821711803}
   - component: {fileID: 5431432969485852144}
-  m_Layer: 0
+  m_Layer: 6
   m_Name: Mesh_3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18844,6 +19324,7 @@ GameObject:
   - component: {fileID: 9196068426537570679}
   - component: {fileID: 1922972022745884734}
   - component: {fileID: 4621533563418911632}
+  - component: {fileID: 4635154249422899010}
   m_Layer: 0
   m_Name: Mesh_36
   m_TagString: Untagged
@@ -18923,6 +19404,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &4635154249422899010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8558856134849493676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &8586062649796835492
 GameObject:
   m_ObjectHideFlags: 0
@@ -19024,6 +19519,7 @@ GameObject:
   - component: {fileID: 2250423926608124789}
   - component: {fileID: 3926387722280201972}
   - component: {fileID: 6588387806656073766}
+  - component: {fileID: 6753780016572125149}
   m_Layer: 0
   m_Name: Mesh_35
   m_TagString: Untagged
@@ -19103,6 +19599,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &6753780016572125149
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8634062152057197667}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 9136377412766010833}
+  group: 0
 --- !u!1 &8646649669991371458
 GameObject:
   m_ObjectHideFlags: 0
@@ -19204,6 +19714,7 @@ GameObject:
   - component: {fileID: 673515536087863129}
   - component: {fileID: 4315700277064272649}
   - component: {fileID: 2024677128705400386}
+  - component: {fileID: 7895470301297849346}
   m_Layer: 0
   m_Name: Mesh_155
   m_TagString: Untagged
@@ -19283,6 +19794,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &7895470301297849346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8701126224902339318}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &8748813667071685702
 GameObject:
   m_ObjectHideFlags: 0
@@ -20110,6 +20635,7 @@ GameObject:
   - component: {fileID: 8335580689841114638}
   - component: {fileID: 2835993809639971638}
   - component: {fileID: 292417799957756737}
+  - component: {fileID: 552813492335343906}
   m_Layer: 0
   m_Name: Mesh_157
   m_TagString: Untagged
@@ -20189,6 +20715,20 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!114 &552813492335343906
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9127951346700289755}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f48aeef302804ad44b9f75269e5ac123, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
+  wall: {fileID: 214547021578972712}
+  group: 1
 --- !u!1 &9178536997927668257
 GameObject:
   m_ObjectHideFlags: 0
