@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e6ddb63eaf8464395b1df4eb81baa0, type: 3}
+  m_Name: Breakroom
+  m_EditorClassIdentifier: Assembly-CSharp::ObjDataSO
+  id: 941
+  objName: Break Room
+  cost: 16000
+  hourlyCost: 4
+  category: Flavor
+  GL_Line: Flavor
+  prefab: {fileID: 7292137019654369940, guid: b24b9cb0ce29238448ecc2a88e9db0fe, type: 3}
+  icon: {fileID: 2800000, guid: 87f8e4b26895d074386978f820006000, type: 3}
+  ignorePlacementRules: 0
+  isFloor: 0
+  canBeReplacedByDoor: 0
+  replacesWalls: 0
+  ClearsGridAfterPlacement: 0
+  pathfindingClear: 0
+  navArea: 0
+  allowedAgents: 5
+  CanUseStairs: 0
+  isStackable: 0
+  objHeight: 3
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
+  defaultFloorTile: {fileID: 0}
+  footprint: {x: 7, y: 5}
+  customShapeOffsets:
+  - {x: -3, y: -2}
+  - {x: -3, y: -1}
+  - {x: -3, y: 0}
+  - {x: -3, y: 1}
+  - {x: -3, y: 2}
+  - {x: -2, y: -2}
+  - {x: -2, y: -1}
+  - {x: -2, y: 0}
+  - {x: -2, y: 1}
+  - {x: -2, y: 2}
+  - {x: -1, y: -2}
+  - {x: -1, y: -1}
+  - {x: -1, y: 0}
+  - {x: -1, y: 1}
+  - {x: -1, y: 2}
+  - {x: 0, y: -2}
+  - {x: 0, y: -1}
+  - {x: 0, y: 0}
+  - {x: 0, y: 1}
+  - {x: 0, y: 2}
+  - {x: 1, y: -2}
+  - {x: 1, y: -1}
+  - {x: 1, y: 0}
+  - {x: 1, y: 1}
+  - {x: 1, y: 2}
+  - {x: 2, y: -2}
+  - {x: 2, y: -1}
+  - {x: 2, y: 0}
+  - {x: 2, y: 1}
+  - {x: 2, y: 2}
+  - {x: 3, y: -2}
+  - {x: 3, y: -1}
+  - {x: 3, y: 0}
+  - {x: 3, y: 1}
+  - {x: 3, y: 2}
+  bufferOffsets: []
