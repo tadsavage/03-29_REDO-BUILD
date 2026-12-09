@@ -44,12 +44,16 @@ namespace GameCore.Actors
         private static readonly Vector3[] PalletOffsets = { new Vector3(0.9f, 0f, 0.6f), new Vector3(0.9f, 0f, -0.6f) };
 
         private AiNavigation _nav;
+        private EmployeeIdentity _identity;
         private WorkQueueSystem _workQueue;
         private OrderService _orderService;
         private InventoryService _inventoryService;
 
         private float _pollTimer;
         private bool _taskInProgress;
+
+        /// <summary>Between jobs: no pick run, nothing in hand, not waiting to stage (BreakService waits for this).</summary>
+        public bool IsIdle => !_taskInProgress && !_waitingForStagingSpace && _pallets.Count == 0;
 
         private WorkTask _currentTask;
         private OrderData _currentOrder;
@@ -116,6 +120,7 @@ namespace GameCore.Actors
             CheckDeadJackRider();
 
             if (_taskInProgress) return;
+            if (BreakService.IsOnBreak(_identity ??= GetComponent<EmployeeIdentity>())) return;   // break called: no new work
 
             if (_workQueue == null)
             {

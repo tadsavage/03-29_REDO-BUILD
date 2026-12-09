@@ -1053,6 +1053,7 @@ public class EquipmentBattery : MonoBehaviour
             if (!matches && (e.Record.role == EmployeeRole.Boss || e.Record.role == EmployeeRole.Security || e.Record.role == EmployeeRole.TruckDriver
                              || e.Record.role == EmployeeRole.Exterminator)) continue;
             if (e.Record.status != EmploymentStatus.Active || e.AssignedSlot != null || s_helpers.Contains(e)) continue;
+            if (BreakService.IsOnBreak(e)) continue;   // on break: not sent on a charger errand
             if (!e.name.StartsWith("Employee_")) continue;   // not the portrait-booth clone
             var en = e.GetComponent<AiNavigation>();
             if (en != null && en.IsSeekingEquipment) continue;   // already on their way to a machine
@@ -1295,6 +1296,7 @@ public class EquipmentBattery : MonoBehaviour
         if ((int)role < 0) return null;
         bool Free(EmployeeIdentity e) => e != null && e.isActiveAndEnabled && e.Record != null && e.Record.role == role &&
                                          e.Record.status == EmploymentStatus.Active && e.AssignedSlot == null &&
+                                         !BreakService.IsOnBreak(e) &&   // on break: the machine waits for them
                                          e.name.StartsWith("Employee_");   // not the portrait-booth clone
         if (Free(_ejectedOperator)) return _ejectedOperator;
         EmployeeIdentity best = null;

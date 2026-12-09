@@ -130,7 +130,7 @@ public class ChargeMheService : MonoBehaviour
 
     private static bool Eligible(EmployeeIdentity e)
         => e != null && e.isActiveAndEnabled && e.Record != null && e.Record.IsAvailableForWork && e.name.StartsWith("Employee_")
-           && !ExcludedRole(e.Record.role) && e.AssignedSlot == null && !EquipmentBattery.IsHelper(e)
+           && !ExcludedRole(e.Record.role) && e.AssignedSlot == null && !EquipmentBattery.IsHelper(e) && !BreakService.IsOnBreak(e)
            && !(e.GetComponent<AiNavigation>() is AiNavigation n && n.IsSeekingEquipment);
 
     /// <summary>Patrolling or waiting for work: on foot, no task of their own.</summary>

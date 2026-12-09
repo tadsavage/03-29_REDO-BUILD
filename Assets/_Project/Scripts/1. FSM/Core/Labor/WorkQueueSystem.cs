@@ -472,6 +472,8 @@ namespace GameCore.Labor
         /// <param name="skip">Optional: an Available task this returns true for is passed over (left Available for later).</param>
         public bool TryClaimNextTask(EmployeeRole role, string employeeGuid, out WorkTask task, Func<WorkTask, bool> skip = null)
         {
+            task = null;
+            if (BreakService.IsOnBreak(employeeGuid)) return false;   // break called: they finish what they have, take nothing new
             // At equal priority a Return (putting cases back on the shelf) waits behind work that
             // earns money; selectors were walking returns while customer orders went late. The player
             // can still raise a return's priority to send it first.
@@ -556,6 +558,7 @@ namespace GameCore.Labor
         public bool TryClaimSpecificTask(WorkTask task, string employeeGuid)
         {
             if (task == null || task.Status != WorkTaskStatus.Available) return false;
+            if (BreakService.IsOnBreak(employeeGuid)) return false;   // break called: no new work
             task.Status = WorkTaskStatus.Assigned;
             task.AssignedToEmployeeGuid = employeeGuid;
             task.AssignedAtRealtime = Time.realtimeSinceStartup;

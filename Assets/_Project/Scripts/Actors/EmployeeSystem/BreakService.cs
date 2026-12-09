@@ -1,0 +1,375 @@
+using System.Collections.Generic;
+using GameCore.Economy;
+using GameCore.Labor;
+using GameCore.Services;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// Breaks (Tad, 2026-12-08). The whole floor crew breaks at the same fixed clock times: in every 8-hour shift a 15-minute break two hours
+/// in, a 30-minute lunch four hours in and another 15-minute break six hours in (02:00 / 04:00 lunch / 06:00, 10:00 / 12:00 lunch / 14:00,
+/// 18:00 / 20:00 lunch / 22:00). Floor crew = order selectors, receivers, reach truck and dock stocker operators.
+///
+/// How a worker takes a break:
+///  1. At the break time they become "due": they claim no new work (WorkQueueSystem refuses their claims, the selector and receiver
+///     drivers stop polling) and finish whatever they are doing. A driver also waits until the machine is parked and empty.
+///  2. Free: a driver steps off the machine (it stays where it is), and they walk to a spot in the nearest break room with room.
+///  3. They get the FULL break length once they arrive, then go back to work; a driver walks back to the machine they left.
+///  - A worker still busy an hour after the break started skips it. A worker who cannot reach the room in 45 game minutes gives up.
+///  - No break room placed: nobody leaves the floor, and every crew member loses <see cref="MissedBreakMorale"/> morale per missed break.
+///  - HAL's blocks never take breaks (they would change the warehouse the step 1 gate is measuring). <see cref="Enabled"/> turns them off.
+///
+/// Break state is not saved: a game loaded mid-break simply has everyone back at work; a driver who was off their machine is sent back
+/// to a free machine of their kind (see <see cref="SendDriversBackToMachines"/>).
+/// </summary>
+public class BreakService : MonoBehaviour
+{
+    public static bool Enabled = true;
+
+    /// <summary>(minute of the day the break starts, length in game minutes).</summary>
+    private static readonly (int start, int length)[] Schedule =
+    {
+        (2 * 60, 15), (4 * 60, 30), (6 * 60, 15),
+        (10 * 60, 15), (12 * 60, 30), (14 * 60, 15),
+        (18 * 60, 15), (20 * 60, 30), (22 * 60, 15),
+    };
+
+    public const float MissedBreakMorale = 5f;
+    private const int GiveUpWaitingMinutes = 60;   // still busy this long after the break started: skip it
+    private const int GiveUpWalkingMinutes = 45;   // could not reach the room in this long: back to work
+    private const int DriverOffMachineGraceMinutes = 20;
+
+    private enum Phase { Due, Walking, Resting }
+
+    private class BreakState
+    {
+        public Phase phase;
+        public int length;
+        public long since;            // game minute the current phase began
+        public long restUntil;
+        public BreakRoom room;
+        public Transform spot;
+        public MHEOperatorSlot machine;   // the machine a driver stepped off
+        public int seekTries;
+    }
+
+    private static BreakService s_instance;
+    private static readonly Dictionary<EmployeeIdentity, BreakState> s_states = new();
+    private readonly Dictionary<EmployeeIdentity, long> _driverOffMachineSince = new();
+
+    private SimulationTimeService _clock;
+    private WorkQueueSystem _queue;
+    private long _lastMinute = -1;
+    private float _tick;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_instance = null; s_states.Clear(); }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (s_instance != null) return;
+        var go = new GameObject("BreakService");   // scene object: it goes away with the scene, and a new scene starts clean
+        s_instance = go.AddComponent<BreakService>();
+    }
+
+    private void OnDestroy()
+    {
+        if (s_instance == this) s_instance = null;
+        s_states.Clear();
+    }
+
+    // ── queries used by the rest of the game ──────────────────────────────────────────────────────────────
+
+    /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.</summary>
+    public static bool IsOnBreak(EmployeeIdentity e) => e != null && s_states.ContainsKey(e);
+
+    public static bool IsOnBreak(string employeeGuid)
+    {
+        if (string.IsNullOrEmpty(employeeGuid) || s_states.Count == 0) return false;
+        foreach (var e in s_states.Keys)
+            if (e != null && e.Record != null && e.Record.employeeGuid == employeeGuid) return true;
+        return false;
+    }
+
+    /// <summary>"On break (12 min left)" etc. for cards; null when working.</summary>
+    public static string Describe(EmployeeIdentity e)
+    {
+        if (e == null || !s_states.TryGetValue(e, out var s) || s_instance == null || s_instance._clock == null) return null;
+        long now = s_instance._clock.TotalMinutesElapsed;
+        return s.phase switch
+        {
+            Phase.Due => "Break called: finishing current job",
+            Phase.Walking => "Walking to the break room",
+            _ => $"On break ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
+        };
+    }
+
+    // ── loop ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    private void Update()
+    {
+        _tick -= Time.unscaledDeltaTime;
+        if (_tick > 0f) return;
+        _tick = 0.25f;
+
+        if (_clock == null) ServiceLocator.TryGet(out _clock);
+        if (_queue == null) ServiceLocator.TryGet(out _queue);
+        if (_clock == null) return;
+
+        long now = _clock.TotalMinutesElapsed;
+        bool active = Enabled && !HalIsPlaying();
+        if (!active)
+        {
+            if (s_states.Count > 0) EndAll("breaks switched off");
+            _lastMinute = now;
+            return;
+        }
+
+        if (_lastMinute < 0 || now < _lastMinute || now - _lastMinute > 24 * 60) _lastMinute = now;   // first tick / loaded save: no catch-up
+        for (long m = _lastMinute + 1; m <= now; m++)
+        {
+            int ofDay = (int)(m % (24 * 60));
+            foreach (var b in Schedule)
+                if (b.start == ofDay) CallBreak(b.length, m);
+        }
+        _lastMinute = now;
+
+        var keys = new List<EmployeeIdentity>(s_states.Keys);
+        foreach (var e in keys) Advance(e, now);
+
+        SendDriversBackToMachines(now);
+    }
+
+    private static bool HalIsPlaying()
+    {
+        var bot = GameCore.Diagnostics.PlaytestBot.Instance;
+        return bot != null && bot.Running && !bot.ObserveOnly;
+    }
+
+    private static bool IsFloorCrew(EmployeeIdentity e)
+    {
+        if (e == null || !e.isActiveAndEnabled || e.Record == null || !e.Record.IsAvailableForWork) return false;
+        if (!e.name.StartsWith("Employee_")) return false;   // not the portrait-booth clone
+        if (e.GetComponent<EmployeeTerminationWalk>() != null) return false;
+        var r = e.Record.role.Normalize();
+        return r == EmployeeRole.OrderSelector || r == EmployeeRole.Receiver
+            || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator;
+    }
+
+    private void CallBreak(int length, long now)
+    {
+        var crew = new List<EmployeeIdentity>();
+        if (EmployeeRegistry.Instance != null)
+            foreach (var e in EmployeeRegistry.Instance.All) if (IsFloorCrew(e)) crew.Add(e);
+        if (crew.Count == 0) return;
+
+        bool anyRoom = false;
+        foreach (var r in BreakRoom.All) if (r != null && r.HasSpots) { anyRoom = true; break; }
+        if (!anyRoom)
+        {
+            foreach (var e in crew) e.Record.morale = Mathf.Clamp(e.Record.morale - MissedBreakMorale, 0f, 100f);
+            SystemsLogWindow.LogWarning($"Break time, but there is no break room: {crew.Count} worker(s) kept working and lost {MissedBreakMorale:0} morale. Place a Break Room (Build > Flavor).");
+            return;
+        }
+
+        foreach (var e in crew)
+        {
+            if (s_states.TryGetValue(e, out var old))
+            {
+                if (old.phase == Phase.Due) { old.length = length; old.since = now; }   // still busy from the last one: this one replaces it
+                continue;
+            }
+            s_states[e] = new BreakState { phase = Phase.Due, length = length, since = now };
+        }
+        string kind = length >= 30 ? "Lunch" : "Break";
+        SystemsLogWindow.Log($"{kind} time ({length} min): {crew.Count} worker(s) finish their current job and head to the break room.");
+    }
+
+    private void Advance(EmployeeIdentity e, long now)
+    {
+        if (!s_states.TryGetValue(e, out var s)) return;
+        if (e == null || !IsFloorCrew(e)) { Finish(e, s, back: false); return; }
+        var nav = e.GetComponent<AiNavigation>();
+        if (nav == null) { Finish(e, s, back: false); return; }
+
+        switch (s.phase)
+        {
+            case Phase.Due:
+                if (now - s.since > GiveUpWaitingMinutes) { Finish(e, s, back: false); return; }   // busy all break long: skipped
+                if (!IsFree(e)) return;
+                StartWalk(e, s, nav, now);
+                break;
+
+            case Phase.Walking:
+                if (now - s.since > GiveUpWalkingMinutes)
+                {
+                    Debug.LogWarning($"[BreakService] {e.Record.employeeName} could not reach the break room in {GiveUpWalkingMinutes} game minutes - back to work.");
+                    Finish(e, s, back: true);
+                    return;
+                }
+                if (!nav.IsSeekingTask)   // someone cancelled the walk (a rebake, a recovery): ask again
+                {
+                    if (++s.seekTries > 4) { Finish(e, s, back: true); return; }
+                    Seek(e, s, nav);
+                }
+                break;
+
+            case Phase.Resting:
+                if (now >= s.restUntil) { Finish(e, s, back: true); return; }
+                if (s.spot != null)
+                {
+                    Vector3 f = s.spot.forward; f.y = 0f;
+                    if (f.sqrMagnitude > 0.01f) e.transform.rotation = Quaternion.RotateTowards(e.transform.rotation, Quaternion.LookRotation(f), 360f * Time.unscaledDeltaTime);
+                }
+                break;
+        }
+    }
+
+    /// <summary>Between jobs: no live task, not on a pick run, not receiving, and a driver's machine is standing, empty and not on an errand.</summary>
+    private bool IsFree(EmployeeIdentity e)
+    {
+        string guid = e.Record.employeeGuid;
+        if (_queue != null && !string.IsNullOrEmpty(guid))
+            foreach (var t in _queue.GetAllTasks())
+                if (t != null && t.Status == WorkTaskStatus.Assigned && t.AssignedToEmployeeGuid == guid) return false;
+
+        if (EquipmentBattery.IsHelper(e)) return false;   // taking a machine to / from a charger
+
+        var selector = e.GetComponent<GameCore.Actors.OrderSelectionTaskDriver>();
+        if (selector != null && !selector.IsIdle) return false;
+        var receiver = e.GetComponent<GameCore.Actors.ReceivingTaskDriver>();
+        if (receiver != null && !receiver.IsIdle) return false;
+
+        var slot = e.AssignedSlot;
+        if (slot != null)
+        {
+            if (slot.IsPalletJack) return !GameCore.Actors.OrderSelectionTaskDriver.IsJackClaimed(slot);
+            var battery = slot.GetComponent<EquipmentBattery>();
+            if (GameCore.Actors.MheTravel.IsTravelling(slot)) return false;
+            if (battery != null && (battery.IsBusy || battery.CarryingPallet || battery.IsMoving)) return false;
+        }
+        return true;
+    }
+
+    private void StartWalk(EmployeeIdentity e, BreakState s, AiNavigation nav, long now)
+    {
+        // A driver steps off; the machine stays where it is parked.
+        var slot = e.AssignedSlot;
+        if (slot != null)
+        {
+            s.machine = slot.IsPalletJack ? null : slot;
+            slot.VacateOperator();
+            var agent = e.GetComponent<NavMeshAgent>();
+            Vector3 beside = slot.transform.position + slot.transform.right * 1.2f;
+            var filter = new NavMeshQueryFilter { agentTypeID = agent != null ? agent.agentTypeID : 0, areaMask = NavMesh.AllAreas };
+            if (NavMesh.SamplePosition(beside, out var hit, 2.5f, filter) || NavMesh.SamplePosition(e.transform.position, out hit, 3f, filter))
+            {
+                e.transform.position = hit.position;
+                if (agent != null && agent.isActiveAndEnabled) agent.Warp(hit.position);
+            }
+            e.transform.rotation = Quaternion.Euler(0f, e.transform.eulerAngles.y, 0f);
+        }
+
+        // Nearest room that still has a free spot; all full: the nearest room anyway.
+        BreakRoom best = null; float bestD = float.MaxValue; bool bestFree = false;
+        foreach (var r in BreakRoom.All)
+        {
+            if (r == null || !r.HasSpots) continue;
+            bool free = r.FreeSpots > 0;
+            float d = (r.transform.position - e.transform.position).sqrMagnitude;
+            if ((free && !bestFree) || (free == bestFree && d < bestD)) { best = r; bestD = d; bestFree = free; }
+        }
+        if (best == null || !best.TryTakeSpot(e, e.transform.position, out var spot)) { Finish(e, s, back: true); return; }
+
+        s.room = best; s.spot = spot;
+        s.phase = Phase.Walking; s.since = now; s.seekTries = 0;
+        nav.Patrol();   // drops any walk to a machine / waypoint
+        Seek(e, s, nav);
+    }
+
+    private void Seek(EmployeeIdentity e, BreakState s, AiNavigation nav)
+    {
+        if (s.spot == null) return;
+        nav.CancelSeekPosition();
+        nav.SetTaskBusy(true);   // no patrol hijack while walking / resting
+        var who = e;
+        nav.SeekPosition(s.spot.position, () => OnArrived(who));
+    }
+
+    private void OnArrived(EmployeeIdentity e)
+    {
+        if (e == null || !s_states.TryGetValue(e, out var s) || s.phase != Phase.Walking || _clock == null) return;
+        long now = _clock.TotalMinutesElapsed;
+        s.phase = Phase.Resting;
+        s.since = now;
+        s.restUntil = now + s.length;
+    }
+
+    private void Finish(EmployeeIdentity e, BreakState s, bool back)
+    {
+        s_states.Remove(e);
+        if (s.room != null) s.room.Release(e);
+        if (e == null) return;
+        var nav = e.GetComponent<AiNavigation>();
+        if (nav == null) return;
+        if (s.phase == Phase.Due) return;   // never left their work: nothing to undo
+
+        nav.CancelSeekPosition();
+        nav.SetTaskBusy(false);
+        if (!back) { nav.Patrol(); return; }
+
+        // A driver walks back to the machine they left (or another free one of the same kind).
+        var machine = s.machine != null && !s.machine.IsOccupied && s.machine.AcceptsOperatorFrom(e) ? s.machine : FindMachineFor(e);
+        if (machine != null) { nav.Patrol(); nav.SeekEquipment(machine); return; }
+        nav.Patrol();
+    }
+
+    private void EndAll(string why)
+    {
+        Debug.Log($"[BreakService] Ending every break: {why}.");
+        foreach (var kv in new List<KeyValuePair<EmployeeIdentity, BreakState>>(s_states)) Finish(kv.Key, kv.Value, back: true);
+        s_states.Clear();
+    }
+
+    // ── drivers left without a machine (a game saved mid-break) ─────────────────────────────────────────
+
+    private static bool IsDriverRole(EmployeeRole r) => r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator;
+
+    private static MHEOperatorSlot FindMachineFor(EmployeeIdentity e)
+    {
+        if (e?.Record == null || !IsDriverRole(e.Record.role.Normalize())) return null;
+        string kind = e.Record.role.Normalize() == EmployeeRole.ReachTruckOperator ? "REACH TRUCK" : "DOCK STOCKER";
+        MHEOperatorSlot best = null; float bestD = float.MaxValue;
+        foreach (var b in EquipmentBattery.All)
+        {
+            if (b == null || b.Slot == null || b.KindName != kind || b.Slot.IsOccupied || !b.Slot.AcceptsOperatorFrom(e)) continue;
+            float d = (b.transform.position - e.transform.position).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = b.Slot; }
+        }
+        return best;
+    }
+
+    /// <summary>A driver standing on foot (not on break, not walking to a machine, no errand) for <see cref="DriverOffMachineGraceMinutes"/>
+    /// while a free machine of their kind stands empty is sent to it. Covers a game saved while drivers were on break.</summary>
+    private void SendDriversBackToMachines(long now)
+    {
+        if (EmployeeRegistry.Instance == null) return;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (!IsFloorCrew(e) || !IsDriverRole(e.Record.role.Normalize())) continue;
+            // Only someone whose job is driving: a driver the player put on Patrol stays on Patrol.
+            var job = e.Record.currentAssignment;
+            if (job != EmployeeAssignment.DriveReach && job != EmployeeAssignment.DriveDockstalker) continue;
+            var nav = e.GetComponent<AiNavigation>();
+            bool offMachine = e.AssignedSlot == null && !s_states.ContainsKey(e) && !EquipmentBattery.IsHelper(e)
+                              && nav != null && !nav.IsSeekingEquipment && !nav.IsSeekingTask;
+            if (!offMachine) { _driverOffMachineSince.Remove(e); continue; }
+            if (!_driverOffMachineSince.TryGetValue(e, out long since)) { _driverOffMachineSince[e] = now; continue; }
+            if (now - since < DriverOffMachineGraceMinutes) continue;
+            _driverOffMachineSince.Remove(e);
+            var machine = FindMachineFor(e);
+            if (machine != null) nav.SeekEquipment(machine);
+        }
+    }
+}

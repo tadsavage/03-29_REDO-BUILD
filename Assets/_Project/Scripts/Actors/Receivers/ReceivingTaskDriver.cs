@@ -45,6 +45,10 @@ namespace GameCore.Actors
 
         private float _pollTimer;
         private bool _taskInProgress;
+        private EmployeeIdentity _identity;
+
+        /// <summary>Between pallets (BreakService waits for this).</summary>
+        public bool IsIdle => !_taskInProgress && (_workflow == null || !_workflow.IsBusy);
 
         /// <summary>How long _taskInProgress may disagree with the workflow's real state before the
         /// watchdog in Update() treats it as a stuck flag and recovers. Generous enough to cover the
@@ -146,6 +150,7 @@ namespace GameCore.Actors
             }
 
             if (_taskInProgress) return;
+            if (BreakService.IsOnBreak(_identity ??= GetComponent<EmployeeIdentity>())) return;   // break called: no new work, no patrol
 
             if (_holdingNearDock)
             {

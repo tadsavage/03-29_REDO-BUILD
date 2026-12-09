@@ -96,6 +96,8 @@ public static class BreakroomSetup
         root.AddComponent<PlacedObject>();
         root.AddComponent<BuildingData>();
         root.AddComponent<BuildingHighlighter>();
+        BuildBreakSpots(root, visual, b);
+        root.AddComponent<BreakRoom>();
 
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         Object.DestroyImmediate(root);
@@ -175,6 +177,40 @@ public static class BreakroomSetup
         float gx = Mathf.Max(0f, Mathf.Max(a.min.x - b.max.x, b.min.x - a.max.x));
         float gz = Mathf.Max(0f, Mathf.Max(a.min.z - b.max.z, b.min.z - a.max.z));
         return Mathf.Max(gx, gz);
+    }
+
+    // Where workers on break stand (BreakRoom / BreakService): a grid over the floor, keeping only points clear of every piece of furniture
+    // and wall at body height, each turned toward the middle of the room.
+    const float SpotStep = 0.75f, SpotEdgeInset = 0.45f, SpotClearance = 0.4f;
+
+    static void BuildBreakSpots(GameObject root, GameObject visual, Bounds room)
+    {
+        var parent = new GameObject("BreakSpots").transform;
+        parent.SetParent(root.transform, false);
+        var floor = FloorSlab(visual);
+        var blockers = visual.GetComponentsInChildren<MeshRenderer>(true)
+            .Where(r => r != floor && r.bounds.min.y < 1.8f && r.bounds.size.y > 0.06f)   // the rug and floor slab are walked on
+            .Select(r => r.bounds).ToList();
+        Vector3 middle = new Vector3(room.center.x, 0f, room.center.z);
+        int n = 0;
+        for (float x = room.min.x + SpotEdgeInset; x <= room.max.x - SpotEdgeInset; x += SpotStep)
+            for (float z = room.min.z + SpotEdgeInset; z <= room.max.z - SpotEdgeInset; z += SpotStep)
+            {
+                var p = new Vector3(x, FloorLift, z);
+                bool clear = true;
+                foreach (var bl in blockers)
+                {
+                    var e = bl; e.Expand(new Vector3(SpotClearance * 2f, 0f, SpotClearance * 2f));
+                    if (p.x > e.min.x && p.x < e.max.x && p.z > e.min.z && p.z < e.max.z) { clear = false; break; }
+                }
+                if (!clear) continue;
+                var spot = new GameObject("Spot_" + (++n)).transform;
+                spot.SetParent(parent, false);
+                spot.localPosition = p;
+                Vector3 look = middle - new Vector3(p.x, 0f, p.z);
+                spot.localRotation = look.sqrMagnitude > 0.04f ? Quaternion.LookRotation(look) : Quaternion.identity;
+            }
+        if (n == 0) Debug.LogError("[Breakroom] No clear floor for break spots - workers will have nowhere to stand.");
     }
 
     static Bounds Bounds(GameObject go)
