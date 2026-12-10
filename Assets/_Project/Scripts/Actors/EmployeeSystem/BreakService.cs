@@ -69,7 +69,9 @@ public class BreakService : MonoBehaviour
     private static void Boot()
     {
         if (s_instance != null) return;
-        var go = new GameObject("BreakService");   // scene object: it goes away with the scene, and a new scene starts clean
+        var go = new GameObject("BreakService");
+        DontDestroyOnLoad(go);   // the menu scene loads first: the service must outlive it
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) => s_states.Clear();   // a new scene = new crew: nobody is on break
         s_instance = go.AddComponent<BreakService>();
     }
 
@@ -113,8 +115,9 @@ public class BreakService : MonoBehaviour
         if (_tick > 0f) return;
         _tick = 0.25f;
 
-        if (_clock == null) ServiceLocator.TryGet(out _clock);
-        if (_queue == null) ServiceLocator.TryGet(out _queue);
+        // Fetched every tick: the services are rebuilt with each scene, a cached one would be a dead object from the menu.
+        ServiceLocator.TryGet(out _clock);
+        ServiceLocator.TryGet(out _queue);
         if (_clock == null) return;
 
         long now = _clock.TotalMinutesElapsed;
