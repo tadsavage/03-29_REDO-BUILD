@@ -571,6 +571,8 @@ public class NavMeshManager : MonoBehaviour
     {
         if (surface.collectObjects != CollectObjects.All)
             return new Bounds(surface.transform.TransformPoint(surface.center), surface.size);
+        if (TryGridBounds(out var gridBounds))
+            return gridBounds;
 
         var renderers = Object.FindObjectsByType<Renderer>();
         Bounds b = new Bounds();
@@ -637,10 +639,59 @@ public class NavMeshManager : MonoBehaviour
     private readonly Dictionary<NavMeshSurface, Bounds> _worldBoundsCache = new();
     private float _lastWorldBoundsUpdate;
 
+    // ── Bake limits (2026-12-09, load-time work) ────────────────────────────────
+    // The bake used to cover every renderer in the scene, so the 2.3 km Synty neighborhood made the bounds
+    // 2331 x 420 x 2333 m (first surface build ~6.4 s). Nothing outside the placement grid can ever be walked on,
+    // so the bake is limited to the grid footprint (+ margin).
+    [Tooltip("Bake only the placement grid area instead of every renderer in the scene (keeps the scenery out of the bake).")]
+    [SerializeField] private bool _limitBakeToGrid = true;
+    [SerializeField] private float _gridBakeMargin = 10f;
+    [SerializeField] private float _gridBakeMinY = -10f;
+    [SerializeField] private float _gridBakeMaxY = 40f;
+
+    // The Rat surface is skipped while no rat exists (a bake nobody uses). A rat appearing later
+    // (RatBehavior.Awake) calls NotifyRatAppeared, which rebakes once.
+    [Tooltip("Skip the Rat agent type's bake while no rat exists in the world.")]
+    [SerializeField] private bool _skipRatBakeWithoutRats = true;
+    private bool _ratSurfaceSkipped;
+
+    private bool ShouldSkipSurface(NavMeshSurface surface)
+    {
+        if (!_skipRatBakeWithoutRats || surface == null) return false;
+        if (NavMesh.GetSettingsNameFromID(surface.agentTypeID) != "Rat") return false;
+        if (RatBehavior.Count > 0) return false;
+        _ratSurfaceSkipped = true;
+        return true;
+    }
+
+    /// <summary>Called by RatBehavior.Awake. If the Rat surface was skipped because no rats existed, bake it now.</summary>
+    public void NotifyRatAppeared()
+    {
+        if (!_ratSurfaceSkipped) return;
+        _ratSurfaceSkipped = false;
+        MarkDirty(false);
+    }
+
+    private bool TryGridBounds(out Bounds b)
+    {
+        b = default;
+        if (!_limitBakeToGrid) return false;
+        if (_grid == null) _grid = Object.FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) return false;
+        float sx = _grid.Width * _grid.CellSize, sz = _grid.Height * _grid.CellSize;
+        var min = new Vector3(_grid.Origin.x - _gridBakeMargin, _gridBakeMinY, _grid.Origin.z - _gridBakeMargin);
+        var max = new Vector3(_grid.Origin.x + sx + _gridBakeMargin, _gridBakeMaxY, _grid.Origin.z + sz + _gridBakeMargin);
+        b = new Bounds();
+        b.SetMinMax(min, max);
+        return true;
+    }
+
     private Bounds GetWorldBoundsCached(NavMeshSurface surface)
     {
         if (surface.collectObjects != CollectObjects.All)
             return GetWorldBounds(surface);
+        if (TryGridBounds(out var gridBounds))
+            return gridBounds;
 
         bool stale = Time.realtimeSinceStartup - _lastWorldBoundsUpdate > 5f || _worldBoundsCache.Count == 0;
         if (stale)
@@ -704,6 +755,8 @@ public class NavMeshManager : MonoBehaviour
             foreach (var surface in _surfaces)
             {
                 if (surface == null) continue;
+                if (ShouldSkipSurface(surface))
+                    continue;
 
                 if (surface.navMeshData == null)
                     surface.navMeshData = new NavMeshData();
@@ -725,7 +778,6 @@ public class NavMeshManager : MonoBehaviour
 
                 AsyncOperation op = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, settings, sources, worldBounds);
                 while (!op.isDone) yield return null;
-
                 // NOTE: do NOT call surface.UpdateNavMesh(surface.navMeshData) here — it
                 // re-collects sources via the surface's own CollectSources() (missing our
                 // floor/dock/stair box injections) and kicks an un-awaited async rebuild
