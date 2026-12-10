@@ -159,7 +159,12 @@ public static class NeighborhoodBuilder
         var trafficCars = new List<Transform>();
         for (int k = 0; k < TrafficCars; k++) trafficCars.Add(Put(Car, traffic, new Vector3(AvenueX + k * 6f, 0f, 80f), 90f, RoadY, false));
         var lineData = Lines.Select(l => new Vector4(l.alongX ? 1f : 0f, l.c, l.a, l.b)).ToArray();
-        rootGo.AddComponent<NeighborhoodTraffic>().Configure(lineData, trafficCars.ToArray());
+        var trafficComp = rootGo.AddComponent<NeighborhoodTraffic>();
+        trafficComp.Configure(lineData, trafficCars.ToArray());
+        var trafficSo = new SerializedObject(trafficComp);
+        trafficSo.FindProperty("carPrefab").objectReferenceValue = Car;
+        trafficSo.FindProperty("bodyMaterial").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>("Assets/Synty/PolygonMapsPlaza/Materials/Vehicle_White_01.mat");
+        trafficSo.ApplyModifiedPropertiesWithoutUndo();
 
         foreach (var t in rootGo.GetComponentsInChildren<Transform>(true))
         {
@@ -695,6 +700,15 @@ public static class NeighborhoodBuilder
         Undo.RecordObject(mr, "Grass plane");
         mr.sharedMaterial = mat;
         EditorUtility.SetDirty(mr);
+
+        // The yard itself is bare grass too (Tad, 2026-12-09): asphalt slabs get built over it later, at a meaty cost.
+        var yard = GameObject.Find("PlacementController/YardGroundPlane");
+        if (yard != null && yard.TryGetComponent(out MeshRenderer yr))
+        {
+            Undo.RecordObject(yr, "Yard grass");
+            yr.sharedMaterial = mat;
+            EditorUtility.SetDirty(yr);
+        }
     }
 
     // ── Placement helpers ────────────────────────────────────────────────────

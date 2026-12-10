@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// A handful of cars that drive the neighborhood's street grid for a bit of life. Pure scenery:
-/// no colliders, no NavMesh, nothing in the sim knows about them. Cars keep right, turn at
-/// junctions (never into a dead end, so they stay off the guard shack driveway), slow down for the
-/// car ahead, and run on unscaled time so the game speed buttons do not make them race or freeze.
+/// Cars that drive the neighborhood's street grid for a bit of life. Pure scenery:
+/// no colliders, no NavMesh, nothing in the sim knows about them. Cars keep right, face along the
+/// road (nose = the car model's +Z, so they always point down the road), slow down as they come to a
+/// junction, then turn or carry straight on. Only one car crosses a junction at a time (the others wait
+/// at the line), and they slow for the car ahead. They run on unscaled time so the game speed buttons
+/// do not make them race or freeze. Every car (driving or parked) gets its own body colour.
 /// The road lines are written by NeighborhoodBuilder (Tools > Neighborhood > Build Neighborhood).
 /// </summary>
 public class NeighborhoodTraffic : MonoBehaviour
@@ -13,11 +15,19 @@ public class NeighborhoodTraffic : MonoBehaviour
     [Tooltip("x = 1 for a road along world X, 0 for one along Z; y = its centre (z or x); z..w = from..to along it.")]
     [SerializeField] private Vector4[] roadLines = new Vector4[0];
     [SerializeField] private Transform[] cars = new Transform[0];
+    [Tooltip("Used to add cars up to Car Count. Same prefab the builder uses for the first cars.")]
+    [SerializeField] private GameObject carPrefab;
+    [Tooltip("A white-bodied car material (Vehicle_White_01). Each car gets its own copy tinted a different colour.")]
+    [SerializeField] private Material bodyMaterial;
+    [SerializeField] private int carCount = 22;
     [Tooltip("Cars only use junctions within this distance of the warehouse, so they stay near the player.")]
     [SerializeField] private float keepWithin = 230f;
     [SerializeField] private float laneOffset = 1.6f;
     [SerializeField] private float cruiseSpeed = 10f;
-    [SerializeField] private float turnSpeed = 5f;
+    [Tooltip("Speed through a junction (turning); a car on the way in slows down to about this.")]
+    [SerializeField] private float turnSpeed = 4.5f;
+    [Tooltip("Start slowing for a junction this far before it.")]
+    [SerializeField] private float slowDistance = 24f;
     [SerializeField] private float turnRadius = 7f;
     [SerializeField] private float followGap = 9f;
     [SerializeField] private float roadY = 0.02f;
@@ -30,9 +40,22 @@ public class NeighborhoodTraffic : MonoBehaviour
         cars = carList;
     }
 
+    static readonly Color[] Palette =
+    {
+        new Color(0.80f, 0.10f, 0.10f), new Color(0.12f, 0.30f, 0.75f), new Color(0.95f, 0.78f, 0.10f),
+        new Color(0.10f, 0.55f, 0.25f), new Color(0.95f, 0.45f, 0.08f), new Color(0.50f, 0.15f, 0.65f),
+        new Color(0.10f, 0.65f, 0.75f), new Color(0.92f, 0.92f, 0.92f), new Color(0.55f, 0.57f, 0.60f),
+        new Color(0.12f, 0.12f, 0.14f), new Color(0.85f, 0.35f, 0.55f), new Color(0.45f, 0.30f, 0.18f),
+        new Color(0.55f, 0.75f, 0.20f), new Color(0.05f, 0.18f, 0.40f), new Color(0.70f, 0.05f, 0.30f),
+        new Color(0.98f, 0.60f, 0.55f), new Color(0.35f, 0.85f, 0.65f), new Color(0.40f, 0.55f, 0.95f),
+        new Color(0.78f, 0.62f, 0.30f), new Color(0.30f, 0.10f, 0.12f), new Color(0.70f, 0.85f, 0.95f),
+        new Color(0.95f, 0.90f, 0.45f), new Color(0.20f, 0.40f, 0.30f), new Color(0.65f, 0.40f, 0.85f),
+    };
+
     // ── Road graph ───────────────────────────────────────────────────────────
     private readonly List<Vector3> _nodes = new List<Vector3>();
     private readonly List<List<int>> _links = new List<List<int>>();
+    private readonly Dictionary<int, Car> _junctionHolder = new Dictionary<int, Car>();
 
     private class Car
     {
@@ -41,9 +64,13 @@ public class NeighborhoodTraffic : MonoBehaviour
         public int from, to;                    // current edge: node from -> node to
         public readonly List<Vector3> pts = new List<Vector3>(); // path of the current piece
         public bool turning;
+        public bool straightThrough;
         public float dist;                      // distance travelled along pts
+        public float len;                       // cached length of pts
         public float speed;
-        public Car blockedBy;                   // the car this one is waiting behind (tie-break at junctions)
+        public float waited;                    // seconds held at a junction line
+        public int holding = -1;                // junction node this car is crossing
+        public Car blockedBy;                   // the car this one is waiting behind (tie-break)
     }
     private readonly List<Car> _cars = new List<Car>();
 
@@ -52,26 +79,82 @@ public class NeighborhoodTraffic : MonoBehaviour
         BuildGraph();
         if (_nodes.Count < 2) { enabled = false; return; }
 
-        // Spread the cars over different edges near the warehouse.
+        // Make up the numbers with clones of the first car.
+        var list = new List<Transform>();
+        foreach (var t in cars) if (t != null) list.Add(t);
+        Transform template = list.Count > 0 ? list[0] : null;
+        GameObject source = carPrefab != null ? carPrefab : (template != null ? template.gameObject : null);
+        while (list.Count < carCount && source != null)
+        {
+            var g = Instantiate(source, template != null ? template.parent : transform);
+            g.name = "TrafficCar_" + list.Count;
+            list.Add(g.transform);
+        }
+
         var rng = new System.Random(7);
         var used = new HashSet<long>();
-        foreach (var t in cars)
+        var order = new List<Color>(Palette);
+        for (int i = order.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (order[i], order[j]) = (order[j], order[i]); }
+
+        int n = 0;
+        foreach (var t in list)
         {
             if (t == null) continue;
             Car c = null;
-            for (int tries = 0; tries < 200 && c == null; tries++)
+            for (int tries = 0; tries < 400 && c == null; tries++)
             {
                 int a = rng.Next(_nodes.Count);
                 if (_links[a].Count == 0) continue;
                 int b = _links[a][rng.Next(_links[a].Count)];
+                // Two cars never start on the same stretch of road.
                 if (!used.Add(((long)a << 32) | (uint)b)) continue;
                 c = new Car { t = t, from = a, to = b, speed = cruiseSpeed };
             }
-            if (c == null) continue;
+            if (c == null) { if (t != template) Destroy(t.gameObject); continue; }
             c.baseY = t.position.y - roadY;     // keep the builder's ground offset for the model
             foreach (var col in t.GetComponentsInChildren<Collider>(true)) col.enabled = false;
+            Tint(t, order[n % order.Count]); n++;
             StartStraight(c, LaneStart(c.from, c.to) + Dir(c.from, c.to) * (float)(rng.NextDouble() * 20.0));
+            c.t.rotation = Quaternion.LookRotation(Dir(c.from, c.to), Vector3.up) * Quaternion.Euler(0f, modelYawOffset, 0f);
             _cars.Add(c);
+        }
+
+        TintParkedCars(rng);
+    }
+
+    // ── Colours ──────────────────────────────────────────────────────────────
+    private void Tint(Transform car, Color colour)
+    {
+        if (bodyMaterial == null) return;
+        foreach (var r in car.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = new Material(bodyMaterial);
+                m.SetColor("_BaseColor", colour);
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
+        }
+    }
+
+    /// <summary>The parked cars (the builder's props) use the black material: give each its own colour too.</summary>
+    private void TintParkedCars(System.Random rng)
+    {
+        if (bodyMaterial == null) return;
+        var driving = new HashSet<Transform>();
+        foreach (var c in _cars) driving.Add(c.t);
+        foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            if (mats.Length != 1 || mats[0] == null || mats[0].name != "Vehicle_Black_01") continue;
+            bool isDriving = false;
+            for (var p = r.transform; p != null && p != transform; p = p.parent) if (driving.Contains(p)) { isDriving = true; break; }
+            if (isDriving) continue;
+            var m = new Material(bodyMaterial);
+            m.SetColor("_BaseColor", Palette[rng.Next(Palette.Length)]);
+            r.sharedMaterial = m;
         }
     }
 
@@ -124,7 +207,8 @@ public class NeighborhoodTraffic : MonoBehaviour
         Vector3 d = Dir(c.from, c.to);
         Vector3 end = _nodes[c.to] + Right(d) * laneOffset - d * turnRadius;
         c.pts.Clear(); c.pts.Add(from); c.pts.Add(end);
-        c.turning = false; c.dist = 0f;
+        c.turning = false; c.dist = 0f; c.waited = 0f;
+        c.len = Length(c.pts);
     }
 
     private void StartTurn(Car c)
@@ -135,7 +219,8 @@ public class NeighborhoodTraffic : MonoBehaviour
         Vector3 p0 = _nodes[b] + Right(d1) * laneOffset - d1 * turnRadius;
         Vector3 p2 = _nodes[b] + Right(d2) * laneOffset + d2 * turnRadius;
         c.pts.Clear();
-        if (Vector3.Dot(d1, d2) > 0.9f)
+        c.straightThrough = Vector3.Dot(d1, d2) > 0.9f;
+        if (c.straightThrough)
         {
             c.pts.Add(p0); c.pts.Add(p2);       // straight through the junction
         }
@@ -148,8 +233,21 @@ public class NeighborhoodTraffic : MonoBehaviour
                 c.pts.Add(u * u * p0 + 2f * u * t * corner + t * t * p2);
             }
         }
-        c.from = b; c.to = next; c.turning = true; c.dist = 0f;
+        c.from = b; c.to = next; c.turning = true; c.dist = 0f; c.waited = 0f;
+        c.len = Length(c.pts);
+        c.holding = b;
+        _junctionHolder[b] = c;
     }
+
+    private void ReleaseJunction(Car c)
+    {
+        if (c.holding < 0) return;
+        if (_junctionHolder.TryGetValue(c.holding, out var h) && h == c) _junctionHolder.Remove(c.holding);
+        c.holding = -1;
+    }
+
+    private bool JunctionBusyFor(Car c, int node)
+        => _junctionHolder.TryGetValue(node, out var h) && h != c && h.t != null;
 
     private int PickNext(int a, int b)
     {
@@ -193,19 +291,46 @@ public class NeighborhoodTraffic : MonoBehaviour
         foreach (var c in _cars)
         {
             if (c.t == null) continue;
-            float target = c.turning ? turnSpeed : cruiseSpeed;
+
+            float through = c.turning ? (c.straightThrough ? turnSpeed * 1.5f : turnSpeed) : cruiseSpeed;
+            float target = through;
+            if (!c.turning)
+            {
+                // Coming up to a junction: ease down to junction speed, and stop at the line if it is occupied.
+                float remaining = Mathf.Max(0f, c.len - c.dist);
+                float approach = Mathf.Lerp(turnSpeed, cruiseSpeed, Mathf.Clamp01(remaining / slowDistance));
+                target = Mathf.Min(target, approach);
+                bool busy = JunctionBusyFor(c, c.to) && c.waited < 8f;
+                if (busy)
+                {
+                    target = Mathf.Min(target, remaining * 1.5f);   // brake to a stop on the line
+                    if (remaining < 0.6f) c.waited += dt;
+                }
+            }
             c.blockedBy = CarAhead(c);
             if (c.blockedBy != null) target = 0f;
             c.speed = Mathf.MoveTowards(c.speed, target, (target < c.speed ? 12f : 3f) * dt);
             c.dist += c.speed * dt;
 
-            float len = Length(c.pts);
-            if (c.dist >= len)
+            if (c.dist >= c.len)
             {
-                float extra = c.dist - len;
-                if (c.turning) StartStraight(c, c.pts[c.pts.Count - 1]);
-                else StartTurn(c);
-                c.dist = extra;
+                float extra = c.dist - c.len;
+                if (c.turning)
+                {
+                    ReleaseJunction(c);
+                    StartStraight(c, c.pts[c.pts.Count - 1]);
+                    c.dist = extra;
+                }
+                else if (JunctionBusyFor(c, c.to) && c.waited < 8f)
+                {
+                    c.dist = c.len; c.speed = 0f;   // hold at the line until the junction is clear
+                    c.waited += dt;
+                }
+                else
+                {
+                    StartTurn(c);
+                    c.dist = extra;
+                }
             }
 
             Vector3 p = Sample(c.pts, c.dist, out Vector3 tan);
@@ -213,8 +338,9 @@ public class NeighborhoodTraffic : MonoBehaviour
             c.t.position = p;
             if (tan.sqrMagnitude > 0.001f)
             {
+                // The nose follows the road's direction at this point exactly (the curve itself is smooth).
                 var want = Quaternion.LookRotation(tan, Vector3.up) * Quaternion.Euler(0f, modelYawOffset, 0f);
-                c.t.rotation = Quaternion.Slerp(c.t.rotation, want, 1f - Mathf.Exp(-10f * dt));
+                c.t.rotation = Quaternion.Slerp(c.t.rotation, want, 1f - Mathf.Exp(-25f * dt));
             }
         }
     }

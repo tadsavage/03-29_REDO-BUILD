@@ -9447,10 +9447,14 @@ MonoBehaviour:
   - {fileID: 2602183926961609295}
   - {fileID: 7212157810627680180}
   - {fileID: 5106575118355574965}
+  carPrefab: {fileID: 7693223033490434603, guid: 75fee5358bd5e8b4086947575cd6c182, type: 3}
+  bodyMaterial: {fileID: 2100000, guid: 2952a87f67c7ded4e97fb3f27025ce25, type: 2}
+  carCount: 22
   keepWithin: 230
   laneOffset: 1.6
   cruiseSpeed: 10
-  turnSpeed: 5
+  turnSpeed: 4.5
+  slowDistance: 24
   turnRadius: 7
   followGap: 9
   roadY: 0.02
