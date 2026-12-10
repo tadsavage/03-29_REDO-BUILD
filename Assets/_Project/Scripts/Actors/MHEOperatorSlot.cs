@@ -34,6 +34,16 @@ public class MHEOperatorSlot : MonoBehaviour
     /// "occupied"; that is working, not a stuck vehicle.</summary>
     public bool OperatorAboard => CurrentOperator != null && OperatorAnchor != null && CurrentOperator.transform.IsChildOf(OperatorAnchor);
 
+    // Live registry of enabled slots: replaces scene-wide FindObjectsByType scans (tens of thousands of objects) on hot paths. Read only.
+    private static readonly List<MHEOperatorSlot> s_all = new List<MHEOperatorSlot>();
+    public static IReadOnlyList<MHEOperatorSlot> All => s_all;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRegistry() => s_all.Clear();   // Domain Reload is off: statics survive Play sessions
+
+    private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); }
+    private void OnDisable() { s_all.Remove(this); }
+
     private void Awake()
     {
         _vehicleNav = GetComponent<AiNavigation>();

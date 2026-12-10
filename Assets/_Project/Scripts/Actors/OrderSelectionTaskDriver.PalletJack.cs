@@ -158,7 +158,7 @@ namespace GameCore.Actors
 
             MHEOperatorSlot best = null; OrderData bestOrder = null; WorkTask bestTask = null;
             float bestD = float.MaxValue;
-            foreach (var slot in FindObjectsByType<MHEOperatorSlot>())
+            foreach (var slot in MHEOperatorSlot.All)
             {
                 if (slot == null || !slot.isActiveAndEnabled || !slot.IsPalletJack || slot.IsOccupied) continue;
                 if (slot.GetComponent<PlacedObject>() == null) continue;   // build-menu ghost
@@ -278,7 +278,7 @@ namespace GameCore.Actors
         private bool JackAvailableForNextPick()
         {
             bool anyJack = false;
-            foreach (var s in FindObjectsByType<MHEOperatorSlot>())
+            foreach (var s in MHEOperatorSlot.All)
                 if (s != null && s.isActiveAndEnabled && s.IsPalletJack && s.GetComponent<PlacedObject>() != null) { anyJack = true; break; }
             if (!anyJack) { WarnNoJack(true); return true; }
             if (FindFreeJack() != null) return true;
@@ -335,7 +335,7 @@ namespace GameCore.Actors
             if (_currentOrder == null) return null;
             var self = GetComponent<EmployeeIdentity>();
             if (self == null) return null;
-            foreach (var jack in FindObjectsByType<MHEOperatorSlot>())
+            foreach (var jack in MHEOperatorSlot.All)
             {
                 if (jack == null || !jack.isActiveAndEnabled || !jack.IsPalletJack || jack.CurrentOperator != self) continue;
                 if (s_jackClaims.TryGetValue(jack, out var holder) && holder != null && holder != this) continue;
@@ -351,7 +351,7 @@ namespace GameCore.Actors
             // Without this their own occupied jack looked taken and they picked by hand with the pallet still on the forks.
             var self = GetComponent<EmployeeIdentity>();
             if (self != null)
-                foreach (var own in FindObjectsByType<MHEOperatorSlot>())
+                foreach (var own in MHEOperatorSlot.All)
                     if (own != null && own.isActiveAndEnabled && own.IsPalletJack && own.CurrentOperator == self
                         && !(s_jackClaims.TryGetValue(own, out var holder) && holder != null && holder != this))
                     {
@@ -365,7 +365,7 @@ namespace GameCore.Actors
 
             MHEOperatorSlot best = null;
             float bestD = float.MaxValue;
-            foreach (var slot in FindObjectsByType<MHEOperatorSlot>())
+            foreach (var slot in MHEOperatorSlot.All)
             {
                 if (slot == null || !slot.isActiveAndEnabled || !slot.IsPalletJack) continue;
                 // A jack can be left listing a selector as its operator long after they walked away (a run torn down without the vacate).

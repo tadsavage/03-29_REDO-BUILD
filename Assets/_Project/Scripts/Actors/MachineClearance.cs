@@ -226,7 +226,7 @@ namespace GameCore.Actors
             if (age >= 0f && age <= 0.1f) return;
             s_allMachinesAt = Time.unscaledTime;
             s_allMachines.Clear();
-            foreach (var s in Object.FindObjectsByType<MHEOperatorSlot>())
+            foreach (var s in MHEOperatorSlot.All)
                 if (s != null && s.isActiveAndEnabled && s.GetComponent<PlacedObject>() != null) s_allMachines.Add(s);
         }
 

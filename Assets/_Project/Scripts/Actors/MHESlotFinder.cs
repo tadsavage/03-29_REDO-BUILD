@@ -11,7 +11,7 @@ public static class MHESlotFinder
     {
         if (targetData == null) return null;
 
-        foreach (var slot in Object.FindObjectsByType<MHEOperatorSlot>())
+        foreach (var slot in MHEOperatorSlot.All)
         {
             if (slot.IsOccupied || !slot.AcceptsOperator) continue;   // flat / charging: see EquipmentBattery
             var vehicleObj = slot.GetComponent<PlacedObject>();

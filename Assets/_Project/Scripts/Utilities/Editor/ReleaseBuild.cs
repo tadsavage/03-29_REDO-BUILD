@@ -30,7 +30,14 @@ namespace GameCore.Utilities.Editor
         }
 
         [MenuItem("Tools/Build/Release Windows Build")]
-        public static void BuildRelease() => BuildReleaseTo(OutputFolder);
+        public static void BuildRelease()
+        {
+            // Optional batch argument: -buildOutput <folder> (a fresh folder gives a from-scratch player).
+            string folder = OutputFolder;
+            var args = System.Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++) if (args[i] == "-buildOutput") folder = args[i + 1];
+            BuildReleaseTo(folder);
+        }
 
         /// <summary>Same release build into another folder (an existing build there is updated incrementally).</summary>
         public static void BuildReleaseTo(string outputFolder)
