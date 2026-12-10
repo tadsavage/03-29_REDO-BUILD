@@ -443,7 +443,7 @@ namespace GameCore.Labor
             if (_trucksFrame != Time.frameCount)
             {
                 _trucksFrame = Time.frameCount;
-                _trucksCache = FindObjectsByType<TruckController>();
+                _trucksCache = TruckController.ActiveTrucks();
             }
             return _trucksCache;
         }

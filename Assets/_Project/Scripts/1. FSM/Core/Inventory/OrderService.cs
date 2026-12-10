@@ -1806,7 +1806,7 @@ namespace GameCore.Inventory
         /// "orders at this door" never reached the truck and the driver sat there with nothing left to do (block 14).</summary>
         private void ReleaseFullyShippedTrucks()
         {
-            foreach (var truck in Object.FindObjectsByType<TruckController>())
+            foreach (var truck in TruckController.ActiveTrucks())
             {
                 if (truck == null || !truck.IsOutbound || truck.DockedAt == null || truck.LoadContainer == null) continue;
                 var pallets = truck.LoadContainer.GetComponentsInChildren<OutboundPalletBuilder>(true);
@@ -3404,7 +3404,7 @@ namespace GameCore.Inventory
         public List<ReadyToCloseInfo> FindScratchReadyDoors()
         {
             var result = new List<ReadyToCloseInfo>();
-            var trucks = Object.FindObjectsByType<TruckController>();
+            var trucks = TruckController.ActiveTrucks();
             var apptSvc = ServiceLocator.TryGet(out DockScheduleService ds) ? ds : null;
             // One trailer = one appointment = one order. Walk the docked trucks by their appointment id; never group orders by door number.
             foreach (var truck in trucks.Where(t => t != null && t.IsOutbound && t.DockedAt != null && !string.IsNullOrEmpty(t.OutboundAppointmentId)))
@@ -3840,7 +3840,7 @@ namespace GameCore.Inventory
         /// depart. The other half of the manual close-out flow (see CloseOutOrders).</summary>
         private void TryReleaseDoorIfClear(int doorNumber, int revenueJustBilled)
         {
-            var truck = Object.FindObjectsByType<TruckController>()
+            var truck = TruckController.ActiveTrucks()
                 .FirstOrDefault(t => t.IsOutbound && t.DockedAt != null && t.DockedAt.DoorNumber == doorNumber);
 
             if (revenueJustBilled > 0 && truck != null)

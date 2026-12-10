@@ -75,6 +75,7 @@ namespace GameCore.Actors
         }
 
         private static readonly Vector3[] s_corners = new Vector3[8];
+        private static readonly System.Collections.Generic.List<Renderer> s_renderers = new System.Collections.Generic.List<Renderer>();
 
         /// <summary>Box = the machine's renderers (incl. forks and carried pallets) in the machine's own local space. Skips floor shadow
         /// decals and anything under another agent (a rider standing on the machine).</summary>
@@ -82,7 +83,8 @@ namespace GameCore.Actors
         {
             bool any = false;
             Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
-            foreach (var r in GetComponentsInChildren<Renderer>(false))
+            GetComponentsInChildren(false, s_renderers);   // shared buffer: no new array every refit (2026-12-10, performance)
+            foreach (var r in s_renderers)
             {
                 if (r == null || !r.enabled) continue;
                 if (r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;

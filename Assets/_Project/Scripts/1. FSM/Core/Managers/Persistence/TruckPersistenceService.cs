@@ -49,7 +49,7 @@ namespace GameCore.Persistence
             var forkPallets = BuildForkPalletMap();
 
             // Collect all trucks in yard, ordered so gate-queue slots are deterministic.
-            var allTrucks = Object.FindObjectsByType<TruckController>();
+            var allTrucks = TruckController.ActiveTrucks();
 
             foreach (var truck in allTrucks)
             {
@@ -225,7 +225,7 @@ namespace GameCore.Persistence
 
             // Every truck being actively offloaded (claimed but not complete). It used to take only the FIRST one, so with
             // two dock stockers on two trailers the second one's carried pallet went back onto the wrong truck.
-            var offloadTrucks = Object.FindObjectsByType<TruckController>()
+            var offloadTrucks = TruckController.ActiveTrucks()
                 .Where(t => t != null && t.OffloadClaimed && !t.OffloadComplete && !t.IsOutbound &&
                             t.CurrentState == TruckController.TruckState.Docked)
                 .ToList();

@@ -158,7 +158,7 @@ namespace GameCore.Diagnostics
                                     .Where(p => p != null && !string.IsNullOrEmpty(p.OrderId))
                                     .GroupBy(p => $"{p.OrderId.Substring(0, 6)} {p.Stage}"))
                 lines.Add($"outbound {g.Key} pallets={g.Count()} cases={g.Sum(p => p.TotalCases)}");
-            foreach (var t in Object.FindObjectsByType<TruckController>().OrderBy(t => t.name))
+            foreach (var t in TruckController.ActiveTrucks().OrderBy(t => t.name))
                 lines.Add($"truck {(t.IsOutbound ? "OUT" : "IN")} {t.CurrentState} door={(t.DockedAt != null ? t.DockedAt.DoorNumber : 0)} pallets={t.GetComponentsInChildren<PalletData>(true).Length}");
             lines.Add($"mheOccupied {Object.FindObjectsByType<MHEOperatorSlot>().Count(s => s.IsOccupied)}");
             lines.Sort(System.StringComparer.Ordinal);
@@ -229,7 +229,7 @@ namespace GameCore.Diagnostics
                     if (ta == null) { sb.Append($"LOAD-TASK-NO-APPT {t.FromLocation}>{t.ToLocation}\n"); issues++; }
                     else if (t.ToLocation != ta.DoorNumber.ToString()) { sb.Append($"LOAD-TASK-DOOR {t.FromLocation}>{t.ToLocation} but appointment door {ta.DoorNumber}\n"); issues++; }
                 }
-                foreach (var tr in Object.FindObjectsByType<TruckController>().Where(t => t != null && t.IsOutbound && !t.IsLeaving))
+                foreach (var tr in TruckController.ActiveTrucks().Where(t => t != null && t.IsOutbound && !t.IsLeaving))
                 {
                     if (string.IsNullOrEmpty(tr.OutboundAppointmentId)) { sb.Append($"TRUCK-NO-APPT {tr.name}\n"); issues++; continue; }
                     var ap = sched.FindById(tr.OutboundAppointmentId);
@@ -362,7 +362,7 @@ namespace GameCore.Diagnostics
             sb.Append("orders: ").Append(string.Join(" ", orders.ActiveOrders.GroupBy(o => o.Status).Select(gr => $"{gr.Key}={gr.Count()}"))).Append('\n');
 
             // ── trucks ──────────────────────────────────────────────────────────────────────────
-            var trucks = Object.FindObjectsByType<TruckController>();
+            var trucks = TruckController.ActiveTrucks();
             foreach (var tr in trucks)
             {
                 if (tr == null) continue;

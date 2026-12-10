@@ -346,7 +346,7 @@ namespace GameCore.Inventory
         public static int InboundPalletsToCome(int door)
         {
             int total = 0;
-            foreach (var truck in Object.FindObjectsByType<TruckController>())
+            foreach (var truck in TruckController.ActiveTrucks())
             {
                 if (truck == null || truck.IsOutbound || truck.DockedAt == null || truck.DockedAt.DoorNumber != door) continue;
                 // INBOUND FIRST (Tad, 2026-11-15): the pallets physically still on the trailer count too. A trailer paused for lane space
@@ -407,7 +407,7 @@ namespace GameCore.Inventory
         /// know a trailer is present - lane choices use the per-lane reservation instead.</summary>
         public static bool HasInboundTruckDocked(int door)
         {
-            foreach (var truck in Object.FindObjectsByType<TruckController>())
+            foreach (var truck in TruckController.ActiveTrucks())
             {
                 if (truck == null || truck.IsOutbound) continue;
                 if (truck.DockedAt != null && truck.DockedAt.DoorNumber == door) return true;

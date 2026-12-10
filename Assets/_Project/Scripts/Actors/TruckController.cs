@@ -519,8 +519,34 @@ private DockSlot        _dock;
     private Material _cargoGhostMaterial;
     private readonly Dictionary<Renderer, Material[]> _originalMaterials = new();
 
+    // ── Registry (2026-12-10, performance) ─────────────────────────────────────────
+    // TruckController.ActiveTrucks() walked all ~9,300 scene objects every call (8 ms each in the loader's scan, twice a
+    // second, plus ~30 other callers). Trucks now register themselves; ActiveTrucks() returns the same set FindObjectsByType did:
+    // live trucks on active GameObjects.
+    private static readonly List<TruckController> s_all = new List<TruckController>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRegistry() => s_all.Clear();
+
+    /// <summary>Every live truck on an active GameObject (a fresh array; same set as FindObjectsByType&lt;TruckController&gt;()).</summary>
+    public static TruckController[] ActiveTrucks()
+    {
+        int n = 0;
+        for (int i = s_all.Count - 1; i >= 0; i--)
+        {
+            var t = s_all[i];
+            if (t == null) { s_all.RemoveAt(i); continue; }
+            if (t.gameObject.activeInHierarchy) n++;
+        }
+        var result = new TruckController[n];
+        int k = 0;
+        foreach (var t in s_all) if (t.gameObject.activeInHierarchy) result[k++] = t;
+        return result;
+    }
+
     private void Awake()
     {
+        if (!s_all.Contains(this)) s_all.Add(this);
         _groundY = transform.position.y;
         var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
         if (agent != null) agent.enabled = false;
@@ -2531,7 +2557,7 @@ private DockSlot        _dock;
         // A door an outbound driver is already parked and waiting for is spoken for — otherwise an
         // inbound truck grabs it the moment it frees and the outbound pickup misses its window again.
         var reserved = new HashSet<int>();
-        foreach (var t in FindObjectsByType<TruckController>())
+        foreach (var t in TruckController.ActiveTrucks())
             if (t != null && t != this && t.IsOutboundWaitingForDoor) reserved.Add(t.OutboundDoorNumber);
 
         List<DockSlot> free = null;
@@ -3366,6 +3392,7 @@ private DockSlot        _dock;
     // ── Teardown ──────────────────────────────────────────────────────────────────
     private void OnDestroy()
     {
+        s_all.Remove(this);
         if (_dock != null)
         {
             _dock.Release();

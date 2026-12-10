@@ -224,7 +224,7 @@ public class TruckYardManager : MonoBehaviour
         }
         
         // Find EVERY truck in the scene, even those that lost their controller or identity
-        var trucks = Object.FindObjectsByType<TruckController>();
+        var trucks = TruckController.ActiveTrucks();
         foreach (var t in trucks)
         {
             if (t != null && t.gameObject != null) DestroyImmediate(t.gameObject);
@@ -585,7 +585,7 @@ public class TruckYardManager : MonoBehaviour
     /// </summary>
     public static bool HasOutboundTruckFor(int doorNumber, string appointmentId = null)
     {
-        foreach (var t in Object.FindObjectsByType<TruckController>())
+        foreach (var t in TruckController.ActiveTrucks())
         {
             if (t == null || !t.IsOutbound || t.IsLeaving) continue;
             if (!string.IsNullOrEmpty(appointmentId))

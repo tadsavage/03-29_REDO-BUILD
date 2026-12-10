@@ -860,7 +860,7 @@ namespace GameCore.Inventory
             {
                 _inboundDoorCacheTime = Time.unscaledTime;
                 _inboundDoorCache.Clear();
-                foreach (var truck in Object.FindObjectsByType<TruckController>())
+                foreach (var truck in TruckController.ActiveTrucks())
                 {
                     if (truck == null || truck.IsOutbound) continue;
                     if (truck.DockedAt != null) _inboundDoorCache.Add(truck.DockedAt.DoorNumber);
@@ -1213,7 +1213,7 @@ namespace GameCore.Inventory
             {
                 // A trailer that is already docked (or backing in) loads at ITS door; the freight is being
                 // built for it there. Moving the booking now would strand both, so refuse it.
-                foreach (var t in Object.FindObjectsByType<TruckController>())
+                foreach (var t in TruckController.ActiveTrucks())
                 {
                     if (t == null || t.IsLeaving || t.OutboundAppointmentId != appointmentId) continue;
                     if (t.AssignedDock != null)
@@ -1278,7 +1278,7 @@ namespace GameCore.Inventory
                 }
             }
 
-            foreach (var truck in Object.FindObjectsByType<TruckController>())
+            foreach (var truck in TruckController.ActiveTrucks())
                 if (truck != null && truck.IsOutbound && !truck.IsLeaving && truck.OutboundAppointmentId == appt.Id)
                     truck.RetargetOutboundDoor(newDoor);
 
@@ -1957,7 +1957,7 @@ namespace GameCore.Inventory
 
                 // The clock starts when the truck pulls up to the guard for check-in (Tad, 2026-11-01), not at the booked slot and
                 // not while it is still driving in or queued. With no truck at all, the booked slot start still applies.
-                var truck = Object.FindObjectsByType<TruckController>()
+                var truck = TruckController.ActiveTrucks()
                     .FirstOrDefault(t => t != null && t.AssignedShipment == po);
                 long startMinutes;
                 if (truck != null)
@@ -2148,7 +2148,7 @@ namespace GameCore.Inventory
             // The PO still reads InTransit until it docks, but a truck already in the yard (gate queue, guard check, waiting
             // for a door) DID show up. Penalizing it as "never showed" cost -10 per PO in the 2026-10-22 soak for trucks that
             // were offloaded within the hour; waiting is already charged separately by the dwell clock.
-            bool truckInYard = po != null && Object.FindObjectsByType<TruckController>(FindObjectsInactive.Exclude)
+            bool truckInYard = po != null && TruckController.ActiveTrucks()
                 .Any(t => t != null && t.AssignedShipment == po);
             if (po != null && po.Status == ShipmentData.ShipmentStatus.InTransit && !truckInYard &&
                 ServiceLocator.TryGet(out VendorEconomyService economy) && economy != null &&

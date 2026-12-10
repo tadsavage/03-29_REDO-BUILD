@@ -2566,7 +2566,7 @@ public class SchedulerPanel : IUIPanel
     {
         if (string.IsNullOrEmpty(poNumber)) return;
 
-        var trucks = Object.FindObjectsByType<TruckController>();
+        var trucks = TruckController.ActiveTrucks();
         foreach (var truck in trucks)
         {
             if (truck == null || truck.AssignedShipment == null) continue;
@@ -4330,7 +4330,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
     private void SyncDoorLiveStatus()
     {
         if (_doorLiveLabels.Count == 0) return;
-        var trucks = UnityEngine.Object.FindObjectsByType<TruckController>();
+        var trucks = TruckController.ActiveTrucks();
         foreach (var kv in _doorLiveLabels)
         {
             var lab = kv.Value;
@@ -4357,7 +4357,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
         foreach (var d in DockSlot.All) if (d != null && d.DoorNumber == doorNumber) { dock = d; break; }
         if (dock == null || !dock.IsOccupied) return "";
 
-        trucks ??= UnityEngine.Object.FindObjectsByType<TruckController>();
+        trucks ??= TruckController.ActiveTrucks();
         TruckController truck = null;
         foreach (var t in trucks) if (t != null && t.AssignedDock == dock) { truck = t; break; }
         if (truck == null) return "OCCUPIED";

@@ -196,7 +196,7 @@ namespace GameCore.Labor
         /// <summary>True when a trailer other than this appointment's is docked at, or backing into, the door.</summary>
         private static bool DoorHeldByOther(int doorNumber, string appointmentId)
         {
-            foreach (var t in FindObjectsByType<TruckController>())
+            foreach (var t in TruckController.ActiveTrucks())
             {
                 if (t == null || t.IsLeaving || t.AssignedDock == null || t.AssignedDock.DoorNumber != doorNumber) continue;
                 if (t.IsOutbound && t.OutboundAppointmentId == appointmentId) continue;
@@ -298,7 +298,7 @@ namespace GameCore.Labor
         /// appointment (debug button, order-release path, or an older save).</summary>
         private static bool HasUnattributedOutboundTruck(int doorNumber)
         {
-            foreach (var t in FindObjectsByType<TruckController>())
+            foreach (var t in TruckController.ActiveTrucks())
             {
                 if (t == null || !t.IsOutbound || t.IsLeaving || !string.IsNullOrEmpty(t.OutboundAppointmentId)) continue;
                 int door = t.AssignedDock != null ? t.AssignedDock.DoorNumber : t.OutboundDoorNumber;

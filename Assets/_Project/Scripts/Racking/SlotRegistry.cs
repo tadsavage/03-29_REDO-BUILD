@@ -90,6 +90,8 @@ public class SlotRegistry : MonoBehaviour
     private EventManager _subscribedTo;
     private bool _dirty = true;
     private float _nextHeartbeat;
+    private int _heartbeatCount = -1;
+    private float _nextFullRebuild;
 
     private void OnEnable() => TrySubscribe();
 
@@ -101,7 +103,15 @@ public class SlotRegistry : MonoBehaviour
         if (Time.unscaledTime >= _nextHeartbeat)
         {
             _nextHeartbeat = Time.unscaledTime + 1f;
-            _dirty = true;
+            // 2026-12-10 (performance): rebuild only when the set of placed objects changed (place, delete, undo and a save load all
+            // change the count), plus a safety rebuild every 5 s. The rebuild walks every placed object and was a steady GC source.
+            int count = PlacedObjectRegistry.Count;
+            if (count != _heartbeatCount || Time.unscaledTime >= _nextFullRebuild)
+            {
+                _heartbeatCount = count;
+                _nextFullRebuild = Time.unscaledTime + 5f;
+                _dirty = true;
+            }
         }
 
         if (_dirty)

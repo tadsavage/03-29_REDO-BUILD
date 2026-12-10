@@ -63,10 +63,25 @@ public class NavAgentGuidance : MonoBehaviour
         }
     }
 
+    // 2026-12-10 (performance): the line is redrawn 10 times a second, not every frame. Reading agent.path allocates a new path
+    // and corner array each time; with ~30 agents that was a steady ~6 KB of garbage per frame.
+    private const float RefreshSeconds = 0.1f;
+    private float _nextRefresh;
+    private Vector3[] _corners = System.Array.Empty<Vector3>();
+    private readonly List<Vector3> _smoothed = new List<Vector3>();
+
     private void Update()
     {
+        if (!showGuidanceLine || !_agent.hasPath)
+        {
+            if (_lineRenderer.enabled) _lineRenderer.enabled = false;
+            return;
+        }
+        if (Time.unscaledTime < _nextRefresh) return;
+        _nextRefresh = Time.unscaledTime + RefreshSeconds;
+
         UpdateLineVisibility();
-        if (showGuidanceLine && _lineRenderer.enabled)
+        if (_lineRenderer.enabled)
         {
             UpdateLineColor();
             UpdateLineVisuals();
@@ -77,7 +92,8 @@ public class NavAgentGuidance : MonoBehaviour
     private void UpdateLineVisibility()
     {
         // Only show if the toggle is on and the agent actually has a path
-        _lineRenderer.enabled = showGuidanceLine && _agent.hasPath && _agent.path.corners.Length >= 2;
+        _corners = showGuidanceLine && _agent.hasPath ? _agent.path.corners : System.Array.Empty<Vector3>();
+        _lineRenderer.enabled = _corners.Length >= 2;
     }
 
     private void UpdateLineColor()
@@ -142,9 +158,10 @@ public class NavAgentGuidance : MonoBehaviour
 
     private void DrawPath()
     {
-        Vector3[] corners = _agent.path.corners;
-        
-        List<Vector3> smoothedPoints = new List<Vector3>();
+        Vector3[] corners = _corners;
+
+        List<Vector3> smoothedPoints = _smoothed;
+        smoothedPoints.Clear();
         Vector3 offset = new Vector3(0, verticalOffset, 0);
         
         for (int i = 0; i < corners.Length - 1; i++)

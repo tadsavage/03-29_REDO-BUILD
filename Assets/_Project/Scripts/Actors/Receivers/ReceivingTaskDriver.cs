@@ -455,7 +455,7 @@ namespace GameCore.Actors
             if (_workQueue != null && _workQueue.GetPendingTasksForRole(EmployeeRole.Receiver).Count > 0)
                 return true;
 
-            foreach (var truck in FindObjectsByType<TruckController>())
+            foreach (var truck in TruckController.ActiveTrucks())
             {
                 if (truck.State == TruckController.TruckState.Docked)
                     return true;
@@ -544,7 +544,7 @@ namespace GameCore.Actors
             {
                 s_nextDockedScan = Time.unscaledTime + 0.5f;
                 s_dockedDoors.Clear();
-                foreach (var truck in FindObjectsByType<TruckController>())
+                foreach (var truck in TruckController.ActiveTrucks())
                     if (truck != null && truck.DockedAt != null) s_dockedDoors.Add(truck.DockedAt.DoorNumber);
             }
             return s_dockedDoors.Contains(door);

@@ -583,7 +583,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
         globalSection.Add(BuildGlobalToggleRow(
             "Show Waypoints",
             "Show/hide the visual waypoint markers in the scene.",
-            () => FindObjectsByType<Waypoint>(),
+            () => Waypoint.ActiveWaypoints(),
             (c, v) => { foreach (var r in ((Waypoint)c).GetComponentsInChildren<MeshRenderer>()) r.enabled = v; },
             c => { var r = ((Waypoint)c).GetComponentInChildren<MeshRenderer>(); return r != null && r.enabled; },
             "DevSettings_ShowWaypoints"));
@@ -708,7 +708,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
         if (PlayerPrefs.HasKey("DevSettings_ShowWaypoints"))
         {
             bool v = PlayerPrefs.GetInt("DevSettings_ShowWaypoints") == 1;
-            foreach (var wp in FindObjectsByType<Waypoint>())
+            foreach (var wp in Waypoint.ActiveWaypoints())
                 foreach (var r in wp.GetComponentsInChildren<MeshRenderer>())
                     r.enabled = v;
         }

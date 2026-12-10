@@ -484,7 +484,7 @@ public class EmployeeSpawner : MonoBehaviour
     {
         cell = default;
         rotSteps = 0;
-        foreach (var wp in FindObjectsByType<Waypoint>())
+        foreach (var wp in Waypoint.ActiveWaypoints())
         {
             if (!wp.AllowsGroup(Waypoint.WaypointGroup.MHE)) continue;
             cell = grid.WorldToCell(wp.transform.position);
@@ -590,9 +590,10 @@ public class EmployeeSpawner : MonoBehaviour
         avatar.name = "ModularAvatar";
         SetLayerRecursively(avatar, AvatarLayerFor(identity));
 
-        // Force per-frame bounds so frustum culling can't hide the animated mesh.
+        // Fixed, generous bounds instead of per-frame bounds (2026-12-10, performance): culling still never hides the mesh, but an
+        // off-screen worker is no longer skinned every frame (all 135 avatar meshes were, visible or not).
         foreach (var smr in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            smr.updateWhenOffscreen = true;
+            UseFixedBounds(smr);
 
         // Use the avatar's OWN Animator (the modular FBX imported Humanoid as Modular_StaffAvatar via
         // Create-From-This-Model — built from its own rest pose, so retargeting deforms it correctly).
@@ -602,6 +603,7 @@ public class EmployeeSpawner : MonoBehaviour
         if (modAnimator.avatar == null && workerAnimator != null) modAnimator.avatar = workerAnimator.avatar;
         if (workerAnimator != null) modAnimator.runtimeAnimatorController = ControllerFor(identity, workerAnimator.runtimeAnimatorController);
         modAnimator.applyRootMotion = false;
+        modAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;   // off-screen: state machine + events run, bones are not written
         modAnimator.enabled = true;
         modAnimator.Rebind();
         // Rebind() drops the rig at normalizedTime=0 of the default state — confirmed live that
@@ -851,7 +853,7 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
         SetLayerRecursively(avatar, AvatarLayerFor(identity));
 
         foreach (var smr in avatar.GetComponentsInChildren<SkinnedMeshRenderer>(true))
-            smr.updateWhenOffscreen = true;
+            UseFixedBounds(smr);
 
         // The fixed FBX already imported its own Humanoid Avatar (Create From This Model) — keep
         // it, only fall back to the worker's avatar if for some reason it's missing. Always take
@@ -861,6 +863,7 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
         if (modAnimator.avatar == null && workerAnimator != null) modAnimator.avatar = workerAnimator.avatar;
         if (workerAnimator != null) modAnimator.runtimeAnimatorController = ControllerFor(identity, workerAnimator.runtimeAnimatorController);
         modAnimator.applyRootMotion = false;
+        modAnimator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;   // off-screen: state machine + events run, bones are not written
         modAnimator.enabled = true;
         modAnimator.Rebind();
         // See the matching comment in ApplyModularAvatar — frame 0 of these clips is a literal
@@ -911,6 +914,19 @@ private static Transform FindDeepByName(Transform parent, string boneName)
         if (own == LayerMask.NameToLayer("PhotoBoothFX")) return own;
         int l = LayerMask.NameToLayer("Avatars");
         return l >= 0 ? l : own;
+    }
+
+    /// <summary>Skinned mesh of a worker avatar: a fixed box 4 m across round the body (standing, bending, sitting on a
+    /// machine all fit), so frustum culling never hides a visible worker and an off-screen one is not skinned.</summary>
+    private static void UseFixedBounds(SkinnedMeshRenderer smr)
+    {
+        const float size = 4f;     // metres: covers a 2 m figure even if the root bone sits at the feet
+        Transform space = smr.rootBone != null ? smr.rootBone : smr.transform;
+        float s = Mathf.Max(0.0001f, Mathf.Abs(space.lossyScale.x));
+        // Root bone = the hips (about 1 m up): centre the box on it. No root bone: the avatar root at the feet, so lift the box 1 m.
+        Vector3 centre = smr.rootBone != null ? Vector3.zero : new Vector3(0f, 1f / s, 0f);
+        smr.updateWhenOffscreen = false;
+        smr.localBounds = new Bounds(centre, Vector3.one * (size / s));
     }
 
     private static void SetLayerRecursively(GameObject go, int layer)

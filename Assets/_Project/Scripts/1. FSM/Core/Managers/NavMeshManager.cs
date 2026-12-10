@@ -335,7 +335,7 @@ public class NavMeshManager : MonoBehaviour
         {
             if (op != null) markups.Add(new NavMeshBuildMarkup { root = op.transform, ignoreFromBuild = true });
         }
-        foreach (var truck in Object.FindObjectsByType<TruckController>())
+        foreach (var truck in TruckController.ActiveTrucks())
         {
             if (truck != null) markups.Add(new NavMeshBuildMarkup { root = truck.transform, ignoreFromBuild = true });
         }

@@ -54,7 +54,37 @@ public class Waypoint : MonoBehaviour
 
     private void OnDestroy()
     {
+        s_all.Remove(this);
         NavMeshManager.OnNavMeshReady -= OnNavMeshReady;
+    }
+
+    // ── Registry (2026-12-10, performance) ─────────────────────────────────────
+    // Every patrol step called FindObjectsByType of Waypoint over ~9,300 scene objects (~5 ms each). Waypoints register
+    // themselves; ActiveWaypoints() returns the same set: live waypoints on active GameObjects.
+    private static readonly System.Collections.Generic.List<Waypoint> s_all = new System.Collections.Generic.List<Waypoint>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetRegistry() => s_all.Clear();
+
+    private void Awake()
+    {
+        if (!s_all.Contains(this)) s_all.Add(this);
+    }
+
+    /// <summary>Every live waypoint on an active GameObject (a fresh array; same set as FindObjectsByType&lt;Waypoint&gt;()).</summary>
+    public static Waypoint[] ActiveWaypoints()
+    {
+        int n = 0;
+        for (int i = s_all.Count - 1; i >= 0; i--)
+        {
+            var w = s_all[i];
+            if (w == null) { s_all.RemoveAt(i); continue; }
+            if (w.gameObject.activeInHierarchy) n++;
+        }
+        var result = new Waypoint[n];
+        int k = 0;
+        foreach (var w in s_all) if (w.gameObject.activeInHierarchy) result[k++] = w;
+        return result;
     }
 
     private void SnapToSurface()

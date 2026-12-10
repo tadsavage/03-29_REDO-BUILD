@@ -70,7 +70,7 @@ namespace GameCore.Diagnostics
             BacklogOrders += Avail(t => t == WorkTaskType.OrderSelect);
 
             int waiting = 0;
-            foreach (var tr in UnityEngine.Object.FindObjectsByType<TruckController>())
+            foreach (var tr in TruckController.ActiveTrucks())
                 if (tr != null && (tr.CurrentState == TruckController.TruckState.Queuing || tr.CurrentState == TruckController.TruckState.GuardCheck || tr.IsInSideLot)) waiting++;
             WaitingTrucks += waiting;
 

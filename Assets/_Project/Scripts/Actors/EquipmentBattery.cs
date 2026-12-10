@@ -333,6 +333,8 @@ public class EquipmentBattery : MonoBehaviour
     private Vector3? _idlePos;
     private string _idleName;
     private const float IdleGraceSeconds = 1.5f;
+    private const float IdleRetrySeconds = 10f;   // scaled s: after a failed park search, before the next one
+    private float _idleRetryAt;
 
     /// <summary>A job just ended: start looking for somewhere to wait almost at once instead of wandering.</summary>
     public void NoteJobFinished() { _idleWait = Mathf.Max(_idleWait, IdleGraceSeconds - 0.4f); }
@@ -340,6 +342,8 @@ public class EquipmentBattery : MonoBehaviour
     // A pallet riding the forks (any pallet, received or not) means the machine still has work to do: it never parks or
     // charges with one aboard. Checked at most twice a second; the forks are the only place a carried pallet can sit.
     private bool _carryCached;
+    private static readonly List<Transform> s_childBuffer = new List<Transform>();
+    private List<Transform> _forks;
     private float _carryCheckedAt = -1f;
     private bool _carryWarned;
 
@@ -351,9 +355,16 @@ public class EquipmentBattery : MonoBehaviour
             if (Time.unscaledTime - _carryCheckedAt < 0.5f) return _carryCached;
             _carryCheckedAt = Time.unscaledTime;
             _carryCached = false;
-            foreach (var f in GetComponentsInChildren<Transform>(true))
+            // The "Forks" transforms are found once and kept (2026-12-10, performance): the old scan built an array of every child and
+            // read each one's name (a new string per child) twice a second on every machine.
+            if (_forks == null || _forks.Exists(x => x == null))
             {
-                if (f.name != "Forks") continue;
+                _forks = new List<Transform>();
+                GetComponentsInChildren(true, s_childBuffer);
+                foreach (var t in s_childBuffer) if (t.name == "Forks") _forks.Add(t);
+            }
+            foreach (var f in _forks)
+            {
                 if (f.GetComponentInChildren<GameCore.Inventory.PalletMasterLink>(true) != null ||
                     f.GetComponentInChildren<OutboundPalletBuilder>(true) != null ||
                     f.GetComponentInChildren<GameCore.Inventory.PalletData>(true) != null)
@@ -461,6 +472,9 @@ public class EquipmentBattery : MonoBehaviour
                     placed = true;
                 }
             }
+            // Nowhere to park right now: wait a while before searching again (2026-12-10, performance). Every idle machine that
+            // found no spot used to redo the whole search about every 4.5 s, which was the single biggest cost in a block.
+            if (!placed && !IsBusy) _idleRetryAt = Time.time + IdleRetrySeconds;
             // A job may have started while we were driving here (the truck claims work the moment it is free): then its controller owns
             // the navigation and switching it off now would kill the leg it is on ("NO NAVMESH PATH ... agentOnMesh=False").
             if (!IsBusy) ParkNav();   // wait here, aboard, with navigation off (no patrol)
@@ -668,7 +682,7 @@ public class EquipmentBattery : MonoBehaviour
             else
             {
                 _idleWait += Time.deltaTime;
-                if (_idleWait > IdleGraceSeconds) { _idleWait = 0f; _idle = StartCoroutine(IdleRoutine()); }
+                if (_idleWait > IdleGraceSeconds && (Time.time >= _idleRetryAt || wantsCharge)) { _idleWait = 0f; _idle = StartCoroutine(IdleRoutine()); }
             }
         }
         else if (!operated || IsBusy) { _idleWait = 0f; _idleMinutes = 0f; _restlessT = 0f; if (IsBusy) DockStockerHome.Release(this); }

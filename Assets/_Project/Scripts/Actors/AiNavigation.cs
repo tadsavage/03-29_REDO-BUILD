@@ -976,7 +976,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
     {
         Waypoint.WaypointGroup myGroup = RoleToWaypointGroup();
 
-        Waypoint[] all = Object.FindObjectsByType<Waypoint>();
+        Waypoint[] all = Waypoint.ActiveWaypoints();
 
         var matching = new System.Collections.Generic.List<Transform>();
         foreach (var wp in all)

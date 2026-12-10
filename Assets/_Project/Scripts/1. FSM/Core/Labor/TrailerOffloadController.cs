@@ -153,7 +153,7 @@ namespace GameCore.Labor
             if (!ServiceLocator.TryGet<WorkQueueSystem>(out var queue) || queue == null) return;
 
             TruckController truck = null;
-            foreach (var t in FindObjectsByType<TruckController>())
+            foreach (var t in TruckController.ActiveTrucks())
                 if (t.AwaitingOffload) { truck = t; break; }
             if (truck == null) return;
 

@@ -1190,7 +1190,7 @@ public class PlacementSystem : MonoBehaviour
         if (hoverUI != null) hoverUI.SetEnabled(save.hoverPopupEnabled);
 
         // Restore waypoints visibility
-        foreach (var w in Object.FindObjectsByType<Waypoint>())
+        foreach (var w in Waypoint.ActiveWaypoints())
             foreach (var r in w.GetComponentsInChildren<MeshRenderer>())
                 r.enabled = save.waypointsVisible;
 

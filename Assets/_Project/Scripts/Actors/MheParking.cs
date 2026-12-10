@@ -35,6 +35,78 @@ public static class MheParking
 
     private static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
+    // ── Performance (2026-12-10): the idle-park search cost 14-24 ms a frame in a 3x HAL block. It did a whole-scene
+    // FindAnyObjectByType<PlacementGrid> per call, scanned up to ~1,100 cells each with a 7x7 rack scan and an 11x11 door scan,
+    // and allocated a collider array per IsClear. The grid is now cached, the per-cell floor / rack / door answers are memoised
+    // for a few seconds (and dropped at once when anything is placed or removed), and the box test uses a shared buffer.
+    private static PlacementGrid s_grid;
+    private static PlacementGrid Grid
+    {
+        get
+        {
+            if (s_grid == null) s_grid = Object.FindAnyObjectByType<PlacementGrid>();
+            return s_grid;
+        }
+    }
+
+    private const float CellCacheSeconds = 5f;   // unscaled; IsClear still does the live physics / path test on the spot chosen
+    private const byte CellPlain = 1, CellNearRack = 2, CellNearDoor = 4, CellKnown = 8;
+    private static byte[,] s_cell;
+    private static PlacementGrid s_cellGrid;
+    private static float s_cellExpires;
+    private static bool s_hooked;
+
+    private static void ResetCellCache() { s_cellExpires = 0f; }
+
+    /// <summary>Plain floor / near racking / near a door for <paramref name="cell"/>, memoised.</summary>
+    private static byte CellInfo(PlacementGrid grid, Vector2Int cell)
+    {
+        if (!s_hooked)
+        {
+            s_hooked = true;
+            PlacedObjectRegistry.OnRegistered += _ => ResetCellCache();
+            PlacedObjectRegistry.OnUnregistered += _ => ResetCellCache();
+            PlacedObjectRegistry.OnCleared += ResetCellCache;
+        }
+        if (s_cell == null || s_cellGrid != grid || s_cell.GetLength(0) != grid.Width || s_cell.GetLength(1) != grid.Height
+            || Time.unscaledTime >= s_cellExpires)
+        {
+            if (s_cell == null || s_cell.GetLength(0) != grid.Width || s_cell.GetLength(1) != grid.Height) s_cell = new byte[grid.Width, grid.Height];
+            else System.Array.Clear(s_cell, 0, s_cell.Length);
+            s_cellGrid = grid;
+            s_cellExpires = Time.unscaledTime + CellCacheSeconds;
+        }
+        byte v = s_cell[cell.x, cell.y];
+        if ((v & CellKnown) != 0) return v;
+        v = CellKnown;
+        if (IsPlainFloor(grid, cell))
+        {
+            v |= CellPlain;
+            if (NearCategory(grid, cell, 3, c => c == "Racking")) v |= CellNearRack;
+            if (NearDoor(grid, cell, 5)) v |= CellNearDoor;
+        }
+        s_cell[cell.x, cell.y] = v;
+        return v;
+    }
+
+    /// <summary>Plain floor that is allowed for idle parking (strict: away from racking and doors).</summary>
+    private static bool ParkableCell(PlacementGrid grid, Vector2Int cell, bool relaxed)
+    {
+        if (!grid.IsInsideGrid(cell)) return false;
+        byte v = CellInfo(grid, cell);
+        if ((v & CellPlain) == 0) return false;
+        if (!relaxed && (v & (CellNearRack | CellNearDoor)) != 0) return false;
+        return true;
+    }
+
+    private static readonly Collider[] s_overlap = new Collider[64];
+    private static readonly Vector3[] s_dirs = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+    private static readonly System.Collections.Generic.List<(float d, Vector2Int cell)> s_cands = new System.Collections.Generic.List<(float d, Vector2Int cell)>();
+    private static readonly System.Comparison<(float d, Vector2Int cell)> s_byDistance = (x, y) => x.d.CompareTo(y.d);
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_grid = null; s_cell = null; s_cellGrid = null; s_cellExpires = 0f; }
+
     /// <summary>The three made-up locations of a station for this machine: name + pose, in the order they are tried.</summary>
     private static Spot[] StationLocations(EquipmentBattery who, PalletJackParkingSpot st)
     {
@@ -60,26 +132,27 @@ public static class MheParking
     {
         Vector3 body = BodyCentre(who, pos, fwd);
 
-        // On the navigation mesh (the machine has to be able to drive there, and a spot inside a wall or rack isn't).
-        if (!NavMesh.SamplePosition(body, out var hit, 0.7f, who.AgentAreaMask) || Flat(hit.position - body).magnitude > 0.6f)
-            return false;
-
-        // Another station's pad.
+        // Cheapest tests first (2026-12-10): another station's pad, another machine. Same answers as before, just in a cheaper order.
         if (PalletJackParkingSpot.StationWithin(body, NameRadius + 0.3f) != null) return false;
-
-        // Another machine.
         foreach (var o in EquipmentBattery.All)
         {
             if (o == null || o == who) continue;
             if (Flat(o.BodyCentre - body).magnitude < 2.4f) return false;
         }
 
-        // Walls, racks, pallets, anything solid or trigger.
+        // On the navigation mesh (the machine has to be able to drive there, and a spot inside a wall or rack isn't).
+        if (!NavMesh.SamplePosition(body, out var hit, 0.7f, who.AgentAreaMask) || Flat(hit.position - body).magnitude > 0.6f)
+            return false;
+
+        // Walls, racks, pallets, anything solid or trigger. A full buffer means "something is there" (never treated as clear).
         Vector3 half = who.BodyHalfExtents + new Vector3(0.15f, 0f, 0.15f);
-        var cols = Physics.OverlapBox(body + Vector3.up * (half.y + 0.05f), half, Quaternion.LookRotation(fwd.sqrMagnitude > 0.0001f ? fwd : Vector3.forward),
-                                      ~IgnoredLayers, QueryTriggerInteraction.Collide);
-        foreach (var c in cols)
+        int count = Physics.OverlapBoxNonAlloc(body + Vector3.up * (half.y + 0.05f), half, s_overlap,
+                                               Quaternion.LookRotation(fwd.sqrMagnitude > 0.0001f ? fwd : Vector3.forward),
+                                               ~IgnoredLayers, QueryTriggerInteraction.Collide);
+        if (count >= s_overlap.Length) return false;
+        for (int i = 0; i < count; i++)
         {
+            var c = s_overlap[i];
             if (c == null) continue;
             if (c.GetComponentInParent<EquipmentBattery>() == who) continue;
             if (c.GetComponentInParent<EmployeeIdentity>() != null) continue;      // people step aside
@@ -132,13 +205,14 @@ public static class MheParking
     public static bool TryFindIdleSpotNear(EquipmentBattery who, Vector3 origin, float radius, out Spot spot, bool relaxed)
     {
         spot = default;
-        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        var grid = Grid;
         if (grid == null || who == null) return false;
 
-        Vector3[] dirs = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        Vector3[] dirs = s_dirs;
         Vector2Int centre = grid.WorldToCell(origin);
         int r = Mathf.CeilToInt(radius / Mathf.Max(0.5f, grid.CellSize));
-        var cands = new System.Collections.Generic.List<(float d, Vector2Int cell)>();
+        var cands = s_cands;
+        cands.Clear();
         for (int dx = -r; dx <= r; dx++)
             for (int dy = -r; dy <= r; dy++)
             {
@@ -148,15 +222,13 @@ public static class MheParking
                 if (d > radius || d < 2.5f) continue;   // not right on top of the charger row
                 cands.Add((d, cell));
             }
-        cands.Sort((x, y) => x.d.CompareTo(y.d));
+        cands.Sort(s_byDistance);
 
         int tried = 0;
         foreach (var (d, cell) in cands)
         {
-            if (!IsPlainFloor(grid, cell)) continue;
+            if (!ParkableCell(grid, cell, relaxed)) continue;
             if (LaneNamingService.TryGetSlot(cell, out _)) continue;
-            if (!relaxed && NearCategory(grid, cell, 3, c => c == "Racking")) continue;
-            if (!relaxed && NearDoor(grid, cell, 5)) continue;
             if (++tried > 60) break;   // IsClear does physics + a path query: cap the work
 
             Vector3 pos = grid.GetCellCenter(cell);
@@ -226,18 +298,16 @@ public static class MheParking
     public static bool TryFindIdleSpot(EquipmentBattery who, out Spot spot, bool relaxed = false)
     {
         spot = default;
-        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        var grid = Grid;
         if (grid == null || who == null) return false;
 
-        Vector3[] dirs = { Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        Vector3[] dirs = s_dirs;
         for (int i = 0; i < 120; i++)
         {
             var cell = new Vector2Int(Random.Range(0, grid.Width), Random.Range(0, grid.Height));
-            if (!IsPlainFloor(grid, cell)) continue;
-            if (LaneNamingService.TryGetSlot(cell, out _)) continue;
             // Aisles and doorways are off limits - unless nothing else is free (relaxed): a full machine must still get off its charger.
-            if (!relaxed && NearCategory(grid, cell, 3, c => c == "Racking")) continue;
-            if (!relaxed && NearDoor(grid, cell, 5)) continue;
+            if (!ParkableCell(grid, cell, relaxed)) continue;
+            if (LaneNamingService.TryGetSlot(cell, out _)) continue;
 
             Vector3 pos = grid.GetCellCenter(cell);
             pos.y = who.transform.position.y;
@@ -314,7 +384,7 @@ public static class MheParking
         }
 
         // In a lane tile?
-        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        var grid = Grid;
         if (grid != null && LaneNamingService.TryGetSlot(grid.WorldToCell(who.BodyCentre), out var slot))
             return $"LANE {ZoneRegistry.DisplayPrefix(slot.DoorNumber)}{slot.Lane}";
         return "";

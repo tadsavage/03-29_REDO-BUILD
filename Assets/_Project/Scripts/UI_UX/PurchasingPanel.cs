@@ -1059,7 +1059,7 @@ public class PurchasingPanel : IUIPanel
             shipment.Status != ShipmentData.ShipmentStatus.Receiving)
             return null;
 
-        var trucks = Object.FindObjectsByType<TruckController>();
+        var trucks = TruckController.ActiveTrucks();
         foreach (var truck in trucks)
         {
             if (truck == null || truck.AssignedShipment == null) continue;

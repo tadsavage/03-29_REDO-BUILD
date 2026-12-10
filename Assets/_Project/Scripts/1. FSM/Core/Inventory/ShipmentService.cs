@@ -588,7 +588,7 @@ namespace GameCore.Inventory
             if (_yardManager != null)
             {
                 // Check if a truck for this PO already exists in the scene to prevent duplicates
-                var existing = Object.FindObjectsByType<TruckController>()
+                var existing = TruckController.ActiveTrucks()
                     .Any(t => t != null && t.AssignedShipment != null && t.AssignedShipment.PONumber == shipment.PONumber);
 
                 if (existing)
