@@ -9660,6 +9660,11 @@ MonoBehaviour:
   - {fileID: 181080592}
   _debounceTime: 0.5
   _alwaysExclude: []
+  _limitBakeToGrid: 1
+  _gridBakeMargin: 10
+  _gridBakeMinY: -10
+  _gridBakeMaxY: 40
+  _skipRatBakeWithoutRats: 1
 --- !u!4 &1428658004
 Transform:
   m_ObjectHideFlags: 0
@@ -13348,7 +13353,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 83b06602a3015f0459199c3b807e920f, type: 2}
+  - {fileID: 2100000, guid: d81301a8bd839c34499221d816d38f0a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -14391,6 +14396,10 @@ PrefabInstance:
     - target: {fileID: 1956132330724219978, guid: 891464ba03e70a140b8d5f4cc07a5003, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4558595385093348442, guid: 891464ba03e70a140b8d5f4cc07a5003, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -53
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

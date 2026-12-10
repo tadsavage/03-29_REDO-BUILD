@@ -140,7 +140,11 @@ public class RatBehavior : MonoBehaviour
         _spawnTime = Time.time;
         _globalRatCount++;
         s_allRats.Add(this);
+        NavMeshManager.Instance?.NotifyRatAppeared();
     }
+
+    /// <summary>Live rats in the world (NavMeshManager skips the Rat bake while this is 0).</summary>
+    public static int Count => s_allRats.Count;
 
     private void OnDestroy()
     {

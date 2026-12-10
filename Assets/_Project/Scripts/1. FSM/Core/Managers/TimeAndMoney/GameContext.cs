@@ -278,7 +278,10 @@ public class GameContext : MonoBehaviour
 
             // Rebuild the grid registry and bake NavMesh even on load. The yard ground is a
             // static authored plane in the scene now, so there's no per-load repopulation step.
-            SyncAndBake(grid);
+            // bake:false (2026-12-09): ApplySaveData already queues PlacementSystem.BakeAfterDestroyFlush, which calls
+            // SyncAndBake one frame later with the old objects gone. A bake here would run on stale geometry (old + new
+            // objects both alive) and then be redone by that call - traced as two full bakes per load.
+            SyncAndBake(grid, bake: placement == null && SaveManager.Instance == null);
         }
     }
 
@@ -287,7 +290,7 @@ public class GameContext : MonoBehaviour
     /// triggers a NavMesh bake. Called on both new-game start and after any load (F9 quickload,
     /// slot load) so the world is always in a consistent state.
     /// </summary>
-    public void SyncAndBake(PlacementGrid grid)
+    public void SyncAndBake(PlacementGrid grid, bool bake = true)
     {
         if (grid != null)
             grid.RebuildFromRegistry();
@@ -296,14 +299,13 @@ public class GameContext : MonoBehaviour
         // content, or objects this load just restored) — these never went through PlaceCommand,
         // so EconomyService's event-driven tracking would otherwise never see them.
         ServiceLocator.Get<EconomyService>()?.RebuildFromRegistry();
-
         // Dismiss loading screen the moment the bake starts — navmesh builds off-thread
         // just like it did before the loading screen existed. Agents wait on OnNavMeshReady
         // internally, so nothing breaks. This restores the original startup speed.
         LoadingScreenManager.Instance?.SetProgress(0.9f);
         LoadingScreenManager.Instance?.CompleteAndHide();
 
-        if (NavMeshManager.Instance != null)
+        if (bake && NavMeshManager.Instance != null)
             NavMeshManager.Instance.BakeImmediate();
         //else
             //Debug.LogWarning("[GameContext] NavMeshManager not found — agents may not navigate.");
