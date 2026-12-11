@@ -1,0 +1,387 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// An employee's car (Tad, 2026-12-10). It rolls in from the yard spawn like a truck: stops at the gate stop, waits for the guard,
+/// the arm goes up, it drives through, picks the nearest free <see cref="ParkingStall"/>, pulls up to the stall's open end, swings
+/// 90 degrees into the bay and rolls forward to the middle. When the owner's shift ends they walk back to it and it reverses out, turns
+/// round and leaves by the exit gate.
+///
+/// No free bay: the car pulls up just inside the gate (the lot entrance), the driver gets out and walks in, and the car disappears.
+///
+/// Movement is kinematic: the car's centre rides a polyline at a speed profile (accelerate, brake for the end of the leg and for any
+/// vehicle ahead). It is not a NavMesh agent. The route in the yard comes from a Human-type NavMesh path, smoothed.
+/// </summary>
+public class EmployeeCar : MonoBehaviour
+{
+    public const float TurnRadius = 3.6f;   // metres, centre of the car while it swings into a bay
+    public const float Cruise = 7f;         // m/s on the road
+    public const float Creep = 3.2f;        // m/s in the lot
+    public const float Accel = 3.5f;
+    public const float Brake = 5f;
+    public const float CarWidth = 1.7f;
+
+    public enum Mode { Arriving, Parked, Leaving, Gone }
+
+    /// <summary>Waypoints of the yard, gathered once by <see cref="EmployeeCarService"/>.</summary>
+    public struct Yard
+    {
+        public Vector3 spawn; public Quaternion spawnRot;
+        public Vector3 gateStop, enterNoTurn, leaveNoTurn, exit;
+        public bool hasLeave, hasExit;
+        public Gate_Open_Close arm;
+    }
+
+    private static readonly List<EmployeeCar> s_all = new();
+    private static int s_humanAgent = -2;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_all.Clear(); s_humanAgent = -2; }
+
+    public static IReadOnlyList<EmployeeCar> All => s_all;
+
+    public Mode State { get; private set; } = Mode.Arriving;
+    public EmployeeIdentity Owner { get; private set; }
+    public ParkingStall Stall { get; private set; }
+    public Color Paint { get; private set; }
+
+    private MaterialPropertyBlock _mpb;
+    private float _speed;
+    private float _blockedFor;
+
+    private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); }
+    private void OnDisable() { s_all.Remove(this); ReleaseStall(); }
+
+    // ── setup ────────────────────────────────────────────────────────────────────────────────────────
+
+    public void Setup(EmployeeIdentity owner, Color paint)
+    {
+        Owner = owner;
+        Paint = paint;
+        _mpb = new MaterialPropertyBlock();
+        _mpb.SetColor("_BaseColor", paint);
+        _mpb.SetColor("_Color", paint);
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+            if (r != null) r.SetPropertyBlock(_mpb);
+        if (owner != null && owner.Record != null) name = $"Car_{owner.Record.employeeName}";
+    }
+
+    public static int HumanAgent
+    {
+        get
+        {
+            if (s_humanAgent != -2) return s_humanAgent;
+            s_humanAgent = 0;
+            for (int i = 0; i < NavMesh.GetSettingsCount(); i++)
+            {
+                int id = NavMesh.GetSettingsByIndex(i).agentTypeID;
+                if (NavMesh.GetSettingsNameFromID(id) == "Human") { s_humanAgent = id; break; }
+            }
+            return s_humanAgent;
+        }
+    }
+
+    // ── arriving ─────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Drive in, park (or drop the driver at the lot entrance). <paramref name="onOut"/> gets the spot where the driver steps out.</summary>
+    public IEnumerator Arrive(Yard y, Action<Vector3> onOut)
+    {
+        State = Mode.Arriving;
+        transform.SetPositionAndRotation(y.spawn, y.spawnRot);
+
+        // 1. up to the gate and stop, like a truck
+        yield return Drive(new List<Vector3> { y.spawn, y.gateStop }, true);
+        yield return Wait(2.2f);                       // the guard looks the car over
+        if (y.arm != null) y.arm.RaiseArm();
+        yield return Wait(1.4f);
+
+        // 2. through the gate (drive-through leg, no stop), arm drops behind it
+        yield return Drive(new List<Vector3> { y.gateStop, y.enterNoTurn }, false);
+        if (y.arm != null) y.arm.LowerArm();
+
+        // 3. nearest free bay we can actually reach
+        var tried = new HashSet<ParkingStall>();
+        List<Vector3> route = null; int creepFrom = int.MaxValue; ParkingStall stall = null;
+        while ((stall = ParkingStall.FindFree(transform.position, tried)) != null)
+        {
+            route = PlanPark(stall, out creepFrom);
+            if (route != null) break;
+            tried.Add(stall);
+            stall = null;
+        }
+
+        if (stall == null)
+        {
+            // Lot full (or no lot at all): stop at the lot entrance, the driver walks in, the car disappears.
+            yield return Drive(new List<Vector3> { transform.position, transform.position + transform.forward * 2.5f }, true);
+            onOut?.Invoke(DoorPoint());
+            yield return Wait(1.0f);
+            Vanish();
+            yield break;
+        }
+
+        Stall = stall; stall.Occupant = this;
+        yield return Drive(route, true, creepFrom);
+        // lined up in the middle of the bay
+        transform.rotation = Quaternion.LookRotation(stall.Forward, Vector3.up);
+        State = Mode.Parked;
+        _speed = 0f;
+        yield return Wait(0.6f);
+        onOut?.Invoke(DoorPoint());
+    }
+
+    /// <summary>Quarter-turn arc from the lane into the bay: the lane runs past the bay's open end, the car swings 90 degrees about a
+    /// circle of radius <see cref="TurnRadius"/>, and then rolls straight to the bay's middle.</summary>
+    private List<Vector3> PlanPark(ParkingStall stall, out int creepFrom)
+    {
+        creepFrom = int.MaxValue;
+        Vector3 f = stall.Forward, lat = stall.Lateral, mouth = stall.Mouth, centre = stall.Center;
+        Vector3 toCar = transform.position - mouth; toCar.y = 0f;
+        float side = Vector3.Dot(lat, toCar) >= 0f ? 1f : -1f;
+        Vector3 d = -lat * side;                    // lane direction: toward the bay's centre line, along the lane
+        float R = TurnRadius;
+        Vector3 arcCentre = mouth - d * R;
+        Vector3 start = arcCentre - f * R;          // where the swing begins (lane level)
+        Vector3 laneIn = start - d * 5f;            // a straight run-in so the car arrives lined up with the lane
+        float y = stall.Center.y;
+
+        var nav = NavPath(transform.position, laneIn);
+        if (nav == null) return null;
+
+        var route = Smooth(nav);
+        laneIn.y = y; start.y = y;
+        route.Add(laneIn);
+        creepFrom = route.Count - 1;
+        route.Add(start);
+        const int steps = 14;
+        for (int i = 1; i <= steps; i++)
+        {
+            float t = (Mathf.PI * 0.5f) * i / steps;
+            var p = arcCentre + R * (-f * Mathf.Cos(t) + d * Mathf.Sin(t));
+            p.y = y;
+            route.Add(p);
+        }
+        mouth.y = y; centre.y = y;
+        route.Add(centre);
+        return route;
+    }
+
+    // ── leaving ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Reverse out of the bay, turn round at the apron and drive out the exit gate.</summary>
+    public IEnumerator Leave(Yard y)
+    {
+        if (State == Mode.Gone) yield break;
+        State = Mode.Leaving;
+
+        if (Stall != null)
+        {
+            Vector3 f = Stall.Forward;
+            Vector3 outPt = Stall.Mouth - f * 3.5f; outPt.y = transform.position.y;
+            yield return Drive(new List<Vector3> { transform.position, outPt }, true, 0, true);   // backing out
+            ReleaseStall();
+        }
+
+        // turn round on the spot (a pivot turn) to face the way out
+        var target = y.hasLeave ? y.leaveNoTurn : (y.hasExit ? y.exit : transform.position + transform.forward * 20f);
+        var path = NavPath(transform.position, target);
+        var route = path != null ? Smooth(path) : new List<Vector3> { transform.position, target };
+        if (route.Count >= 2)
+        {
+            Vector3 dir = route[Mathf.Min(2, route.Count - 1)] - transform.position; dir.y = 0f;
+            if (dir.sqrMagnitude > 0.01f) yield return Spin(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y);
+        }
+        if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
+
+        if (y.hasLeave && y.hasExit)
+            yield return Drive(new List<Vector3> { transform.position, y.exit }, false);
+        Vanish();
+    }
+
+    // ── driving ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Rolls the car's centre along the polyline. <paramref name="reverse"/> backs along it with the heading held.</summary>
+    private IEnumerator Drive(List<Vector3> pts, bool stopAtEnd, int creepFrom = int.MaxValue, bool reverse = false)
+    {
+        if (pts == null || pts.Count < 2) yield break;
+        var cum = new float[pts.Count];
+        for (int i = 1; i < pts.Count; i++) cum[i] = cum[i - 1] + Vector3.Distance(pts[i - 1], pts[i]);
+        float total = cum[cum.Length - 1];
+        if (total < 0.05f) yield break;
+
+        float s = 0f;
+        float yaw = transform.eulerAngles.y;
+        int seg = 0;
+        while (s < total - 0.02f)
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) { yield return null; continue; }
+
+            while (seg < pts.Count - 2 && s >= cum[seg + 1]) seg++;
+            Vector3 tan = pts[seg + 1] - pts[seg]; tan.y = 0f;
+            tan = tan.sqrMagnitude > 0.0001f ? tan.normalized : transform.forward;
+
+            float vmax = seg >= creepFrom || reverse ? (reverse ? 2.2f : Creep) : Cruise;
+            float remaining = total - s;
+            if (stopAtEnd) vmax = Mathf.Min(vmax, Mathf.Sqrt(2f * Brake * remaining) + 0.35f);
+
+            // ease off for a bend coming up
+            if (!reverse)
+            {
+                Vector3 ahead = Along(pts, cum, Mathf.Min(total, s + 4f)); Vector3 here = Along(pts, cum, s);
+                Vector3 aheadDir = ahead - here; aheadDir.y = 0f;
+                if (aheadDir.sqrMagnitude > 0.01f)
+                {
+                    float bend = Vector3.Angle(transform.forward, aheadDir);
+                    vmax = Mathf.Min(vmax, Mathf.Lerp(vmax, 2.4f, Mathf.InverseLerp(20f, 80f, bend)));
+                }
+            }
+
+            if (VehicleAhead(reverse ? -tan : tan)) { _blockedFor += dt; if (_blockedFor < 25f) vmax = 0f; }
+            else _blockedFor = 0f;
+
+            _speed = Mathf.MoveTowards(_speed, vmax, (vmax > _speed ? Accel : Brake * 1.4f) * dt);
+            s = Mathf.Min(total, s + _speed * dt);
+
+            Vector3 pos = Along(pts, cum, s);
+            if (!reverse)
+            {
+                Vector3 look = Along(pts, cum, Mathf.Min(total, s + 0.8f)) - pos; look.y = 0f;
+                if (look.sqrMagnitude > 0.0004f)
+                    yaw = Mathf.MoveTowardsAngle(yaw, Quaternion.LookRotation(look.normalized, Vector3.up).eulerAngles.y, 160f * dt);
+            }
+            transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+            yield return null;
+        }
+        transform.position = pts[pts.Count - 1];
+        if (stopAtEnd) _speed = 0f;
+    }
+
+    private IEnumerator Spin(float targetYaw)
+    {
+        float yaw = transform.eulerAngles.y;
+        while (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) > 4f)
+        {
+            yaw = Mathf.MoveTowardsAngle(yaw, targetYaw, 85f * Time.deltaTime);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            yield return null;
+        }
+    }
+
+    private static IEnumerator Wait(float seconds)
+    {
+        for (float t = 0f; t < seconds; t += Time.deltaTime) yield return null;
+    }
+
+    private static Vector3 Along(List<Vector3> pts, float[] cum, float s)
+    {
+        for (int i = 1; i < pts.Count; i++)
+        {
+            if (s <= cum[i] || i == pts.Count - 1)
+            {
+                float len = cum[i] - cum[i - 1];
+                float t = len > 0.0001f ? Mathf.Clamp01((s - cum[i - 1]) / len) : 1f;
+                return Vector3.Lerp(pts[i - 1], pts[i], t);
+            }
+        }
+        return pts[pts.Count - 1];
+    }
+
+    /// <summary>Another car or a truck in front, close, and in our lane: wait behind it.</summary>
+    private bool VehicleAhead(Vector3 dir)
+    {
+        float reach = 3.2f + _speed * 0.9f;
+        Vector3 me = transform.position;
+        foreach (var c in s_all)
+        {
+            if (c == null || c == this || c.State == Mode.Parked || c.State == Mode.Gone) continue;
+            if (InCone(me, dir, c.transform.position, reach, 2.1f)) return true;
+        }
+        foreach (var t in EmployeeCarService.Trucks)
+        {
+            if (t == null) continue;
+            if (InCone(me, dir, t.position, reach + 5f, 3.4f)) return true;
+        }
+        return false;
+    }
+
+    private static bool InCone(Vector3 me, Vector3 dir, Vector3 other, float reach, float halfWidth)
+    {
+        Vector3 v = other - me; v.y = 0f;
+        float fwd = Vector3.Dot(v, dir);
+        if (fwd < 0.2f || fwd > reach) return false;
+        float lat = (v - dir * fwd).magnitude;
+        return lat < halfWidth;
+    }
+
+    // ── paths ────────────────────────────────────────────────────────────────────────────────────────
+
+    private static List<Vector3> NavPath(Vector3 from, Vector3 to)
+    {
+        var filter = new NavMeshQueryFilter { agentTypeID = HumanAgent, areaMask = NavMesh.AllAreas };
+        if (!NavMesh.SamplePosition(from, out var a, 6f, filter)) return null;
+        if (!NavMesh.SamplePosition(to, out var b, 6f, filter)) return null;
+        var path = new NavMeshPath();
+        if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) return null;
+        var list = new List<Vector3> { from };
+        foreach (var c in path.corners) list.Add(c);
+        return list;
+    }
+
+    /// <summary>Two rounds of corner cutting so the car sweeps round bends instead of turning on a point.</summary>
+    private static List<Vector3> Smooth(List<Vector3> pts)
+    {
+        var cur = pts;
+        for (int pass = 0; pass < 2 && cur.Count > 2; pass++)
+        {
+            var next = new List<Vector3> { cur[0] };
+            for (int i = 0; i < cur.Count - 1; i++)
+            {
+                next.Add(Vector3.Lerp(cur[i], cur[i + 1], 0.25f));
+                next.Add(Vector3.Lerp(cur[i], cur[i + 1], 0.75f));
+            }
+            next.Add(cur[cur.Count - 1]);
+            cur = next;
+        }
+        return cur;
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Where the driver steps out / walks to: just beside the driver's door.</summary>
+    public Vector3 DoorPoint()
+    {
+        var filter = new NavMeshQueryFilter { agentTypeID = HumanAgent, areaMask = NavMesh.AllAreas };
+        float side = CarWidth * 0.5f + 0.9f;
+        // The driver's side first, then the other side; a spot only counts if the walkable mesh really is there (not 2 m off).
+        Vector3[] tries =
+        {
+            transform.position + transform.right * side,
+            transform.position - transform.right * side,
+            transform.position - transform.forward * (side + 1.5f),
+            transform.position + transform.forward * (side + 1.5f),
+        };
+        foreach (var p in tries)
+            if (NavMesh.SamplePosition(p, out var near, 0.8f, filter) && Mathf.Abs(near.position.y - transform.position.y) < 1.2f) return near.position;
+        // Nothing right beside the car: the nearest walkable point at all (the car drove here on the mesh, so the lane is close).
+        if (NavMesh.SamplePosition(transform.position, out var any, 8f, filter)) return any.position;
+        return transform.position;
+    }
+
+    private void ReleaseStall()
+    {
+        if (Stall != null && Stall.Occupant == this) Stall.Occupant = null;
+        Stall = null;
+    }
+
+    public void Vanish()
+    {
+        State = Mode.Gone;
+        ReleaseStall();
+        EmployeeCarService.Forget(this);
+        Destroy(gameObject);
+    }
+}

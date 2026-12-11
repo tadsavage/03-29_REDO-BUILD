@@ -150,6 +150,16 @@ public class TruckYardManager : MonoBehaviour
     /// <summary>The guard controller at the gate. May be null if no guard is present.</summary>
     public GuardController Guard => _guard;
 
+    // ── Employee cars (EmployeeCarService) come in the same way trucks do ──────
+    /// <summary>The yard spawn point trucks appear at (cars use it too).</summary>
+    public Transform SpawnPointTransform => _spawnPoint;
+
+    /// <summary>The inbound gate arm (externally controlled). Null if the shack has none.</summary>
+    public Gate_Open_Close GateArm => _gateArm;
+
+    /// <summary>Trucks still waiting in the gate line.</summary>
+    public int GateQueueCount => _gateQueue.Count;
+
     private readonly Dictionary<TruckController, System.Action> _clearedGateHandlers = new();
 
     /// <summary>

@@ -117,6 +117,9 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public int overtimeMinutesToday;
     /// <summary>Off-preference shifts already charged, by absolute day (so a shift costs its -2 once).</summary>
     public int lastOffPreferenceChargeDay = -1;
+    /// <summary>The colour of this person's car as "#RRGGBB", rolled the first time they drive in and kept for good
+    /// (EmployeeCarService.ColorFor). Empty = no car yet.</summary>
+    public string carColorHex;
 
     // ─── Last-known world transform (save/restore of roaming position) ────────────
     // Captured at save time so a loaded employee resumes exactly where they were instead of

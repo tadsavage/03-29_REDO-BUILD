@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## 2026-12-10: employees drive to work (parking lot system) - built + tested live, NOT committed
+
+- **Parking kit:** `Tools > Parking > Build Parking Kit` (`Gameplay/Editor/ParkingSetup.cs`) turns Synty `SM_Gen_Env_Road_Parking_01..06` into placeables (ids 950-955, build-bar tab "Parking", prefabs in `Prefabs/Parking`), scaled 1.06 to fill whole cells (8x8 / 8x4), plus `Resources/Prefabs/EmployeeCar.prefab`. Each piece has `ParkingStall` children (forward = drive-in direction) and `ParkingPieceSnap` (lays the paint on the ground under it: terrain layer or a Grounds/Floor tile).
+- **Runtime:** `EmployeeCarService` (queues cars, one at a time, only while no truck is queued at the gate) + `EmployeeCar` (spawn -> gate stop -> arm up -> through -> nearest free stall -> lane run-in, 90 degree arc R 3.6, straight to the middle; leaving = reverse out, pivot, exit). No free stall / no lot: car stops just inside the gate, driver walks in, car vanishes. Colour is rolled once per employee and kept in `EmployeeRecord.carColorHex` (tint of the white Synty body via `_BaseColor`).
+- **Hook:** `ShiftDutyService` (new `Phase.Arriving`): shift start = `EmployeeCarService.TryArrive`; shift end = walk to the parked car (`DoorPoint`), then `Depart`. Falls back to the old walk-in/out when there is no gate or car prefab. Cars are not saved (lot is empty after a load). Tested live in Play on slot 1 (3x): sent an order selector home and recalled her (`record.sentHomeUntilMinute`): she drove in, parked, walked to work, was sent home, walked to the car, and it backed out and left. Found + fixed: a false "arrived" on the walk-out sent the car off with nobody in it (the arrival callback now requires being within 6 m of the car).
+- Known limits: trucks do not avoid cars (a truck arriving while a car dwells at the gate stop can overlap it for a few seconds); lot paint placed over a prop stays at ground level. Mesh/Prefab assets under `Assets/_Project/Models/Parking` are generated and committed with the kit.
+
 ## PASS-OFF — 2026-12-05 NIGHT: 5-door layout, block 45 FAILED (86.2), two-drivers-on-one-jack fix built + tested, NOT yet seen in a block
 
 - **Setup now:** HAL starts from window **Slot 2** = `slot_1_data.json` "Clean Start Block 5dr" (`startFromSlot = 2` in the execute_code settings line; the asset on disk still says 1). Orders +35% since block 44 (`OrderArrivalService`, commit `84ac655ee`).

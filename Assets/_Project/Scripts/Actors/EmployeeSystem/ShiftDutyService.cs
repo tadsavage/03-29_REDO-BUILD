@@ -24,7 +24,10 @@ public class ShiftDutyService : MonoBehaviour
     public const int WalkOutGiveUpMinutes = 40;
     public const float OffPreferenceMorale = 2f;
 
-    private enum Phase { ClockingOut, WalkingOut, Home }
+    private enum Phase { ClockingOut, WalkingOut, Home, Arriving }
+
+    /// <summary>Game minutes a car may take to bring someone in before they simply appear at the entrance.</summary>
+    private const int ArriveGiveUpMinutes = 120;
 
     private class DutyState
     {
@@ -32,6 +35,7 @@ public class ShiftDutyService : MonoBehaviour
         public long since;
         public int seekTries;
         public List<Renderer> hidden;
+        public Vector3? arrivalPoint;   // where the car let them out (Phase.Arriving -> Home -> Return)
     }
 
     private static ShiftDutyService s_instance;
@@ -95,7 +99,8 @@ public class ShiftDutyService : MonoBehaviour
         {
             Phase.ClockingOut => "Shift over: finishing current job",
             Phase.WalkingOut => "Shift over: heading home",
-            _ => ShiftClock.Describe(e.Record, GameWeek.NowMinute),
+            Phase.Arriving => "Driving in to work",
+            _ =>ShiftClock.Describe(e.Record, GameWeek.NowMinute),
         };
     }
 
@@ -219,9 +224,19 @@ public class ShiftDutyService : MonoBehaviour
                 s_states[e] = new DutyState { phase = Phase.ClockingOut, since = now };
                 clockedOut++;
             }
-            else if (should && away)
+            else if (should && away && st.phase != Phase.Arriving)
             {
-                if (st.phase == Phase.Home) clockedIn++;
+                if (st.phase == Phase.Home)
+                {
+                    clockedIn++;
+                    // Shift starts: they drive in. The car parks (or drops them at the lot entrance) and calls back.
+                    var who = e;
+                    if (EmployeeCarService.TryArrive(e, at => CarArrived(who, at)))
+                    {
+                        st.phase = Phase.Arriving; st.since = now;
+                        continue;
+                    }
+                }
                 Return(e, st);
                 s_states.Remove(e);
             }
@@ -243,6 +258,12 @@ public class ShiftDutyService : MonoBehaviour
     {
         if (!s_states.TryGetValue(e, out var s)) return;
         if (e == null) { s_states.Remove(e); return; }
+        if (s.phase == Phase.Arriving)
+        {
+            // The car normally calls CarArrived itself; this is only the safety net if it never does.
+            if (now - s.since > ArriveGiveUpMinutes) CarArrived(e, Exit());
+            return;
+        }
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) { GoHome(e, s); return; }
 
@@ -283,7 +304,20 @@ public class ShiftDutyService : MonoBehaviour
         nav.CancelSeekPosition();
         nav.SetTaskBusy(true);   // no patrol hijack on the way out
         var who = e;
-        nav.SeekPosition(Exit(), () => { if (who != null && s_states.TryGetValue(who, out var st) && st.phase == Phase.WalkingOut) GoHome(who, st); });
+        // Drivers walk to their car; everyone else to the yard entrance.
+        Vector3 target = EmployeeCarService.TryGetParkedCar(e, out var car) ? car.DoorPoint() : Exit();
+        nav.SeekPosition(target, () =>
+        {
+            if (who == null || !s_states.TryGetValue(who, out var st) || st.phase != Phase.WalkingOut) return;
+            // A false "arrived" (path wiped / stopped short) must not send the car off with nobody in it: not at the car yet = keep
+            // walking (Advance re-seeks, up to its retry limit).
+            if (EmployeeCarService.TryGetParkedCar(who, out var mine))
+            {
+                Vector3 d = who.transform.position - mine.transform.position; d.y = 0f;
+                if (d.sqrMagnitude > 6f * 6f) return;
+            }
+            GoHome(who, st);
+        });
     }
 
     private void GoHome(EmployeeIdentity e, DutyState s)
@@ -295,6 +329,17 @@ public class ShiftDutyService : MonoBehaviour
         s.hidden = new List<Renderer>();
         foreach (var rend in e.GetComponentsInChildren<Renderer>())
             if (rend != null && rend.enabled) { rend.enabled = false; s.hidden.Add(rend); }
+        EmployeeCarService.Depart(e);   // in the car: it backs out and drives off (nothing happens if they have no car here)
+    }
+
+    /// <summary>The car has let them out (in a bay, or at the lot entrance): show them there and send them to work.</summary>
+    private static void CarArrived(EmployeeIdentity e, Vector3 at)
+    {
+        if (e == null || !s_states.TryGetValue(e, out var st) || st.phase != Phase.Arriving) return;
+        st.phase = Phase.Home;
+        st.arrivalPoint = at;
+        if (s_instance != null) s_instance.Return(e, st);
+        s_states.Remove(e);
     }
 
     /// <summary>Back to work: shown again at the entrance if they had gone home, then off to work / their machine.</summary>
@@ -309,7 +354,7 @@ public class ShiftDutyService : MonoBehaviour
         if (nav == null) return;
         if (s.phase == Phase.Home)
         {
-            Vector3 at = Exit();
+            Vector3 at = s.arrivalPoint ?? Exit();
             var agent = e.GetComponent<NavMeshAgent>();
             if (agent != null && NavMesh.SamplePosition(at, out var hit, 4f, new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
                 at = hit.position;

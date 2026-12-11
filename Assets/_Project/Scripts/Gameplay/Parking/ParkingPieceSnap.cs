@@ -1,0 +1,67 @@
+using UnityEngine;
+
+/// <summary>
+/// Lays a parking-lot piece's paint (the "Surface" child) and its <see cref="ParkingStall"/> children flat on whatever ground is under it.
+/// The paint is authored 1.062 m above the object's origin (the top of a Grounds tile plus a hair), but a yard laid on plain
+/// ground, or on a slab of another height, sits somewhere else: a ray drops from just above the paint and the paint follows the first
+/// ground it hits. Re-checked every few seconds so a tile laid underneath later is picked up.
+/// </summary>
+public class ParkingPieceSnap : MonoBehaviour
+{
+    public const float AuthoredHeight = 1.062f;     // paint height above the origin as built by ParkingSetup
+    public const float Lift = 0.012f;               // above the ground, so the lines never z-fight
+
+    [SerializeField] private Transform surface;
+    [SerializeField] private Transform[] stalls;
+
+    public void Wire(Transform surfaceChild, Transform[] stallChildren) { surface = surfaceChild; stalls = stallChildren; }
+
+    private float _applied;
+
+    private void OnEnable()
+    {
+        Snap();
+        InvokeRepeating(nameof(Snap), Random.Range(1f, 3f), 3f);
+    }
+
+    private void OnDisable() => CancelInvoke(nameof(Snap));
+
+    private void Snap()
+    {
+        if (surface == null) return;
+        var rend = surface.GetComponent<Renderer>();
+        Vector3 centre = rend != null ? rend.bounds.center : transform.position;
+        Vector3 from = new Vector3(centre.x, transform.position.y + AuthoredHeight + 2f, centre.z);
+
+        var hits = Physics.RaycastAll(from, Vector3.down, 7f, ~0, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        float? ground = null;
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        foreach (var h in hits)
+        {
+            if (h.collider == null || h.collider.isTrigger) continue;
+            if (h.collider.transform.IsChildOf(transform)) continue;
+            if (h.collider.GetComponentInParent<ParkingPieceSnap>() != null) continue;     // another lot piece
+            if (h.point.y > transform.position.y + 1.3f) continue;                            // a car, hedge or sign standing there, not ground
+            if (h.point.y < transform.position.y - 1.5f) break;                              // too far below: no ground of ours
+            // Ground = the terrain layer, or a placed Grounds / Floor tile. Props that happen to stand under the piece are not.
+            bool isGround = groundLayer >= 0 && h.collider.gameObject.layer == groundLayer;
+            if (!isGround)
+            {
+                var po = h.collider.GetComponentInParent<PlacedObject>();
+                isGround = po != null && po.data != null && (po.data.category == "Grounds" || po.data.category == "Floor");
+            }
+            if (!isGround) continue;
+            ground = h.point.y;
+            break;
+        }
+        if (!ground.HasValue) return;
+
+        float wanted = ground.Value + Lift - transform.position.y - AuthoredHeight;          // shift from the authored height
+        if (Mathf.Abs(wanted - _applied) < 0.002f) return;
+        float delta = wanted - _applied;
+        _applied = wanted;
+        surface.localPosition += Vector3.up * delta;
+        if (stalls != null) foreach (var s in stalls) if (s != null) s.localPosition += Vector3.up * delta;
+    }
+}
