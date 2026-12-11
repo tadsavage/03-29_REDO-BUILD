@@ -40128,9 +40128,9 @@
             },
             "rotation": {
                 "x": 0.0,
-                "y": -0.41149982810020447,
+                "y": -0.41149985790252686,
                 "z": 0.0,
-                "w": 0.9114099144935608
+                "w": 0.911409854888916
             }
         },
         {
@@ -42204,6 +42204,58 @@
             "val": "0.1"
         },
         {
+            "key": "VehicleThrottleAudio.hearingDistance",
+            "val": "25"
+        },
+        {
+            "key": "VehicleThrottleAudio.minPitch",
+            "val": "0.85"
+        },
+        {
+            "key": "VehicleThrottleAudio.maxPitch",
+            "val": "1"
+        },
+        {
+            "key": "VehicleThrottleAudio.engineVolume",
+            "val": "0.5"
+        },
+        {
+            "key": "VehicleThrottleAudio.pitchOffset",
+            "val": "-1"
+        },
+        {
+            "key": "VehicleThrottleAudio.fadeSpeed",
+            "val": "4"
+        },
+        {
+            "key": "VehicleThrottleAudio.backupAlarmVolume",
+            "val": "0.6"
+        },
+        {
+            "key": "AmbientMumble.volume",
+            "val": "0.5"
+        },
+        {
+            "key": "AmbientMumble.minPitch",
+            "val": "0.85"
+        },
+        {
+            "key": "AmbientMumble.maxPitch",
+            "val": "1.15"
+        },
+        {
+            "key": "AmbientMumble.chanceToMumble",
+            "val": "50"
+        },
+        {
+            "key": "AmbientMumble.fullVolumeDistance",
+            "val": "2"
+        },
+        {
+            "key": "AmbientMumble.maxHearingDistance",
+            "val": "12"
+        },
+        {
             "key": "PalletBuilder.maxTotalHeight",
             "val": "1"
         },
@@ -42260,56 +42312,16 @@
             "val": "16"
         },
         {
-            "key": "VehicleThrottleAudio.hearingDistance",
-            "val": "25"
+            "key": "WallVisibilityManager.foundationHeight",
+            "val": "1.11"
         },
         {
-            "key": "VehicleThrottleAudio.minPitch",
-            "val": "0.85"
-        },
-        {
-            "key": "VehicleThrottleAudio.maxPitch",
-            "val": "1"
-        },
-        {
-            "key": "VehicleThrottleAudio.engineVolume",
-            "val": "0.5"
-        },
-        {
-            "key": "VehicleThrottleAudio.pitchOffset",
-            "val": "-1"
-        },
-        {
-            "key": "VehicleThrottleAudio.fadeSpeed",
-            "val": "4"
-        },
-        {
-            "key": "VehicleThrottleAudio.backupAlarmVolume",
-            "val": "0.6"
-        },
-        {
-            "key": "AmbientMumble.volume",
-            "val": "0.5"
-        },
-        {
-            "key": "AmbientMumble.minPitch",
-            "val": "0.85"
-        },
-        {
-            "key": "AmbientMumble.maxPitch",
-            "val": "1.15"
-        },
-        {
-            "key": "AmbientMumble.chanceToMumble",
-            "val": "50"
-        },
-        {
-            "key": "AmbientMumble.fullVolumeDistance",
+            "key": "WallVisibilityManager.cutHeight",
             "val": "2"
         },
         {
-            "key": "AmbientMumble.maxHearingDistance",
-            "val": "12"
+            "key": "WallVisibilityManager.slideDuration",
+            "val": "2"
         },
         {
             "key": "Gate_Open_Close.rot_down",
@@ -42376,18 +42388,6 @@
             "val": "15"
         },
         {
-            "key": "WallVisibilityManager.foundationHeight",
-            "val": "1.11"
-        },
-        {
-            "key": "WallVisibilityManager.cutHeight",
-            "val": "2"
-        },
-        {
-            "key": "WallVisibilityManager.slideDuration",
-            "val": "2"
-        },
-        {
             "key": "NavMeshManager._debounceTime",
             "val": "0.5"
         },
@@ -42414,7 +42414,7 @@
     ],
     "toolsWindowX": 100.0,
     "toolsWindowY": 120.0,
-    "guidanceLinesVisible": false,
+    "guidanceLinesVisible": true,
     "waypointsVisible": true,
     "hoverPopupEnabled": false,
     "employeeRecords": [
@@ -42457,6 +42457,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 3,
+                    "good": false
+                },
+                {
+                    "pair": 2,
+                    "good": true
+                },
+                {
+                    "pair": 1,
+                    "good": false
+                }
+            ],
+            "moodBalance": -8.109207153320313,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 2.042935848236084,
             "posY": 1.1287891864776611,
             "posZ": 61.37910079956055,
@@ -42509,6 +42558,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 5,
+                    "good": false
+                },
+                {
+                    "pair": 2,
+                    "good": false
+                },
+                {
+                    "pair": 0,
+                    "good": true
+                }
+            ],
+            "moodBalance": -9.859161376953125,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 4.639170169830322,
             "posY": 1.1083333492279053,
             "posZ": 61.50441360473633,
@@ -42561,14 +42659,63 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
-            "posX": -3.118501663208008,
-            "posY": 1.1139999628067017,
-            "posZ": 51.006500244140625,
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    480,
+                    480,
+                    480,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 3,
+                    "good": true
+                },
+                {
+                    "pair": 2,
+                    "good": false
+                },
+                {
+                    "pair": 0,
+                    "good": false
+                }
+            ],
+            "moodBalance": -5.108318328857422,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
+            "posX": -3.362501859664917,
+            "posY": 1.149999976158142,
+            "posZ": 49.76250076293945,
             "rotY": 273.39215087890625,
             "hasSavedPosition": true,
             "hasBoardedVehicle": true,
-            "boardedVehicleGridX": 47,
-            "boardedVehicleGridY": 88,
+            "boardedVehicleGridX": 60,
+            "boardedVehicleGridY": 90,
             "boardedVehicleWorldX": -3.362501621246338,
             "boardedVehicleWorldY": 1.1139999628067017,
             "boardedVehicleWorldZ": 50.962501525878906,
@@ -42613,6 +42760,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 2,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 2,
+                    "good": true
+                },
+                {
+                    "pair": 5,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": false
+                }
+            ],
+            "moodBalance": -9.687501907348633,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 1.1966760158538818,
             "posY": 1.125546932220459,
             "posZ": 61.79397201538086,
@@ -42665,6 +42861,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    1080,
+                    1080,
+                    1080,
+                    1080,
+                    1080,
+                    -1
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 1,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 3,
+                    "good": true
+                },
+                {
+                    "pair": 5,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": false
+                }
+            ],
+            "moodBalance": 3.8935420513153076,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
             "posX": 3.3330793380737305,
             "posY": 1.1083333492279053,
             "posZ": 61.85939407348633,
@@ -42717,6 +42962,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 0,
+                    "good": true
+                },
+                {
+                    "pair": 3,
+                    "good": true
+                },
+                {
+                    "pair": 2,
+                    "good": false
+                }
+            ],
+            "moodBalance": -6.7152934074401855,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 31.33150291442871,
             "posY": 1.1139999628067017,
             "posZ": 48.35649871826172,
@@ -42769,14 +43063,63 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
-            "posX": 17.593503952026367,
-            "posY": 1.1139999628067017,
-            "posZ": 45.618499755859375,
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    480,
+                    480,
+                    480,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 4,
+                    "good": true
+                },
+                {
+                    "pair": 3,
+                    "good": false
+                },
+                {
+                    "pair": 0,
+                    "good": true
+                }
+            ],
+            "moodBalance": 2.7617812156677246,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
+            "posX": 17.83750343322754,
+            "posY": 1.1438807249069214,
+            "posZ": 46.86249923706055,
             "rotY": 93.39214324951172,
             "hasSavedPosition": true,
             "hasBoardedVehicle": true,
-            "boardedVehicleGridX": 63,
-            "boardedVehicleGridY": 84,
+            "boardedVehicleGridX": 58,
+            "boardedVehicleGridY": 90,
             "boardedVehicleWorldX": 17.83750343322754,
             "boardedVehicleWorldY": 1.1139999628067017,
             "boardedVehicleWorldZ": 45.662498474121094,
@@ -42821,6 +43164,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 1,
+                    "good": true
+                },
+                {
+                    "pair": 0,
+                    "good": true
+                },
+                {
+                    "pair": 2,
+                    "good": false
+                }
+            ],
+            "moodBalance": -4.268337249755859,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": -5.8376383781433105,
             "posY": 1.1139999628067017,
             "posZ": 43.8668327331543,
@@ -42873,10 +43265,59 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    -1,
+                    -1,
+                    480,
+                    480,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 2,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 1,
+                    "good": false
+                },
+                {
+                    "pair": 3,
+                    "good": false
+                },
+                {
+                    "pair": 4,
+                    "good": true
+                }
+            ],
+            "moodBalance": 5.347013473510742,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 20.187946319580078,
             "posY": 1.1139999628067017,
             "posZ": 52.090850830078125,
-            "rotY": 26.083864212036133,
+            "rotY": 26.0838623046875,
             "hasSavedPosition": true,
             "hasBoardedVehicle": true,
             "boardedVehicleGridX": 65,
@@ -42925,14 +43366,63 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
-            "posX": 25.537630081176758,
-            "posY": 1.1139999628067017,
-            "posZ": 35.91203689575195,
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    1080,
+                    1080,
+                    -1,
+                    -1,
+                    1080,
+                    1080,
+                    1080
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 1,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 5,
+                    "good": false
+                },
+                {
+                    "pair": 1,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": false
+                }
+            ],
+            "moodBalance": -2.6697769165039063,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
+            "posX": 25.172630310058594,
+            "posY": 1.1004103422164917,
+            "posZ": 34.66249465942383,
             "rotY": 164.68203735351563,
             "hasSavedPosition": true,
             "hasBoardedVehicle": true,
-            "boardedVehicleGridX": 69,
-            "boardedVehicleGridY": 77,
+            "boardedVehicleGridX": 48,
+            "boardedVehicleGridY": 80,
             "boardedVehicleWorldX": 25.172630310058594,
             "boardedVehicleWorldY": 1.1139999628067017,
             "boardedVehicleWorldZ": 35.75703811645508,
@@ -42977,14 +43467,63 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
-            "posX": -0.9436243176460266,
-            "posY": 1.1139999628067017,
-            "posZ": 35.654788970947266,
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    1080,
+                    1080,
+                    1080,
+                    1080,
+                    1080
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 1,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 2,
+                    "good": false
+                },
+                {
+                    "pair": 0,
+                    "good": false
+                },
+                {
+                    "pair": 4,
+                    "good": true
+                }
+            ],
+            "moodBalance": -0.8685531616210938,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
+            "posX": -1.308624505996704,
+            "posY": 1.0947775840759277,
+            "posZ": 34.29978942871094,
             "rotY": 164.68203735351563,
             "hasSavedPosition": true,
             "hasBoardedVehicle": true,
-            "boardedVehicleGridX": 49,
-            "boardedVehicleGridY": 76,
+            "boardedVehicleGridX": 57,
+            "boardedVehicleGridY": 82,
             "boardedVehicleWorldX": -1.3086243867874146,
             "boardedVehicleWorldY": 1.1139999628067017,
             "boardedVehicleWorldZ": 35.49979019165039,
@@ -43029,6 +43568,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 5,
+                    "good": false
+                },
+                {
+                    "pair": 1,
+                    "good": true
+                },
+                {
+                    "pair": 0,
+                    "good": false
+                }
+            ],
+            "moodBalance": -2.5222625732421875,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 35.39459991455078,
             "posY": 1.1139999628067017,
             "posZ": 35.787349700927734,
@@ -43081,6 +43669,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 2,
+                    "good": false
+                },
+                {
+                    "pair": 1,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": false
+                }
+            ],
+            "moodBalance": 4.410884380340576,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 9.652078628540039,
             "posY": 1.1139999628067017,
             "posZ": 35.64486312866211,
@@ -43133,6 +43770,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    1080,
+                    1080,
+                    1080,
+                    1080,
+                    -1,
+                    -1,
+                    1080
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 1,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 5,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": true
+                },
+                {
+                    "pair": 0,
+                    "good": false
+                }
+            ],
+            "moodBalance": -9.941341400146484,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": -1,
             "posX": 3.814588785171509,
             "posY": 1.1083333492279053,
             "posZ": 61.30741882324219,
@@ -43185,6 +43871,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    480,
+                    480,
+                    480,
+                    480,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 2,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 5,
+                    "good": false
+                },
+                {
+                    "pair": 0,
+                    "good": true
+                },
+                {
+                    "pair": 2,
+                    "good": true
+                }
+            ],
+            "moodBalance": 2.681581497192383,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 5.369138717651367,
             "posY": 1.1083333492279053,
             "posZ": 61.81090545654297,
@@ -43237,6 +43972,55 @@
                 "notes": "",
                 "effectiveDateIso": ""
             },
+            "shiftPlan": {
+                "tenHour": false,
+                "start": [
+                    480,
+                    -1,
+                    -1,
+                    480,
+                    480,
+                    480,
+                    480
+                ]
+            },
+            "pendingShiftPlan": {
+                "tenHour": false,
+                "start": [
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1,
+                    -1
+                ]
+            },
+            "pendingEffectiveDay": -1,
+            "shiftPreference": 0,
+            "traitsRolled": true,
+            "hireGameDay": 1,
+            "traits": [
+                {
+                    "pair": 0,
+                    "good": true
+                },
+                {
+                    "pair": 5,
+                    "good": true
+                },
+                {
+                    "pair": 4,
+                    "good": false
+                }
+            ],
+            "moodBalance": 2.597203016281128,
+            "overtimeFromMinute": -1,
+            "overtimeUntilMinute": -1,
+            "sentHomeUntilMinute": -1,
+            "minutesWorkedToday": 0,
+            "overtimeMinutesToday": 0,
+            "lastOffPreferenceChargeDay": 1,
             "posX": 5.273097515106201,
             "posY": 1.1083333492279053,
             "posZ": 61.17115020751953,
@@ -46896,7 +47680,7 @@
     },
     "workQueue": [
         {
-            "taskId": "e4a18d27-0874-4682-ae0d-a2dcc629bacd",
+            "taskId": "558819da-1294-4cdc-a01f-9289a5f1ae14",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -46915,7 +47699,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "f588e340-1c88-45db-bbc0-4408dd9f1496",
+            "taskId": "e8c48358-5422-4c35-b097-3f2f19ec913e",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -46934,7 +47718,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "a230f5fb-14e5-410b-bd20-ea4a33cf61e3",
+            "taskId": "1c4ca1d9-b639-4b67-80ab-20850d907266",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -46953,7 +47737,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "ae3865f3-6752-40d9-9c51-f6d50875672a",
+            "taskId": "3af2ae61-549f-43cc-b4f4-a93e86bb311a",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -46972,7 +47756,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "a1c4ed61-61e5-4786-b83d-ffa8e8fe43a7",
+            "taskId": "9a9cc6ef-f311-46dc-82fe-3920bec03019",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -46991,7 +47775,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "d2b487e4-0367-4ef2-8d63-cc7b4b4e1117",
+            "taskId": "bb483ef2-0e53-45f4-a6e6-28a8bb8ef85e",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -47010,7 +47794,7 @@
             "appointmentId": ""
         },
         {
-            "taskId": "fb09fa9f-2f3f-4a5a-8ec2-9ade8ce4b344",
+            "taskId": "cf899ba9-acfb-4e29-bd3d-e1dbcc047fae",
             "type": 3,
             "requiredRole": 0,
             "palletId": "",
@@ -62222,7 +63006,7 @@
                 "z": 0.0,
                 "w": -4.371138828673793e-8
             },
-            "dockedTime": 0.007558007258921862,
+            "dockedTime": 0.004977990407496691,
             "offloadClaimed": true,
             "offloadComplete": false,
             "doorsOpen": true,
@@ -69220,7 +70004,7 @@
                 "z": 0.0,
                 "w": -4.371138828673793e-8
             },
-            "dockedTime": 0.007558007258921862,
+            "dockedTime": 0.004977990407496691,
             "offloadClaimed": true,
             "offloadComplete": false,
             "doorsOpen": true,
@@ -72216,6 +73000,6 @@
     "graphicsPreset": "Toaster",
     "difficulty": 0,
     "resolutionIndex": 2,
-    "screenWidth": 2560,
-    "screenHeight": 1440
+    "screenWidth": 3840,
+    "screenHeight": 2160
 }

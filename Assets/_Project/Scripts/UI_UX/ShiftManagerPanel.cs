@@ -148,7 +148,8 @@ public class ShiftManagerPanel : IUIPanel
         });
     }
 
-    private static bool IsScheduleable(EmployeeIdentity e)
+    /// <summary>Floor crew the Shift Manager schedules (and who get a default shift when hired).</summary>
+    public static bool IsScheduleable(EmployeeIdentity e)
     {
         if (e == null || e.Record == null || e.SystemManaged || e.Record.status != EmploymentStatus.Active) return false;
         if (!e.name.StartsWith("Employee_")) return false;
@@ -300,6 +301,12 @@ public class ShiftManagerPanel : IUIPanel
         }
 
         _dayBar.Add(K.Spacer(grow: true));
+        bool skipOn = NightSkipService.Enabled;
+        var skip = K.Ghost(skipOn ? "SKIP NIGHTS: ON" : "SKIP NIGHTS: OFF", () => { NightSkipService.Enabled = !NightSkipService.Enabled; AudioManager.Play("UIClick"); BuildDayBar(); });
+        skip.style.color = skipOn ? K.Good : K.Subtle;
+        skip.style.marginRight = 8;
+        RuntimeTooltip.Attach(skip, "When the whole crew has gone home and the next shift is 2 hours or more away, the screen fades out and the clock spins ahead to 30 minutes before the next shift. The warehouse keeps running underneath (wages, trucks, deadlines). Keep a night crew and it never happens.");
+        _dayBar.Add(skip);
         if (_tab == Tab.Schedule)
         {
             var fill = K.Ghost("FILL WEEK FROM SUNDAY", FillWeekFromSunday);

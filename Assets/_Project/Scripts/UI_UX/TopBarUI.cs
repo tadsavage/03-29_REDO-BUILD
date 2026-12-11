@@ -214,6 +214,17 @@ public class TopBarUI : MonoBehaviour
         // what gives the Shift Manager its chance to confirm before losing unsaved edits.
         var keys = UIKeyBindingManager.Instance;
 
+        // Space: pause / resume (Tad, 2026-12-10). Fixed key, like Esc (KeyBindings reserves Space). Resumes at the speed you
+        // paused from. Not while typing in a text field or while a menu / modal owns the keyboard.
+        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && !UIModalGuard.IsCapturing
+            && !UIModalGuard.IsBlockingWorld && !IsTyping())
+        {
+            SetSpeed(Time.timeScale > 0f ? 0f : _resumeSpeed);
+            // A button that still has focus from a click would also "press" on Space: drop the focus.
+            var focused = GetComponent<UIDocument>()?.rootVisualElement?.panel?.focusController?.focusedElement as VisualElement;
+            if (focused is Button) focused.Blur();
+        }
+
         // F1: tooltips on/off (all of them - the world hover cards and the UI cards). For now; may move.
         if (!UIModalGuard.IsCapturing && Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame)
         {
@@ -441,9 +452,24 @@ public class TopBarUI : MonoBehaviour
 
     // Holistic game speed: scales the whole simulation (clock, employees, animation).
     // 0 = paused. Uses Time.timeScale so everything advances together.
+    private float _resumeSpeed = 1f;
+
+    /// <summary>True while any UI document has a text field focused (Space must type a space there, not pause).</summary>
+    private static bool IsTyping()
+    {
+        foreach (var doc in UIDocument.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+        {
+            var f = doc.rootVisualElement?.panel?.focusController?.focusedElement;
+            if (f is TextField || f is TextElement te && te.parent is TextField) return true;
+            if (f is VisualElement ve && ve.GetFirstAncestorOfType<TextField>() != null) return true;
+        }
+        return false;
+    }
+
     private void SetSpeed(float scale)
     {
         Time.timeScale = scale;
+        if (scale > 0f) _resumeSpeed = scale;
 
         _spdPause?.RemoveFromClassList("topbar-speed-btn--active");
         _spdQuarter?.RemoveFromClassList("topbar-speed-btn--active");

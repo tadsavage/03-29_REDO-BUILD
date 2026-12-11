@@ -100,6 +100,26 @@ public class ShiftDutyService : MonoBehaviour
     }
 
     /// <summary>Pay rule for the game hour that just ended. Returns false when the old (unscheduled) rule applies.</summary>
+    /// <summary>Default week for someone with no schedule (Tad, 2026-12-10: "give everyone a default shift when hired"):
+    /// 08:00 for day people and "either" people, 18:00 for night people; 5 days for 8 h people (4 for 10 h), with the
+    /// days off spread by the person's id so the whole crew does not take the same weekend. Starts at once.</summary>
+    public static void AssignDefaultShift(EmployeeRecord r)
+    {
+        if (r == null) return;
+        EmployeeTraits.EnsureRolled(r);
+        var plan = new ShiftPlan { tenHour = r.shiftPlan != null && r.shiftPlan.tenHour };
+        int start = r.shiftPreference == ShiftPreference.Nights ? 18 * 60 : 8 * 60;
+        int days = plan.tenHour ? 4 : 5;
+        int firstDay = Mathf.Abs((r.employeeGuid ?? r.employeeName ?? "").GetHashCode()) % 7;
+        for (int d = 0; d < 7; d++) plan.SetStart(d, ((d - firstDay + 7) % 7) < days ? start : ShiftPlan.Off);
+        r.shiftPlan = plan;
+        r.pendingShiftPlan = new ShiftPlan();
+        r.pendingEffectiveDay = -1;
+        var days7 = new System.Collections.Generic.List<string>();
+        for (int d = 0; d < 7; d++) if (plan.StartOn(d) >= 0) days7.Add(GameWeek.Short[d]);
+        SystemsLogWindow.Log($"{r.employeeName} gets a default shift: {GameWeek.Clock(start)} - {GameWeek.Clock(start + plan.LengthMinutes)}, {string.Join(" ", days7)}. Change it in the Shift Manager (key 5).");
+    }
+
     public static bool TryPayRate(EmployeeRecord r, long minuteInHour, out float multiplier)
     {
         multiplier = 0f;
@@ -127,6 +147,12 @@ public class ShiftDutyService : MonoBehaviour
         // Every record gets traits / a preference the first time it is seen (old saves, new hires).
         foreach (var e in EmployeeRegistry.Instance.All)
             if (e != null && e.Record != null && !e.Record.traitsRolled) EmployeeTraits.EnsureRolled(e.Record);
+
+        // ...and a default shift if they have none (new hires, old saves), so nobody works around the clock.
+        // Not during HAL blocks: HAL's crews stay on the old around-the-clock rule.
+        if (Active)
+            foreach (var e in EmployeeRegistry.Instance.All)
+                if (ShiftManagerPanel.IsScheduleable(e) && !ShiftClock.IsScheduled(e.Record)) AssignDefaultShift(e.Record);
 
         // ── minute accounting ──
         if (_lastMinute < 0 || now < _lastMinute || now - _lastMinute > 24 * 60) _lastMinute = now;   // first tick / loaded save
