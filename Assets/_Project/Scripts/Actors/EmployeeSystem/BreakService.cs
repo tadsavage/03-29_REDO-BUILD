@@ -83,15 +83,51 @@ public class BreakService : MonoBehaviour
 
     // ── queries used by the rest of the game ──────────────────────────────────────────────────────────────
 
-    /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.</summary>
-    public static bool IsOnBreak(EmployeeIdentity e) => e != null && s_states.ContainsKey(e);
+    /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.
+    /// ALSO true while the worker is clocking out or off duty (<see cref="ShiftDutyService"/>): every place that hands out work
+    /// already asks this, and "not here to take work" is exactly what it means there.</summary>
+    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e));
 
     public static bool IsOnBreak(string employeeGuid)
     {
-        if (string.IsNullOrEmpty(employeeGuid) || s_states.Count == 0) return false;
+        if (string.IsNullOrEmpty(employeeGuid)) return false;
+        if (ShiftDutyService.IsOffDuty(employeeGuid)) return true;
+        if (s_states.Count == 0) return false;
         foreach (var e in s_states.Keys)
             if (e != null && e.Record != null && e.Record.employeeGuid == employeeGuid) return true;
         return false;
+    }
+
+    /// <summary>A real break (not off duty).</summary>
+    public static bool IsOnRealBreak(EmployeeIdentity e) => e != null && s_states.ContainsKey(e);
+
+    /// <summary>Ends a worker's break at once (their shift ended mid-break): no walk back, the duty service takes over.</summary>
+    public static void EndBreakFor(EmployeeIdentity e)
+    {
+        if (e == null || s_instance == null || !s_states.TryGetValue(e, out var s)) return;
+        s_instance.Finish(e, s, back: false);
+    }
+
+    /// <summary>Between jobs: no live task, not on a pick run, not receiving, a driver's machine parked and empty.</summary>
+    public static bool IsBetweenJobs(EmployeeIdentity e) => e != null && s_instance != null && s_instance.IsFree(e);
+
+    /// <summary>A driver steps off their machine (it stays where it is) and is set down beside it. Returns the machine (null for a jack or none).</summary>
+    public static MHEOperatorSlot StepOffMachine(EmployeeIdentity e)
+    {
+        var slot = e != null ? e.AssignedSlot : null;
+        if (slot == null) return null;
+        var machine = slot.IsPalletJack ? null : slot;
+        slot.VacateOperator();
+        var agent = e.GetComponent<NavMeshAgent>();
+        Vector3 beside = slot.transform.position + slot.transform.right * 1.2f;
+        var filter = new NavMeshQueryFilter { agentTypeID = agent != null ? agent.agentTypeID : 0, areaMask = NavMesh.AllAreas };
+        if (NavMesh.SamplePosition(beside, out var hit, 2.5f, filter) || NavMesh.SamplePosition(e.transform.position, out hit, 3f, filter))
+        {
+            e.transform.position = hit.position;
+            if (agent != null && agent.isActiveAndEnabled) agent.Warp(hit.position);
+        }
+        e.transform.rotation = Quaternion.Euler(0f, e.transform.eulerAngles.y, 0f);
+        return machine;
     }
 
     /// <summary>"On break (12 min left)" etc. for cards; null when working.</summary>
@@ -133,8 +169,10 @@ public class BreakService : MonoBehaviour
         for (long m = _lastMinute + 1; m <= now; m++)
         {
             int ofDay = (int)(m % (24 * 60));
+            // Unscheduled crew: the fixed clock times. Scheduled crew: breaks timed from their own shift start.
             foreach (var b in Schedule)
-                if (b.start == ofDay) CallBreak(b.length, m);
+                if (b.start == ofDay) CallBreak(b.length, m, null);
+            CallShiftBreaks(m);
         }
         _lastMinute = now;
 
@@ -150,7 +188,24 @@ public class BreakService : MonoBehaviour
         return bot != null && bot.Running && !bot.ObserveOnly;
     }
 
-    private static bool IsFloorCrew(EmployeeIdentity e)
+    /// <summary>Breaks for scheduled workers, from their shift start: 15 min at +2 h, the 30 min lunch in the middle, 15 min 2 h 15 m before the end.</summary>
+    private void CallShiftBreaks(long m)
+    {
+        if (EmployeeRegistry.Instance == null) return;
+        List<EmployeeIdentity> shortOnes = null, lunches = null;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (!IsFloorCrew(e) || !ShiftClock.IsScheduled(e.Record) || ShiftDutyService.IsOffDuty(e)) continue;
+            if (!ShiftClock.ScheduledWindowAt(e.Record, m, out long from, out long to)) continue;
+            long at = m - from, len = to - from;
+            if (at == 120 || at == len - 135) (shortOnes ??= new()).Add(e);
+            else if (at == len / 2 - 15) (lunches ??= new()).Add(e);
+        }
+        if (shortOnes != null) CallBreak(15, m, shortOnes);
+        if (lunches != null) CallBreak(30, m, lunches);
+    }
+
+    internal static bool IsFloorCrew(EmployeeIdentity e)
     {
         if (e == null || !e.isActiveAndEnabled || e.Record == null || !e.Record.IsAvailableForWork) return false;
         if (!e.name.StartsWith("Employee_")) return false;   // not the portrait-booth clone
@@ -160,18 +215,23 @@ public class BreakService : MonoBehaviour
             || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator;
     }
 
-    private void CallBreak(int length, long now)
+    private void CallBreak(int length, long now, List<EmployeeIdentity> who)
     {
-        var crew = new List<EmployeeIdentity>();
-        if (EmployeeRegistry.Instance != null)
-            foreach (var e in EmployeeRegistry.Instance.All) if (IsFloorCrew(e)) crew.Add(e);
+        var crew = who;
+        if (crew == null)
+        {
+            crew = new List<EmployeeIdentity>();
+            if (EmployeeRegistry.Instance != null)
+                foreach (var e in EmployeeRegistry.Instance.All)
+                    if (IsFloorCrew(e) && !ShiftClock.IsScheduled(e.Record) && !ShiftDutyService.IsOffDuty(e)) crew.Add(e);
+        }
         if (crew.Count == 0) return;
 
         bool anyRoom = false;
         foreach (var r in BreakRoom.All) if (r != null && r.HasSpots) { anyRoom = true; break; }
         if (!anyRoom)
         {
-            foreach (var e in crew) e.Record.morale = Mathf.Clamp(e.Record.morale - MissedBreakMorale, 0f, 100f);
+            foreach (var e in crew) EmployeeMorale.Change(e, -MissedBreakMorale, "missed break: no break room");
             SystemsLogWindow.LogWarning($"Break time, but there is no break room: {crew.Count} worker(s) kept working and lost {MissedBreakMorale:0} morale. Place a Break Room (Build > Flavor).");
             return;
         }
@@ -258,21 +318,7 @@ public class BreakService : MonoBehaviour
     private void StartWalk(EmployeeIdentity e, BreakState s, AiNavigation nav, long now)
     {
         // A driver steps off; the machine stays where it is parked.
-        var slot = e.AssignedSlot;
-        if (slot != null)
-        {
-            s.machine = slot.IsPalletJack ? null : slot;
-            slot.VacateOperator();
-            var agent = e.GetComponent<NavMeshAgent>();
-            Vector3 beside = slot.transform.position + slot.transform.right * 1.2f;
-            var filter = new NavMeshQueryFilter { agentTypeID = agent != null ? agent.agentTypeID : 0, areaMask = NavMesh.AllAreas };
-            if (NavMesh.SamplePosition(beside, out var hit, 2.5f, filter) || NavMesh.SamplePosition(e.transform.position, out hit, 3f, filter))
-            {
-                e.transform.position = hit.position;
-                if (agent != null && agent.isActiveAndEnabled) agent.Warp(hit.position);
-            }
-            e.transform.rotation = Quaternion.Euler(0f, e.transform.eulerAngles.y, 0f);
-        }
+        if (e.AssignedSlot != null) s.machine = StepOffMachine(e);
 
         // Nearest room that still has a free spot; all full: the nearest room anyway.
         BreakRoom best = null; float bestD = float.MaxValue; bool bestFree = false;
@@ -339,7 +385,7 @@ public class BreakService : MonoBehaviour
 
     private static bool IsDriverRole(EmployeeRole r) => r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator;
 
-    private static MHEOperatorSlot FindMachineFor(EmployeeIdentity e)
+    internal static MHEOperatorSlot FindMachineFor(EmployeeIdentity e)
     {
         if (e?.Record == null || !IsDriverRole(e.Record.role.Normalize())) return null;
         string kind = e.Record.role.Normalize() == EmployeeRole.ReachTruckOperator ? "REACH TRUCK" : "DOCK STOCKER";
@@ -361,6 +407,7 @@ public class BreakService : MonoBehaviour
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             if (!IsFloorCrew(e) || !IsDriverRole(e.Record.role.Normalize())) continue;
+            if (ShiftDutyService.IsOffDuty(e)) { _driverOffMachineSince.Remove(e); continue; }   // clocked out: the machine waits
             // Only someone whose job is driving: a driver the player put on Patrol stays on Patrol.
             var job = e.Record.currentAssignment;
             if (job != EmployeeAssignment.DriveReach && job != EmployeeAssignment.DriveDockstalker) continue;

@@ -94,6 +94,30 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>Weekly schedule defining shifts, overtime, and availability.</summary>
     public EmployeeWorkSchedule workSchedule;
 
+    // ─── Shifts, mood and traits (2026-12-10, Docs/Shifts_Morale_Traits_Design.md) ───
+    /// <summary>The weekly plan in force. No shifts in it = unscheduled: works around the clock (the old behaviour).</summary>
+    public ShiftPlan shiftPlan = new ShiftPlan();
+    /// <summary>A confirmed change waiting out its 48 h notice; rules from <see cref="pendingEffectiveDay"/> on.</summary>
+    public ShiftPlan pendingShiftPlan = new ShiftPlan();
+    public int pendingEffectiveDay = -1;
+    public ShiftPreference shiftPreference;
+    public bool traitsRolled;
+    /// <summary>Game day this person started (set the first time traits are rolled). Seniority and trait growth read it.</summary>
+    public int hireGameDay = -1;
+    public List<TraitSlot> traits = new();
+    /// <summary>The slow background mood, -100..+100. Base morale drifts toward 50 + 0.35 x this.</summary>
+    public float moodBalance;
+    /// <summary>Asked overtime: at work from .. until these absolute game minutes (TotalMinutesElapsed).</summary>
+    public long overtimeFromMinute = -1;
+    public long overtimeUntilMinute = -1;
+    /// <summary>Sent home early: off until this absolute game minute.</summary>
+    public long sentHomeUntilMinute = -1;
+    /// <summary>Minutes on duty / in overtime since the last game midnight (read by the daily stat tick).</summary>
+    public int minutesWorkedToday;
+    public int overtimeMinutesToday;
+    /// <summary>Off-preference shifts already charged, by absolute day (so a shift costs its -2 once).</summary>
+    public int lastOffPreferenceChargeDay = -1;
+
     // ─── Last-known world transform (save/restore of roaming position) ────────────
     // Captured at save time so a loaded employee resumes exactly where they were instead of
     // teleporting back to the spawn point. hasSavedPosition is false for freshly hired staff

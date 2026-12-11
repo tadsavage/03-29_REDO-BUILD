@@ -126,6 +126,9 @@ public class EmployeeSpawner : MonoBehaviour
     public ObjDataSO ReachTruckData => _reachTruckData;
     public ObjDataSO DockStockerData => _dockStockerData;
 
+    /// <summary>Where new hires appear, and where off-duty workers walk to and come back from (the yard entrance).</summary>
+    public Vector3 SpawnPosition => _spawnPoint != null ? _spawnPoint.position : transform.position;
+
     // ─── Unity lifecycle ──────────────────────────────────────────────────────
     private void Start()
     {

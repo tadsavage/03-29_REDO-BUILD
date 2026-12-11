@@ -60,18 +60,28 @@ public class FloatingMoneyText : MonoBehaviour
         return ft;
     }
 
+    /// <summary>Spawn a rising/fading popup with any text and colour (the morale "+2 morale" / "-2 morale" lines).</summary>
+    public static FloatingMoneyText ShowText(Vector3 worldPos, string text, Color color, float fontSize = 4.5f)
+    {
+        var go = new GameObject("FloatingText");
+        go.transform.position = worldPos;
+        var ft = go.AddComponent<FloatingMoneyText>();
+        ft.Init(0, Mode.Rising, null, text, color, fontSize);
+        return ft;
+    }
+
     // ── Setup ─────────────────────────────────────────────────────────────────
 
-    private void Init(int signedAmount, Mode mode, TMP_FontAsset font)
+    private void Init(int signedAmount, Mode mode, TMP_FontAsset font, string text = null, Color? color = null, float fontSize = -1f)
     {
         _mode     = mode;
         _startPos = transform.position;
 
         _label = gameObject.AddComponent<TextMeshPro>();
         _label.font = font ?? Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
-        _label.text      = FormatAmount(signedAmount);
-        _label.color     = signedAmount < 0 ? SpendColor : GainColor;
-        _label.fontSize  = FontSize;
+        _label.text      = text ?? FormatAmount(signedAmount);
+        _label.color     = color ?? (signedAmount < 0 ? SpendColor : GainColor);
+        _label.fontSize  = fontSize > 0f ? fontSize : FontSize;
         _label.alignment = TextAlignmentOptions.Center;
         _label.fontStyle = FontStyles.Bold;
         _label.textWrappingMode = TextWrappingModes.NoWrap;

@@ -1,187 +1,92 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using GameCore.Economy;
 using UnityEngine;
 using UnityEngine.UIElements;
+using K = StaffUIKit;
 
 /// <summary>
-/// First-draft Shift Manager — lets the player define named shifts (e.g. "Day Shift", "Clean
-/// Shift", "Night Shift"), each with a Start/End time per day of week, or "Closed" for days with
-/// no shift that week. Bound to the "6" key (see TopBarUI).
+/// The Shift Manager (key 5), rebuilt 2026-12-10 as a schedule grid (Tad: "make it pretty, intuitive, friendly, not janky").
 ///
-/// SCOPE NOTE (explicit, per Tad 2026-06-25/26): this is UI-only for now. Nothing here drives
-/// actual employee arrival/departure/overtime/attendance yet — EmployeeRecord.shift and
-/// ShiftSchedule.cs (Day/Evening/Night/Flexible, fixed windows) are UNCHANGED and still what
-/// actually runs PayrollService's overtime math. Schedules built here are also NOT persisted to
-/// disk/save files yet — they live in memory for the current session only. Wiring this into the
-/// real employee schedule system and adding save-file persistence are explicitly deferred
-/// follow-up work (a planned "side UI" for assigning individual employees to one of these named
-/// shifts is the next piece — not built yet).
+/// SCHEDULE tab: pick a day (SUN..SAT) at the top; every floor worker is a row, grouped by role and then by seniority
+/// (longest-serving first), with a 24-hour timeline beside them (night hours, 17:00-05:00, tinted). A shift is a block:
+/// click an empty stretch of a row to place one, drag it to move it (30-minute steps), right-click it or press its x to
+/// give that day off. Each person is an 8 h or 10 h employee (8.5 / 10.5 h on the clock with a 30-minute lunch in the
+/// middle). FILL WEEK FROM SUNDAY repeats each person's Sunday start over their working days (5 for 8 h, 4 for 10 h).
+/// Blocks outside a person's preferred day/night carry their morale cost; the footer lists every warning (start times
+/// moving by more than 2 h, under 40 h) and what CONFIRM will cost in morale. Confirmed changes take effect after 48 h
+/// notice; a person's very first schedule starts at once.
 ///
-/// Day-of-week index here is Sun=0..Sat=6 (matches the mockup's left-to-right day order).
-/// EmployeeWorkSchedule elsewhere uses Mon=0..Sun=6 — these will need reconciling when this
-/// system is actually wired into gameplay.
+/// COVERAGE tab: how many people are on the clock each hour of the chosen day, by role, plus each person's week.
 ///
-/// Implements IUIPanel for keybinding exclusivity via UIKeyBindingManager.
+/// Edits are a draft until CONFIRM. Rules and numbers: Docs/Shifts_Morale_Traits_Design.md, ShiftDutyService, ShiftPlan.
 /// </summary>
 public class ShiftManagerPanel : IUIPanel
 {
-    private static readonly string[] DayNames = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
-    private const int Closed = -1;
-    private const int NotSet = -2;
-    private const float DayColWidth = 160f;
-    private const float LabelColWidth = 140f;
-    private const float SeparatorWidth = 3f;
-    private const int StandardShiftMinutes = 510; // 8.5 hours — standard no-OT shift length
+    private const float LabelColWidth = 300f;
+    private const float RowHeight = 46f;
+    private const float HeaderHeight = 34f;
+    private const int Snap = 30;
+    public const int NoticeMinutes = 48 * 60;
+    public const float VarianceLimitMinutes = 120f;
+    public const float VarianceMorale = 1f;
+    public const float Under40Morale = 3f;
 
-    // ── Palette — matches Employee Roster / Hiring Board (navy/blue + game orange accents) ──
-    private static readonly Color ColBg        = new Color(18f / 255f, 26f / 255f, 36f / 255f, 0.97f);
-    private static readonly Color ColBorder    = new Color(0x5C / 255f, 0x9B / 255f, 0xC4 / 255f, 1f);
-    private static readonly Color ColTitleText = new Color(0xCF / 255f, 0xE2 / 255f, 0xF0 / 255f, 1f);
-    private static readonly Color ColSubtleText = new Color(0x7A / 255f, 0x99 / 255f, 0xB0 / 255f, 1f);
-    private static readonly Color ColOrange     = new Color(0xB5 / 255f, 0x74 / 255f, 0x3A / 255f, 1f);
-    private static readonly Color ColOrangeEdge = new Color(0x7A / 255f, 0x4C / 255f, 0x22 / 255f, 1f);
-    private static readonly Color ColOrangeText = new Color(0xFD / 255f, 0xE8 / 255f, 0xCC / 255f, 1f);
-    private static readonly Color ColOrangeHover = new Color(0xC6 / 255f, 0x7F / 255f, 0x42 / 255f, 1f);
-    private static readonly Color ColDayHeader  = ColOrange;
-    private static readonly Color ColLabelCell  = new Color(0x4C / 255f, 0x90 / 255f, 0xC0 / 255f, 1f);
-    private static readonly Color ColBlueEdge   = new Color(0x2C / 255f, 0x5E / 255f, 0x82 / 255f, 1f);
-    private static readonly Color ColBlueHover  = new Color(0x5B / 255f, 0xA6 / 255f, 0xD8 / 255f, 1f);
-    private static readonly Color ColCellEven   = new Color(36f / 255f, 48f / 255f, 62f / 255f, 0.65f);
-    private static readonly Color ColCellOdd    = new Color(30f / 255f, 40f / 255f, 52f / 255f, 0.65f);
-    private static readonly Color ColTodayTint  = new Color(0.85f, 0.70f, 0.30f, 0.55f);
-    private static readonly Color ColCharcoal  = new Color(0x40 / 255f, 0x40 / 255f, 0x40 / 255f, 0.75f); // charcoal black, semi-transparent
-    private static readonly Color ColError      = ColCharcoal; // Use charcoal instead of red
-    private static readonly Color ColErrorBorder = ColCharcoal; // Use charcoal instead of red
-    private static readonly Color ColFireRed    = new Color(0xC1 / 255f, 0x27 / 255f, 0x2D / 255f, 1f);
-    private static readonly Color ColFireRedEdge = new Color(0x7A / 255f, 0x16 / 255f, 0x1A / 255f, 1f);
-    private static readonly Color ColFireRedHover = new Color(0xD8 / 255f, 0x3A / 255f, 0x40 / 255f, 1f);
-    private static readonly Color ColVanilla    = new Color(0xF5 / 255f, 0xF0 / 255f, 0xE1 / 255f, 1f);
-
-    private static readonly List<string> TimeChoices = BuildTimeChoices();
-
-    private static Font _lilita;
-    private static Font LilitaFont()
+    private static readonly EmployeeRole[] RoleOrder =
     {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
+        EmployeeRole.OrderSelector, EmployeeRole.Receiver, EmployeeRole.ReachTruckOperator, EmployeeRole.DockStockerOperator,
+    };
+
+    private static readonly Color[] RoleColors =
+    {
+        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f),
+    };
+
+    private class Draft
+    {
+        public EmployeeIdentity who;
+        public EmployeeRecord r;
+        public ShiftPlan original;   // what will be in force once any pending change lands
+        public ShiftPlan plan;       // the edit
+        public bool wasScheduled;
+        public VisualElement timeline;
+        public Label hoursLabel, lengthChip, nameLabel;
+        public bool Changed => !plan.SameAs(original) || (plan.HasAny && plan.tenHour != original.tenHour);
     }
 
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private enum Tab { Schedule, Coverage }
 
-    private class ShiftRow
-    {
-        public TextField NameField;
-        public Label NamePlaceholder;
-        public Label StartLabel;
-        public Label EndLabel;
-        public readonly int[] Start = new int[7];
-        public readonly int[] End   = new int[7];
-        public readonly DropdownField[] StartDropdowns = new DropdownField[7];
-        public readonly DropdownField[] EndDropdowns   = new DropdownField[7];
-        // Decorative border-only overlays (position:absolute, no layout weight) drawn on top of
-        // each dropdown — see BuildTimeRow for why the border can't live on the dropdown itself.
-        public readonly VisualElement[] StartBorders = new VisualElement[7];
-        public readonly VisualElement[] EndBorders   = new VisualElement[7];
-        public VisualElement Block;
-    }
-
-    private readonly List<ShiftRow> _shifts = new();
-    private readonly VisualElement _overlay;
-    private readonly VisualElement _modal;
-    private readonly VisualElement _shiftsContainer;
-    private readonly VisualElement _confirmBlocker;
-    private readonly Label _confirmMessage;
-    private readonly Label[] _dayNumberLabels = new Label[7];
     private readonly ITimeService _timeService;
-    private Action _confirmYesAction;
-    private bool _visible;
-    private bool _hasChanges;
-    private Button _scaleBtn;
+    private readonly VisualElement _overlay;
+    private VisualElement _modal, _body, _dayBar, _tabBar, _footer;
     private ResizableWindow _resizeWindow;
+    private readonly List<Draft> _drafts = new();
+    private Tab _tab = Tab.Schedule;
+    private int _day;            // selected day of the week, 0 = Sun
+    private bool _visible;
+    private VisualElement _nowLine;
+    private IVisualElementScheduledItem _ticker;
+
+    // drag state
+    private Draft _dragDraft;
+    private VisualElement _dragBlock;
+    private int _dragGrabOffset, _dragStart;
+    private bool _dragMoved;
 
     public ShiftManagerPanel(VisualElement root, ITimeService timeService)
     {
         _timeService = timeService;
-        _overlay = Build(out _modal, out _shiftsContainer, out _confirmBlocker, out _confirmMessage);
+        _overlay = BuildShell();
         root.Add(_overlay);
         Hide();
     }
 
-    /// <summary>Rebuilds the panel from ShiftDefinitionRegistry — the source of truth is the
-    /// registry, not the panel's own UI state, so this always reflects whatever was last
-    /// committed (including a just-restored save file). Called on every Show() rather than only
-    /// in the constructor, since the panel instance is long-lived but a save/load can happen at
-    /// any point after construction, well after this instance's own _shifts would otherwise be stale.
-    /// Falls back to a single default "Day Shift" if the registry is empty (fresh session).</summary>
-    private void LoadFromRegistry()
-    {
-        _shiftsContainer.Clear();
-        _shifts.Clear();
-
-        if (ShiftDefinitionRegistry.All.Count == 0)
-        {
-            AddShift("Day Shift");
-            _hasChanges = false;
-            return;
-        }
-
-        foreach (var def in ShiftDefinitionRegistry.All)
-        {
-            AddShift(def.Name);
-            var shift = _shifts[_shifts.Count - 1];
-            shift.NameField.SetValueWithoutNotify(def.Name);
-            shift.NamePlaceholder.style.display = string.IsNullOrEmpty(def.Name) ? DisplayStyle.Flex : DisplayStyle.None;
-            UpdateTimeRowLabels(shift);
-
-            for (int d = 0; d < 7; d++)
-            {
-                shift.Start[d] = def.Start[d];
-                shift.End[d] = def.End[d];
-                shift.StartDropdowns[d].SetValueWithoutNotify(DisplayForTime(def.Start[d]));
-                shift.EndDropdowns[d].SetValueWithoutNotify(DisplayForTime(def.End[d]));
-            }
-            RefreshRowColors(shift);
-        }
-        _hasChanges = false;
-    }
-
-    private static string DisplayForTime(int val) => val == Closed ? "Closed" : val == NotSet ? "" : FormatTime(val);
-
-    /// <summary>Pushes the panel's current shift list into ShiftDefinitionRegistry so
-    /// PlacementSystem can snapshot it on the next save.</summary>
-    private void CommitToRegistry()
-    {
-        var list = new List<ShiftDefinitionRegistry.ShiftDefinition>();
-        foreach (var shift in _shifts)
-        {
-            var def = new ShiftDefinitionRegistry.ShiftDefinition { Name = shift.NameField.value?.Trim() };
-            for (int d = 0; d < 7; d++)
-            {
-                def.Start[d] = shift.Start[d];
-                def.End[d] = shift.End[d];
-            }
-            list.Add(def);
-        }
-        ShiftDefinitionRegistry.ReplaceAll(list);
-    }
+    // ── IUIPanel / outside API ──────────────────────────────────────────────────────────────────────────
 
     public bool IsVisible => _visible;
-    /// <summary>IUIPanel implementation: true if this panel is currently visible.</summary>
     public bool IsOpen => _visible;
+    public bool HasUnsavedChanges => _drafts.Any(d => d.Changed);
 
     public void Toggle() { if (_visible) TryClose(); else Show(); }
 
@@ -190,29 +95,11 @@ public class ShiftManagerPanel : IUIPanel
         _visible = true;
         _overlay.style.display = DisplayStyle.Flex;
         _overlay.pickingMode = PickingMode.Position;
-        LoadFromRegistry();
-        RefreshDayNumbers();
-    }
-
-    private void MarkChanged() => _hasChanges = true;
-
-    private void RefreshDayNumbers()
-    {
-        int todayIdx = EmployeeStatSystem.GetCurrentDayOfWeek(); // Mon=0..Sun=6
-        int todaySunFirst = (todayIdx + 1) % 7;
-        int currentDay = _timeService?.Day ?? 1;
-
-        for (int d = 0; d < 7; d++)
-        {
-            int dayNumber = currentDay + (d - todaySunFirst);
-            if (_dayNumberLabels[d] != null)
-                _dayNumberLabels[d].text = $"Day {dayNumber:00}";
-        }
-    }
-
-    public void Dispose()
-    {
-        if (_overlay.parent != null) _overlay.RemoveFromHierarchy();
+        _day = GameWeek.DayOfWeek(GameWeek.Today);
+        LoadDrafts();
+        Rebuild();
+        _ticker ??= _overlay.schedule.Execute(Tick).Every(1000);
+        _ticker.Resume();
     }
 
     public void Hide()
@@ -220,691 +107,833 @@ public class ShiftManagerPanel : IUIPanel
         _visible = false;
         _overlay.style.display = DisplayStyle.None;
         _overlay.pickingMode = PickingMode.Ignore;
-        HideConfirmation();
+        _ticker?.Pause();
+        _drafts.Clear();
     }
 
-    public void TryClose()
-    {
-        if (!_hasChanges)
-        {
-            Hide();
-            return;
-        }
+    public void Dispose() { if (_overlay.parent != null) _overlay.RemoveFromHierarchy(); }
 
-        if (!ValidateAll(out string error))
-        {
-            UIToast.Show(error, 2.5f);
-            return;
-        }
-        CommitToRegistry();
-        UIToast.Show("Shift schedule saved.", 1.5f);
-        _hasChanges = false;
-        Hide();
-    }
+    /// <summary>Tab / the key: an untouched schedule just closes; unconfirmed edits ask first.</summary>
+    public void TryClose() => RequestClose(null);
 
-    /// <summary>The ✕ button is a cancel/discard action, distinct from Save & Close — it skips
-    /// validation entirely and just confirms before throwing away any unsaved changes.</summary>
-    private void OnCloseButtonClicked()
-    {
-        ShowConfirmation("Exit? Changes may be lost.", Hide);
-    }
-
-    /// <summary>True while the panel holds edits the player hasn't saved or discarded.</summary>
-    public bool HasUnsavedChanges => _hasChanges;
-
-    /// <summary>
-    /// Close on someone else's behalf — used when opening another panel would otherwise yank this one
-    /// away. Untouched, it just closes. Edited, it raises the existing confirmation and only closes
-    /// (and only then runs <paramref name="onClosed"/>) if the player says yes, so a stray keypress
-    /// can't silently discard a schedule someone was halfway through building.
-    ///
-    /// Deliberately reuses the same ShowConfirmation the ✕ button uses rather than adding a second
-    /// dialog — the confirm UI was already built, it just had no route in from outside.
-    /// </summary>
     public void RequestClose(Action onClosed)
     {
-        if (!_hasChanges)
-        {
-            Hide();
-            onClosed?.Invoke();
-            return;
-        }
+        if (!HasUnsavedChanges) { Hide(); onClosed?.Invoke(); return; }
+        ConfirmationModal.Show("You have schedule changes you have not confirmed. Close and throw them away?",
+            () => { Hide(); onClosed?.Invoke(); });
+    }
 
-        ShowConfirmation("Are you sure? Exit — changes may be lost.", () =>
+    // ── data ──────────────────────────────────────────────────────────────────────────────────────────────
+
+    private void LoadDrafts()
+    {
+        _drafts.Clear();
+        if (EmployeeRegistry.Instance == null) return;
+        foreach (var e in EmployeeRegistry.Instance.All)
         {
-            Hide();
-            onClosed?.Invoke();
+            if (!IsScheduleable(e)) continue;
+            var r = e.Record;
+            EmployeeTraits.EnsureRolled(r);
+            var orig = (r.pendingEffectiveDay >= 0 ? r.pendingShiftPlan : r.shiftPlan) ?? new ShiftPlan();
+            _drafts.Add(new Draft { who = e, r = r, original = orig.Clone(), plan = orig.Clone(), wasScheduled = ShiftClock.IsScheduled(r) });
+        }
+        _drafts.Sort((a, b) =>
+        {
+            int ra = RoleIndex(a.r.role), rb = RoleIndex(b.r.role);
+            if (ra != rb) return ra.CompareTo(rb);
+            int s = a.r.hireGameDay.CompareTo(b.r.hireGameDay);
+            if (s != 0) return s;
+            s = string.CompareOrdinal(a.r.hireDateIso ?? "", b.r.hireDateIso ?? "");
+            return s != 0 ? s : string.CompareOrdinal(a.r.employeeName ?? "", b.r.employeeName ?? "");
         });
     }
 
-    // ── Validation ──────────────────────────────────────────────────────────────
-    private bool ValidateAll(out string error)
+    private static bool IsScheduleable(EmployeeIdentity e)
     {
-        foreach (var shift in _shifts)
-        {
-            if (string.IsNullOrWhiteSpace(shift.NameField.value))
-            {
-                error = "Shift Name is Required";
-                return false;
-            }
-
-            if (!NormalizeAndCheckTimes(shift))
-            {
-                error = "Please correct any errors before submitting the Schedule";
-                return false;
-            }
-        }
-
-        // Duplicate names across all shifts.
-        for (int i = 0; i < _shifts.Count; i++)
-            for (int j = i + 1; j < _shifts.Count; j++)
-                if (string.Equals(_shifts[i].NameField.value?.Trim(), _shifts[j].NameField.value?.Trim(), StringComparison.OrdinalIgnoreCase))
-                {
-                    error = "Shift Name in Use";
-                    return false;
-                }
-
-        foreach (var shift in _shifts) RefreshRowColors(shift);
-        error = null;
-        return true;
+        if (e == null || e.Record == null || e.SystemManaged || e.Record.status != EmploymentStatus.Active) return false;
+        if (!e.name.StartsWith("Employee_")) return false;
+        return RoleIndex(e.Record.role) < RoleOrder.Length;
     }
 
-    /// <summary>
-    /// Resolves any day where BOTH start and end were never touched into an explicit "Closed"
-    /// (this is the "simplify the process" default). Returns false if any day is left in an
-    /// inconsistent state (one side set, the other blank, or a start time after its end time).
-    /// </summary>
-    private bool NormalizeAndCheckTimes(ShiftRow shift)
+    private static int RoleIndex(EmployeeRole role)
     {
-        bool ok = true;
-        for (int d = 0; d < 7; d++)
-        {
-            bool startNotSet = shift.Start[d] == NotSet;
-            bool endNotSet = shift.End[d] == NotSet;
-
-            if (startNotSet && endNotSet)
-            {
-                shift.Start[d] = Closed;
-                shift.End[d] = Closed;
-                shift.StartDropdowns[d].SetValueWithoutNotify("Closed");
-                shift.EndDropdowns[d].SetValueWithoutNotify("Closed");
-                continue;
-            }
-
-            if (startNotSet != endNotSet) { ok = false; continue; }
-
-            if (shift.Start[d] >= 0 && shift.End[d] >= 0 && shift.Start[d] > shift.End[d])
-                ok = false;
-        }
-        return ok;
+        int i = Array.IndexOf(RoleOrder, role.Normalize());
+        return i < 0 ? RoleOrder.Length : i;
     }
 
-    // ── Time choice list: "Closed" + every 30 minutes from 0:00 to 23:30 ────────
-    private static List<string> BuildTimeChoices()
+    private static string RoleTitle(EmployeeRole role) => role.Normalize() switch
     {
-        var list = new List<string> { "Closed" };
-        for (int m = 0; m < 1440; m += 30)
-            list.Add(FormatTime(m));
-        return list;
+        EmployeeRole.OrderSelector => "ORDER SELECTORS",
+        EmployeeRole.Receiver => "RECEIVERS",
+        EmployeeRole.ReachTruckOperator => "REACH TRUCK DRIVERS",
+        EmployeeRole.DockStockerOperator => "DOCK STOCKER DRIVERS",
+        _ => role.DisplayName().ToUpperInvariant(),
+    };
+
+    /// <summary>The game day a change confirmed now takes effect: the first day starting 48 h or more from now.</summary>
+    public static int EffectiveDayFromNow()
+    {
+        long at = GameWeek.NowMinute + NoticeMinutes;
+        return (int)((at + 1439) / 1440) + 1;
     }
 
-    private static string FormatTime(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
-
-    private static int ParseTime(string s)
+    /// <summary>Morale the SHAPE of a week costs at confirm: start times moving more than 2 h, under 40 h.</summary>
+    private static float ShapeCost(EmployeeRecord r, ShiftPlan p)
     {
-        if (string.IsNullOrEmpty(s)) return NotSet;
-        if (s == "Closed") return Closed;
-        var parts = s.Split(':');
-        return int.Parse(parts[0]) * 60 + int.Parse(parts[1]);
+        if (p == null || !p.HasAny) return 0f;
+        float c = 0f;
+        if (p.StartSpreadMinutes > VarianceLimitMinutes) c += VarianceMorale * EmployeeTraits.HabitFactor(r);
+        if (p.WeeklyPaidHours < 40f) c += Under40Morale;
+        return c;
     }
 
-    // ── Build shell (overlay + draggable modal + header + confirmation modal) ──
-    private VisualElement Build(out VisualElement modal, out VisualElement shiftsContainer,
-        out VisualElement confirmBlocker, out Label confirmMessage)
+    /// <summary>Morale the plan's off-preference shifts cost over a week (charged as they are worked).</summary>
+    private static float WeeklyPreferenceCost(EmployeeRecord r, ShiftPlan p)
+    {
+        float c = 0f;
+        for (int d = 0; d < 7; d++) c += ShiftDutyService.OffPreferenceCost(r, p.StartOn(d));
+        return c;
+    }
+
+    private static float ConfirmCost(Draft d) =>
+        d.Changed ? Mathf.Max(0f, ShapeCost(d.r, d.plan) - (d.wasScheduled ? ShapeCost(d.r, d.original) : 0f)) : 0f;
+
+    // ── shell ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private VisualElement BuildShell()
     {
         var overlay = new VisualElement { name = "shift-mgr-overlay" };
         overlay.style.position = Position.Absolute;
-        // Stops above the bottom HUD so this scrim can't swallow clicks on the bar or the Build/Play
-        // tabs — see the note on workqueue-overlay in WorkQueuePanel.Build.
         overlay.style.left = 0; overlay.style.top = 0; overlay.style.right = 0;
         overlay.style.bottom = BuildMenuUI.BottomHudReservedHeight;
-        overlay.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.55f));
-        // Anchored toward the top (not vertically centered) and horizontally centered, so the
-        // panel has room below it to grow downward as shifts are added instead of running out
-        // of screen space.
-        overlay.style.justifyContent = Justify.FlexStart;
-        overlay.style.alignItems = Align.Center;
+        overlay.style.backgroundColor = new Color(0f, 0f, 0f, 0.55f);
 
-        modal = new VisualElement { name = "shift-mgr-modal" };
-        modal.style.position = Position.Absolute;
-        modal.style.left = 100;
-        modal.style.top = 100;
-        modal.style.backgroundColor = new StyleColor(ColBg);
-        modal.style.borderTopWidth = 3; modal.style.borderBottomWidth = 3;
-        modal.style.borderLeftWidth = 3; modal.style.borderRightWidth = 3;
-        modal.style.borderTopColor = new StyleColor(ColBorder);
-        modal.style.borderBottomColor = new StyleColor(ColBorder);
-        modal.style.borderLeftColor = new StyleColor(ColBorder);
-        modal.style.borderRightColor = new StyleColor(ColBorder);
-        modal.style.borderTopLeftRadius = 16; modal.style.borderTopRightRadius = 16;
-        modal.style.borderBottomLeftRadius = 16; modal.style.borderBottomRightRadius = 16;
-        modal.style.paddingTop = 14; modal.style.paddingBottom = 14;
-        modal.style.paddingLeft = 16; modal.style.paddingRight = 16;
-        // Sized tightly to the pinned grid width (+ padding) — the old 25%-extra buffer
-        // predates the wider columns/separators added since, and now just leaves a dead gap
-        // between the grid's right edge and the modal's border.
-        modal.style.minWidth = LabelColWidth + DayColWidth * 7 + SeparatorWidth * 6 + 32f;
-        // No maxHeight/scroll here on purpose — adding shifts should grow the panel to fit
-        // every record at full, unsquished scale rather than shrinking rows to stay capped.
-        modal.style.flexShrink = 0;
+        _modal = new VisualElement { name = "shift-mgr-modal" };
+        _modal.style.position = Position.Absolute;
+        _modal.style.left = 60; _modal.style.top = 40;
+        _modal.style.width = 1560; _modal.style.height = 860;
+        _modal.style.backgroundColor = K.Bg;
+        K.Box(_modal, K.Border, 3, 16);
+        K.Pad(_modal, 14, 18);
+        _modal.style.flexDirection = FlexDirection.Column;
+        overlay.Add(_modal);
 
-        // ── Title bar (draggable handle) — title centered, close button pinned right ──
+        // Title bar: title, tabs, then the house resize / close corner.
         var titleBar = new VisualElement();
         titleBar.style.flexDirection = FlexDirection.Row;
         titleBar.style.alignItems = Align.Center;
+        titleBar.style.flexShrink = 0;
         titleBar.style.marginBottom = 10;
-
-        var title = new Label("Shift Manager");
-        ApplyFont(title, bold: true, size: 30);
-        title.style.color = new StyleColor(ColTitleText);
-        title.style.flexGrow = 1;
-        title.style.unityTextAlign = TextAnchor.MiddleCenter;
+        var title = K.Text("SHIFT MANAGER", 30, K.Title, true);
+        title.style.marginRight = 24;
         titleBar.Add(title);
+        _tabBar = new VisualElement { style = { flexDirection = FlexDirection.Row, flexGrow = 1 } };
+        titleBar.Add(_tabBar);
+        _modal.Add(titleBar);
 
-        modal.Add(titleBar);
+        _resizeWindow = new ResizableWindow(_modal, minW: 1000f, minH: 520f, grip: 8f, titleInset: 56f);
+        var (_, closeButton) = PanelTitleChrome.Attach(titleBar, _resizeWindow, () => RequestClose(null));
+        new DraggableWindow(_modal, titleBar, closeButton, _tabBar);
 
-        // Resize + close corner, built via the shared house chrome (reference look: ContractsPanel /
-        // key 8) instead of this panel's previous bespoke thin-outline buttons.
-        _resizeWindow = new ResizableWindow(modal, minW: 600f, minH: 300f, grip: 8f, titleInset: 56f);
-        Button closeButton;
-        (_scaleBtn, closeButton) = PanelTitleChrome.Attach(titleBar, _resizeWindow, OnCloseButtonClicked);
+        _dayBar = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0, marginBottom = 8 } };
+        _modal.Add(_dayBar);
 
-        new DraggableWindow(modal, titleBar, closeButton);
+        _body = new VisualElement { style = { flexGrow = 1, flexShrink = 1, flexDirection = FlexDirection.Column, minHeight = 0 } };
+        _modal.Add(_body);
 
-        // ── Day header row (shared across all shifts) ───────────────────────
-        modal.Add(BuildDayHeaderRow());
-
-        // ── Shifts container (one block per shift) ───────────────────────────
-        shiftsContainer = new VisualElement();
-        shiftsContainer.style.flexShrink = 0;
-        modal.Add(shiftsContainer);
-
-        // ── Footer: Add Shift / Save ─────────────────────────────────────────
-        var footer = new VisualElement();
-        footer.style.flexDirection = FlexDirection.Row;
-        footer.style.justifyContent = Justify.SpaceBetween;
-        footer.style.marginTop = 12;
-
-        var addButton = StyleOrangeButton(new Button(() => AddShift("New Shift")) { text = "+ Add Shift" });
-        var saveButton = StyleButton(new Button(TryClose) { text = "Save & Close" }, ColFireRed, ColFireRedEdge, ColVanilla, ColFireRedHover);
-        // ~25% bigger than the standard button sizing.
-        saveButton.style.fontSize = 19;
-        saveButton.style.paddingTop = 8; saveButton.style.paddingBottom = 8;
-        saveButton.style.paddingLeft = 18; saveButton.style.paddingRight = 18;
-        footer.Add(addButton);
-        footer.Add(saveButton);
-        modal.Add(footer);
-
-        overlay.Add(modal);
-
-        // ── Confirmation sub-modal (Remove confirmation) ─────────────────────
-        confirmBlocker = new VisualElement { name = "shift-mgr-confirm-blocker" };
-        confirmBlocker.style.position = Position.Absolute;
-        confirmBlocker.style.left = 0; confirmBlocker.style.top = 0; confirmBlocker.style.right = 0; confirmBlocker.style.bottom = 0;
-        confirmBlocker.style.backgroundColor = new StyleColor(new Color(0f, 0f, 0f, 0.45f));
-        confirmBlocker.style.justifyContent = Justify.Center;
-        confirmBlocker.style.alignItems = Align.Center;
-        confirmBlocker.style.display = DisplayStyle.None;
-
-        var confirmBox = new VisualElement();
-        confirmBox.style.backgroundColor = new StyleColor(ColBg);
-        confirmBox.style.borderTopWidth = confirmBox.style.borderBottomWidth = 3;
-        confirmBox.style.borderLeftWidth = confirmBox.style.borderRightWidth = 3;
-        confirmBox.style.borderTopColor = confirmBox.style.borderBottomColor =
-            confirmBox.style.borderLeftColor = confirmBox.style.borderRightColor = new StyleColor(ColBorder);
-        confirmBox.style.borderTopLeftRadius = confirmBox.style.borderTopRightRadius =
-            confirmBox.style.borderBottomLeftRadius = confirmBox.style.borderBottomRightRadius = 14;
-        confirmBox.style.paddingTop = confirmBox.style.paddingBottom = 18;
-        confirmBox.style.paddingLeft = confirmBox.style.paddingRight = 24;
-        confirmBox.style.minWidth = 280;
-        confirmBox.style.alignItems = Align.Center;
-
-        var confirmTitle = new Label("Confirmation");
-        ApplyFont(confirmTitle, bold: true, size: 20);
-        confirmTitle.style.color = new StyleColor(ColTitleText);
-        confirmTitle.style.marginBottom = 8;
-        confirmBox.Add(confirmTitle);
-
-        confirmMessage = new Label("Are you sure?");
-        ApplyFont(confirmMessage, bold: false, size: 16);
-        confirmMessage.style.color = new StyleColor(ColTitleText);
-        confirmMessage.style.marginBottom = 14;
-        confirmBox.Add(confirmMessage);
-
-        var confirmRow = new VisualElement();
-        confirmRow.style.flexDirection = FlexDirection.Row;
-        confirmRow.style.justifyContent = Justify.Center;
-
-        var yesButton = StyleOrangeButton(new Button(() => { _confirmYesAction?.Invoke(); HideConfirmation(); }) { text = "Yes" });
-        yesButton.style.marginRight = 10;
-        var noButton = StyleBlueButton(new Button(HideConfirmation) { text = "No" });
-
-        confirmRow.Add(yesButton);
-        confirmRow.Add(noButton);
-        confirmBox.Add(confirmRow);
-
-        confirmBlocker.Add(confirmBox);
-        overlay.Add(confirmBlocker);
-
+        _footer = new VisualElement { style = { flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginTop = 10 } };
+        _modal.Add(_footer);
         return overlay;
     }
 
-    private void ShowConfirmation(string message, Action onYes)
+    private void Rebuild()
     {
-        _confirmMessage.text = message;
-        _confirmYesAction = onYes;
-        _confirmBlocker.style.display = DisplayStyle.Flex;
+        BuildTabs();
+        BuildDayBar();
+        _body.Clear();
+        _nowLine = null;
+        if (_tab == Tab.Schedule) BuildSchedule();
+        else BuildCoverage();
+        BuildFooter();
     }
 
-    private void HideConfirmation()
+    private void BuildTabs()
     {
-        _confirmBlocker.style.display = DisplayStyle.None;
-        _confirmYesAction = null;
+        _tabBar.Clear();
+        foreach (var t in new[] { Tab.Schedule, Tab.Coverage })
+        {
+            var tab = t;
+            bool on = _tab == tab;
+            var b = K.WithFont(new Button(() => { _tab = tab; AudioManager.Play("UIClick"); Rebuild(); }) { text = tab == Tab.Schedule ? "SCHEDULE" : "COVERAGE" }, 16, true);
+            b.style.height = 40;
+            b.style.paddingLeft = b.style.paddingRight = 20;
+            b.style.marginRight = 6;
+            b.style.backgroundColor = on ? K.Orange : K.Card;
+            b.style.color = on ? K.OrangeText : K.Subtle;
+            K.Box(b, on ? K.OrangeEdge : K.BlueEdge, 2, 8);
+            _tabBar.Add(b);
+        }
     }
 
-    private Button StyleOrangeButton(Button b) => StyleButton(b, ColOrange, ColOrangeEdge, ColOrangeText, ColOrangeHover);
-    private Button StyleBlueButton(Button b) => StyleButton(b, ColLabelCell, ColBlueEdge, Color.white, ColBlueHover);
-
-    private Button StyleButton(Button b, Color bg, Color edge, Color text, Color hover)
+    private void BuildDayBar()
     {
-        ApplyFont(b, bold: true, size: 15);
-        b.style.backgroundColor = new StyleColor(bg);
-        b.style.color = new StyleColor(text);
-        b.style.borderBottomWidth = 3;
-        b.style.borderBottomColor = new StyleColor(edge);
-        b.style.borderTopWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 0;
-        b.style.borderTopLeftRadius = b.style.borderTopRightRadius =
-            b.style.borderBottomLeftRadius = b.style.borderBottomRightRadius = 8;
-        b.style.paddingTop = 6; b.style.paddingBottom = 6;
-        b.style.paddingLeft = 14; b.style.paddingRight = 14;
-        b.RegisterCallback<PointerEnterEvent>(_ => b.style.backgroundColor = new StyleColor(hover));
-        b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = new StyleColor(bg));
+        _dayBar.Clear();
+        int today = GameWeek.Today;
+        int todayDow = GameWeek.DayOfWeek(today);
+        for (int d = 0; d < 7; d++)
+        {
+            int dow = d;
+            int dayNumber = today + ((dow - todayDow + 7) % 7);
+            bool on = dow == _day;
+            var pill = new Button(() => { _day = dow; AudioManager.Play("SchedulerDayChange"); Rebuild(); }) { text = "" };
+            pill.style.width = 92; pill.style.height = 52;
+            pill.style.marginRight = 6; pill.style.marginLeft = 0;
+            pill.style.flexDirection = FlexDirection.Column;
+            pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
+            pill.style.backgroundColor = on ? K.Orange : K.Card;
+            K.Box(pill, on ? K.OrangeEdge : dow == todayDow ? K.Warn : K.BlueEdge, 2, 9);
+            var n = K.Text(GameWeek.Short[dow], 17, on ? K.OrangeText : K.Title, true); n.pickingMode = PickingMode.Ignore;
+            var s = K.Text(dow == todayDow ? $"today" : $"Day {dayNumber}", 12, on ? K.OrangeText : dow == todayDow ? K.Warn : K.Subtle);
+            s.pickingMode = PickingMode.Ignore;
+            pill.Add(n); pill.Add(s);
+            _dayBar.Add(pill);
+        }
+
+        _dayBar.Add(K.Spacer(grow: true));
+        if (_tab == Tab.Schedule)
+        {
+            var fill = K.Ghost("FILL WEEK FROM SUNDAY", FillWeekFromSunday);
+            RuntimeTooltip.Attach(fill, "Repeats each person's Sunday start time over their working days (5 days for 8 h people, 4 for 10 h), the rest off. Anyone off on Sunday uses their first shift of the week.");
+            _dayBar.Add(fill);
+        }
+    }
+
+    // ── SCHEDULE tab ─────────────────────────────────────────────────────────────────────────────────────
+
+    private void BuildSchedule()
+    {
+        int eff = EffectiveDayFromNow();
+        var notice = K.Text($"Changes you confirm now take effect on Day {eff} ({GameWeek.Long[GameWeek.DayOfWeek(eff)]}): 48 hours' notice. Someone's very first schedule starts right away.", 13, K.Subtle);
+        notice.style.marginBottom = 6;
+        _body.Add(notice);
+
+        int unscheduled = _drafts.Count(d => !d.plan.HasAny);
+        if (unscheduled > 0)
+        {
+            var banner = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0, marginBottom = 8 } };
+            banner.style.backgroundColor = new Color(0.33f, 0.26f, 0.08f, 1f);
+            K.Box(banner, K.Warn, 1, 8);
+            K.Pad(banner, 6, 12);
+            var t = K.Text($"{unscheduled} {(unscheduled == 1 ? "person has" : "people have")} no schedule: they work around the clock and nobody sends them home. Give them shifts, or let the game suggest some.", 14, K.Warn, true);
+            t.style.flexGrow = 1; t.style.flexShrink = 1; t.style.whiteSpace = WhiteSpace.Normal;
+            banner.Add(t);
+            var auto = K.Primary("SUGGEST SHIFTS", AutoSchedule, 14);
+            auto.style.height = 32;
+            RuntimeTooltip.Attach(auto, "Fills in a week for everyone without one: their preferred day or night start, 5 days for 8 h people (4 for 10 h), days off staggered so every day is covered. Nothing changes until you CONFIRM.");
+            banner.Add(auto);
+            _body.Add(banner);
+        }
+
+        if (_drafts.Count == 0)
+        {
+            var none = K.Text("No floor crew yet. Hire selectors, receivers and drivers on the Hiring Board (key 2).", 16, K.Subtle);
+            none.style.marginTop = 30; none.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _body.Add(none);
+            return;
+        }
+
+        // Hour header, lined up with the timelines below.
+        var header = new VisualElement { style = { flexDirection = FlexDirection.Row, height = HeaderHeight, flexShrink = 0 } };
+        var teamHead = K.Text("TEAM", 13, K.Subtle, true);
+        teamHead.style.width = LabelColWidth; teamHead.style.flexShrink = 0;
+        teamHead.style.unityTextAlign = TextAnchor.MiddleLeft; teamHead.style.paddingLeft = 10;
+        header.Add(teamHead);
+        var hours = new VisualElement { style = { flexGrow = 1, flexDirection = FlexDirection.Row, backgroundColor = K.Card } };
+        K.Box(hours, K.BlueEdge, 1, 6);
+        for (int h = 0; h < 24; h++)
+        {
+            bool night = h >= 17 || h < 5;
+            var c = new VisualElement { style = { flexGrow = 1, flexBasis = 0, justifyContent = Justify.Center } };
+            if (night) c.style.backgroundColor = new Color(K.Night.r, K.Night.g, K.Night.b, 0.28f);
+            if (h > 0) { c.style.borderLeftWidth = 1; c.style.borderLeftColor = new Color(K.BlueEdge.r, K.BlueEdge.g, K.BlueEdge.b, 0.7f); }
+            var l = K.Text($"{h:00}", 12, night ? K.NightText : K.Title, true);
+            l.style.unityTextAlign = TextAnchor.MiddleCenter;
+            c.Add(l);
+            hours.Add(c);
+        }
+        header.Add(hours);
+        header.Add(K.Spacer(w: 12));   // the scroll bar's width
+        _body.Add(header);
+
+        var legend = new VisualElement { style = { flexDirection = FlexDirection.Row, flexShrink = 0, marginTop = 4, marginBottom = 4, marginLeft = LabelColWidth } };
+        legend.Add(LegendSwatch(K.Day, "Day shift"));
+        legend.Add(LegendSwatch(K.Night, "Night shift (starts 17:00 - 05:00)"));
+        legend.Add(LegendSwatch(K.Warn, "Edited, not confirmed"));
+        var how = K.Text("Click a row to add a shift  ·  drag to move  ·  right-click or x to clear the day", 12, K.Faint);
+        how.style.marginLeft = 14;
+        legend.Add(how);
+        _body.Add(legend);
+
+        var scroll = new ScrollView(ScrollViewMode.Vertical);
+        scroll.style.flexGrow = 1;
+        scroll.verticalScrollerVisibility = ScrollerVisibility.AlwaysVisible;
+        _body.Add(scroll);
+
+        int lastRole = -1;
+        int roleCount = 0;
+        Label groupLabel = null;
+        foreach (var d in _drafts)
+        {
+            int ri = RoleIndex(d.r.role);
+            if (ri != lastRole)
+            {
+                if (groupLabel != null) groupLabel.text += $"  ·  {roleCount}";
+                lastRole = ri; roleCount = 0;
+                var g = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, height = 30, marginTop = 6 } };
+                var bar = new VisualElement { style = { width = 6, height = 18, backgroundColor = RoleColors[Mathf.Min(ri, RoleColors.Length - 1)], marginRight = 8 } };
+                K.Radius(bar, 3);
+                g.Add(bar);
+                groupLabel = K.Text(RoleTitle(d.r.role), 15, K.Title, true);
+                g.Add(groupLabel);
+                scroll.Add(g);
+            }
+            roleCount++;
+            scroll.Add(BuildRow(d));
+        }
+        if (groupLabel != null) groupLabel.text += $"  ·  {roleCount}";
+    }
+
+    private static VisualElement LegendSwatch(Color c, string text)
+    {
+        var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginRight = 14 } };
+        var sw = new VisualElement { style = { width = 14, height = 10, backgroundColor = c, marginRight = 5 } };
+        K.Radius(sw, 3);
+        row.Add(sw);
+        row.Add(K.Text(text, 12, K.Subtle));
+        return row;
+    }
+
+    private VisualElement BuildRow(Draft d)
+    {
+        var row = new VisualElement { style = { flexDirection = FlexDirection.Row, height = RowHeight, flexShrink = 0, marginBottom = 3 } };
+
+        // Left: status dot, name, a line about them, the 8H / 10H switch and the week's hours.
+        var left = new VisualElement { style = { width = LabelColWidth, flexShrink = 0, flexDirection = FlexDirection.Row, alignItems = Align.Center, paddingLeft = 8, paddingRight = 8 } };
+        left.style.backgroundColor = K.Card;
+        K.Radius(left, 6);
+        var dot = new VisualElement { style = { width = 10, height = 10, marginRight = 8, flexShrink = 0 } };
+        K.Radius(dot, 5);
+        dot.style.backgroundColor = StatusColor(d, out string status);
+        RuntimeTooltip.Attach(dot, status);
+        left.Add(dot);
+
+        var names = new VisualElement { style = { flexGrow = 1, flexShrink = 1, overflow = Overflow.Hidden } };
+        d.nameLabel = K.Text(d.r.employeeName, 15, K.Title, true);
+        d.nameLabel.style.overflow = Overflow.Hidden;
+        names.Add(d.nameLabel);
+        string pref = d.r.shiftPreference == ShiftPreference.Days ? "prefers days" : d.r.shiftPreference == ShiftPreference.Nights ? "prefers nights" : "days or nights";
+        string tenure = d.r.hireGameDay > 0 ? $"since Day {d.r.hireGameDay}" : "";
+        var sub = K.Text($"{tenure}{(tenure.Length > 0 ? "  ·  " : "")}{pref}  ·  morale {d.r.morale:0}", 11, K.Subtle);
+        names.Add(sub);
+        left.Add(names);
+        RuntimeTooltip.Attach(names, PersonTooltip(d));
+
+        d.lengthChip = K.Text("", 13, K.Title, true);
+        d.lengthChip.style.width = 40; d.lengthChip.style.height = 24;
+        d.lengthChip.style.unityTextAlign = TextAnchor.MiddleCenter;
+        d.lengthChip.style.marginLeft = 6; d.lengthChip.style.flexShrink = 0;
+        K.Radius(d.lengthChip, 12);
+        d.lengthChip.RegisterCallback<PointerDownEvent>(evt =>
+        {
+            if (evt.button != 0) return;
+            d.plan.tenHour = !d.plan.tenHour;
+            AudioManager.Play("UIClick");
+            RefreshRow(d);
+            BuildFooter();
+            evt.StopPropagation();
+        });
+        RuntimeTooltip.Attach(d.lengthChip, "8 h or 10 h employee: an 8.5 h or 10.5 h block with a 30-minute lunch in the middle. Click to switch.");
+        left.Add(d.lengthChip);
+
+        d.hoursLabel = K.Text("", 13, K.Title, true);
+        d.hoursLabel.style.width = 46; d.hoursLabel.style.flexShrink = 0;
+        d.hoursLabel.style.unityTextAlign = TextAnchor.MiddleRight;
+        RuntimeTooltip.Attach(d.hoursLabel, "Paid hours this week. Under 40 h costs morale (no part-timers yet).");
+        left.Add(d.hoursLabel);
+        row.Add(left);
+        row.Add(K.Spacer(w: 6));
+
+        // Right: the day's timeline.
+        var tl = new VisualElement { style = { flexGrow = 1, position = Position.Relative, overflow = Overflow.Hidden } };
+        tl.style.backgroundColor = K.BgDeep;
+        K.Box(tl, new Color(K.BlueEdge.r, K.BlueEdge.g, K.BlueEdge.b, 0.6f), 1, 6);
+        d.timeline = tl;
+        tl.RegisterCallback<PointerDownEvent>(evt => OnTimelineDown(d, evt));
+        tl.RegisterCallback<PointerMoveEvent>(evt => OnTimelineMove(evt));
+        tl.RegisterCallback<PointerUpEvent>(evt => OnTimelineUp(evt));
+        row.Add(tl);
+
+        RefreshRow(d);
+        return row;
+    }
+
+    private static Color StatusColor(Draft d, out string text)
+    {
+        long now = GameWeek.NowMinute;
+        if (ShiftDutyService.IsHome(d.who)) { text = ShiftClock.Describe(d.r, now); return K.Faint; }
+        if (ShiftDutyService.IsOffDuty(d.who)) { text = ShiftDutyService.Describe(d.who); return K.Subtle; }
+        if (ShiftClock.InOvertime(d.r, now)) { text = ShiftClock.Describe(d.r, now); return K.Warn; }
+        text = ShiftClock.Describe(d.r, now);
+        return K.Good;
+    }
+
+    private static string PersonTooltip(Draft d)
+    {
+        var lines = new List<string> { $"{d.r.employeeName} ({d.r.role.DisplayName()})", $"Morale {d.r.morale:0}  ·  mood {EmployeeMorale.MoodWord(d.r.moodBalance)}" };
+        if (d.r.traits != null) lines.Add("Traits: " + string.Join(", ", d.r.traits.Select(EmployeeTraits.Name)));
+        lines.Add(d.r.shiftPreference == ShiftPreference.Either ? "Fine with days or nights." : $"Prefers {(d.r.shiftPreference == ShiftPreference.Days ? "DAY" : "NIGHT")} shifts: the other kind costs {ShiftDutyService.OffPreferenceMorale * EmployeeTraits.HabitFactor(d.r):0} morale each.");
+        if (d.r.pendingEffectiveDay >= 0) lines.Add($"A confirmed change starts on Day {d.r.pendingEffectiveDay}.");
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Redraws one person's timeline (selected day) and their left-hand figures.</summary>
+    private void RefreshRow(Draft d)
+    {
+        if (d.timeline == null) return;
+        var tl = d.timeline;
+        tl.Clear();
+
+        for (int h = 0; h < 24; h++)
+        {
+            bool night = h >= 17 || h < 5;
+            if (night)
+            {
+                var tint = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 0, bottom = 0, left = Length.Percent(h / 24f * 100f), width = Length.Percent(100f / 24f), backgroundColor = new Color(K.Night.r, K.Night.g, K.Night.b, 0.05f) } };
+                tl.Add(tint);
+            }
+            if (h > 0)
+            {
+                var line = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 0, bottom = 0, width = 1, left = Length.Percent(h / 24f * 100f), backgroundColor = new Color(K.BlueEdge.r, K.BlueEdge.g, K.BlueEdge.b, h % 6 == 0 ? 0.6f : 0.25f) } };
+                tl.Add(line);
+            }
+        }
+
+        // Yesterday's night shift running past midnight, faded.
+        int prev = (_day + 6) % 7;
+        int ps = d.plan.StartOn(prev);
+        if (ps >= 0 && ps + d.plan.LengthMinutes > 1440)
+        {
+            int tail = ps + d.plan.LengthMinutes - 1440;
+            var ghost = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 6, bottom = 6, left = 0, width = Length.Percent(tail / 14.4f) } };
+            ghost.style.backgroundColor = new Color(K.Night.r, K.Night.g, K.Night.b, 0.35f);
+            K.Radius(ghost, 5);
+            var gl = K.Text($"from {GameWeek.Short[prev]}", 11, K.NightText);
+            gl.style.paddingLeft = 6; gl.style.unityTextAlign = TextAnchor.MiddleLeft; gl.style.height = Length.Percent(100);
+            ghost.Add(gl);
+            tl.Add(ghost);
+        }
+
+        int s = d.plan.StartOn(_day);
+        if (s >= 0) tl.Add(BuildBlock(d, s));
+
+        if (_day == GameWeek.DayOfWeek(GameWeek.Today))
+        {
+            var nowLine = new VisualElement { pickingMode = PickingMode.Ignore, name = "now-line", style = { position = Position.Absolute, top = 0, bottom = 0, width = 2, backgroundColor = K.Warn } };
+            tl.Add(nowLine);
+            PlaceNow(nowLine);
+        }
+
+        // Left-hand figures.
+        d.lengthChip.text = d.plan.tenHour ? "10H" : "8H";
+        d.lengthChip.style.backgroundColor = d.plan.tenHour ? new Color(0.36f, 0.27f, 0.12f, 1f) : new Color(0.14f, 0.28f, 0.38f, 1f);
+        float hrs = d.plan.WeeklyPaidHours;
+        d.hoursLabel.text = d.plan.HasAny ? $"{hrs:0}h" : "--";
+        d.hoursLabel.style.color = !d.plan.HasAny ? K.Faint : hrs < 40f ? K.Bad : hrs > 40f ? K.Warn : K.Good;
+        d.nameLabel.style.color = d.Changed ? K.Warn : K.Title;
+    }
+
+    private static void PlaceNow(VisualElement line)
+    {
+        var c = GameWeek.Service();
+        if (c == null) return;
+        line.style.left = Length.Percent((c.Hour * 60 + c.Minute) / 14.4f);
+    }
+
+    private VisualElement BuildBlock(Draft d, int start)
+    {
+        int len = d.plan.LengthMinutes;
+        bool night = GameWeek.IsNightStart(start);
+        int visible = Mathf.Min(len, 1440 - start);
+        float cost = ShiftDutyService.OffPreferenceCost(d.r, start);
+        bool edited = d.Changed && start != d.original.StartOn(_day) || (d.Changed && d.plan.tenHour != d.original.tenHour);
+
+        var b = new VisualElement { name = "shift-block" };
+        b.style.position = Position.Absolute;
+        b.style.top = 5; b.style.bottom = 5;
+        b.style.left = Length.Percent(start / 14.4f);
+        b.style.width = Length.Percent(visible / 14.4f);
+        b.style.backgroundColor = night ? K.Night : K.Day;
+        b.style.flexDirection = FlexDirection.Row;
+        b.style.alignItems = Align.Center;
+        b.style.overflow = Overflow.Hidden;
+        K.Box(b, edited ? K.Warn : cost > 0 ? K.Bad : new Color(1f, 1f, 1f, 0.25f), edited || cost > 0 ? 2 : 1, 6);
+        b.RegisterCallback<PointerEnterEvent>(_ => b.style.backgroundColor = night ? Color.Lerp(K.Night, Color.white, 0.12f) : Color.Lerp(K.Day, Color.white, 0.12f));
+        b.RegisterCallback<PointerLeaveEvent>(_ => b.style.backgroundColor = night ? K.Night : K.Day);
+
+        // Lunch notch in the middle.
+        int lunchAt = len / 2 - 15;
+        if (lunchAt < visible)
+        {
+            var lunch = new VisualElement { pickingMode = PickingMode.Ignore, style = { position = Position.Absolute, top = 0, bottom = 0, left = Length.Percent(lunchAt * 100f / visible), width = Length.Percent(Mathf.Min(30, visible - lunchAt) * 100f / visible), backgroundColor = new Color(0f, 0f, 0f, 0.28f) } };
+            b.Add(lunch);
+        }
+
+        var label = K.Text($"{GameWeek.Clock(start)} - {GameWeek.Clock(start + len)}", 13, night ? Color.white : K.DayText, true);
+        label.pickingMode = PickingMode.Ignore;
+        label.style.marginLeft = 8;
+        label.style.flexShrink = 0;
+        b.Add(label);
+        if (start + len > 1440)
+        {
+            var spill = K.Text("→ next day", 11, K.NightText);
+            spill.pickingMode = PickingMode.Ignore;
+            spill.style.marginLeft = 6; spill.style.flexShrink = 0;
+            b.Add(spill);
+        }
+        b.Add(K.Spacer(grow: true));
+        if (cost > 0f)
+        {
+            var badge = K.Text($"-{cost:0} morale", 12, Color.white, true);
+            badge.pickingMode = PickingMode.Ignore;
+            badge.style.backgroundColor = new Color(0.62f, 0.20f, 0.16f, 1f);
+            K.Radius(badge, 8);
+            K.Pad(badge, 1, 6);
+            badge.style.marginRight = 4; badge.style.flexShrink = 0;
+            b.Add(badge);
+        }
+        var x = K.Text("x", 14, new Color(1f, 1f, 1f, 0.75f), true);
+        x.style.width = 20; x.style.unityTextAlign = TextAnchor.MiddleCenter; x.style.flexShrink = 0;
+        x.RegisterCallback<PointerDownEvent>(evt =>
+        {
+            if (evt.button != 0) return;
+            ClearDay(d);
+            evt.StopPropagation();
+        });
+        b.Add(x);
+
+        string tip = $"{GameWeek.Long[_day]}: {GameWeek.Clock(start)} - {GameWeek.Clock(start + len)} ({(night ? "night" : "day")} shift, lunch {GameWeek.Clock(start + lunchAt)}).";
+        if (cost > 0f) tip += $"\n{d.r.employeeName} prefers {(d.r.shiftPreference == ShiftPreference.Days ? "days" : "nights")}: -{cost:0} morale when this shift is worked.";
+        tip += "\nDrag to move. Right-click or x to give the day off.";
+        RuntimeTooltip.Attach(b, tip);
+
+        b.RegisterCallback<PointerDownEvent>(evt => OnBlockDown(d, b, evt));
         return b;
     }
 
-    private VisualElement BuildDayHeaderRow()
+    // ── interaction ───────────────────────────────────────────────────────────────────────────────────────
+
+    private static int MinuteAt(VisualElement timeline, Vector2 worldPos)
     {
-        var row = new VisualElement();
-        row.style.flexDirection = FlexDirection.Row;
-        // Pin the header's total width to exactly match the data grid below (which is wider
-        // by 6 * SeparatorWidth thanks to the blue separator lines between cells) — otherwise
-        // this row defaults to stretching across the modal's full (wider) content box and the
-        // orange banner falls short of the grid's right edge.
-        row.style.width = LabelColWidth + DayColWidth * 7 + SeparatorWidth * 6;
+        float w = timeline.resolvedStyle.width;
+        if (float.IsNaN(w) || w < 1f) return 0;
+        float x = timeline.WorldToLocal(worldPos).x;
+        return Mathf.Clamp(Mathf.RoundToInt(x / w * 1440f), 0, 1439);
+    }
 
-        var corner = new VisualElement();
-        corner.style.width = LabelColWidth;
-        row.Add(corner);
+    private static int SnapMinute(int m) => Mathf.Clamp(Mathf.RoundToInt(m / (float)Snap) * Snap, 0, 1440 - Snap);
 
-        for (int d = 0; d < 7; d++)
+    private void OnTimelineDown(Draft d, PointerDownEvent evt)
+    {
+        if (evt.button != 0 || _dragDraft != null) return;
+        // Place a block starting where the click landed (snapped), so the click reads as "start here".
+        int start = SnapMinute(MinuteAt(d.timeline, evt.position));
+        d.plan.SetStart(_day, start);
+        AudioManager.Play("UIClick");
+        RefreshRow(d);
+        BuildFooter();
+        evt.StopPropagation();
+    }
+
+    private void OnBlockDown(Draft d, VisualElement block, PointerDownEvent evt)
+    {
+        if (evt.button == 1) { ClearDay(d); evt.StopPropagation(); return; }
+        if (evt.button != 0) return;
+        _dragDraft = d;
+        _dragBlock = block;
+        _dragStart = d.plan.StartOn(_day);
+        _dragGrabOffset = MinuteAt(d.timeline, evt.position) - _dragStart;
+        _dragMoved = false;
+        d.timeline.CapturePointer(evt.pointerId);
+        evt.StopPropagation();
+    }
+
+    private void OnTimelineMove(PointerMoveEvent evt)
+    {
+        if (_dragDraft == null || _dragBlock == null) return;
+        int s = SnapMinute(MinuteAt(_dragDraft.timeline, evt.position) - _dragGrabOffset);
+        if (s == _dragDraft.plan.StartOn(_day)) return;
+        _dragMoved = true;
+        _dragDraft.plan.SetStart(_day, s);
+        _dragBlock.style.left = Length.Percent(s / 14.4f);
+        _dragBlock.style.width = Length.Percent(Mathf.Min(_dragDraft.plan.LengthMinutes, 1440 - s) / 14.4f);
+        var label = _dragBlock.Q<Label>();
+        if (label != null) label.text = $"{GameWeek.Clock(s)} - {GameWeek.Clock(s + _dragDraft.plan.LengthMinutes)}";
+    }
+
+    private void OnTimelineUp(PointerUpEvent evt)
+    {
+        if (_dragDraft == null) return;
+        var d = _dragDraft;
+        if (d.timeline.HasPointerCapture(evt.pointerId)) d.timeline.ReleasePointer(evt.pointerId);
+        _dragDraft = null; _dragBlock = null;
+        if (_dragMoved) AudioManager.Play("UIClick");
+        RefreshRow(d);
+        BuildFooter();
+        evt.StopPropagation();
+    }
+
+    private void ClearDay(Draft d)
+    {
+        d.plan.SetStart(_day, ShiftPlan.Off);
+        AudioManager.Play("UIClick");
+        RefreshRow(d);
+        BuildFooter();
+    }
+
+    private void FillWeekFromSunday()
+    {
+        int changed = 0;
+        foreach (var d in _drafts)
         {
-            var cell = new VisualElement();
-            cell.style.width = DayColWidth;
-            cell.style.flexDirection = FlexDirection.Column;
-            cell.style.alignItems = Align.Center;
-            cell.style.backgroundColor = new StyleColor(ColDayHeader);
-            cell.style.paddingTop = 5; cell.style.paddingBottom = 5;
-
-            var dayLabel = new Label(DayNames[d]);
-            ApplyFont(dayLabel, bold: true, size: 15);
-            dayLabel.style.color = new StyleColor(ColOrangeText);
-            dayLabel.style.width = Length.Percent(100);
-            dayLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            cell.Add(dayLabel);
-
-            var dayNumberLabel = new Label("Day 00");
-            ApplyFont(dayNumberLabel, bold: false, size: 11);
-            dayNumberLabel.style.color = new StyleColor(ColOrangeText);
-            dayNumberLabel.style.width = Length.Percent(100);
-            dayNumberLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            cell.Add(dayNumberLabel);
-            _dayNumberLabels[d] = dayNumberLabel;
-
-            row.Add(cell);
-
-            // Orange filler matching the grid's separator gaps, so the banner's colored area
-            // spans the same width as the data cells below with no dark gaps in between.
-            if (d < 6)
+            int anchor = -1;
+            for (int i = 0; i < 7 && anchor < 0; i++) if (d.plan.StartOn(i) >= 0) anchor = i;
+            if (anchor < 0) continue;
+            int start = d.plan.StartOn(anchor);
+            int days = d.plan.tenHour ? 4 : 5;
+            for (int i = 0; i < 7; i++)
             {
-                var fillerSpacer = new VisualElement();
-                fillerSpacer.style.width = SeparatorWidth;
-                fillerSpacer.style.backgroundColor = new StyleColor(ColDayHeader);
-                row.Add(fillerSpacer);
+                int rel = (i - anchor + 7) % 7;
+                d.plan.SetStart(i, rel < days ? start : ShiftPlan.Off);
             }
+            changed++;
         }
-        return row;
+        AudioManager.Play("UIClick");
+        UIToast.Show(changed > 0 ? $"Filled the week for {changed} people from their Sunday shift." : "Nobody has a shift to copy yet: give people a Sunday shift first.", 2.5f);
+        Rebuild();
     }
 
-    // ── Per-shift block: name field + Enter Info / Remove + Start row + End row ─
-    private void AddShift(string defaultName)
+    /// <summary>Suggests a week for everyone without shifts: preferred day (06:00) or night (18:00) starts, staggered days off.</summary>
+    private void AutoSchedule()
     {
-        MarkChanged();
-        var shift = new ShiftRow();
-        for (int d = 0; d < 7; d++) { shift.Start[d] = NotSet; shift.End[d] = NotSet; }
-
-        var block = new VisualElement();
-        block.style.marginTop = 10;
-        block.style.borderTopWidth = 1;
-        block.style.borderTopColor = new StyleColor(new Color(1f, 1f, 1f, 0.10f));
-        block.style.paddingTop = 8;
-        block.style.flexShrink = 0;
-
-        // Name + Enter Info (left) ... Remove (right, flush with the day grid below — the
-        // modal itself is wider than the grid, so capping this row's width to the grid's own
-        // width keeps Remove from floating out in that dead margin).
-        var nameRow = new VisualElement();
-        nameRow.style.flexDirection = FlexDirection.Row;
-        nameRow.style.alignItems = Align.Center;
-        nameRow.style.justifyContent = Justify.SpaceBetween;
-        nameRow.style.marginBottom = 6;
-        nameRow.style.width = LabelColWidth + DayColWidth * 7 + SeparatorWidth * 6;
-
-        var leftGroup = new VisualElement();
-        leftGroup.style.flexDirection = FlexDirection.Row;
-        leftGroup.style.alignItems = Align.Center;
-
-        var nameWrap = new VisualElement();
-        nameWrap.style.position = Position.Relative;
-        nameWrap.style.marginRight = 8;
-
-        shift.NameField = new TextField { value = "" };
-        ApplyFont(shift.NameField, bold: false, size: 15);
-        shift.NameField.style.width = 220;
-        // Typed text matches the placeholder's color/opacity (same blue as the Start:/End:
-        // labels) — the field's inner input area renders on a light background, so a light
-        // text color was unreadably faint.
-        shift.NameField.style.color = new StyleColor(ColLabelCell);
-        shift.NameField.style.borderTopWidth = shift.NameField.style.borderBottomWidth =
-            shift.NameField.style.borderLeftWidth = shift.NameField.style.borderRightWidth = 1;
-        shift.NameField.style.borderTopColor = shift.NameField.style.borderBottomColor =
-            shift.NameField.style.borderLeftColor = shift.NameField.style.borderRightColor = new StyleColor(ColLabelCell);
-
-        var nameInner = shift.NameField.Q(className: "unity-base-text-field__input");
-        if (nameInner != null) nameInner.style.color = new StyleColor(ColLabelCell);
-
-        shift.NamePlaceholder = new Label("Shift Name (req.)");
-        ApplyFont(shift.NamePlaceholder, bold: false, size: 15);
-        shift.NamePlaceholder.style.position = Position.Absolute;
-        shift.NamePlaceholder.style.left = 6; shift.NamePlaceholder.style.top = 3;
-        shift.NamePlaceholder.style.color = new StyleColor(ColLabelCell);
-        shift.NamePlaceholder.pickingMode = PickingMode.Ignore;
-
-        shift.NameField.RegisterValueChangedCallback(evt =>
+        int i = 0;
+        foreach (var d in _drafts)
         {
-            shift.NamePlaceholder.style.display = string.IsNullOrEmpty(evt.newValue) ? DisplayStyle.Flex : DisplayStyle.None;
-            UpdateTimeRowLabels(shift);
-            MarkChanged();
-        });
-
-        nameWrap.Add(shift.NameField);
-        nameWrap.Add(shift.NamePlaceholder);
-        leftGroup.Add(nameWrap);
-
-        var enterInfoButton = StyleBlueButton(new Button(() => OnEnterInfo(shift)) { text = "Enter Info" });
-        leftGroup.Add(enterInfoButton);
-
-        var removeButton = StyleOrangeButton(new Button(() =>
-            ShowConfirmation("Are you sure?", () => RemoveShift(shift, block))) { text = "Remove" });
-
-        nameRow.Add(leftGroup);
-        nameRow.Add(removeButton);
-        block.Add(nameRow);
-
-        block.Add(BuildTimeRow("Start", shift, isStart: true));
-        block.Add(BuildTimeRow("End", shift, isStart: false));
-
-        shift.Block = block;
-        _shifts.Add(shift);
-        _shiftsContainer.Add(block);
-        RefreshRowColors(shift);
+            if (d.plan.HasAny) continue;
+            int start = d.r.shiftPreference == ShiftPreference.Nights ? 18 * 60 : d.r.shiftPreference == ShiftPreference.Days ? 6 * 60 : (i % 2 == 0 ? 6 * 60 : 14 * 60);
+            int days = d.plan.tenHour ? 4 : 5;
+            int firstDay = (i * 2) % 7;
+            for (int k = 0; k < 7; k++) d.plan.SetStart(k, ((k - firstDay + 7) % 7) < days ? start : ShiftPlan.Off);
+            i++;
+        }
+        AudioManager.Play("UIClick");
+        UIToast.Show($"Suggested shifts for {i} people. Look them over, then CONFIRM.", 2.5f);
+        Rebuild();
     }
 
-    private void OnEnterInfo(ShiftRow shift)
+    private void Tick()
     {
-        string name = shift.NameField.value?.Trim();
-        if (string.IsNullOrEmpty(name))
+        if (!_visible || _tab != Tab.Schedule) return;
+        foreach (var d in _drafts)
         {
-            UIToast.Show("Shift Name is Required", 2f);
-            return;
+            var line = d.timeline?.Q("now-line");
+            if (line != null) PlaceNow(line);
+        }
+    }
+
+    // ── footer: warnings + confirm ───────────────────────────────────────────────────────────────────────
+
+    private void BuildFooter()
+    {
+        _footer.Clear();
+
+        var warnings = new List<(string text, Color color)>();
+        foreach (var d in _drafts)
+        {
+            var p = d.plan;
+            if (!p.HasAny) continue;
+            if (p.StartSpreadMinutes > VarianceLimitMinutes)
+                warnings.Add(($"{d.r.employeeName}: start times move {p.StartSpreadMinutes / 60f:0.#} h across the week. People hate that: -{VarianceMorale * EmployeeTraits.HabitFactor(d.r):0} morale, and their body clock never settles.", K.Bad));
+            if (p.WeeklyPaidHours < 40f)
+                warnings.Add(($"{d.r.employeeName}: only {p.WeeklyPaidHours:0} h this week (under 40): -{Under40Morale:0} morale.", K.Bad));
+            else if (p.WeeklyPaidHours > 40f)
+                warnings.Add(($"{d.r.employeeName}: {p.WeeklyPaidHours:0} h this week: more than 40 h tires them out faster.", K.Warn));
+            float pref = WeeklyPreferenceCost(d.r, p);
+            if (pref > 0f)
+                warnings.Add(($"{d.r.employeeName}: shifts outside their preferred hours cost -{pref:0} morale over the week.", K.Warn));
         }
 
-        foreach (var other in _shifts)
+        var warnBox = new ScrollView(ScrollViewMode.Vertical);
+        warnBox.style.flexGrow = 1; warnBox.style.flexShrink = 1;
+        warnBox.style.maxHeight = 96;
+        warnBox.style.marginRight = 14;
+        if (warnings.Count == 0)
+            warnBox.Add(K.Text(_drafts.Count > 0 ? "No schedule problems." : "", 13, K.Good, true));
+        foreach (var (text, color) in warnings.OrderBy(w => w.color == K.Bad ? 0 : 1))
         {
-            if (other == shift) continue;
-            if (string.Equals(other.NameField.value?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+            var l = K.Text("!  " + text, 13, color, color == K.Bad);
+            l.style.whiteSpace = WhiteSpace.Normal;
+            l.style.marginBottom = 2;
+            warnBox.Add(l);
+        }
+        _footer.Add(warnBox);
+
+        var right = new VisualElement { style = { flexShrink = 0, alignItems = Align.FlexEnd } };
+        var changed = _drafts.Where(d => d.Changed).ToList();
+        float cost = changed.Sum(ConfirmCost);
+        string summary = changed.Count == 0 ? "No changes yet."
+            : $"{changed.Count} {(changed.Count == 1 ? "person" : "people")} changed  ·  confirming costs {(cost > 0 ? $"-{cost:0}" : "0")} morale";
+        var sum = K.Text(summary, 14, cost > 0 ? K.Bad : K.Title, true);
+        sum.style.marginBottom = 6;
+        right.Add(sum);
+        var buttons = new VisualElement { style = { flexDirection = FlexDirection.Row } };
+        var discard = K.Ghost("DISCARD", () => { LoadDrafts(); AudioManager.Play("UIClick"); Rebuild(); });
+        discard.style.marginRight = 8;
+        discard.SetEnabled(changed.Count > 0);
+        buttons.Add(discard);
+        var confirm = K.Primary("CONFIRM SCHEDULE", Confirm);
+        confirm.SetEnabled(changed.Count > 0);
+        confirm.style.opacity = changed.Count > 0 ? 1f : 0.45f;
+        buttons.Add(confirm);
+        right.Add(buttons);
+        _footer.Add(right);
+    }
+
+    private void Confirm()
+    {
+        var changed = _drafts.Where(d => d.Changed).ToList();
+        if (changed.Count == 0) return;
+        int eff = EffectiveDayFromNow();
+        float total = 0f;
+        foreach (var d in changed)
+        {
+            float cost = ConfirmCost(d);
+            if (!d.wasScheduled)
             {
-                UIToast.Show("Shift Name in Use", 2f);
-                return;
-            }
-        }
-
-        bool ok = NormalizeAndCheckTimes(shift);
-        RefreshRowColors(shift);
-
-        if (!ok)
-        {
-            UIToast.Show("Please correct any errors before submitting the Schedule", 2.5f);
-            return;
-        }
-
-        shift.NameField.SetValueWithoutNotify(name);
-        CommitToRegistry();
-        UIToast.Show($"\"{name}\" shift info saved.", 1.5f);
-    }
-
-    private void RemoveShift(ShiftRow shift, VisualElement block)
-    {
-        MarkChanged();
-        _shifts.Remove(shift);
-        block.RemoveFromHierarchy();
-    }
-
-    private VisualElement BuildTimeRow(string rowLabel, ShiftRow shift, bool isStart)
-    {
-        var row = new VisualElement();
-        row.style.flexDirection = FlexDirection.Row;
-        // Pinned to the exact same total width as the header banner and the name/Remove row,
-        // so all rows line up pixel-for-pixel instead of each defaulting to its own stretch
-        // behavior against the (wider) modal.
-        row.style.width = LabelColWidth + DayColWidth * 7 + SeparatorWidth * 6;
-
-        var label = new Label($"{rowLabel}:");
-        ApplyFont(label, bold: true, size: 15);
-        label.style.width = LabelColWidth;
-        label.style.backgroundColor = new StyleColor(ColLabelCell);
-        label.style.color = new StyleColor(Color.white);
-        label.style.unityTextAlign = TextAnchor.MiddleLeft;
-        label.style.paddingLeft = 6;
-        row.Add(label);
-
-        if (isStart) shift.StartLabel = label;
-        else shift.EndLabel = label;
-
-        int todayIdx = EmployeeStatSystem.GetCurrentDayOfWeek(); // Mon=0..Sun=6 — see ToSunFirst below
-        int todaySunFirst = (todayIdx + 1) % 7; // convert Mon=0..Sun=6 -> Sun=0..Sat=6
-
-        for (int d = 0; d < 7; d++)
-        {
-            int day = d; // capture for closures
-
-            // Fixed-width wrapper carries the column's layout weight; the dropdown inside just
-            // fills it. DropdownField has its own built-in min-width (driven by its content —
-            // the popup arrow plus the longest visible time string), which at this font size was
-            // winning over our explicit width and pushing each column wider than its sibling
-            // header cell, compounding across 7 columns into a visible rightward drift between
-            // the grid and the banner above it. minWidth=0 + overflow:Hidden on the wrapper
-            // forces it back down to exactly DayColWidth, clipping rather than expanding if
-            // content ever wants more room. The border also moved off the dropdown onto a
-            // decorative position:absolute overlay so it can never itself contribute to layout
-            // width either.
-            var cellWrapper = new VisualElement();
-            cellWrapper.style.width = DayColWidth;
-            cellWrapper.style.position = Position.Relative;
-            cellWrapper.style.overflow = Overflow.Hidden;
-
-            var dropdown = new DropdownField(TimeChoices, 0);
-            ApplyFont(dropdown, bold: false, size: 19);
-            dropdown.style.width = Length.Percent(100);
-            dropdown.style.minWidth = 0;
-            dropdown.style.flexShrink = 1;
-            // The wrapper is a column-flow container, so its single child doesn't auto-stretch
-            // along the vertical (main) axis the way width:100% does on the horizontal (cross)
-            // axis — without flexGrow, the dropdown's own fixed control height left a gap below
-            // it whenever the wrapper ended up taller (e.g. stretched to match a taller sibling
-            // cell in the same row), showing as a notch of bare background under the border.
-            dropdown.style.flexGrow = 1;
-            dropdown.SetValueWithoutNotify("");
-
-            var dropdownText = dropdown.Q(className: "unity-base-popup-field__text");
-            if (dropdownText != null)
-            {
-                ApplyFont(dropdownText, bold: false, size: 19);
-                dropdownText.style.color = new StyleColor(ColLabelCell);
-            }
-
-            cellWrapper.Add(dropdown);
-
-            var borderOverlay = new VisualElement { pickingMode = PickingMode.Ignore };
-            borderOverlay.style.position = Position.Absolute;
-            borderOverlay.style.left = 0; borderOverlay.style.top = 0;
-            borderOverlay.style.right = 0; borderOverlay.style.bottom = 0;
-            borderOverlay.style.borderTopWidth = borderOverlay.style.borderBottomWidth =
-                borderOverlay.style.borderLeftWidth = borderOverlay.style.borderRightWidth = 1;
-            borderOverlay.style.borderTopColor = borderOverlay.style.borderBottomColor =
-                borderOverlay.style.borderLeftColor = borderOverlay.style.borderRightColor = new StyleColor(ColLabelCell);
-            cellWrapper.Add(borderOverlay);
-
-            if (isStart)
-            {
-                shift.StartDropdowns[day] = dropdown;
-                shift.StartBorders[day] = borderOverlay;
-                dropdown.RegisterValueChangedCallback(evt => OnStartChanged(shift, day, evt, todaySunFirst));
+                d.r.shiftPlan = d.plan.Clone();       // first schedule: starts now
+                d.r.pendingShiftPlan = new ShiftPlan();
+                d.r.pendingEffectiveDay = -1;
             }
             else
             {
-                shift.EndDropdowns[day] = dropdown;
-                shift.EndBorders[day] = borderOverlay;
-                dropdown.RegisterValueChangedCallback(evt => OnEndChanged(shift, day, evt, todaySunFirst));
+                d.r.pendingShiftPlan = d.plan.Clone();
+                d.r.pendingEffectiveDay = eff;
             }
+            if (cost > 0f) total += -EmployeeMorale.Change(d.who, -cost, "schedule change");
+        }
+        AudioManager.Play("UI_Save");
+        int firsts = changed.Count(d => !d.wasScheduled), later = changed.Count - firsts;
+        string when = later == 0 ? "They start right away."
+            : firsts == 0 ? $"Changes take effect Day {eff}."
+            : $"New schedules start now; changes take effect Day {eff}.";
+        SystemsLogWindow.Log($"Schedule confirmed for {changed.Count} worker(s). {when}" + (total > 0f ? $" Morale cost {total:0}." : ""));
+        UIToast.Show($"Schedule confirmed. {when}", 2.5f);
+        LoadDrafts();
+        Rebuild();
+    }
 
-            row.Add(cellWrapper);
+    // ── COVERAGE tab ─────────────────────────────────────────────────────────────────────────────────────
 
-            // Separator between days — removed (no visual dividers needed)
-            // if (d < 6) { ... }
+    private void BuildCoverage()
+    {
+        _body.Add(K.Text($"{GameWeek.Long[_day]}: people on the clock each hour (your edited plan, before confirming). Unscheduled people count every hour.", 13, K.Subtle));
+
+        var counts = new int[24, RoleOrder.Length];
+        int max = 1;
+        for (int h = 0; h < 24; h++)
+        {
+            int sum = 0;
+            foreach (var d in _drafts)
+            {
+                if (!OnAt(d.plan, _day, h * 60 + 30)) continue;
+                counts[h, RoleIndex(d.r.role)]++;
+                sum++;
+            }
+            max = Mathf.Max(max, sum);
+        }
+
+        var chart = new VisualElement { style = { flexDirection = FlexDirection.Row, height = 260, flexShrink = 0, marginTop = 10, alignItems = Align.FlexEnd, backgroundColor = K.BgDeep } };
+        K.Box(chart, K.BlueEdge, 1, 8);
+        K.Pad(chart, 8, 8);
+        for (int h = 0; h < 24; h++)
+        {
+            var col = new VisualElement { style = { flexGrow = 1, flexBasis = 0, height = Length.Percent(100), flexDirection = FlexDirection.Column, justifyContent = Justify.FlexEnd, alignItems = Align.Stretch, marginLeft = 2, marginRight = 2 } };
+            int total = 0;
+            for (int ri = RoleOrder.Length - 1; ri >= 0; ri--)
+            {
+                int n = counts[h, ri];
+                if (n == 0) continue;
+                total += n;
+                var seg = new VisualElement { style = { height = Length.Percent(n * 82f / max), backgroundColor = RoleColors[ri] } };
+                col.Add(seg);
+            }
+            var num = K.Text(total.ToString(), 12, total == 0 ? K.Bad : K.Title, true);
+            num.style.unityTextAlign = TextAnchor.MiddleCenter;
+            col.Insert(0, num);
+            var hl = K.Text($"{h:00}", 11, h >= 17 || h < 5 ? K.NightText : K.Subtle);
+            hl.style.unityTextAlign = TextAnchor.MiddleCenter;
+            col.Add(hl);
+            RuntimeTooltip.Attach(col, $"{h:00}:00-{h + 1:00}:00\n" + string.Join("\n", RoleOrder.Select((r, i) => $"{RoleTitle(r)}: {counts[h, i]}")));
+            chart.Add(col);
+        }
+        _body.Add(chart);
+
+        var legend = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6, flexShrink = 0 } };
+        for (int i = 0; i < RoleOrder.Length; i++) legend.Add(LegendSwatch(RoleColors[i], RoleTitle(RoleOrder[i])));
+        _body.Add(legend);
+
+        // Week table.
+        var scroll = new ScrollView(ScrollViewMode.Vertical) { style = { flexGrow = 1, marginTop = 10 } };
+        scroll.Add(TableRow(true, "NAME", "ROLE", "SHIFT", "DAYS", "HOURS", "EST. PAY / WEEK", "OFF-PREF"));
+        float pay = 0f, hours = 0f;
+        foreach (var d in _drafts)
+        {
+            var p = d.plan;
+            float h = p.HasAny ? p.WeeklyPaidHours : 168f;
+            float w = h * d.r.hourlyWage;
+            pay += w; hours += h;
+            float pref = WeeklyPreferenceCost(d.r, p);
+            string days = p.HasAny ? string.Join(" ", Enumerable.Range(0, 7).Where(i => p.StartOn(i) >= 0).Select(i => GameWeek.Short[i].Substring(0, 2))) : "every day";
+            scroll.Add(TableRow(false, d.r.employeeName, d.r.role.DisplayName(), p.HasAny ? (p.tenHour ? "10 h" : "8 h") : "none",
+                days, p.HasAny ? $"{h:0}" : "all", $"${w:N0}", pref > 0 ? $"-{pref:0}" : "-"));
+        }
+        scroll.Add(TableRow(true, "TOTAL", "", "", "", $"{hours:0}", $"${pay:N0}", ""));
+        _body.Add(scroll);
+    }
+
+    private static bool OnAt(ShiftPlan p, int dow, int minuteOfDay)
+    {
+        if (!p.HasAny) return true;
+        int s = p.StartOn(dow);
+        if (s >= 0 && minuteOfDay >= s && minuteOfDay < s + p.LengthMinutes) return true;
+        int ps = p.StartOn((dow + 6) % 7);
+        return ps >= 0 && minuteOfDay + 1440 < ps + p.LengthMinutes;
+    }
+
+    private static VisualElement TableRow(bool head, params string[] cells)
+    {
+        float[] widths = { 220, 200, 80, 220, 80, 150, 90 };
+        var row = new VisualElement { style = { flexDirection = FlexDirection.Row, height = 26, flexShrink = 0, alignItems = Align.Center } };
+        if (head) row.style.backgroundColor = K.Card;
+        row.style.borderBottomWidth = 1;
+        row.style.borderBottomColor = new Color(K.BlueEdge.r, K.BlueEdge.g, K.BlueEdge.b, 0.4f);
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var l = K.Text(cells[i], 13, head ? K.Subtle : K.Title, head || i == 0);
+            l.style.width = widths[Mathf.Min(i, widths.Length - 1)];
+            l.style.paddingLeft = 8;
+            l.style.overflow = Overflow.Hidden;
+            row.Add(l);
         }
         return row;
-    }
-
-    /// <summary>Mirrors the shift name into the "Start:"/"End:" row labels, per Tad's request
-    /// that the typed name be visible there too, not just in the name field itself.</summary>
-    private void UpdateTimeRowLabels(ShiftRow shift)
-    {
-        string name = shift.NameField.value;
-        string suffix = string.IsNullOrEmpty(name) ? "" : $" {name}";
-        if (shift.StartLabel != null) shift.StartLabel.text = $"Start:{suffix}";
-        if (shift.EndLabel != null) shift.EndLabel.text = $"End:{suffix}";
-    }
-
-    private void OnStartChanged(ShiftRow shift, int day, ChangeEvent<string> evt, int todaySunFirst)
-    {
-        if (day == todaySunFirst && evt.newValue != evt.previousValue)
-        {
-            shift.StartDropdowns[day].SetValueWithoutNotify(evt.previousValue);
-            UIToast.Show("Changing the same day is not allowed — schedule changes need at least 24 hours notice.", 2.5f);
-            return;
-        }
-
-        MarkChanged();
-        int oldVal = shift.Start[day];
-        int newVal = ParseTime(evt.newValue);
-        shift.Start[day] = newVal;
-
-        if (newVal == Closed)
-        {
-            // Closing the start for a day forces the end closed too — can't have an end with no start.
-            shift.End[day] = Closed;
-            shift.EndDropdowns[day].SetValueWithoutNotify("Closed");
-        }
-        else
-        {
-            // QoL: auto-populate End as 8.5 hours later (a standard no-OT shift) so the common
-            // case needs no second click. Clamped to the last 30-minute slot of the day (23:30)
-            // rather than wrapping past midnight, since End/Start are both single-day values here.
-            int autoEnd = Mathf.Min(newVal + StandardShiftMinutes, 1410);
-            shift.End[day] = autoEnd;
-            shift.EndDropdowns[day].SetValueWithoutNotify(FormatTime(autoEnd));
-        }
-
-        RefreshRowColors(shift);
-    }
-
-    private void OnEndChanged(ShiftRow shift, int day, ChangeEvent<string> evt, int todaySunFirst)
-    {
-        if (day == todaySunFirst && evt.newValue != evt.previousValue)
-        {
-            shift.EndDropdowns[day].SetValueWithoutNotify(evt.previousValue);
-            UIToast.Show("Changing the same day is not allowed — schedule changes need at least 24 hours notice.", 2.5f);
-            return;
-        }
-
-        MarkChanged();
-        int oldVal = shift.End[day];
-        int newVal = ParseTime(evt.newValue);
-        shift.End[day] = newVal;
-
-        if (newVal == Closed)
-        {
-            shift.Start[day] = Closed;
-            shift.StartDropdowns[day].SetValueWithoutNotify("Closed");
-        }
-        else if (oldVal == Closed)
-        {
-            shift.Start[day] = NotSet;
-            shift.StartDropdowns[day].SetValueWithoutNotify("");
-        }
-
-        RefreshRowColors(shift);
-    }
-
-    // ── Visual feedback: blank = red .65, bad start/end order = red .66, else normal ──
-    private void RefreshRowColors(ShiftRow shift)
-    {
-        int todayIdx = EmployeeStatSystem.GetCurrentDayOfWeek();
-        int todaySunFirst = (todayIdx + 1) % 7;
-
-        for (int d = 0; d < 7; d++)
-        {
-            bool startNotSet = shift.Start[d] == NotSet;
-            bool endNotSet = shift.End[d] == NotSet;
-            bool badOrder = !startNotSet && !endNotSet && shift.Start[d] >= 0 && shift.End[d] >= 0 && shift.Start[d] > shift.End[d];
-
-            Color baseColor = d == todaySunFirst ? ColTodayTint : (d % 2 == 0 ? ColCellEven : ColCellOdd);
-
-            bool startError = startNotSet || badOrder;
-            bool endError = endNotSet || badOrder;
-
-            shift.StartDropdowns[d].style.backgroundColor = new StyleColor(startError ? ColError : baseColor);
-            shift.EndDropdowns[d].style.backgroundColor = new StyleColor(endError ? ColError : baseColor);
-
-            Color startBorder = startError ? ColErrorBorder : ColLabelCell;
-            var sb = shift.StartBorders[d];
-            sb.style.borderTopColor = sb.style.borderBottomColor =
-                sb.style.borderLeftColor = sb.style.borderRightColor = new StyleColor(startBorder);
-
-            Color endBorder = endError ? ColErrorBorder : ColLabelCell;
-            var eb = shift.EndBorders[d];
-            eb.style.borderTopColor = eb.style.borderBottomColor =
-                eb.style.borderLeftColor = eb.style.borderRightColor = new StyleColor(endBorder);
-        }
     }
 }

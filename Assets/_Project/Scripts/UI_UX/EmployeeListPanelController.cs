@@ -238,6 +238,8 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _scheduleWeek = root.Q<VisualElement>("schedule-week");
         _scheduleNotes = root.Q<Label>("schedule-notes");
 
+        BuildMoodSection();
+
         _injurySection = root.Q<VisualElement>("injury-section");
         _injuryDescription = root.Q<Label>("injury-description");
         _injuryRecovery = root.Q<Label>("injury-recovery");
@@ -599,6 +601,9 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         if (_detailHireDate != null) _detailHireDate.text = record.hireDateIso;
         if (_detailTotalPaid != null) _detailTotalPaid.text = $"${record.totalWagesPaid:F2}";
 
+        // Mood meter + traits
+        RefreshMoodSection(record);
+
         // Schedule
         RebuildScheduleOverview(record);
 
@@ -618,43 +623,155 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         UpdateActionButtons(record);
     }
 
+    /// <summary>The week from the Shift Manager plan (key 5): each day's start time, or OFF. Sun..Sat, today outlined.</summary>
     private void RebuildScheduleOverview(EmployeeRecord record)
     {
         if (_scheduleWeek == null) return;
-
         _scheduleWeek.Clear();
 
-        if (record.workSchedule == null) return;
-
-        string[] dayNames = { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+        int today = GameWeek.Today;
+        var plan = ShiftClock.PlanFor(record, today) ?? new ShiftPlan();
+        bool scheduled = ShiftClock.IsScheduled(record);
+        int todayDow = GameWeek.DayOfWeek(today);
 
         for (int i = 0; i < 7; i++)
         {
             var dayCell = new VisualElement();
             dayCell.AddToClassList("schedule-day");
+            int start = plan.StartOn(i);
+            if (start < 0) dayCell.AddToClassList("schedule-day-off");
+            if (i == todayDow) StaffUIKit.Box(dayCell, StaffUIKit.Warn, 1, 4);
 
-            bool isScheduled = record.workSchedule.IsScheduledForDay(i);
-            bool isOvertime = record.workSchedule.IsOvertimeDay(i);
-
-            if (!isScheduled)
-                dayCell.AddToClassList("schedule-day-off");
-
-            if (isOvertime)
-                dayCell.AddToClassList("schedule-day-overtime");
-
-            var dayNameLabel = new Label(dayNames[i]);
+            var dayNameLabel = new Label(GameWeek.Short[i]);
             dayNameLabel.AddToClassList("schedule-day-name");
             dayCell.Add(dayNameLabel);
 
-            var shiftLabel = new Label(isScheduled ? record.workSchedule.GetShift(i).ToString().Substring(0, 3).ToUpper() : "—");
+            var shiftLabel = new Label(!scheduled ? "ALL" : start < 0 ? "OFF" : GameWeek.Clock(start));
             shiftLabel.AddToClassList("schedule-day-shift");
+            shiftLabel.style.fontSize = 11;
+            if (start >= 0 && GameWeek.IsNightStart(start)) shiftLabel.style.color = StaffUIKit.NightText;
             dayCell.Add(shiftLabel);
 
             _scheduleWeek.Add(dayCell);
         }
 
         if (_scheduleNotes != null)
-            _scheduleNotes.text = record.workSchedule.notes ?? string.Empty;
+        {
+            string text;
+            if (!scheduled) text = "No schedule yet: works around the clock. Set one in the Shift Manager (key 5).";
+            else
+            {
+                text = $"{(plan.tenHour ? "10" : "8")} h shifts, {plan.WeeklyPaidHours:0} h a week. {ShiftClock.Describe(record, GameWeek.NowMinute)}.";
+                if (record.pendingEffectiveDay >= 0)
+                    text += $" New schedule from Day {record.pendingEffectiveDay} ({GameWeek.Short[GameWeek.DayOfWeek(record.pendingEffectiveDay)]}).";
+            }
+            _scheduleNotes.text = text;
+        }
+    }
+
+    // ── Mood meter + traits (2026-12-10) ─────────────────────────────────────────────────────────────────
+    private VisualElement _moodSection, _moodNeg, _moodPos, _traitList;
+    private Label _moodWord, _moodHint, _prefLabel;
+
+    /// <summary>Code-built section placed right under STATS: the slow background mood as a centre-zero meter (left of
+    /// the line is bad, right is good), the three traits with what each does, and the shift preference.</summary>
+    private void BuildMoodSection()
+    {
+        if (_moodSection != null || _detailMoraleFill == null) return;
+        VisualElement stats = _detailMoraleFill;
+        while (stats != null && !stats.ClassListContains("detail-section")) stats = stats.parent;
+        if (stats?.parent == null) return;
+
+        _moodSection = new VisualElement();
+        _moodSection.AddToClassList("detail-section");
+        var header = new Label("MOOD & TRAITS");
+        header.AddToClassList("section-header");
+        _moodSection.Add(header);
+
+        var track = new VisualElement();
+        track.style.height = 16;
+        track.style.flexDirection = FlexDirection.Row;
+        track.style.backgroundColor = new Color(0f, 0f, 0f, 0.35f);
+        StaffUIKit.Radius(track, 8);
+        track.style.overflow = Overflow.Hidden;
+        track.style.marginTop = 4;
+
+        var left = new VisualElement { style = { flexGrow = 1, flexBasis = 0, flexDirection = FlexDirection.RowReverse } };
+        _moodNeg = new VisualElement { style = { backgroundColor = StaffUIKit.Bad, height = Length.Percent(100) } };
+        left.Add(_moodNeg);
+        var mid = new VisualElement { style = { width = 2, backgroundColor = StaffUIKit.Title } };
+        var right = new VisualElement { style = { flexGrow = 1, flexBasis = 0, flexDirection = FlexDirection.Row } };
+        _moodPos = new VisualElement { style = { backgroundColor = StaffUIKit.Good, height = Length.Percent(100) } };
+        right.Add(_moodPos);
+        track.Add(left); track.Add(mid); track.Add(right);
+        _moodSection.Add(track);
+
+        var ends = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 2 } };
+        ends.Add(StaffUIKit.Text("unhappy", 10, StaffUIKit.Faint));
+        _moodWord = StaffUIKit.Text("", 13, StaffUIKit.Title, true);
+        _moodWord.style.flexGrow = 1;
+        _moodWord.style.unityTextAlign = TextAnchor.MiddleCenter;
+        ends.Add(_moodWord);
+        ends.Add(StaffUIKit.Text("happy", 10, StaffUIKit.Faint));
+        _moodSection.Add(ends);
+
+        _moodHint = StaffUIKit.Text("", 11, StaffUIKit.Subtle);
+        _moodHint.style.whiteSpace = WhiteSpace.Normal;
+        _moodHint.style.marginTop = 2;
+        _moodSection.Add(_moodHint);
+
+        _traitList = new VisualElement { style = { marginTop = 8 } };
+        _moodSection.Add(_traitList);
+
+        _prefLabel = StaffUIKit.Text("", 12, StaffUIKit.Subtle, true);
+        _prefLabel.style.marginTop = 6;
+        _moodSection.Add(_prefLabel);
+
+        stats.parent.Insert(stats.parent.IndexOf(stats) + 1, _moodSection);
+    }
+
+    private void RefreshMoodSection(EmployeeRecord r)
+    {
+        if (_moodSection == null) BuildMoodSection();
+        if (_moodSection == null || r == null) return;
+        EmployeeTraits.EnsureRolled(r);
+
+        float mood = Mathf.Clamp(r.moodBalance, -100f, 100f);
+        _moodNeg.style.width = Length.Percent(Mathf.Max(0f, -mood));
+        _moodPos.style.width = Length.Percent(Mathf.Max(0f, mood));
+        _moodWord.text = $"{EmployeeMorale.MoodWord(mood)} ({StaffUIKit.Signed(Mathf.Round(mood))})";
+        _moodWord.style.color = mood >= 25f ? StaffUIKit.Good : mood <= -25f ? StaffUIKit.Bad : StaffUIKit.Title;
+        _moodHint.text = $"The slow mood meter: good days nudge it right, bad days left. Morale drifts toward {EmployeeMorale.DriftTarget(r):0}.";
+
+        _traitList.Clear();
+        for (int i = 0; i < (r.traits?.Count ?? 0); i++)
+        {
+            var t = r.traits[i];
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginBottom = 4 } };
+            var chip = StaffUIKit.Text(EmployeeTraits.Name(t), 12, t.good ? StaffUIKit.Good : StaffUIKit.Bad, true);
+            chip.style.backgroundColor = t.good ? new Color(0.12f, 0.30f, 0.17f, 1f) : new Color(0.36f, 0.13f, 0.12f, 1f);
+            StaffUIKit.Radius(chip, 9);
+            StaffUIKit.Pad(chip, 2, 8);
+            chip.style.flexShrink = 0;
+            chip.style.minWidth = 118;
+            chip.style.unityTextAlign = TextAnchor.MiddleCenter;
+            row.Add(chip);
+            string desc = EmployeeTraits.Description(t.pair, t.good);
+            if (i == EmployeeTraits.WaveringSlot) desc += " (Changes with morale.)";
+            var d = StaffUIKit.Text(desc, 11, StaffUIKit.Subtle);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            d.style.flexShrink = 1;
+            d.style.marginLeft = 8;
+            row.Add(d);
+            _traitList.Add(row);
+        }
+
+        _prefLabel.text = r.shiftPreference switch
+        {
+            ShiftPreference.Days => "Prefers DAY shifts (start before 17:00).",
+            ShiftPreference.Nights => "Prefers NIGHT shifts (start 17:00 or later).",
+            _ => "Happy on days or nights.",
+        };
     }
 
     private void UpdateActionButtons(EmployeeRecord record)

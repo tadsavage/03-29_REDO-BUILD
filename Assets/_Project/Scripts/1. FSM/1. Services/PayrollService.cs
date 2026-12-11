@@ -83,9 +83,19 @@ namespace GameCore.Economy
                     continue;
 
                 float rate = record.hourlyWage;
+                // Shift Manager plans (2026-12-10): a scheduled worker is paid only for the hours they were at work,
+                // asked overtime at 1.5x. The hour that just ended is judged at its middle minute.
+                long midOfPastHour = 0;
+                if (ServiceLocator.TryGet(out GameCore.Economy.SimulationTimeService clock) && clock != null)
+                    midOfPastHour = clock.TotalMinutesElapsed - clock.Minute - 30;
+                if (ShiftDutyService.TryPayRate(record, midOfPastHour, out float multiplier))
+                {
+                    if (multiplier <= 0f) continue;
+                    rate *= multiplier;
+                }
                 // Working past their own scheduled shift window — pay 1.5x for that hour.
                 // Flexible-shift employees have no fixed window and are never overtime.
-                if (ShiftSchedule.IsOvertime(record.shift, newHour))
+                else if (ShiftSchedule.IsOvertime(record.shift, newHour))
                 {
                     // BALANCE (2026-10-17 playtest): nothing sends staff home yet (the Shift Manager is UI-only),
                     // so every employee works all 24 hours and 16 of them were billed as 1.5x overtime — ~32 paid

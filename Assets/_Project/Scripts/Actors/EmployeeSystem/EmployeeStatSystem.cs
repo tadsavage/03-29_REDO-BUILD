@@ -71,71 +71,51 @@ public class EmployeeStatSystem : MonoBehaviour
 
     // ─── Public API ───────────────────────────────────────────────────────────
     /// <summary>
-    /// Process one day's stat changes for an employee.
-    /// Call this once per in-game day for each active employee.
+    /// The daily tick, run at every game midnight by <see cref="ShiftDutyService"/> for the day that just ended (2026-12-10:
+    /// it used to have no caller and read the real-world weekday). Fatigue scales with the hours actually worked (overtime
+    /// hours count double, Tireless / Tires Easily scale it); a day off recovers. Morale is no longer a flat -1 per work
+    /// day: the day feeds the slow mood meter instead (<see cref="EmployeeMorale.DailyMood"/>).
+    /// Unscheduled workers (no shift plan, on the floor around the clock) are counted as one standard shift a day.
     /// </summary>
-    public void TickDay(EmployeeRecord record)
+    public static void DailyTick(EmployeeRecord record, int workedMinutes, int overtimeMinutes, bool scheduled)
     {
         if (record == null) return;
+        var s = Instance;
+        float perDay = s != null ? s._fatiguePerWorkDay : 15f;
+        float otMult = s != null ? s._overtimeFatigueMultiplier : 2f;
+        float rest = s != null ? s._fatigueReplenishPerRestDay : 20f;
+        float skillDay = s != null ? s._skillPointsPerWorkDay : 0.5f;
+        float skillOt = s != null ? s._skillPointsPerOvertimeDay : 0.3f;
+        float safetyDay = s != null ? s._safetyPerWorkDay : 0.2f;
 
-        // Employees on leave do NOT gain experience, but DO recover fatigue
-        bool isOnLeave = record.status == EmploymentStatus.OnLeave;
-
-        // Employees that are not working recover fatigue (unless on overtime)
-        bool isWorkingToday = IsEmployeeWorkingToday(record);
-        bool isOvertimeToday = IsEmployeeOvertimeToday(record);
+        bool onLeave = record.status == EmploymentStatus.OnLeave;
+        bool worked = !onLeave && workedMinutes >= 60;
+        overtimeMinutes = Mathf.Clamp(overtimeMinutes, 0, workedMinutes);
+        const float Block = ShiftPlan.EightHourBlock;
 
         // ─── Fatigue ──────────────────────────────────────────────────────────
-        if (isWorkingToday)
+        if (worked)
         {
-            // Lose fatigue when working
-            float fatigueGain = isOvertimeToday ? _fatiguePerWorkDay * _overtimeFatigueMultiplier : _fatiguePerWorkDay;
-            record.fatigue = Mathf.Clamp(record.fatigue + fatigueGain, 0f, 100f);
-        }
-        else if (!isOvertimeToday)
-        {
-            // Replenish fatigue when resting and not on overtime
-            record.fatigue = Mathf.Clamp(record.fatigue - _fatigueReplenishPerRestDay, 0f, 100f);
-        }
-
-        // ─── Skill & Experience (NOT on leave) ────────────────────────────────
-        if (!isOnLeave && isWorkingToday)
-        {
-            float skillGain = isOvertimeToday
-                ? _skillPointsPerWorkDay + _skillPointsPerOvertimeDay
-                : _skillPointsPerWorkDay;
-
-            record.skill = Mathf.Clamp(record.skill + skillGain, 0f, 100f);
-
-            // Level up if threshold crossed
-            int skillLevelThreshold = 20 + (record.skillLevel * 15); // 20, 35, 50, 65, 80...
-            if (record.skill >= skillLevelThreshold && record.skillLevel < 5)
-            {
-                record.skillLevel++;
-            }
-
-            OnSkillIncreased?.Invoke(record, skillGain);
-        }
-
-        // ─── Morale ───────────────────────────────────────────────────────────
-        if (isWorkingToday)
-        {
-            // Work decreases morale slightly (or increases if value is positive)
-            record.morale = Mathf.Clamp(record.morale + _moralePerWorkDay, 0f, 100f);
+            float shifts = scheduled ? (workedMinutes - overtimeMinutes) / Block + overtimeMinutes / Block * otMult : 1f;
+            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record), 0f, 100f);
         }
         else
+            record.fatigue = Mathf.Clamp(record.fatigue - rest, 0f, 100f);
+
+        // ─── Skill & Experience (NOT on leave) ────────────────────────────────
+        if (worked)
         {
-            // Rest improves morale
-            record.morale = Mathf.Clamp(record.morale + Mathf.Abs(_moralePerWorkDay), 0f, 100f);
+            float skillGain = overtimeMinutes > 0 ? skillDay + skillOt : skillDay;
+            record.skill = Mathf.Clamp(record.skill + skillGain, 0f, 100f);
+            int skillLevelThreshold = 20 + (record.skillLevel * 15); // 20, 35, 50, 65, 80...
+            if (record.skill >= skillLevelThreshold && record.skillLevel < 5) record.skillLevel++;
+            if (s != null) s.OnSkillIncreased?.Invoke(record, skillGain);
+
+            record.safety = Mathf.Clamp(record.safety + safetyDay * (record.skill / 100f), 0f, 100f);
         }
 
-        // ─── Safety ───────────────────────────────────────────────────────────
-        if (isWorkingToday)
-        {
-            // Safety improves with skill-based training
-            float safetyGain = _safetyPerWorkDay * (record.skill / 100f);
-            record.safety = Mathf.Clamp(record.safety + safetyGain, 0f, 100f);
-        }
+        // ─── Mood (the slow meter) ────────────────────────────────────────────
+        EmployeeMorale.DailyMood(record, worked);
 
         // ─── Injury recovery ──────────────────────────────────────────────────
         if (record.isInjured && record.injuryRecoveryDaysLeft > 0)
@@ -148,77 +128,27 @@ public class EmployeeStatSystem : MonoBehaviour
             }
         }
 
-        OnStatsTicked?.Invoke(record);
-
-        // Alert if fatigue is critical
-        if (record.fatigue >= 95f || record.fatigue <= 5f)
+        if (s != null)
         {
-            OnFatigueAlert?.Invoke(record);
+            s.OnStatsTicked?.Invoke(record);
+            if (record.fatigue >= 95f || record.fatigue <= 5f) s.OnFatigueAlert?.Invoke(record);
         }
     }
 
-    /// <summary>
-    /// Process one day for all employees in the registry.
-    /// Call this once per in-game day (e.g., from a game time manager).
-    /// </summary>
+    /// <summary>Old entry point (Editor context menu): one standard worked day.</summary>
+    public void TickDay(EmployeeRecord record) => DailyTick(record, ShiftPlan.EightHourBlock, 0, true);
+
     public void TickDayForAll()
     {
         var registry = EmployeeRegistry.Instance;
         if (registry == null) return;
-
         foreach (var identity in registry.All)
-        {
-            if (identity?.Record != null)
-            {
-                TickDay(identity.Record);
-            }
-        }
+            if (identity?.Record != null) TickDay(identity.Record);
     }
 
-    // ─── Schedule checks ──────────────────────────────────────────────────────
-    /// <summary>
-    /// Check if the employee is scheduled to work today.
-    /// Uses the current day of week and their work schedule.
-    /// </summary>
-    private bool IsEmployeeWorkingToday(EmployeeRecord record)
-    {
-        if (record == null || record.workSchedule == null)
-            return false;
-
-        // Skip if not active/available
-        if (record.status != EmploymentStatus.Active && record.status != EmploymentStatus.OnLeave)
-            return false;
-
-        int dayOfWeek = GetCurrentDayOfWeek();
-        return record.workSchedule.IsScheduledForDay(dayOfWeek);
-    }
-
-    /// <summary>
-    /// Check if the employee is working overtime today.
-    /// </summary>
-    private bool IsEmployeeOvertimeToday(EmployeeRecord record)
-    {
-        if (record == null || record.workSchedule == null)
-            return false;
-
-        int dayOfWeek = GetCurrentDayOfWeek();
-        return record.workSchedule.IsOvertimeDay(dayOfWeek);
-    }
-
-    /// <summary>
-    /// Get the current day of the week (0 = Monday, 6 = Sunday).
-    /// Placeholder for your actual game time system — uses real-world time, NOT in-game day, so
-    /// this drifts from SimulationTimeService.Day. Public/static so EmployeeOvertimeService can
-    /// share the exact same (currently wrong) notion of "today" rather than duplicating it.
-    /// </summary>
-    public static int GetCurrentDayOfWeek()
-    {
-        // TODO: Replace with your actual game time system
-        // For now, use real-world day of week as placeholder
-        int realDay = (int)System.DateTime.Now.DayOfWeek;
-        // Convert: Sunday (0) → Sunday (6), Monday (1) → Monday (0), etc.
-        return realDay == 0 ? 6 : realDay - 1;
-    }
+    /// <summary>Today's day of the week in the OLD EmployeeWorkSchedule convention (0 = Monday .. 6 = Sunday), from the
+    /// GAME day now (game day 1 is a Sunday), not the real-world weekday.</summary>
+    public static int GetCurrentDayOfWeek() => (GameWeek.DayOfWeek(GameWeek.Today) + 6) % 7;
 
     // ─── Accessors for tuning ─────────────────────────────────────────────────
     public float GetFatiguePerWorkDay() => _fatiguePerWorkDay;
