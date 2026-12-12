@@ -346,7 +346,7 @@ if (_currentState != _idleState)
                 uiManager.CloseAll();
 
             // Close EmployeeInfoUI if open (opens when clicking an employee)
-            var employeeInfoUI = FindObjectOfType<EmployeeInfoUI>();
+            var employeeInfoUI = FindAnyObjectByType<EmployeeInfoUI>();
             if (employeeInfoUI != null && employeeInfoUI.IsVisible)
                 employeeInfoUI.Hide();
 

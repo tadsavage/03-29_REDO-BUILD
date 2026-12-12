@@ -116,7 +116,7 @@ public class VehicleGrounding : MonoBehaviour
             if (r.GetComponentInParent<EmployeeIdentity>() != null) continue;          // the rider
             if (r.GetComponentInParent<PalletMasterLink>() != null) continue;           // a carried pallet
             if (r.GetComponentInParent<OutboundPalletBuilder>() != null) continue;
-            if (r is TMPro.TextMeshPro || r.GetType().Name.Contains("Line")) continue;
+            if (r.GetType().Name.Contains("Line")) continue;
 
             Bounds lb = r.localBounds;
             for (int i = 0; i < 8; i++)

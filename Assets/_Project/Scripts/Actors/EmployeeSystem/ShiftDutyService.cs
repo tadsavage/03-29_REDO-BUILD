@@ -294,7 +294,7 @@ public class ShiftDutyService : MonoBehaviour
         if (_spawner == null && Time.unscaledTime >= _spawnerSearchAt)
         {
             _spawnerSearchAt = Time.unscaledTime + 5f;
-            _spawner = FindFirstObjectByType<EmployeeSpawner>();
+            _spawner = FindAnyObjectByType<EmployeeSpawner>();
         }
         return _spawner != null ? _spawner.SpawnPosition : Vector3.zero;
     }
