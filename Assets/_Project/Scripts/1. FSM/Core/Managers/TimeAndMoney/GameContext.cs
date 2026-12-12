@@ -55,6 +55,7 @@ public class GameContext : MonoBehaviour
         MoneyService = new MoneyService(startingCapital, sellBackRate);
         var economyService = new EconomyService();
         var payrollService = new PayrollService();
+        var backOfficeService = new BackOfficeService();
         var inventoryService = new InventoryService();
         var orderService = new GameCore.Inventory.OrderService();
         var shipmentService = new GameCore.Inventory.ShipmentService();
@@ -78,6 +79,7 @@ public class GameContext : MonoBehaviour
         ServiceLocator.Register<MoneyService>(MoneyService as MoneyService);
         ServiceLocator.Register<EconomyService>(economyService);
         ServiceLocator.Register<PayrollService>(payrollService);
+        ServiceLocator.Register<BackOfficeService>(backOfficeService);
         ServiceLocator.Register<InventoryService>(inventoryService);
         ServiceLocator.Register<GameCore.Inventory.OrderService>(orderService);
         ServiceLocator.Register<GameCore.Inventory.ShipmentService>(shipmentService);
@@ -101,6 +103,7 @@ public class GameContext : MonoBehaviour
         MoneyService.Initialize();
         economyService.Initialize();
         payrollService.Initialize();
+        backOfficeService.Initialize();
         inventoryService.Initialize();
         orderService.Initialize();
         shipmentService.Initialize();

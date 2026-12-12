@@ -3629,6 +3629,19 @@ private static void ApplyLilitaFont(VisualElement el)
             textCol.Add(profitLabel);
         }
 
+        // ORDER FOR ME: only with a Buyer hired and only for outbound orders. She works out what the order is short of and buys it.
+        if (orderIds != null && orderIds.Count > 0 &&
+            ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService buyerSvc) && buyerSvc != null && buyerSvc.HasBuyer)
+        {
+            var ids = new List<string>(orderIds);
+            var orderForMe = StaffUIKit.Primary("ORDER FOR ME", null, 13);
+            orderForMe.style.height = 28;
+            orderForMe.style.marginTop = 4;
+            orderForMe.style.alignSelf = Align.FlexStart;
+            orderForMe.clicked += () => BuyerShow.Run(orderForMe, ids);
+            textCol.Add(orderForMe);
+        }
+
         card.Add(textCol);
 
         var costBox = new VisualElement();

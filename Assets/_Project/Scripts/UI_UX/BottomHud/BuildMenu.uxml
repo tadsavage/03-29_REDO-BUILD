@@ -120,6 +120,12 @@
                 <ui:Label text="6" class="playbar-key"/>
             </ui:Button>
 
+            <!-- Back Office: specialists paid by the hour (Buyer ...). No hotkey. -->
+            <ui:Button name="StaffBtnBackOffice" class="buildmenu-category-button playbar-button">
+                <ui:VisualElement class="buildmenu-category-icon playbar-icon playbar-icon-employeeroster"/>
+                <ui:Label text="Back Office" class="buildmenu-category-label playbar-label"/>
+            </ui:Button>
+
         </ui:VisualElement>
     </ui:VisualElement>
 

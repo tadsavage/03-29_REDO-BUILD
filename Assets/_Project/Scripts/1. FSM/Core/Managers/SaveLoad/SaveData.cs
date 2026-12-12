@@ -69,6 +69,9 @@ public class SaveData
     /// existed, which is exactly right — that player hasn't earned anything yet.</summary>
     public ReputationSnapshot reputation = new();
 
+    // Back Office hires ("Buyer:1"), from BackOfficeService. Empty in older saves.
+    public List<string> backOfficeHires = new();
+
     /// <summary>Bank loans incl. the warehouse mortgage (LoanService). Empty in saves written before 2026-11-05.</summary>
     public GameCore.Economy.LoanSnapshot loans = new();
     /// <summary>Net spend on placing the warehouse (MoneyService.BuildSpend). 0 in older saves.</summary>

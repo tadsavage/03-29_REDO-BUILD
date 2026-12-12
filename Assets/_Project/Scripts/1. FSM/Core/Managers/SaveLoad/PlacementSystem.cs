@@ -381,6 +381,8 @@ public class PlacementSystem : MonoBehaviour
 
         if (ServiceLocator.TryGet(out GameCore.Inventory.ReputationService reputationService))
             save.reputation = reputationService.Export();
+        if (ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService backOfficeSave))
+            save.backOfficeHires = backOfficeSave.Export();
         // A running player block (HAL scoring) travels with the save so a reload resumes the same score.
         if (GameCore.Diagnostics.PlaytestBot.Instance != null)
             save.playtestState = GameCore.Diagnostics.PlaytestBot.Instance.ExportState();
@@ -576,10 +578,8 @@ public class PlacementSystem : MonoBehaviour
 
         foreach (var entry in PlacedObjectRegistry.All)
         {
-            // Yard floor tiles (id 200) aren't saved individually — this guard is now only a
-            // backward-compatibility safeguard for older saves. The yard ground is a static
-            // authored plane in the scene and is never populated or saved at runtime.
-            if (entry.data.id == 200) continue;
+            // Yard floor tiles (id 200) ARE saved: the player lays them by hand (bare terrain only,
+            // see ObjDataSO.yardGroundOnly). The bare yard itself is a static plane and has no entry.
 
             // Employees are persisted via employeeRecords (identity + position), NEVER as grid
             // placements. Saving them as placed objects regenerates a fresh random identity on
@@ -936,6 +936,8 @@ public class PlacementSystem : MonoBehaviour
 
         if (ServiceLocator.TryGet(out GameCore.Inventory.ReputationService reputationRestore))
             reputationRestore.Import(save.reputation);
+        if (ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService backOfficeRestore))
+            backOfficeRestore.Import(save.backOfficeHires);
         if (!string.IsNullOrEmpty(save.playtestState))
             GameCore.Diagnostics.PlaytestBot.Ensure().ImportState(save.playtestState);
         else
@@ -998,11 +1000,7 @@ public class PlacementSystem : MonoBehaviour
 
         foreach (var objSave in orderedObjects)
         {
-            // Skip yard floor tiles (id 200) from older saves that still have them serialized —
-            // the yard ground is now a static authored plane in the scene, never spawned at
-            // runtime, so this guard only exists for backward compatibility with old save files.
-            if (objSave.id == 200) continue;
-
+            // Yard floor tiles (id 200) are restored like any other placed object.
             ObjDataSO so = registry.GetByID(objSave.id);
             if (so == null)
             {

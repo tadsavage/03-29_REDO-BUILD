@@ -455,6 +455,8 @@ public class BuildMenuUI : MonoBehaviour
             if (_reportsBtnInventory != null) _reportsBtnInventory.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.Inventory);
             if (_reportsBtnItemListing != null) _reportsBtnItemListing.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.ItemListing);
             // The same report, also reachable from the ORDERS bar.
+            var staffBtnBackOffice = _root.Q<Button>("StaffBtnBackOffice");
+            if (staffBtnBackOffice != null) staffBtnBackOffice.clicked += () => { BackOfficePanel.Instance?.Toggle(); staffBtnBackOffice.Blur(); };
             var ordersBtnItemListing = _root.Q<Button>("OrdersBtnItemListing");
             if (ordersBtnItemListing != null) ordersBtnItemListing.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.ItemListing);
 
