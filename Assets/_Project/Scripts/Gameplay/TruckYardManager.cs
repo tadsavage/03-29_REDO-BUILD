@@ -291,6 +291,7 @@ public class TruckYardManager : MonoBehaviour
 
         ctrl.Init(gatePos, enterNoTurn, leaveNoTurn, exitPos, _guard, OnTruckExited, _doorWaitPoint, _gateArm);
         ctrl.OnClearedGate += () => OnTruckClearedGate(ctrl);
+        ReportRouteGaps(go.name, dock != null ? (Vector3?)dock.transform.position : null);
 
         if (shipment != null)
         {
@@ -373,6 +374,7 @@ public class TruckYardManager : MonoBehaviour
 
         ctrl.Init(gatePos, enterNoTurn, leaveNoTurn, exitPos, _guard, OnTruckExited, null, _gateArm);
         ctrl.OnClearedGate += () => OnTruckClearedGate(ctrl);
+        ReportRouteGaps(go.name, door.transform.position);
 
         ctrl.SetOutbound(doorNumber, appointmentId);
         if (dock != null)
@@ -400,6 +402,29 @@ public class TruckYardManager : MonoBehaviour
     }
 
     // ── Private ───────────────────────────────────────────────────────────────
+
+    private float _lastGapReportTime = -999f;
+
+    /// <summary>Log-only (no popups, no blocking): says where the truck's route crosses bare ground
+    /// instead of yard / parking tiles. See YardRoadService.</summary>
+    private void ReportRouteGaps(string truckName, Vector3? dockPos)
+    {
+        if (Time.realtimeSinceStartup - _lastGapReportTime < 60f) return;
+        var route = new List<Vector3?>
+        {
+            _spawnPoint != null ? (Vector3?)_spawnPoint.position : null,
+            _gateStop != null ? (Vector3?)_gateStop.position : null,
+            _gateEnterNoTurn != null ? (Vector3?)_gateEnterNoTurn.position : null,
+            dockPos ?? (_doorWaitPoint != null ? (Vector3?)_doorWaitPoint.position : null),
+            _gateLeaveNoTurn != null ? (Vector3?)_gateLeaveNoTurn.position : null,
+            _exitPoint != null ? (Vector3?)_exitPoint.position : null,
+        };
+        var gap = YardRoadService.FirstGap(route);
+        if (!gap.HasValue) return;
+        _lastGapReportTime = Time.realtimeSinceStartup;
+        SystemsLogWindow.LogGuard($"{truckName}: its route crosses bare ground at ({gap.Value.x:F0}, {gap.Value.z:F0}) - " +
+                                  "lay yard or parking tiles there so trucks have a road.");
+    }
 
     public void SpawnGuard()
     {

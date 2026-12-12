@@ -34,6 +34,14 @@ public class ObjDataSO : ScriptableObject
     [Tooltip("If true, this object ignores all placement rules, always places at y=0, and never blocks anything.")]
     public bool ignorePlacementRules = false;
 
+    [Tooltip("Yard tile rule: can ONLY be placed on bare terrain inside the game area (the Ground plane) " +
+             "where the surface is at or below 'yardMaxSurfaceY'. Refuses cells on a foundation, slab, " +
+             "or any raised floor, and cells outside the game area. Overrides ignorePlacementRules for placement checks.")]
+    public bool yardGroundOnly = false;
+
+    [Tooltip("Highest allowed surface Y (metres) under a yardGroundOnly tile.")]
+    public float yardMaxSurfaceY = 0.035f;
+
     [Tooltip("If true, this object behaves like a floor/lane: non-blocking, no height, can be under other objects.")]
     public bool isFloor = false;
 

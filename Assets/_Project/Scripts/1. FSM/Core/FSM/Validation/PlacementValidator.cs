@@ -13,6 +13,16 @@ public class PlacementValidator : MonoBehaviour
         ObjDataSO data,
         GameObject ignore = null)
     {
+        // Yard tiles: bare terrain inside the game area only (see ObjDataSO.yardGroundOnly).
+        if (data.yardGroundOnly)
+        {
+            foreach (var o in offsets)
+            {
+                if (!IsYardGroundCell(root + o, data, ignore))
+                    return false;
+            }
+        }
+
         // Bulldozer / special objects that ignore all rules — EXCEPT a height-aware fixture (see
         // blockedByTallObstructions) still refuses a cell a Wall/Rack is tall enough to occupy.
         if (data.ignorePlacementRules)
@@ -101,6 +111,49 @@ public class PlacementValidator : MonoBehaviour
         return IsSingleCellValid(cell, data, ignore);
     }
 
+    /// <summary>
+    /// A yard tile (ObjDataSO.yardGroundOnly) may only sit on bare terrain INSIDE the game area:
+    /// the cell must be inside the placement grid, the Ground layer must be under it, and the
+    /// surface there must be at or below data.yardMaxSurfaceY (0.035). That refuses foundations,
+    /// slabs, raised floors and anything built up on top of the terrain.
+    /// </summary>
+    private bool IsYardGroundCell(Vector2Int cell, ObjDataSO data, GameObject ignore)
+    {
+        if (!_grid.IsInsideGrid(cell)) return false;
+        float maxY = data.yardMaxSurfaceY;
+        const float eps = 0.001f;
+
+        // 1. Placed surfaces in this cell (Foundation / Grounds / any non-yard floor) must be low.
+        var list = _grid.GetObjectsInCell(cell);
+        if (list != null)
+        {
+            foreach (var entry in list)
+            {
+                if (entry.instance == ignore || entry.instance == null || !entry.instance.activeSelf || entry.data == null) continue;
+                if (entry.data.yardGroundOnly) continue;                        // another yard tile
+                bool surface = entry.data.isFloor || entry.data.category == "Foundation" || entry.data.category == "Grounds";
+                if (!surface) continue;
+                foreach (var r in entry.instance.GetComponentsInChildren<Renderer>())
+                    if (r.bounds.max.y > maxY + eps) return false;
+            }
+        }
+
+        // 2. The terrain itself: the Ground layer must be under the cell centre, and low enough.
+        Vector3 c = _grid.GetCellCenter(cell);
+        int groundLayer = LayerMask.NameToLayer("Ground");
+        int mask = groundLayer >= 0 ? (1 << groundLayer) : ~0;
+        var hits = Physics.RaycastAll(new Vector3(c.x, 200f, c.z), Vector3.down, 400f, mask, QueryTriggerInteraction.Ignore);
+        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        foreach (var h in hits)
+        {
+            if (h.collider == null) continue;
+            var po = h.collider.GetComponentInParent<PlacedObject>();
+            if (po != null && po.data != null && po.data.yardGroundOnly) continue; // another yard tile
+            return h.point.y <= maxY + eps;
+        }
+        return false; // no terrain under it = outside the game area
+    }
+
     private bool IsGround(ObjDataSO data)
     {
         if (data == null) return false;
@@ -146,6 +199,9 @@ public class PlacementValidator : MonoBehaviour
     // =========================================================
     private bool IsSingleCellValid(Vector2Int cell, ObjDataSO data, GameObject ignore)
     {
+        if (data.yardGroundOnly && !IsYardGroundCell(cell, data, ignore))
+            return false;
+
         if (data.ignorePlacementRules)
         {
             if (data.blockedByTallObstructions && IsBlockedByTallObstruction(cell, data, ignore))
