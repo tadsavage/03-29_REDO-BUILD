@@ -68,3 +68,19 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-16-01 names 616a158f - no object
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-10-00 names 32869a6e - no object
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-05-01 names 4a1e35bc - no object
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-06-00 names 499e5bd1 - no object
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-05-01 names 4a1e35bc - no object
+- day 1 10:09 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 2D-4 A Chep  <<HISTORY: d1 10:54 restored from save at (77, 70) 48x975031 by InventoryService.RegisterPalletDirect | d1 08:00 Putaway task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 3E-5 A Chep  <<HISTORY: d1 10:54 restored from save at (69, 71) 28x145982 by InventoryService.RegisterPalletDirect | d1 10:54 Receive task Available->Assigned by PlacementSystem.ApplySaveData | d1 10:54 Receive task Assigned->Available by PlacementSystem.ApplySaveData | d1 10:54 Receive task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 08:00 Receive task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 2E-3 A Chep  <<HISTORY: d1 10:54 restored from save at (78, 69) 35x792146 by InventoryService.RegisterPalletDirect | d1 08:00 Putaway task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 3E-1 A Chep  <<HISTORY: d1 10:54 restored from save at (69, 67) 45x129481 by InventoryService.RegisterPalletDirect | d1 08:00 Receive task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 3D-5 A Chep  <<HISTORY: d1 10:54 restored from save at (68, 71) 55x141256 by InventoryService.RegisterPalletDirect | d1 08:00 Receive task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE NO-RECORD** | NO-RECORD lane pallet 1E-4 A Chep  <<HISTORY: d1 10:54 restored from save at (87, 70) 45x435689 by InventoryService.RegisterPalletDirect | d1 10:54 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d1 10:54 Putaway task Assigned->Available by ReachTruckOperator.ReleaseTaskWithBackoff | d1 08:00 Putaway task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet>>
+- day 1 08:00 | **START-STATE GHOST-SLOT** | SLOT 01-05-01 names 4a1e35bc - no object
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:01 | **START-STATE EXCEPTION** | NullReferenceException: Object reference not set to an instance of an object
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: NullReferenceException: Object reference not set to an instance of an object
