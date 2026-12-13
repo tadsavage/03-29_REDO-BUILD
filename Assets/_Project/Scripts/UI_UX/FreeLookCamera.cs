@@ -195,11 +195,18 @@ public class FreeLookCamera : MonoBehaviour
     {
         // A scripted glide (log-link "go to door") owns the camera until it lands — ahead of the
         // modal guard, since it's usually kicked off from UI and must finish regardless.
-        if (_gliding) { ProcessGlide(); ApplyTransform(); return; }
+        if (_gliding) { DiagnoseDeadKeys("gliding"); ProcessGlide(); ApplyTransform(); return; }
 
         // IsTextFieldFocused alone only covers "the user clicked into a field". A modal can be up and
         // owning input without any field focused — WASD would still fly the camera behind the dialog.
-        if (UIInputGuard.IsTextFieldFocused || UIModalGuard.IsCapturing) return;
+        bool textFocused = UIInputGuard.IsTextFieldFocused;
+        bool modalOpen   = UIModalGuard.IsCapturing;
+        if (textFocused || modalOpen)
+        {
+            DiagnoseDeadKeys(textFocused ? "text field focused" : "modal holds input: " + UIModalGuard.Describe());
+            return;
+        }
+        DiagnoseDeadKeys(null);
 
         bool overUI = IsPointerOverUI();
         bool fast   = Keyboard.current[Key.LeftShift].isPressed
@@ -215,6 +222,46 @@ public class FreeLookCamera : MonoBehaviour
         ProcessFollow();
         ProcessPalletFocusClick(overUI);
         ApplyTransform();
+    }
+
+    // ── Diagnostic (2026-12-13): "WASD / Q / E dead at startup, zoom and clicks still work" ─────────────────
+    // Cross-checks the legacy Input Manager (project runs "Both") against the Input System. If the legacy one
+    // sees a camera key held but Keyboard.current does not, keyboard events are not reaching the Input System
+    // (Editor Game-view focus). If neither is the case, the line says which guard blocked the camera.
+    // Warnings (not Debug.Log) because DebugLogSwitch mutes info. Max 12 lines, 5 s apart per reason.
+    private int _diagLines;
+    private float _diagLastTime = -999f;
+    private string _diagLastReason;
+
+    private void DiagnoseDeadKeys(string blockedBy)
+    {
+        if (_diagLines >= 12) return;
+#if ENABLE_LEGACY_INPUT_MANAGER
+        bool legacyHeld;
+        try
+        {
+            legacyHeld = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D)
+                      || Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.E);
+        }
+        catch { return; }
+        if (!legacyHeld) return;
+
+        var kb = Keyboard.current;
+        bool isHeld = kb != null && (kb[Key.W].isPressed || kb[Key.A].isPressed || kb[Key.S].isPressed
+                                  || kb[Key.D].isPressed || kb[Key.Q].isPressed || kb[Key.E].isPressed);
+
+        string reason = null;
+        if (blockedBy != null) reason = "camera blocked by: " + blockedBy;
+        else if (!isHeld) reason = "keyboard NOT reaching the Input System (Keyboard.current " + (kb == null ? "is null" : "reports nothing") + ")";
+        if (reason == null) return;
+
+        if (reason == _diagLastReason && Time.realtimeSinceStartup - _diagLastTime < 5f) return;
+        _diagLastReason = reason;
+        _diagLastTime = Time.realtimeSinceStartup;
+        _diagLines++;
+        Debug.LogWarning($"[CameraKeys] A camera key is held but the camera did not move: {reason}. " +
+                         $"appFocused={Application.isFocused}, timeScale={Time.timeScale}, t={Time.realtimeSinceStartup:F0}s");
+#endif
     }
 
     // ── Click a pallet: focus on it and remove the depth-of-field blur ──────────────────────────────────
