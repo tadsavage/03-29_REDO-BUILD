@@ -36,11 +36,12 @@ public class ShiftManagerPanel : IUIPanel
     private static readonly EmployeeRole[] RoleOrder =
     {
         EmployeeRole.OrderSelector, EmployeeRole.Receiver, EmployeeRole.ReachTruckOperator, EmployeeRole.DockStockerOperator,
+        EmployeeRole.Buyer,
     };
 
     private static readonly Color[] RoleColors =
     {
-        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f),
+        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f), new Color(0.93f, 0.45f, 0.70f),
     };
 
     private class Draft
@@ -168,6 +169,7 @@ public class ShiftManagerPanel : IUIPanel
         EmployeeRole.Receiver => "RECEIVERS",
         EmployeeRole.ReachTruckOperator => "REACH TRUCK DRIVERS",
         EmployeeRole.DockStockerOperator => "DOCK STOCKER DRIVERS",
+        EmployeeRole.Buyer => "BUYERS",
         _ => role.DisplayName().ToUpperInvariant(),
     };
 
@@ -320,7 +322,7 @@ public class ShiftManagerPanel : IUIPanel
     private void BuildSchedule()
     {
         int eff = EffectiveDayFromNow();
-        var notice = K.Text($"Changes you confirm now take effect on Day {eff} ({GameWeek.Long[GameWeek.DayOfWeek(eff)]}): 48 hours' notice. Someone's very first schedule starts right away.", 13, K.Subtle);
+        var notice = K.Text($"Changes you confirm now take effect on {GameWeek.Label(eff)}: 48 hours' notice. Someone's very first schedule starts right away.", 13, K.Subtle);
         notice.style.marginBottom = 6;
         _body.Add(notice);
 
@@ -439,7 +441,7 @@ public class ShiftManagerPanel : IUIPanel
         d.nameLabel.style.overflow = Overflow.Hidden;
         names.Add(d.nameLabel);
         string pref = d.r.shiftPreference == ShiftPreference.Days ? "prefers days" : d.r.shiftPreference == ShiftPreference.Nights ? "prefers nights" : "days or nights";
-        string tenure = d.r.hireGameDay > 0 ? $"since Day {d.r.hireGameDay}" : "";
+        string tenure = d.r.hireGameDay > 0 ? $"since {GameWeek.Label(d.r.hireGameDay)}" : "";
         var sub = K.Text($"{tenure}{(tenure.Length > 0 ? "  ·  " : "")}{pref}  ·  morale {d.r.morale:0}", 11, K.Subtle);
         names.Add(sub);
         left.Add(names);
@@ -499,7 +501,7 @@ public class ShiftManagerPanel : IUIPanel
         var lines = new List<string> { $"{d.r.employeeName} ({d.r.role.DisplayName()})", $"Morale {d.r.morale:0}  ·  mood {EmployeeMorale.MoodWord(d.r.moodBalance)}" };
         if (d.r.traits != null) lines.Add("Traits: " + string.Join(", ", d.r.traits.Select(EmployeeTraits.Name)));
         lines.Add(d.r.shiftPreference == ShiftPreference.Either ? "Fine with days or nights." : $"Prefers {(d.r.shiftPreference == ShiftPreference.Days ? "DAY" : "NIGHT")} shifts: the other kind costs {ShiftDutyService.OffPreferenceMorale * EmployeeTraits.HabitFactor(d.r):0} morale each.");
-        if (d.r.pendingEffectiveDay >= 0) lines.Add($"A confirmed change starts on Day {d.r.pendingEffectiveDay}.");
+        if (d.r.pendingEffectiveDay >= 0) lines.Add($"A confirmed change starts on {GameWeek.Label(d.r.pendingEffectiveDay)}.");
         return string.Join("\n", lines);
     }
 
@@ -840,8 +842,8 @@ public class ShiftManagerPanel : IUIPanel
         AudioManager.Play("UI_Save");
         int firsts = changed.Count(d => !d.wasScheduled), later = changed.Count - firsts;
         string when = later == 0 ? "They start right away."
-            : firsts == 0 ? $"Changes take effect Day {eff}."
-            : $"New schedules start now; changes take effect Day {eff}.";
+            : firsts == 0 ? $"Changes take effect {GameWeek.Label(eff)}."
+            : $"New schedules start now; changes take effect {GameWeek.Label(eff)}.";
         SystemsLogWindow.Log($"Schedule confirmed for {changed.Count} worker(s). {when}" + (total > 0f ? $" Morale cost {total:0}." : ""));
         UIToast.Show($"Schedule confirmed. {when}", 2.5f);
         LoadDrafts();

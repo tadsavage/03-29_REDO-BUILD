@@ -108,6 +108,15 @@ public class BreakService : MonoBehaviour
         s_instance.Finish(e, s, back: false);
     }
 
+    /// <summary>The game minute a worker's break ends, once they are resting (false while still walking there).</summary>
+    public static bool TryGetRestEnd(EmployeeIdentity e, out long minute)
+    {
+        minute = 0;
+        if (e == null || !s_states.TryGetValue(e, out var s) || s.phase != Phase.Resting) return false;
+        minute = s.restUntil;
+        return true;
+    }
+
     /// <summary>Between jobs: no live task, not on a pick run, not receiving, a driver's machine parked and empty.</summary>
     public static bool IsBetweenJobs(EmployeeIdentity e) => e != null && s_instance != null && s_instance.IsFree(e);
 
@@ -212,7 +221,8 @@ public class BreakService : MonoBehaviour
         if (e.GetComponent<EmployeeTerminationWalk>() != null) return false;
         var r = e.Record.role.Normalize();
         return r == EmployeeRole.OrderSelector || r == EmployeeRole.Receiver
-            || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator;
+            || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator
+            || r == EmployeeRole.Buyer;   // the Buyer takes her breaks in the break room like everyone else
     }
 
     private void CallBreak(int length, long now, List<EmployeeIdentity> who)

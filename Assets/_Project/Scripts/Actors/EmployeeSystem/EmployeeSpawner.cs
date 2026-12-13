@@ -770,7 +770,8 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
             // 2026-09-22. Previously fell through to the generic default (man_large/woman_large),
             // which disagreed with the portrait and was the actual bug (not the portrait, which was
             // already correctly mapped to reporter — see EmployeePhotoBooth.GetPrefabForRoleAndGender).
-            EmployeeRole.Admin => PoolOrSingle(null, female ? _adminAvatarModelFemale : _adminAvatarModel),
+            // The Buyer wears the Admin uniform (Tad, 2026-12-12): shirt and tie, skirt and heels for her.
+            EmployeeRole.Admin or EmployeeRole.Buyer => PoolOrSingle(null, female ? _adminAvatarModelFemale : _adminAvatarModel),
             // Every remaining role (Supervisor, Sanitation placeholders) — still reads
             // as a blend of men and women overall, since the employee population itself is a blend;
             // each individual hire just always matches their own gender now.

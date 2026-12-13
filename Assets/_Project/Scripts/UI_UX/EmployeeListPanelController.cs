@@ -663,7 +663,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             {
                 text = $"{(plan.tenHour ? "10" : "8")} h shifts, {plan.WeeklyPaidHours:0} h a week. {ShiftClock.Describe(record, GameWeek.NowMinute)}.";
                 if (record.pendingEffectiveDay >= 0)
-                    text += $" New schedule from Day {record.pendingEffectiveDay} ({GameWeek.Short[GameWeek.DayOfWeek(record.pendingEffectiveDay)]}).";
+                    text += $" New schedule from {GameWeek.Label(record.pendingEffectiveDay)}.";
             }
             _scheduleNotes.text = text;
         }

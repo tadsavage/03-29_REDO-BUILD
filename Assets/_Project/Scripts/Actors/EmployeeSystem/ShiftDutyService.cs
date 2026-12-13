@@ -117,6 +117,12 @@ public class ShiftDutyService : MonoBehaviour
         int days = plan.tenHour ? 4 : 5;
         int firstDay = Mathf.Abs((r.employeeGuid ?? r.employeeName ?? "").GetHashCode()) % 7;
         for (int d = 0; d < 7; d++) plan.SetStart(d, ((d - firstDay + 7) % 7) < days ? start : ShiftPlan.Off);
+        // The Buyer keeps office hours (Tad, 2026-12-12): in at 9:00, Monday to Friday. Change it in the Shift Manager like anyone else's.
+        if (r.role == EmployeeRole.Buyer)
+        {
+            start = 9 * 60;
+            for (int d = 0; d < 7; d++) plan.SetStart(d, d >= 1 && d <= 5 ? start : ShiftPlan.Off);
+        }
         r.shiftPlan = plan;
         r.pendingShiftPlan = new ShiftPlan();
         r.pendingEffectiveDay = -1;

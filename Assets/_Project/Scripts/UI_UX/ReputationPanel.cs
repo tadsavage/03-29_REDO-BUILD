@@ -200,7 +200,7 @@ public class ReputationPanel : ITopBarPanel
             row.Add(d); row.Add(t);
             if (c.day > 0)
             {
-                var day = Lbl("Day " + c.day, size: 11f);
+                var day = Lbl(GameWeek.Label(c.day), size: 11f);
                 day.style.color = new StyleColor(new Color(1f, 1f, 1f, 0.45f));
                 row.Add(day);
             }

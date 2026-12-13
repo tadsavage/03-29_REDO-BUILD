@@ -838,7 +838,7 @@ Vector2Int newRoot = hitCell - _selectionDelta;
         if (bd == null || bd.Offsets == null) return false;
 
         // 1. Flavor items (Lights, Props) are never blocked by occupation.
-        if (bd.Data != null && bd.Data.category == "Flavor") return false;
+        if (bd.Data != null && (bd.Data.category == "Flavor" || bd.Data.category == "Offices")) return false;
 
         // 2. Procedural Content Check (Pallets)
         // If a rack has inventory (cases) on it, it cannot be moved.
@@ -864,7 +864,7 @@ Vector2Int newRoot = hitCell - _selectionDelta;
                         
                         // Ignore environment/utility categories that don't represent "contents"
                         if (cat == "Foundation" || cat == "Grounds" || cat == "Floor" || 
-                            cat == "Ground" || cat == "Flavor" || cat == "Walls")
+                            cat == "Ground" || cat == "Flavor" || cat == "Offices" || cat == "Walls")
                         {
                             continue;
                         }

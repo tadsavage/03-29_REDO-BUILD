@@ -25,6 +25,7 @@ public enum EmployeeRole
 	Admin               = 11,  // PLACEHOLDER — not yet implemented
 	Sanitation          = 12,  // PLACEHOLDER — not yet implemented
 	TruckDriver         = 13,  // PLACEHOLDER — not yet implemented
+	Buyer               = 14,  // Back-office buyer: brokers purchase orders from the Scheduler (BuyerService); levels I -> II with experience
 }
 
 // ─── Extensions ───────────────────────────────────────────────────────────
@@ -53,6 +54,7 @@ public static class EmployeeRoleExtensions
 		EmployeeRole.Sanitation         => "Sanitation",
 		EmployeeRole.TruckDriver        => "Truck Driver",
 		EmployeeRole.Exterminator       => "Exterminator",
+		EmployeeRole.Buyer              => "Buyer",
 		_                               => role.ToString()
 	};
 

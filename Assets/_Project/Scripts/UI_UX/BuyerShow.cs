@@ -21,10 +21,13 @@ public static class BuyerShow
     public static void Run(VisualElement anchor, IEnumerable<string> orderIds)
     {
         if (anchor?.panel == null) return;
-        if (!ServiceLocator.TryGet(out BackOfficeService office) || office == null || !office.HasBuyer) return;
+        var availability = BuyerService.Check();
+        if (!availability.Ok) return;   // the Scheduler button already told the player why
+        var buyer = availability.Buyer.Record;
+        string buyerName = buyer.employeeName;
         s_card?.RemoveFromHierarchy();
 
-        int level = office.BuyerLevel;
+        int level = BuyerService.Level(buyer);
         var overlay = new VisualElement { pickingMode = PickingMode.Position };
         s_card = overlay;
         overlay.style.position = Position.Absolute;
@@ -43,7 +46,7 @@ public static class BuyerShow
 
         var head = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
         var who = new VisualElement { style = { flexGrow = 1 } };
-        who.Add(K.Text((office.BuyerName + " · " + BackOfficeService.BuyerTitle(level)).ToUpper() + " AT THE COMPUTER", 18, K.Title, true));
+        who.Add(K.Text((buyerName + " · " + BuyerService.Title(level)).ToUpper() + " AT THE COMPUTER", 18, K.Title, true));
         var status = K.Text("", 13, K.Subtle);
         who.Add(status);
         head.Add(who);
@@ -65,15 +68,6 @@ public static class BuyerShow
 
         anchor.panel.visualTree.Add(overlay);
         UIInputGuard.RaiseToFront(overlay);
-
-        // Not at her desk: nobody to do it. Say so on the card instead of a popup.
-        if (!office.AtDesk())
-        {
-            status.text = office.StatusText() + ". Try again when she is back at her desk.";
-            status.style.color = K.Warn;
-            close.style.display = DisplayStyle.Flex;
-            return;
-        }
 
         var plan = OrderBuyPlanner.Plan(orderIds, level);
         if (plan.IsEmpty)
@@ -130,7 +124,7 @@ public static class BuyerShow
                     {
                         name.text = $"{l.Row.Description}  ({(l.GoodDeal ? "deal -" : "bad deal +")}{Mathf.RoundToInt(Mathf.Abs(l.Deal) * 100)}%)";
                         name.style.color = l.GoodDeal ? new Color(1f, 0.55f, 0.82f) : K.Bad;
-                        OrderBuyPlanner.AnnounceDeal(l, office.BuyerName, level);
+                        OrderBuyPlanner.AnnounceDeal(l, buyerName, level);
                     }
                     running += l.Cost;
                     totalLabel.text = $"Running total  ${running:N0}";
@@ -147,7 +141,7 @@ public static class BuyerShow
                 stamp.style.marginTop = 6;
                 block.Add(stamp);
                 K.Box(block, ok ? K.Good : K.Bad, 2, 10);
-                if (ok) placed++; else failed++;
+                if (ok) { placed++; BuyerService.AddExperience(buyer); } else failed++;
                 scroll.scrollOffset = new Vector2(0, 99999);
             }));
         }

@@ -2101,7 +2101,7 @@ public class ContractsPanel : IUIPanel
                         // Widths trimmed to fit inside body's 230px column (was 274px total, spilling ~44px into
             // the stats block to the right and overlapping "Cases"/"Pallets"). NoWrap + Hidden overflow
             // on each cell means a long value clips rather than wrapping, same as before.
-            Cell($"Day {plannedOrder.CreatedDayNumber}:", 42, ColWholesale, bold: true);
+            Cell($"{GameWeek.Label(plannedOrder.CreatedDayNumber)}:", 78, ColWholesale, bold: true);
             Cell(plannedOrder.OrderNumber ?? "—", 40, ColChipOutText, bold: true);
             Cell($"{plannedOrder.LineItems.Count} item(s)", 52, ColSubtleText);
             Cell($"{plannedOrder.TotalUnits:N0} cs", 38, ColSubtleText);
@@ -2327,7 +2327,7 @@ public class ContractsPanel : IUIPanel
         foreach (var order in pendingOrders)
         {
             var orderHeading = MakeText(
-                $"ORDER {order.OrderNumber ?? "—"} · DAY {order.CreatedDayNumber} · {order.TotalUnits:N0} CASES · {order.LineItems.Count} ITEM(S)",
+                $"ORDER {order.OrderNumber ?? "—"} · {GameWeek.LabelCaps(order.CreatedDayNumber)} · {order.TotalUnits:N0} CASES · {order.LineItems.Count} ITEM(S)",
                 21, ColWholesale, bold: true);
             orderHeading.style.marginTop = 12;
             orderHeading.style.marginBottom = 5;

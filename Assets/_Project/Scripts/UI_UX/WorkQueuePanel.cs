@@ -253,7 +253,7 @@ public class WorkQueuePanel : IUIPanel
         {
             day = time.Day; hour = time.Hour; minute = time.Minute;
         }
-        _dayLabel.text = $"Day {day}";
+        _dayLabel.text = GameWeek.Label(day);
         _timeLabel.text = $"Time: {(int)hour:00}:{(int)minute:00}";
     }
 
@@ -589,7 +589,7 @@ public class WorkQueuePanel : IUIPanel
         // flexDirection is Column, so the badge's own justify/align-items above already centers this
         // two-line stack both horizontally and vertically as a group.
         _dayLabel = new Label();
-        ApplyFont(_dayLabel, bold: true, size: 22); // was 18 -- bumped 20% per Tad's explicit call, badge shrunk 20% the other way
+        ApplyFont(_dayLabel, bold: true, size: 19); // was 18 -- bumped 20% per Tad's explicit call, badge shrunk 20% the other way
         _dayLabel.style.color = new StyleColor(Color.white);
         _dayLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
         // Zeroed out -- the default Label's own padding/margin was the real gap between the two
@@ -1920,7 +1920,7 @@ public class WorkQueuePanel : IUIPanel
     /// if the order's dock appointment later gets dragged to a different day, per Tad's explicit call
     /// that this must not track the current appointment date.</summary>
     private static string DelDateText(OrderData order)
-        => order == null ? "—" : $"Day {order.DueDay}";
+        => order == null ? "—" : GameWeek.Label(order.DueDay);
 
     private static string ShortId(string value)
     {

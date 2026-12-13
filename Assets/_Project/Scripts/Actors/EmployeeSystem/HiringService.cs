@@ -250,7 +250,8 @@ public class HiringService : MonoBehaviour
                         if (candidate.record.role == EmployeeRole.ReachTruckOperator ||
                             candidate.record.role == EmployeeRole.DockStockerOperator ||
                             candidate.record.role == EmployeeRole.Exterminator ||
-                            candidate.record.role == EmployeeRole.HR)
+                            candidate.record.role == EmployeeRole.HR ||
+                            candidate.record.role == EmployeeRole.Buyer)
                             continue; // Don't evict other critical/guaranteed roles.
                         if (toEvict == null || candidate.record.hourlyWage < toEvict.record.hourlyWage)
                             toEvict = candidate;
@@ -299,6 +300,8 @@ public class HiringService : MonoBehaviour
         // easily never appear on a small starting board — guarantee at least one of each.
         EnsureMinimumRole(EmployeeRole.Exterminator, 1);
         EnsureMinimumRole(EmployeeRole.HR, 1);
+        // The Buyer (Tad, 2026-12-12): one is always on the board from the start; Buyer II comes from experience, not the board.
+        EnsureMinimumRole(EmployeeRole.Buyer, 1);
 
         OnRosterChanged?.Invoke();
     }

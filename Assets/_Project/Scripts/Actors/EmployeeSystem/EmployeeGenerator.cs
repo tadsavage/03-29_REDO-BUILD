@@ -17,6 +17,7 @@ public static class EmployeeGenerator
         { "TRKD",  (20f, 30f) },   // Truck driver
         {"HR",    (18f, 35f) },   // HR staff
         {"ADMIN", (20f, 40f) },   // Admin staff
+        {"BUYER", (35f, 40f) },   // Back-office buyer (Tad, 2026-12-12: around $35-40 an hour)
         {"SAN",   (13f, 20f) }    // Sanitation worker
     };
 
@@ -116,6 +117,7 @@ public static class EmployeeGenerator
         EmployeeRole.TruckDriver      => "TRKD",
         EmployeeRole.HR               => "HR",
         EmployeeRole.Admin            => "ADMIN",
+        EmployeeRole.Buyer            => "BUYER",
         EmployeeRole.Sanitation       => "SAN",
         // OrderSelector, ReachTruckOperator, DockStockerOperator, Receiver, Supervisor
         _                             => "WHSE"

@@ -124,7 +124,7 @@ public class LineChart : ReportChartBase
             float a = Mathf.Max(d * 24f, start), b = Mathf.Min((d + 1) * 24f, NowHours);
             if (b - a < 3f) continue;   // too little of the day showing for a label
             float cx = plot.x + ((a + b) * 0.5f - start) / WindowHours * plot.width;
-            Text("Day " + d, cx, plot.yMax + 6f, 0.5f, 0f, 12);
+            Text(GameWeek.Label(d), cx, plot.yMax + 6f, 0.5f, 0f, 12);
         }
     }
 

@@ -234,7 +234,7 @@ public class NightSkipService : MonoBehaviour
         else Time.timeScale = paused;
         _setScale = 0f;
         var c = GameWeek.Service();
-        if (c != null) SystemsLogWindow.Log((why == "morning" ? $"Back to it - Day {c.Day}, {c.TimeString}. The crew is on the way in." : $"Night skip stopped at Day {c.Day}, {c.TimeString} ({why}).") );
+        if (c != null) SystemsLogWindow.Log((why == "morning" ? $"Back to it - {GameWeek.Label(c.Day)}, {c.TimeString}. The crew is on the way in." : $"Night skip stopped at {GameWeek.Label(c.Day)}, {c.TimeString} ({why}).") );
     }
 
     private void RestoreWorld()
@@ -263,7 +263,7 @@ public class NightSkipService : MonoBehaviour
         float minutes = c.Hour * 60 + c.Minute;
         _minHand.style.rotate = new Rotate(new Angle(c.Minute * 6f, AngleUnit.Degree));
         _hourHand.style.rotate = new Rotate(new Angle((minutes % 720f) * 0.5f, AngleUnit.Degree));
-        _digital.text = $"{GameWeek.Long[GameWeek.DayOfWeek(c.Day)]}, Day {c.Day}   {c.TimeString}";
+        _digital.text = $"{GameWeek.Label(c.Day)}   {c.TimeString}";
     }
 
     private void Build()

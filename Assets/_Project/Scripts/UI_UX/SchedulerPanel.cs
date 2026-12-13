@@ -1891,7 +1891,7 @@ public class SchedulerPanel : IUIPanel
                 {
                     bonus = true;
                     int pct = Mathf.RoundToInt((OrderData.SameDayRushRevenueMultiplier - 1f) * 100f);
-                    bonusText = $"+{pct}% if shipped by\nDay {o.DueDay} at midnight";
+                    bonusText = $"+{pct}% if shipped by\n{GameWeek.Label(o.DueDay)} at midnight";
                     break;
                 }
             }
@@ -1990,7 +1990,7 @@ public class SchedulerPanel : IUIPanel
     private static string DeadlineLabel(int dueDay)
     {
         int lastBlockMinute = (DockScheduleService.BlocksPerDay - 1) * DockScheduleService.BlockMinutes;
-        return $"DEADLINE: D{dueDay} {lastBlockMinute / 60:00}:{lastBlockMinute % 60:00}";
+        return $"DUE {GameWeek.Label(dueDay)} {lastBlockMinute / 60:00}:{lastBlockMinute % 60:00}";
     }
 
     /// <summary>
@@ -2072,7 +2072,7 @@ public class SchedulerPanel : IUIPanel
         titleLabel.style.paddingTop = 0; titleLabel.style.paddingBottom = 0;
         textCol.Add(titleLabel);
 
-        var subtitleLabel = MakeText(subtitle, 12, ink, bold: true);
+        var subtitleLabel = MakeText(subtitle, 11, ink, bold: true);
         subtitleLabel.style.whiteSpace = WhiteSpace.NoWrap;
         subtitleLabel.style.marginTop = 0; subtitleLabel.style.marginBottom = 0;
         subtitleLabel.style.paddingTop = 0; subtitleLabel.style.paddingBottom = 0;
@@ -3404,7 +3404,7 @@ private static void ApplyLilitaFont(VisualElement el)
                     : _scheduleDay == today + 1 ? "tomorrow"
                     : _scheduleDay < today ? $"{today - _scheduleDay} day(s) ago"
                     : $"in {_scheduleDay - today} day(s)";
-        var dayLabel = MakeText($"Day {_scheduleDay} · {when}", 27, ColChipOutText, bold: true); // 18 * 1.5 per Tad's explicit call
+        var dayLabel = MakeText($"{GameWeek.Label(_scheduleDay)} · {when}", 27, ColChipOutText, bold: true); // 18 * 1.5 per Tad's explicit call
         dayLabel.style.marginLeft = 10; dayLabel.style.marginRight = 10;
         dayRow.Add(dayLabel);
 
@@ -3629,17 +3629,37 @@ private static void ApplyLilitaFont(VisualElement el)
             textCol.Add(profitLabel);
         }
 
-        // ORDER FOR ME: only with a Buyer hired and only for outbound orders. She works out what the order is short of and buys it.
-        if (orderIds != null && orderIds.Count > 0 &&
-            ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService buyerSvc) && buyerSvc != null && buyerSvc.HasBuyer)
+        // BUY IT FOR ME (outbound orders only): RED while the Buyer is not there (nobody hired, no office, off shift, on her break),
+        // bright GREEN while she is at her desk. Red + click = a buzzer and her out-of-office note. Green + click = she buys what the order is short of.
+        if (orderIds != null && orderIds.Count > 0)
         {
             var ids = new List<string>(orderIds);
-            var orderForMe = StaffUIKit.Primary("ORDER FOR ME", null, 13);
-            orderForMe.style.height = 28;
-            orderForMe.style.marginTop = 4;
-            orderForMe.style.alignSelf = Align.FlexStart;
-            orderForMe.clicked += () => BuyerShow.Run(orderForMe, ids);
-            textCol.Add(orderForMe);
+            var buyIt = StaffUIKit.Primary("BUY IT FOR ME", null, 13);
+            buyIt.style.height = 28;
+            buyIt.style.marginTop = 4;
+            buyIt.style.alignSelf = Align.FlexStart;
+            buyIt.style.color = Color.white;
+            void PaintBuyIt()
+            {
+                var fill = BuyerService.Check().Ok ? new Color(0.10f, 0.78f, 0.25f) : new Color(0.80f, 0.14f, 0.14f);
+                buyIt.style.backgroundColor = fill;
+                buyIt.style.borderTopColor = buyIt.style.borderBottomColor = buyIt.style.borderLeftColor = buyIt.style.borderRightColor = fill * 0.75f;
+                buyIt.style.color = Color.white;
+            }
+            PaintBuyIt();
+            buyIt.schedule.Execute(PaintBuyIt).Every(1000);
+            buyIt.clicked += () =>
+            {
+                var availability = BuyerService.Check();
+                if (!availability.Ok)
+                {
+                    AudioManager.Play("InvalidPlace");   // the buzzer
+                    ConfirmationModal.ShowNotice(availability.Message);
+                    return;
+                }
+                BuyerShow.Run(buyIt, ids);
+            };
+            textCol.Add(buyIt);
         }
 
         card.Add(textCol);
@@ -3781,7 +3801,7 @@ private static void ApplyLilitaFont(VisualElement el)
                 var tip = string.Join("\n", dues.OrderBy(d => d.at).Select(d =>
                     d.at == int.MaxValue
                         ? $"{d.qty:N0} cs. Due: not booked at a door yet"
-                        : $"{d.qty:N0} cs. Due: Day {d.at / 1440} @ {d.at % 1440 / 60:00}:{d.at % 60:00}"));
+                        : $"{d.qty:N0} cs. Due: {GameWeek.Label(d.at / 1440)} @ {d.at % 1440 / 60:00}:{d.at % 60:00}"));
                 // Double-size card (26px text, 680px max width) so it reads at a glance.
                 RuntimeTooltip.AttachRich(inboundCell, () =>
                 {
@@ -4082,7 +4102,7 @@ private VisualElement BuildDayHeader(int today, int day)
                 : day == today + 1 ? "tomorrow"
                 : day < today ? "yesterday"
                 : $"in {day - today} days";
-    var title = MakeText($"Day {day} · {when}", 40, day == today ? ColChipOutText : ColTitleText, bold: true);
+    var title = MakeText($"{GameWeek.Label(day)} · {when}", 40, day == today ? ColChipOutText : ColTitleText, bold: true);
     title.style.height = TimelineDayHeaderHeight;
     title.style.flexShrink = 0;
     title.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -4852,7 +4872,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
         if (ServiceLocator.TryGet<DockScheduleService>(out var sched) && sched != null) return sched.DeadlineLabel(appt);
         int day = appt.Day, hour = appt.EndHour;
         if (hour >= 24) { day++; hour -= 24; }
-        return $"Day {day} @ {hour:00}:00";
+        return $"{GameWeek.Label(day)} @ {hour:00}:00";
     }
 
     /// <summary>Dollar late fee still to be charged on the orders riding this trailer -- the contract's
@@ -5844,7 +5864,7 @@ private VisualElement BuildInboundTooltipContent(DockAppointment appt)
             bool overdue = today > raiseDay || (today == raiseDay && hour >= contract.CutoffHour);
             col.Add(MakeText(overdue
                 ? "They haven't placed this order yet - it's running late. A short-notice fee applies when it arrives."
-                : $"Order is raised on Day {raiseDay} at {contract.CutoffHour:00}:00 ({notice} day{(notice == 1 ? "" : "s")} notice).", 24, ColSubtleText));
+                : $"Order is raised on {GameWeek.Label(raiseDay)} at {contract.CutoffHour:00}:00 ({notice} day{(notice == 1 ? "" : "s")} notice).", 24, ColSubtleText));
             if (contract.EstimatedCasesPerDay > 0)
                 col.Add(MakeText($"Usually about {contract.EstimatedCasesPerDay:N0} cases per day.", 24, ColSubtleText));
             col.Add(MakeText("The item list appears once it is.", 24, ColSubtleText));
@@ -5966,7 +5986,7 @@ private VisualElement BuildInboundTooltipContent(DockAppointment appt)
                 earliest = appt;
         }
 
-        return earliest == null ? "Nothing On Order" : $"Next PO: Day {earliest.Day} {earliest.StartMinute / 60:00}:{earliest.StartMinute % 60:00}";
+        return earliest == null ? "Nothing On Order" : $"Next PO: {GameWeek.Label(earliest.Day)} {earliest.StartMinute / 60:00}:{earliest.StartMinute % 60:00}";
     }
 
     private VisualElement BuildTooltipDivider()

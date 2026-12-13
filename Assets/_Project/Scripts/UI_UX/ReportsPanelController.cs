@@ -517,7 +517,7 @@ public class ReportsPanelController
         int today = Mathf.FloorToInt(now / 24f);
         if (days.Count == 0 || days[days.Count - 1].day != today) days.Add((today, value));
         var bars = new List<(string, float)>();
-        foreach (var d in days) bars.Add(("Day " + d.day, d.avgValue));
+        foreach (var d in days) bars.Add((GameWeek.Label(d.day), d.avgValue));
         _cap.Bars.Bars = bars;
         _cap.Bars.Refresh();
 

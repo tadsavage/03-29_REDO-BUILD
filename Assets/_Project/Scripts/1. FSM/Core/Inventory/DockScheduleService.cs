@@ -468,7 +468,7 @@ namespace GameCore.Inventory
         public string DeadlineLabel(DockAppointment appt)
         {
             int m = DeadlineMinute(appt);
-            return $"Day {m / 1440} @ {m % 1440 / 60:00}:{m % 60:00}";
+            return $"{GameWeek.Label(m / 1440)} @ {m % 1440 / 60:00}:{m % 60:00}";
         }
         public int CurrentHour => Clock?.Hour ?? 0;
 

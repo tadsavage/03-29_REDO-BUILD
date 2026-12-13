@@ -24,6 +24,7 @@ public static class HiringCandidateGenerator
         EmployeeRole.InventoryControl,
         EmployeeRole.TruckDriver,
         EmployeeRole.HR,
+        EmployeeRole.Buyer,
     };
 
     public static HiringCandidate Generate(EmployeeRole? forcedRole = null)
@@ -35,7 +36,7 @@ public static class HiringCandidateGenerator
 
         // Inventory Control only has a female clerk model — only generate
         // female candidates for this role so name/gender/model stay consistent.
-        EmployeeGender gender = (role == EmployeeRole.InventoryControl)
+        EmployeeGender gender = (role == EmployeeRole.InventoryControl || role == EmployeeRole.Buyer)
             ? EmployeeGender.Female
             : EmployeeGender.Random;
 

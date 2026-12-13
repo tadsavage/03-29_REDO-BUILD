@@ -132,6 +132,7 @@ namespace GameCore.Actors
                 case "Racking":
                 case "Walls":
                 case "Barrier":
+                case "Offices":   // break room, buyer's office ...: whole rooms, machines never drive through them
                     return true;
                 case "Loss Prevention":
                     return d.objName != "Truck";

@@ -318,7 +318,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
         RefreshShipments();
 
         var t = _ctx.TimeService;
-        _time.text    = $"Day {t.Day}  —  {t.Hour:D2}:{t.Minute:D2}";
+        _time.text    = $"{GameWeek.Label(t.Day)}  —  {t.Hour:D2}:{t.Minute:D2}";
         _speed.text   = t.TimeScale == 0f ? "PAUSED" : $"{t.TimeScale}×";
         _objects.text = PlacedObjectRegistry.Count.ToString();
         if (_fsm != null)

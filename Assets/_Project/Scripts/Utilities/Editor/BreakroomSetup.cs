@@ -244,7 +244,7 @@ public static class BreakroomSetup
         so.objName = "Break Room";
         so.cost = Cost;
         so.hourlyCost = HourlyCost;
-        so.category = "Flavor";
+        so.category = "Offices";   // moved out of Flavor 2026-12-12 (Tools > Back Office builds the Offices tab)
         so.GL_Line = "Flavor";
         so.prefab = prefab;
         so.icon = RenderIcon(prefab);
@@ -339,7 +339,8 @@ public static class BreakroomSetup
         for (int i = 0; i < cats.arraySize; i++)
         {
             var cat = cats.GetArrayElementAtIndex(i);
-            if (cat.FindPropertyRelative("id").stringValue != "Flavor") continue;
+            string catId = cat.FindPropertyRelative("id").stringValue;
+            if (catId != "Offices" && !(catId == "Flavor" && !HasCategory(cats, "Offices"))) continue;
             var list = cat.FindPropertyRelative("items");
             for (int k = 0; k < list.arraySize; k++) if (list.GetArrayElementAtIndex(k).objectReferenceValue == so) return;
             list.arraySize++;
@@ -348,7 +349,14 @@ public static class BreakroomSetup
             EditorSceneManager.MarkSceneDirty(menu.gameObject.scene);
             return;
         }
-        Debug.LogError("[Breakroom] No 'Flavor' category on the BuildMenuUI.");
+        Debug.LogError("[Breakroom] No 'Offices' or 'Flavor' category on the BuildMenuUI.");
+    }
+
+    static bool HasCategory(SerializedProperty cats, string id)
+    {
+        for (int i = 0; i < cats.arraySize; i++)
+            if (cats.GetArrayElementAtIndex(i).FindPropertyRelative("id").stringValue == id) return true;
+        return false;
     }
 }
 #endif

@@ -334,7 +334,7 @@ public static class DailyObjectivesHud
         var head = new VisualElement { pickingMode = PickingMode.Position };
         head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.height = 34; head.style.flexShrink = 0;
         var title = Out(L(26, Orange, true)); title.text = "OBJECTIVE"; title.style.flexGrow = 1; title.style.height = 34;
-        _dayLabel = Out(L(13, Soft, true, TextAnchor.MiddleRight)); _dayLabel.style.width = 62; _dayLabel.style.height = 34; _dayLabel.style.marginRight = 6;
+        _dayLabel = Out(L(13, Soft, true, TextAnchor.MiddleRight)); _dayLabel.style.width = 104; _dayLabel.style.height = 34; _dayLabel.style.marginRight = 6;
         _count = Out(L(15, Gold, true, TextAnchor.MiddleRight)); _count.style.width = 52; _count.style.height = 34;
         head.Add(title); head.Add(_dayLabel); head.Add(_count);
         head.Add(HeadButton("A-", () => Resize(-0.1f)));
@@ -489,7 +489,7 @@ public static class DailyObjectivesHud
         }
         _prev = rows.Select(x => x.state).ToArray(); _prevDay = day;
         _count.text = met + "/" + rows.Count;
-        _dayLabel.text = "DAY " + day;
+        _dayLabel.text = GameWeek.LabelCaps(day);
         ClampIntoLayer();
         _hud.BringToFront();
     }
@@ -518,7 +518,7 @@ public static class DailyObjectivesHud
         card.style.alignItems = Align.Center;
         _modal.Add(card);
 
-        var title = L(34, Orange, true, TextAnchor.MiddleCenter); title.text = $"DAY {day} COMPLETE"; title.style.height = 44; card.Add(title);
+        var title = L(34, Orange, true, TextAnchor.MiddleCenter); title.text = $"{GameWeek.LabelCaps(day)} COMPLETE"; title.style.height = 44; card.Add(title);
         var sub = L(18, today.met >= today.total - 2 ? Green : today.met >= today.total / 2 ? Gold : Red, true, TextAnchor.MiddleCenter);
         sub.text = $"{today.met} of {today.total} goals met"; sub.style.height = 28; sub.style.marginBottom = 10; card.Add(sub);
 
@@ -541,7 +541,7 @@ public static class DailyObjectivesHud
         foreach (var r in WeekRows(week, n)) right.Add(TableRow(r.label, r.goal, r.actual, r.state == St.Met ? "ON PACE" : "BEHIND", r.state == St.Met ? Green : Red, false));
 
         var strip = L(13, Dim, false, TextAnchor.MiddleCenter);
-        strip.text = "Goals met per day:   " + string.Join("   ", week.Select(d => $"D{d.day} {d.met}/{d.total}"));
+        strip.text = "Goals met per day:   " + string.Join("   ", week.Select(d => $"{GameWeek.Abbr(d.day)} {d.met}/{d.total}"));
         strip.style.height = 22; strip.style.marginTop = 10; card.Add(strip);
 
         var btn = new Button(() =>

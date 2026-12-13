@@ -567,6 +567,7 @@ public class EmployeePhotoBooth : MonoBehaviour
             // resolves to man_large) and needed a dedicated Admin->reporter case added there — see
             // EmployeeSpawner.FixedAvatarFor. This portrait mapping was correct all along.
             case EmployeeRole.Admin:
+            case EmployeeRole.Buyer:
                 if (gender == EmployeeGender.Female && _reporterPrefabFemale != null)
                 {
                     finalGender = EmployeeGender.Female;

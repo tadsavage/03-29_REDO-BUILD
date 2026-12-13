@@ -997,7 +997,12 @@ MonoBehaviour:
     - {fileID: 11400000, guid: e9cb0baa6949c8442a608bb29b60704b, type: 2}
     - {fileID: 11400000, guid: 1375a4aee6861794b90af74ee6407320, type: 2}
     - {fileID: 11400000, guid: a68685acc971d3149908bfb46e34c5a0, type: 2}
+  - id: Offices
+    displayName: Offices
+    icon: {fileID: 2800000, guid: c9ba8d98641f25c4ab2cee97e6c44d1d, type: 3}
+    items:
     - {fileID: 11400000, guid: cef9247dad8528146a356dccd192281c, type: 2}
+    - {fileID: 11400000, guid: d9f773acc18a2b74f90bb7c827053525, type: 2}
   - id: Barriers
     displayName: Barriers
     icon: {fileID: 2800000, guid: 6170b02f5485ee440a98c80d23893cd9, type: 3}

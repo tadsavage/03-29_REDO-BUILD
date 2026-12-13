@@ -117,6 +117,7 @@ public static class FinanceCategory
 
         EmployeeRole.InventoryControl     => (Wages, HourlyWages),
         EmployeeRole.Admin                => (Wages, HourlyWages),
+        EmployeeRole.Buyer                => (Wages, HourlyWages),
 
         EmployeeRole.HR                   => (Wages, SalaryWages),
         EmployeeRole.Boss                 => (Wages, SalaryWages),

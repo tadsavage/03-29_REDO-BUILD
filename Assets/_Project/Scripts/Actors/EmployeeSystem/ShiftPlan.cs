@@ -101,6 +101,17 @@ public static class GameWeek
     /// <summary>0 = Sunday .. 6 = Saturday for a 1-based game day.</summary>
     public static int DayOfWeek(int day) => ((day - 1) % 7 + 7) % 7;
 
+    static readonly string[] Abbrev = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+
+    /// <summary>"Mon" for a 1-based game day.</summary>
+    public static string Abbr(int day) => Abbrev[DayOfWeek(day)];
+
+    /// <summary>The one way the game writes a calendar day: "Day 5, Fri". Every "Day N" in the UI goes through this.</summary>
+    public static string Label(int day) => $"Day {day}, {Abbr(day)}";
+
+    /// <summary>Same, in capitals for headers that are already upper-case: "DAY 5, FRI".</summary>
+    public static string LabelCaps(int day) => $"DAY {day}, {Abbr(day).ToUpperInvariant()}";
+
     public static bool IsNightStart(int minuteOfDay) => minuteOfDay >= NightStartsAt || minuteOfDay < NightEndsAt;
 
     public static string Clock(int minuteOfDay)
@@ -196,7 +207,7 @@ public static class ShiftClock
             return $"On shift until {GameWeek.Clock((int)(end % 1440))}";
         }
         if (NextWindowAfter(r, minute, out long nf, out _))
-            return $"Off - next shift {GameWeek.Short[GameWeek.DayOfWeek((int)(nf / 1440) + 1)]} {GameWeek.Clock((int)(nf % 1440))}";
+            return $"Off - next shift {GameWeek.Label((int)(nf / 1440) + 1)} {GameWeek.Clock((int)(nf % 1440))}";
         return "Off";
     }
 }

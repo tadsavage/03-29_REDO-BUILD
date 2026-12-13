@@ -81,7 +81,7 @@ namespace GameCore.Inventory
                 }
                 int pallets = Mathf.Max(1, Mathf.CeilToInt(shortBy / (float)row.CasesPerPallet));
                 var line = new BuyLine { Row = row, Pallets = pallets };
-                if (buyerLevel == 1 && rng.NextDouble() < BackOfficeService.LevelOneMistakeChance)
+                if (buyerLevel == 1 && rng.NextDouble() < BuyerService.LevelOneMistakeChance)
                 {
                     line.Pallets = Mathf.Max(0, pallets - 1);
                     line.Slipped = true;
@@ -131,7 +131,7 @@ namespace GameCore.Inventory
         {
             if (l == null || (!l.GoodDeal && !l.BadDeal)) return;
             int pct = Mathf.RoundToInt(Mathf.Abs(l.Deal) * 100f);
-            string who = $"{buyerName} {BackOfficeService.BuyerTitle(level)}";
+            string who = $"{buyerName} {BuyerService.Title(level)}";
             string msg = l.GoodDeal
                 ? $"{who} found a great deal on {l.Row.Description}, {pct}% off."
                 : $"{who} got a bad deal on {l.Row.Description}, {pct}% over the usual price.";

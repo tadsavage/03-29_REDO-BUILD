@@ -73,7 +73,7 @@ public class PlacementSystem : MonoBehaviour
             string target = AutoSaveSettings.NextTarget();
             SaveGame(target);
             lastSaveName = "quicksave";   // SaveGame sets this; F9/QuickLoad must keep meaning the quicksave
-            UIToast.Show($"Autosaved (Day {time.Day}, {hour:00}:00)");
+            UIToast.Show($"Autosaved ({GameWeek.Label(time.Day)}, {hour:00}:00)");
         }
         catch (System.Exception e) { Debug.LogError($"[AutoSave] failed: {e.Message}"); }
     }
@@ -381,8 +381,6 @@ public class PlacementSystem : MonoBehaviour
 
         if (ServiceLocator.TryGet(out GameCore.Inventory.ReputationService reputationService))
             save.reputation = reputationService.Export();
-        if (ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService backOfficeSave))
-            save.backOfficeHires = backOfficeSave.Export();
         // A running player block (HAL scoring) travels with the save so a reload resumes the same score.
         if (GameCore.Diagnostics.PlaytestBot.Instance != null)
             save.playtestState = GameCore.Diagnostics.PlaytestBot.Instance.ExportState();
@@ -936,8 +934,6 @@ public class PlacementSystem : MonoBehaviour
 
         if (ServiceLocator.TryGet(out GameCore.Inventory.ReputationService reputationRestore))
             reputationRestore.Import(save.reputation);
-        if (ServiceLocator.TryGet(out GameCore.Economy.BackOfficeService backOfficeRestore))
-            backOfficeRestore.Import(save.backOfficeHires);
         if (!string.IsNullOrEmpty(save.playtestState))
             GameCore.Diagnostics.PlaytestBot.Ensure().ImportState(save.playtestState);
         else

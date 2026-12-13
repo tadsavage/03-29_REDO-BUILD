@@ -38,7 +38,7 @@ namespace GameCore.TitleMenu
             {
                 if (!HasClock) return "";
                 int h12 = Hour % 12; if (h12 == 0) h12 = 12;
-                return $"Day {Day} · {h12}:{Minute:00} {(Hour < 12 ? "AM" : "PM")}";
+                return $"{GameWeek.Label(Day)} · {h12}:{Minute:00} {(Hour < 12 ? "AM" : "PM")}";
             }
         }
 

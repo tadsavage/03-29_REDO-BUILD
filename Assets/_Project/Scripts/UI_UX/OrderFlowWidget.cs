@@ -274,7 +274,7 @@ public class OrderFlowWidget : MonoBehaviour
             tag = "INBOUND PO",
             accent = InboundColor,
             line1 = $"{s.TotalUnits:N0} cases", line1Color = InboundColor,
-            sub = $"PO {s.PONumber} · Day {s.ArrivalDayNumber}", subColor = DimColor,
+            sub = $"PO {s.PONumber} · {GameWeek.Label(s.ArrivalDayNumber)}", subColor = DimColor,
             icon = icon,
         };
     }

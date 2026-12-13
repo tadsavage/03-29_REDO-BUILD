@@ -46,7 +46,6 @@ public class TopBarUI : MonoBehaviour
     private SpentTodayPanel _spentTodayPanel;           // "Spent Today" — today's spend by GL line
     private ShiftStatusPanel _shiftStatusPanel;         // "Time" — hours left in shift + overtime count
     private ReputationPanel _reputationPanel;           // "Reputation" — score, standing, next-band gap
-    private BackOfficePanel _backOfficePanel;
     private ShiftManagerPanel _shiftManagerPanel;       // "6" key — define named shifts (first draft, UI only)
     public ShiftManagerPanel ShiftManagerPanel => _shiftManagerPanel;
     private SlotAssignmentPanel _slotAssignmentPanel;   // "6" key — assign SKUs to rack Pick slots
@@ -117,8 +116,6 @@ public class TopBarUI : MonoBehaviour
         _purchasingPanel = new PurchasingPanel(root);
         _itemCreatorPanel = new ItemCreatorPanel(root);
         _aodPanel = new AODPanel(root);
-        _backOfficePanel = new BackOfficePanel(root);
-        UIKeyBindingManager.Instance?.RegisterAuxiliary(_backOfficePanel);
 
         // Register shift manager with UIKeyBindingManager for keybinding support (key 6)
         if (UIKeyBindingManager.Instance != null)
@@ -638,7 +635,7 @@ public class TopBarUI : MonoBehaviour
             _lastMinute = _timeService.Minute;
             _lastHour   = _timeService.Hour;
             _lastDay    = _timeService.Day;
-            _time.text  = $"Day {_lastDay}  Time: {_lastHour:00}:{_lastMinute:00}";
+            _time.text  = $"{GameWeek.Label(_lastDay)}  Time: {_lastHour:00}:{_lastMinute:00}";
             _shiftStatusPanel?.RefreshIfVisible();
         }
     }
@@ -686,7 +683,6 @@ public class TopBarUI : MonoBehaviour
         _shiftStatusPanel?.Dispose();
         _reputationPanel?.Dispose();
         _shiftManagerPanel?.Dispose();
-        _backOfficePanel?.Dispose();
         _slotAssignmentPanel?.Dispose();
         _workQueuePanel?.Dispose();
     }

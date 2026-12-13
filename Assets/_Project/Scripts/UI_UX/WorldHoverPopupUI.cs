@@ -1602,7 +1602,7 @@ private void ShowLocation(LocationData location)
                 orderInfo = $"PO {shipment.PONumber}";
                 var appt = dockSchedule?.FindForPo(shipment.PONumber);
                 apptInfo = appt != null
-                    ? $"Appt: {appt.TimeLabel} {(appt.Day == dockSchedule.CurrentDay ? "today" : $"Day {appt.Day}")}"
+                    ? $"Appt: {appt.TimeLabel} {(appt.Day == dockSchedule.CurrentDay ? "today" : GameWeek.Label(appt.Day))}"
                     : null;
                 apptDayInfo = null;
 

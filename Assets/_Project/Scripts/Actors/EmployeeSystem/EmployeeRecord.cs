@@ -120,6 +120,8 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>The colour of this person's car as "#RRGGBB", rolled the first time they drive in and kept for good
     /// (EmployeeCarService.ColorFor). Empty = no car yet.</summary>
     public string carColorHex;
+    /// <summary>Buyer experience: one point per purchase order she places for the player. Buyer II from <see cref="BuyerService.LevelTwoAt"/> points.</summary>
+    public int buyerXp;
 
     // ─── Last-known world transform (save/restore of roaming position) ────────────
     // Captured at save time so a loaded employee resumes exactly where they were instead of
