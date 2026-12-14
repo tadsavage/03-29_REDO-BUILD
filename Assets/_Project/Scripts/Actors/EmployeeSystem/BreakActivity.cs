@@ -498,6 +498,16 @@ public class BreakActivity : MonoBehaviour
 
         Quaternion upper0 = upper.rotation, lower0 = lower.rotation, foot0 = foot.rotation;
         SolveTwoBone(upper, lower, foot, target, pole);
+        // The sit clip can leave a foot turned right round (the Synty Buyer's pointed backwards, 2026-12-14): turn it about the vertical so
+        // the toes point the way she faces.
+        var toes = a.GetBoneTransform(right ? HumanBodyBones.RightToes : HumanBodyBones.LeftToes);
+        if (toes != null)
+        {
+            Vector3 toeDir = Vector3.ProjectOnPlane(toes.position - foot.position, Vector3.up);
+            Vector3 want = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+            if (toeDir.sqrMagnitude > 1e-6f && want.sqrMagnitude > 1e-6f)
+                foot.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(toeDir, want, Vector3.up), Vector3.up) * foot.rotation;
+        }
         if (weight >= 0.999f) return;
         upper.rotation = Quaternion.Slerp(upper0, upper.rotation, weight);
         lower.rotation = Quaternion.Slerp(lower0, lower.rotation, weight);
@@ -570,6 +580,9 @@ public class BreakActivity : MonoBehaviour
         return true;
     }
 
+    /// <summary>Degrees the Buyer's left hand is rolled about her forearm at the desk.</summary>
+    public static float DeskLeftHandRoll = -90f;
+
     private void ArmIK(Animator a, bool right, Vector3 target, float weight)
     {
         var upper = a.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
@@ -580,10 +593,20 @@ public class BreakActivity : MonoBehaviour
 
         Quaternion upper0 = upper.rotation, lower0 = lower.rotation;
         SolveTwoBone(upper, lower, hand, target, pole);
-        if (weight >= 0.999f) return;
-        Quaternion upper1 = upper.rotation, lower1 = lower.rotation;
-        upper.rotation = Quaternion.Slerp(upper0, upper1, weight);
-        lower.rotation = Quaternion.Slerp(lower0, lower1, weight);
+        if (weight < 0.999f)
+        {
+            Quaternion upper1 = upper.rotation, lower1 = lower.rotation;
+            upper.rotation = Quaternion.Slerp(upper0, upper1, weight);
+            lower.rotation = Quaternion.Slerp(lower0, lower1, weight);
+        }
+        // At the desk the Buyer's left hand came out of the sit clip turned like it was gripping something: roll it about the forearm
+        // so the palm lies flat on the keyboard like her right hand (Tad, 2026-12-14).
+        if (!right && _mode == Mode.Desk)
+        {
+            Vector3 forearm = hand.position - lower.position;
+            if (forearm.sqrMagnitude > 1e-6f)
+                hand.rotation = Quaternion.AngleAxis(DeskLeftHandRoll * weight, forearm.normalized) * hand.rotation;
+        }
     }
 
     /// <summary>Analytic two-bone IK (law of cosines), then the elbow is swung toward <paramref name="pole"/>.</summary>

@@ -23,3 +23,92 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
 - day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:53 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:05 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:05 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 10:49 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:11 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:12 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:31 | **ERROR** | Failed to capture screen shot.
+  ```
+  UnityEditor.GUIView:ProcessEvent (UnityEngine.EntityId,intptr,bool&)
+  ```
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:03 | **ERROR** | Failed to capture screen shot.
+  ```
+  UnityEditor.GUIView:ProcessEvent (UnityEngine.EntityId,intptr,bool&)
+  ```
+- day 1 09:10 | **WARN** | [BreakService] Joyce Edwards could not reach the break room in 45 game minutes - back to work.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Karen Johnson cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Donald Miller cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Donald Miller cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Brian Thompson cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Brian Thompson cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Karen Johnson cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Brian Thompson cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:05 | **WARN** | [BreakService] Joyce Edwards could not reach the break room in 45 game minutes - back to work.
+- day 1 09:05 | **WARN** | [BreakService] Gregory Perez could not reach the break room in 45 game minutes - back to work.
+- day 1 09:05 | **WARN** | [BreakService] Stephen Murphy could not reach the break room in 45 game minutes - back to work.
+- day 1 09:05 | **WARN** | [BreakService] Brandon Barnes could not reach the break room in 45 game minutes - back to work.
+- day 1 09:05 | **WARN** | [BreakService] Heather Walker could not reach the break room in 45 game minutes - back to work.
+- day 1 09:05 | **WARN** | [BreakService] Henry Jackson could not reach the break room in 45 game minutes - back to work.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Karen Johnson cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Donald Miller cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Richard Rodriguez cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.

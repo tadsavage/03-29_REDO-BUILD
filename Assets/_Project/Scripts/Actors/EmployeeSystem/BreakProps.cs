@@ -43,9 +43,9 @@ public static class BreakProps
         {
             m.EnableKeyword("_EMISSION");
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            m.SetColor("_EmissionColor", new Color(9f, 3.4f, 0.35f));   // HDR orange-yellow
+            m.SetColor("_EmissionColor", new Color(3.2f, 0.75f, 0.04f));   // HDR orange-yellow
         }
-        else if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(9f, 3.4f, 0.35f));   // unlit fallback
+        else if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(3.2f, 0.75f, 0.04f));   // unlit fallback
         return m;
     }
     public static Material Screen => s_screen != null ? s_screen : (s_screen = Make("MonitorGlow", true, new Color(0.35f, 0.75f, 2.4f)));
