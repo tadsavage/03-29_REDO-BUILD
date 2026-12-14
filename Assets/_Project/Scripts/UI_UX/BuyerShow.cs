@@ -9,23 +9,35 @@ using UnityEngine.UIElements;
 using K = StaffUIKit;
 
 /// <summary>
-/// The Buyer at work: a small animated card that plays when "ORDER FOR ME" is pressed on the Scheduler.
-/// She "calls" each vendor, keys the lines in one by one (cases count up, the running total ticks), places the purchase order and stamps it.
+/// The Buyer at work: an animated card that plays when "BUY IT FOR ME" is pressed on the Scheduler.
+/// She "calls" each vendor, keys the lines in one by one (a fill bar and the cases count up, the running total ticks), places the
+/// purchase order and stamps it. Every line that lands rings a cha-ching and floats its cost up off the card; the vendor's and the
+/// item's icons pop as money moves.
 /// The real purchase orders are raised as each vendor's stamp lands, through <see cref="OrderBuyPlanner.Place"/>, so the Purchasing
 /// screen, Item Listing and cash all agree afterwards. Nothing modal: the card sits over the Scheduler and closes itself.
+/// (2026-12-13: drawn twice as big, Tad asked for it to be easier to read and more fun.)
 /// </summary>
 public static class BuyerShow
 {
     private static VisualElement s_card;
+
+    // Everything is drawn at this multiple of the old card (Tad: "double the size").
+    private const int Z = 2;
+
+    private static readonly Color SpendRed = new Color(0.93f, 0.27f, 0.22f);
+
+    /// <summary>True while her card is up: the plan is made at the click but the POs land step by step, so a second click now would
+    /// plan the same shortfall again (nothing is "inbound" yet) and order it twice.</summary>
+    public static bool Busy => s_card != null && s_card.parent != null;
 
     public static void Run(VisualElement anchor, IEnumerable<string> orderIds)
     {
         if (anchor?.panel == null) return;
         var availability = BuyerService.Check();
         if (!availability.Ok) return;   // the Scheduler button already told the player why
+        if (Busy) { UIToast.Show("She's still on the phone - wait for her to finish.", 2f); return; }
         var buyer = availability.Buyer.Record;
         string buyerName = buyer.employeeName;
-        s_card?.RemoveFromHierarchy();
 
         int level = BuyerService.Level(buyer);
         var overlay = new VisualElement { pickingMode = PickingMode.Position };
@@ -37,32 +49,39 @@ public static class BuyerShow
         overlay.style.backgroundColor = new Color(0, 0, 0, 0.35f);
 
         var card = new VisualElement();
-        card.style.width = 560;
-        card.style.maxHeight = Length.Percent(88);
+        card.style.width = 560 * Z;
+        card.style.maxHeight = Length.Percent(92);
         card.style.backgroundColor = K.Bg;
-        K.Box(card, K.Orange, 2, 14);
-        K.Pad(card, 16, 20);
+        K.Box(card, K.Orange, 2 * Z, 14 * Z);
+        K.Pad(card, 16 * Z, 20 * Z);
         overlay.Add(card);
 
         var head = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
         var who = new VisualElement { style = { flexGrow = 1 } };
-        who.Add(K.Text((buyerName + " · " + BuyerService.Title(level)).ToUpper() + " AT THE COMPUTER", 18, K.Title, true));
-        var status = K.Text("", 13, K.Subtle);
+        who.Add(K.Text((buyerName + " · " + BuyerService.Title(level)).ToUpper() + " AT THE COMPUTER", 18 * Z, K.Title, true));
+        var status = K.Text("", 13 * Z, K.Subtle);
         who.Add(status);
         head.Add(who);
         card.Add(head);
-        card.Add(K.Spacer(h: 10));
+        card.Add(K.Spacer(h: 10 * Z));
 
         var scroll = new ScrollView(ScrollViewMode.Vertical);
         scroll.style.flexGrow = 1;
         scroll.style.flexShrink = 1;
         card.Add(scroll);
-        var footer = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 10 } };
-        var totalLabel = K.Text("", 16, K.Good, true);
+
+        // Overall progress: the running total against everything she is about to spend.
+        var overallTrack = MakeBar(out var overallFill, 14 * Z, K.Good);
+        overallTrack.style.marginTop = 10 * Z;
+        card.Add(overallTrack);
+
+        var footer = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 8 * Z } };
+        var totalLabel = K.Text("", 16 * Z, K.Good, true);
         totalLabel.style.flexGrow = 1;
         footer.Add(totalLabel);
-        var close = K.Primary("DONE", () => Close(overlay), 14);
+        var close = K.Primary("DONE", () => Close(overlay), 14 * Z);
         close.style.display = DisplayStyle.None;
+        close.style.height = 28 * Z;
         footer.Add(close);
         card.Add(footer);
 
@@ -73,7 +92,7 @@ public static class BuyerShow
         if (plan.IsEmpty)
         {
             status.text = "Nothing to buy.";
-            foreach (var n in plan.Notes) scroll.Add(K.Text(n, 14, K.Subtle));
+            foreach (var n in plan.Notes) scroll.Add(K.Text(n, 14 * Z, K.Subtle));
             close.style.display = DisplayStyle.Flex;
             overlay.schedule.Execute(() => Close(overlay)).StartingIn(4000);
             return;
@@ -81,44 +100,93 @@ public static class BuyerShow
 
         // ── the show: a list of timed steps ───────────────────────────────────────────────────────────
         var steps = new List<(int delayMs, Action act)>();
-        int running = 0, placed = 0, failed = 0;
+        int running = 0, placed = 0, failed = 0, chings = 0;
+        int planTotal = Mathf.Max(1, plan.TotalCost);
+        var registry = VendorRegistry.Load();
         steps.Add((600, () => status.text = "Checking what the order is short of..."));
         foreach (var po in plan.Pos)
         {
             var block = new VisualElement();
             block.style.backgroundColor = K.Card;
-            K.Box(block, K.BlueEdge, 2, 10);
-            K.Pad(block, 10, 12);
-            block.style.marginBottom = 8;
-            var vendorTitle = K.Text(po.VendorName, 16, K.Title, true);
-            block.Add(vendorTitle);
+            K.Box(block, K.BlueEdge, 2 * Z, 10 * Z);
+            K.Pad(block, 10 * Z, 12 * Z);
+            block.style.marginBottom = 8 * Z;
+
+            // Vendor header: its logo (pops as money moves) and name.
+            var vendorRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+            var vendorIcon = MakeIcon(registry != null ? registry.GetById(po.VendorId)?.Icon : null, 48 * Z);
+            vendorRow.Add(vendorIcon);
+            var vendorTitle = K.Text(po.VendorName, 16 * Z, K.Title, true);
+            vendorTitle.style.marginLeft = 10 * Z;
+            vendorRow.Add(vendorTitle);
+            // The trailer for this PO fills up as each line is keyed in (the same truck graphic as the Purchasing screen, drawn double).
+            var spacer = new VisualElement { style = { flexGrow = 1 } };
+            vendorRow.Add(spacer);
+            var truck = PurchasingPanel.BuildTruckFillBar(out var truckFill);
+            truck.style.transformOrigin = new TransformOrigin(Length.Percent(100f), Length.Percent(50f), 0f);
+            truck.style.scale = new StyleScale(new Scale(new Vector3(Z, Z, 1f)));
+            truck.style.marginLeft = 0;
+            truck.style.marginRight = 6 * Z;
+            truck.style.marginTop = truck.style.marginBottom = 14 * Z;   // layout still sees the small box; leave room for the big one
+            vendorRow.Add(truck);
+            float truckWidth = (PurchasingPanel.TruckBoxRightFrac - PurchasingPanel.TruckBoxLeftFrac) * PurchasingPanel.TruckFillBarWidth;
+            float truckSlots = Mathf.Max(1, TruckController.PalletSlotCount);
+            int palletsSoFar = 0;
+            block.Add(vendorRow);
             var poRef = po;
-            steps.Add((700, () => { status.text = $"Calling {poRef.VendorName}..."; scroll.Add(block); scroll.scrollOffset = new Vector2(0, 99999); }));
+            steps.Add((800, () =>
+            {
+                status.text = $"Calling {poRef.VendorName}...";
+                scroll.Add(block);
+                Bulge(vendorIcon, 1.35f);
+                scroll.scrollOffset = new Vector2(0, 99999);
+            }));
 
             foreach (var line in po.Lines)
             {
                 var l = line;
-                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 3 } };
-                var name = K.Text(l.Row.Description, 13, K.Subtle);
+                int palletsBefore = palletsSoFar;
+                palletsSoFar += l.Pallets;
+                var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6 * Z } };
+                var itemIcon = MakeIcon(l.Row.Icon, 28 * Z);
+                itemIcon.style.marginRight = 8 * Z;
+                var name = K.Text(l.Row.Description, 13 * Z, K.Subtle);
                 name.style.flexGrow = 1; name.style.flexShrink = 1; name.style.overflow = Overflow.Hidden;
-                var qty = K.Text("0 cs", 13, K.Title, true);
-                qty.style.width = 90; qty.style.unityTextAlign = TextAnchor.MiddleRight;
-                var cost = K.Text("", 13, K.Good, true);
-                cost.style.width = 90; cost.style.unityTextAlign = TextAnchor.MiddleRight;
-                row.Add(name); row.Add(qty); row.Add(cost);
-                steps.Add((350, () =>
+                var lineBar = MakeBar(out var lineFill, 10 * Z, K.Good);
+                lineBar.style.width = 70 * Z;
+                lineBar.style.flexShrink = 0;
+                lineBar.style.marginLeft = lineBar.style.marginRight = 6 * Z;
+                var qty = K.Text("0 cs", 13 * Z, K.Title, true);
+                qty.style.width = 64 * Z; qty.style.flexShrink = 0; qty.style.unityTextAlign = TextAnchor.MiddleRight;
+                var cost = K.Text("", 13 * Z, K.Good, true);
+                cost.style.width = 110 * Z; cost.style.flexShrink = 0; cost.style.unityTextAlign = TextAnchor.MiddleRight;
+                row.Add(itemIcon); row.Add(name); row.Add(lineBar); row.Add(qty); row.Add(cost);
+                steps.Add((800, () =>
                 {
                     block.Add(row);
                     status.text = $"Keying in {l.Row.Description}...";
                     scroll.scrollOffset = new Vector2(0, 99999);
-                    // Count the cases up over ~0.35 s.
-                    int target = l.Cases, shown = 0;
+                    Bulge(itemIcon, 1.4f);
+                    // Count the cases up (and fill the bar with them) over ~0.6 s.
+                    int target = Mathf.Max(1, l.Cases), shown = 0;
                     IVisualElementScheduledItem t = null;
                     t = row.schedule.Execute(() =>
                     {
-                        shown = Mathf.Min(target, shown + Mathf.Max(1, target / 8));
+                        shown = Mathf.Min(target, shown + Mathf.Max(1, target / 14));
                         qty.text = $"{shown} cs";
-                        if (shown >= target) { t.Pause(); cost.text = $"${l.Cost:N0}"; if (l.Slipped) { cost.text += "  oops"; cost.style.color = K.Warn; } }
+                        lineFill.style.width = Length.Percent(100f * shown / target);
+                        truckFill.style.width = Mathf.Clamp01((palletsBefore + l.Pallets * (shown / (float)target)) / truckSlots) * truckWidth;
+                        if (shown >= target)
+                        {
+                            t.Pause();
+                            cost.text = $"${l.Cost:N0}";
+                            if (l.Slipped) { cost.text += "  oops"; cost.style.color = K.Warn; }
+                            // The money moves: cha-ching, the numbers float up, both icons pop.
+                            ChaChing(chings++);
+                            Bulge(itemIcon, 1.5f);
+                            Bulge(vendorIcon, 1.25f);
+                            FloatMoney(overlay, cost, $"-${l.Cost:N0}", SpendRed);
+                        }
                     }).Every(40);
                     if (l.GoodDeal || l.BadDeal)
                     {
@@ -128,30 +196,40 @@ public static class BuyerShow
                     }
                     running += l.Cost;
                     totalLabel.text = $"Running total  ${running:N0}";
+                    overallFill.style.width = Length.Percent(Mathf.Clamp01(running / (float)planTotal) * 100f);
                 }));
             }
             if (po.PaddedToMinimum)
-                steps.Add((450, () => block.Add(K.Text($"Topped up to {poRef.VendorName}'s {poRef.MinimumCases}-case minimum.", 12, K.Faint))));
+                steps.Add((450, () => block.Add(K.Text($"Topped up to {poRef.VendorName}'s {poRef.MinimumCases}-case minimum.", 12 * Z, K.Faint))));
 
-            steps.Add((800, () =>
+            steps.Add((900, () =>
             {
                 status.text = "Placing the order...";
                 bool ok = OrderBuyPlanner.Place(poRef);
-                var stamp = K.Text(ok ? $"PO {poRef.PoNumber} PLACED  ${poRef.Cost:N0}" : "NOT PLACED: " + poRef.Failure, 14, ok ? K.Good : K.Bad, true);
-                stamp.style.marginTop = 6;
+                var stamp = K.Text(ok ? $"PO {poRef.PoNumber} PLACED  ${poRef.Cost:N0}" : "NOT PLACED: " + poRef.Failure, 14 * Z, ok ? K.Good : K.Bad, true);
+                stamp.style.marginTop = 6 * Z;
                 block.Add(stamp);
-                K.Box(block, ok ? K.Good : K.Bad, 2, 10);
-                if (ok) { placed++; BuyerService.AddExperience(buyer); } else failed++;
+                K.Box(block, ok ? K.Good : K.Bad, 2 * Z, 10 * Z);
+                if (ok)
+                {
+                    placed++; BuyerService.AddExperience(buyer);
+                    ChaChing(chings++ + 2);
+                    Bulge(vendorIcon, 1.7f);
+                    Bulge(stamp, 1.2f);
+                    FloatMoney(overlay, stamp, $"-${poRef.Cost:N0}", SpendRed, big: true);
+                }
+                else failed++;
                 scroll.scrollOffset = new Vector2(0, 99999);
             }));
         }
-        steps.Add((500, () =>
+        steps.Add((600, () =>
         {
             status.text = failed == 0 ? "All done." : $"Done, but {failed} order(s) could not be placed.";
             status.style.color = failed == 0 ? K.Good : K.Warn;
             int spent = plan.Pos.Where(p => p.PoNumber != null).Sum(p => p.Cost);
             totalLabel.text = $"{placed} purchase order(s)  ${spent:N0}";
-            foreach (var n in plan.Notes) scroll.Add(K.Text(n, 12, K.Faint));
+            overallFill.style.width = Length.Percent(100f);
+            foreach (var n in plan.Notes) scroll.Add(K.Text(n, 12 * Z, K.Faint));
             close.style.display = DisplayStyle.Flex;
         }));
 
@@ -169,5 +247,121 @@ public static class BuyerShow
     {
         overlay.RemoveFromHierarchy();
         if (s_card == overlay) s_card = null;
+    }
+
+    // ── fun ───────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>A rounded track with a fill that grows left to right (set <c>fill.style.width</c> as a percent).</summary>
+    private static VisualElement MakeBar(out VisualElement fill, float height, Color fillColor)
+    {
+        var track = new VisualElement();
+        track.style.height = height;
+        track.style.backgroundColor = new Color(0f, 0f, 0f, 0.35f);
+        track.style.borderTopLeftRadius = track.style.borderTopRightRadius = track.style.borderBottomLeftRadius = track.style.borderBottomRightRadius = height / 2f;
+        track.style.overflow = Overflow.Hidden;
+        fill = new VisualElement();
+        fill.style.height = height;
+        fill.style.width = Length.Percent(0f);
+        fill.style.backgroundColor = fillColor;
+        fill.style.borderTopLeftRadius = fill.style.borderTopRightRadius = fill.style.borderBottomLeftRadius = fill.style.borderBottomRightRadius = height / 2f;
+        fill.style.transitionProperty = new StyleList<StylePropertyName>(new List<StylePropertyName> { new StylePropertyName("width") });
+        fill.style.transitionDuration = new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0.12f, TimeUnit.Second) });
+        track.Add(fill);
+        return track;
+    }
+
+    private static VisualElement MakeIcon(Sprite sprite, float size)
+    {
+        var icon = new VisualElement();
+        icon.style.width = size; icon.style.height = size;
+        icon.style.flexShrink = 0;
+        if (sprite != null) icon.style.backgroundImage = new StyleBackground(sprite);
+        icon.style.unityBackgroundImageTintColor = Color.white;
+        icon.style.borderTopLeftRadius = icon.style.borderTopRightRadius = icon.style.borderBottomLeftRadius = icon.style.borderBottomRightRadius = size * 0.18f;
+        icon.style.transitionProperty = new StyleList<StylePropertyName>(new List<StylePropertyName> { new StylePropertyName("scale") });
+        icon.style.transitionDuration = new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0.16f, TimeUnit.Second) });
+        icon.style.transitionTimingFunction = new StyleList<EasingFunction>(new List<EasingFunction> { new EasingFunction(EasingMode.EaseOutBack) });
+        return icon;
+    }
+
+    /// <summary>Pops an element up to <paramref name="peak"/> times its size, then settles back (it springs, thanks to its scale transition).</summary>
+    private static void Bulge(VisualElement el, float peak)
+    {
+        if (el == null) return;
+        el.style.transitionProperty = new StyleList<StylePropertyName>(new List<StylePropertyName> { new StylePropertyName("scale") });
+        el.style.transitionDuration = new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(0.16f, TimeUnit.Second) });
+        el.style.transitionTimingFunction = new StyleList<EasingFunction>(new List<EasingFunction> { new EasingFunction(EasingMode.EaseOutBack) });
+        el.style.scale = new StyleScale(new Scale(new Vector3(peak, peak, 1f)));
+        el.schedule.Execute(() => el.style.scale = new StyleScale(new Scale(Vector3.one))).StartingIn(190);
+    }
+
+    /// <summary>A "$" figure that floats up off an element and fades (spent money is red, like the world's floating money text).</summary>
+    private static void FloatMoney(VisualElement overlay, VisualElement from, string text, Color color, bool big = false)
+    {
+        if (overlay == null || from == null || overlay.parent == null) return;
+        var label = K.Text(text, (big ? 26 : 20) * Z, color, true);
+        label.pickingMode = PickingMode.Ignore;
+        label.style.position = Position.Absolute;
+        label.style.whiteSpace = WhiteSpace.NoWrap;
+        label.style.textShadow = new TextShadow { offset = new Vector2(0, 2), blurRadius = 2, color = new Color(0, 0, 0, 0.8f) };
+        var c = overlay.WorldToLocal(from.worldBound.center);
+        label.style.left = c.x - 60 * Z;
+        label.style.top = c.y - 14 * Z;
+        label.style.opacity = 1f;
+        label.style.transitionProperty = new StyleList<StylePropertyName>(new List<StylePropertyName> { new StylePropertyName("translate"), new StylePropertyName("opacity") });
+        label.style.transitionDuration = new StyleList<TimeValue>(new List<TimeValue> { new TimeValue(1.2f, TimeUnit.Second), new TimeValue(1.2f, TimeUnit.Second) });
+        label.style.transitionTimingFunction = new StyleList<EasingFunction>(new List<EasingFunction> { new EasingFunction(EasingMode.EaseOut), new EasingFunction(EasingMode.EaseIn) });
+        overlay.Add(label);
+        label.schedule.Execute(() =>
+        {
+            label.style.translate = new StyleTranslate(new Translate(0, -(big ? 130 : 90) * Z));
+            label.style.opacity = 0f;
+        }).StartingIn(30);
+        label.schedule.Execute(() => label.RemoveFromHierarchy()).StartingIn(1300);
+    }
+
+    // ── cha-ching ─────────────────────────────────────────────────────────────────────────────────────
+    // No cash-register sound ships with the game, so it is built in code: a short "cha" click, then a two-note bell ("ching")
+    // whose partials ring and decay. Three versions, each a little higher, so a run of lines climbs.
+
+    private static AudioClip[] s_chings;
+
+    private static void ChaChing(int index)
+    {
+        if (s_chings == null) s_chings = new[] { MakeChing(1f), MakeChing(1.12f), MakeChing(1.26f) };
+        AudioManager.PlayClip(s_chings[Mathf.Abs(index) % s_chings.Length], 0.7f);
+    }
+
+    private static AudioClip MakeChing(float pitch)
+    {
+        const int rate = 44100;
+        int n = (int)(rate * 0.75f);
+        var data = new float[n];
+        var rng = new System.Random(7);
+        double f1 = 1568.0 * pitch, f2 = 2093.0 * pitch;   // G6 then C7
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float s = 0f;
+            // "cha": a 35 ms burst of noise through a quick decay
+            if (t < 0.035f) s += ((float)rng.NextDouble() * 2f - 1f) * 0.45f * Mathf.Exp(-t * 90f);
+            // "ching": two struck bell notes (fundamental + inharmonic partial), the second a beat later
+            if (t >= 0.04f)
+            {
+                float a = t - 0.04f;
+                s += Mathf.Sin((float)(2 * Math.PI * f1 * a)) * 0.45f * Mathf.Exp(-a * 7f);
+                s += Mathf.Sin((float)(2 * Math.PI * f1 * 2.76 * a)) * 0.18f * Mathf.Exp(-a * 11f);
+            }
+            if (t >= 0.11f)
+            {
+                float a = t - 0.11f;
+                s += Mathf.Sin((float)(2 * Math.PI * f2 * a)) * 0.45f * Mathf.Exp(-a * 6f);
+                s += Mathf.Sin((float)(2 * Math.PI * f2 * 2.76 * a)) * 0.16f * Mathf.Exp(-a * 10f);
+            }
+            data[i] = Mathf.Clamp(s, -1f, 1f);
+        }
+        var clip = AudioClip.Create("ChaChing", n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 }

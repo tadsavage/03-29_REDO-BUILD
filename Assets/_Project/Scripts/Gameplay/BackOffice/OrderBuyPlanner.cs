@@ -54,6 +54,24 @@ namespace GameCore.Inventory
     /// </summary>
     public static class OrderBuyPlanner
     {
+        /// <summary>True when the chosen orders still have a SKU that is short (owed, less shelf, less open POs) AND a vendor sells it.
+        /// The same test <see cref="Plan"/> uses, without the dice, so the Scheduler's BUY IT FOR ME button can show "all covered"
+        /// the moment the Buyer's purchase orders exist (they count as inbound at once).</summary>
+        public static bool NeedsBuying(IEnumerable<string> orderIds)
+        {
+            if (!ServiceLocator.TryGet(out OrderService orders) || orders == null) return false;
+            var ids = new HashSet<string>(orderIds ?? Enumerable.Empty<string>());
+            var skus = new HashSet<string>();
+            foreach (var o in orders.ActiveOrders)
+                if (o != null && ids.Contains(o.OrderId))
+                    foreach (var li in o.LineItems)
+                        if (li != null && !string.IsNullOrEmpty(li.SkuId) && li.QuantityRemaining > 0) skus.Add(li.SkuId);
+            if (skus.Count == 0) return false;
+            foreach (var row in ItemAvailability.Build())
+                if (skus.Contains(row.SkuId) && row.VendorId != null && row.CasesPerPallet > 0 && row.Pending - row.OnHand - row.Inbound > 0) return true;
+            return false;
+        }
+
         public static BuyPlan Plan(IEnumerable<string> orderIds, int buyerLevel, System.Random rng = null)
         {
             var plan = new BuyPlan();

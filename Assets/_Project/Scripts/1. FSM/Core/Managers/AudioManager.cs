@@ -91,6 +91,14 @@ public class AudioManager : MonoBehaviour
     /// <summary>True when a sound with this name is in the library (lets optional sounds stay silent instead of logging a warning every play).</summary>
     public static bool Has(string soundName) => instance != null && instance.soundMap.ContainsKey(soundName);
 
+    /// <summary>Plays a clip made in code (no library entry) at the Game volume slider. Pitch stays 1: it is per-source, so bake pitch into the clip.</summary>
+    public static void PlayClip(AudioClip clip, float volume = 1f)
+    {
+        if (instance == null || clip == null) return;
+        instance.sfxSource.pitch = 1f;
+        instance.sfxSource.PlayOneShot(clip, volume * instance.sfxVolume);
+    }
+
     public static void Play(string soundName)
     {
         if (instance == null) return;

@@ -293,6 +293,9 @@ public class SchedulerPanel : IUIPanel
         // go stale the instant a pallet is actually received anywhere — not just on the next
         // incidental Rebuild(). Per Tad's explicit call: wire this to the real receiving event.
         EventManager.Instance?.Subscribe<PalletMasterRecord>(GameEvents.Inventory.OnPalletReceived, OnPalletReceivedForLiveRefresh);
+        // A new PO changes every order card's "on the way" figures and the BUY IT FOR ME state at once (Tad 2026-12-13).
+        ShipmentService.OnPurchaseOrderCreated -= OnPoCreatedForLiveRefresh;
+        ShipmentService.OnPurchaseOrderCreated += OnPoCreatedForLiveRefresh;
 
         Hide();
     }
@@ -537,6 +540,7 @@ public class SchedulerPanel : IUIPanel
     public void Dispose()
     {
         EventManager.Instance?.Unsubscribe<PalletMasterRecord>(GameEvents.Inventory.OnPalletReceived, OnPalletReceivedForLiveRefresh);
+        ShipmentService.OnPurchaseOrderCreated -= OnPoCreatedForLiveRefresh;
         if (_overlay.parent != null) _overlay.RemoveFromHierarchy();
     }
 
@@ -566,6 +570,12 @@ public class SchedulerPanel : IUIPanel
     private bool _pointerOverPoolBox;
 
     private void OnPalletReceivedForLiveRefresh(string eventId, PalletMasterRecord pallet)
+    {
+        if (_visible) _pendingLiveRefresh = true;
+        RefreshOpenTooltipContent();
+    }
+
+    private void OnPoCreatedForLiveRefresh(ShipmentData po)
     {
         if (_visible) _pendingLiveRefresh = true;
         RefreshOpenTooltipContent();
@@ -3639,9 +3649,14 @@ private static void ApplyLilitaFont(VisualElement el)
             buyIt.style.marginTop = 4;
             buyIt.style.alignSelf = Align.FlexStart;
             buyIt.style.color = Color.white;
+            // Read once per card build: a PO raised by the Buyer (or the player) rebuilds the card (OnPurchaseOrderCreated ->
+            // live refresh), and her POs count as inbound the moment they exist, so this flips to ALL COVERED by itself.
+            bool needsBuying = OrderBuyPlanner.NeedsBuying(ids);
+            if (!needsBuying) buyIt.text = "ALL COVERED";
             void PaintBuyIt()
             {
-                var fill = BuyerService.Check().Ok ? new Color(0.10f, 0.78f, 0.25f) : new Color(0.80f, 0.14f, 0.14f);
+                var fill = !needsBuying ? new Color(0.42f, 0.45f, 0.50f)
+                    : BuyerService.Check().Ok ? new Color(0.10f, 0.78f, 0.25f) : new Color(0.80f, 0.14f, 0.14f);
                 buyIt.style.backgroundColor = fill;
                 buyIt.style.borderTopColor = buyIt.style.borderBottomColor = buyIt.style.borderLeftColor = buyIt.style.borderRightColor = fill * 0.75f;
                 buyIt.style.color = Color.white;
@@ -3650,6 +3665,12 @@ private static void ApplyLilitaFont(VisualElement el)
             buyIt.schedule.Execute(PaintBuyIt).Every(1000);
             buyIt.clicked += () =>
             {
+                if (!needsBuying)
+                {
+                    AudioManager.Play("InvalidPlace");
+                    ConfirmationModal.ShowNotice("Everything this order needs is already on the shelf or on the way.");
+                    return;
+                }
                 var availability = BuyerService.Check();
                 if (!availability.Ok)
                 {
