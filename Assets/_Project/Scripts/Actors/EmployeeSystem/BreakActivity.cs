@@ -423,7 +423,17 @@ public class BreakActivity : MonoBehaviour
             foreach (var a in _anims)
             {
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
-                if (hips != null) hips.position = Vector3.Lerp(hips.position, hipsAt, Smooth(_sit));
+                if (hips == null) continue;
+                // Some rigs (the Synty Buyer) keep the Hips bone down at the feet, with the pelvis mesh and upper legs far above it.
+                // Putting THAT bone on the seat stood her on the chair (2026-12-14). Seat the upper legs, not the bone.
+                Vector3 target = hipsAt;
+                var ul = a.GetBoneTransform(HumanBodyBones.LeftUpperLeg); var ur = a.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+                if (ul != null && ur != null)
+                {
+                    float drop = hips.position.y - (ul.position.y + ur.position.y) * 0.5f;
+                    if (Mathf.Abs(drop) > 0.15f) target.y += drop;
+                }
+                hips.position = Vector3.Lerp(hips.position, target, Smooth(_sit));
             }
         }
 
@@ -451,7 +461,7 @@ public class BreakActivity : MonoBehaviour
 
         // 3b. Legs: the "Drive_Sit" clip leaves the legs hanging straight down through the chair. On a break the thighs go
         // forward and the feet go flat on the floor in front of the chair (the Buyer's legs stay as they were: they sit under her desk).
-        if (_mode == Mode.Break && _sit > 0f && seat != null)
+        if (_sit > 0f && seat != null)
         {
             Vector3 fwd = transform.forward, outw = transform.right;
             float floorY = transform.position.y + 0.09f;
@@ -459,6 +469,12 @@ public class BreakActivity : MonoBehaviour
             {
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
                 if (hips == null) continue;
+                // At the desk only a rig whose legs would hang through the floor gets this; the others keep the pose they had.
+                if (_mode != Mode.Break)
+                {
+                    var lf = a.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    if (lf == null || lf.position.y >= floorY - 0.05f) continue;
+                }
                 for (int side = 0; side < 2; side++)
                 {
                     Vector3 foot = hips.position + fwd * 0.40f + outw * (side == 0 ? 0.11f : -0.11f);

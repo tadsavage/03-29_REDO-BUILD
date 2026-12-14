@@ -27,7 +27,27 @@ public static class BreakProps
     public static Material Paper => s_paper != null ? s_paper : (s_paper = Make("CigarettePaper", false, new Color(0.95f, 0.94f, 0.9f)));
     public static Material Smoke => s_smoke != null ? s_smoke : (s_smoke = Make("SmokePuff", false, new Color(0.82f, 0.83f, 0.86f)));
     /// <summary>The red tip. One shared material, so every cigarette flickers alike; the drag brightens the tip by scaling it.</summary>
-    public static Material Ember => s_ember != null ? s_ember : (s_ember = Make("CigaretteEmber", true, new Color(4f, 0.45f, 0.08f)));
+    public static Material Ember => s_ember != null ? s_ember : (s_ember = MakeEmber());
+
+    /// <summary>A red-hot tip: red body, HDR orange-yellow emission (Tad, 2026-12-14: "glow red with a lot of emission, bright orange-yellow").
+    /// Lit shader with an emission colour well above 1, so bloom picks it up and it still reads in a dark corner.</summary>
+    private static Material MakeEmber()
+    {
+        var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+        var m = new Material(sh) { name = "CigaretteEmber" };
+        var red = new Color(0.85f, 0.1f, 0.03f);
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", red);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", red);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
+        if (m.HasProperty("_EmissionColor"))
+        {
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.SetColor("_EmissionColor", new Color(9f, 3.4f, 0.35f));   // HDR orange-yellow
+        }
+        else if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(9f, 3.4f, 0.35f));   // unlit fallback
+        return m;
+    }
     public static Material Screen => s_screen != null ? s_screen : (s_screen = Make("MonitorGlow", true, new Color(0.35f, 0.75f, 2.4f)));
 
     private static GameObject Prim(PrimitiveType type, string name, Material m)
@@ -50,7 +70,17 @@ public static class BreakProps
         var ember = Prim(PrimitiveType.Sphere, "Ember", Ember);
         ember.transform.SetParent(stick.transform, false);
         ember.transform.localPosition = new Vector3(0f, 1f, 0f);            // the far end
-        ember.transform.localScale = new Vector3(1.05f, 0.3f, 1.05f);       // in the stick's (squashed) space: a round 1.2 cm tip
+        ember.transform.localScale = new Vector3(1.25f, 0.34f, 1.25f);      // in the stick's (squashed) space: a round 1.4 cm tip
+        // A small orange glow on the fingers and face, like a real lit end.
+        var lg = new GameObject("EmberLight");
+        lg.transform.SetParent(ember.transform, false);
+        lg.transform.localPosition = Vector3.zero;
+        var light = lg.AddComponent<Light>();
+        light.type = LightType.Point;
+        light.color = new Color(1f, 0.5f, 0.15f);
+        light.range = 0.7f;
+        light.intensity = 0.9f;
+        light.shadows = LightShadows.None;
         return stick.transform;
     }
 
@@ -77,7 +107,7 @@ public static class BreakProps
     }
 
     /// <summary>A breath of smoke from <paramref name="mouth"/>, drifting along <paramref name="forward"/> and up.</summary>
-    public static void Puff(Vector3 mouth, Vector3 forward, int balls = 3)
+    public static void Puff(Vector3 mouth, Vector3 forward, int balls = 6)   // 6 since 2026-12-14 (was 3): "double the smoke"
     {
         for (int i = 0; i < balls; i++)
         {
@@ -85,7 +115,7 @@ public static class BreakProps
             go.transform.position = mouth;
             go.transform.localScale = Vector3.zero;
             var p = go.AddComponent<SmokePuff>();
-            p.Init(forward, i * 0.18f);
+            p.Init(forward, i * 0.12f);
         }
     }
 }
@@ -101,10 +131,10 @@ public class SmokePuff : MonoBehaviour
         forward.y = 0f;
         forward = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
         Vector2 j = Random.insideUnitCircle * 0.06f;
-        _vel = forward * Random.Range(0.18f, 0.3f) + Vector3.up * Random.Range(0.16f, 0.26f) + new Vector3(j.x, 0f, j.y);
+        _vel = forward * Random.Range(0.22f, 0.36f) + Vector3.up * Random.Range(0.16f, 0.28f) + new Vector3(j.x, 0f, j.y);
         _delay = delay;
-        _life = Random.Range(1.3f, 1.9f);
-        _size = Random.Range(0.11f, 0.17f);
+        _life = Random.Range(1.5f, 2.2f);
+        _size = Random.Range(0.14f, 0.21f);
     }
 
     private void Update()

@@ -562,6 +562,18 @@ private DockSlot        _dock;
             Debug.LogWarning("[TruckController] GhostLoweredWall material not found at Resources/Materials/GhostLoweredWall — unreceived cargo cases won't ghost correctly.");
 
         
+        // The see-through list lost its references once (2026-12-14: three empty slots on Truck_SavageDev, so docked
+        // trailers stopped turning see-through). If it holds nothing usable, ghost the trailer body by name.
+        bool anyGhost = false;
+        if (_ghostWhileDockedRenderers != null) foreach (var r in _ghostWhileDockedRenderers) if (r != null) { anyGhost = true; break; }
+        if (!anyGhost)
+        {
+            var trailerBody = FindDeepChild(transform, "TrailerMesh");
+            var trailerRenderer = trailerBody != null ? trailerBody.GetComponent<Renderer>() : null;
+            if (trailerRenderer != null) _ghostWhileDockedRenderers = new[] { trailerRenderer };
+            else Debug.LogWarning($"[TruckController] {name}: no trailer renderers to turn see-through while docked (no 'TrailerMesh' child).");
+        }
+
         _driverDoor = FindDeepChild(transform, "TrailerDoor.Driver");
         if (_driverDoor == null) _driverDoor = FindDeepChild(transform, "TrailerDoor");
 

@@ -62,6 +62,8 @@ namespace GameCore.Economy
         public int Day => _currentDay;
         public float TimeScale => _timeScale;
         public string TimeString => $"{_currentHour:00}:{_currentMinute:00}";
+        /// <summary>How far through the current game minute we are (0..1). Lets a wall clock sweep a smooth second hand.</summary>
+        public float FractionOfMinute => _fractionalMinutes;
 
         public long TotalMinutesElapsed
         {

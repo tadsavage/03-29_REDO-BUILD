@@ -33,6 +33,9 @@ namespace GameCore.Inventory
         public int Cost => Lines.Sum(l => l.Cost);
         public string PoNumber;      // set once placed
         public string Failure;       // set when it could not be placed
+        public List<string> OrderIds = new();   // the customer orders this PO is bought for
+        public string Booking;       // plain words: where the PO was slotted ("Door 1, day 3 at 10:00"), set by BookAtOrderDoor
+        public string BookingFailure; // why it stayed in the unscheduled pool
     }
 
     /// <summary>What "Order for me" will do for a set of customer orders.</summary>
@@ -54,23 +57,75 @@ namespace GameCore.Inventory
     /// </summary>
     public static class OrderBuyPlanner
     {
-        /// <summary>True when the chosen orders still have a SKU that is short (owed, less shelf, less open POs) AND a vendor sells it.
+        // What Brenda has bought FOR which order (orderId -> skuId -> cases). It is how she tells "200 cases of butter are on order for
+        // THIS order" from "200 are on order for the other one": without it the second order sees the first order's inbound butter and
+        // thinks it is covered. Session-only (a stopgap until proper per-order allocation exists).
+        static readonly Dictionary<string, Dictionary<string, int>> s_bought = new();
+
+        static int Bought(string orderId, string skuId)
+            => s_bought.TryGetValue(orderId, out var d) && d.TryGetValue(skuId, out var n) ? n : 0;
+
+        static void AddBought(string orderId, string skuId, int cases)
+        {
+            if (!s_bought.TryGetValue(orderId, out var d)) s_bought[orderId] = d = new Dictionary<string, int>();
+            d[skuId] = (d.TryGetValue(skuId, out var n) ? n : 0) + cases;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_bought.Clear();
+
+        /// <summary>Cases still to buy per SKU for ONLY the chosen orders. Everything owed to OTHER orders is treated as reserved
+        /// for them: the shelf and the open POs only count for the chosen orders once the other orders' own needs are covered
+        /// (what Brenda bought for an order is held for that order).</summary>
+        static Dictionary<string, int> ShortBy(HashSet<string> ids, OrderService orders, List<ItemAvailabilityRow> rows)
+        {
+            var result = new Dictionary<string, int>();
+            var owed = new Dictionary<string, List<(string order, int qty)>>();
+            foreach (var o in orders.ActiveOrders)
+            {
+                if (o == null || o.Status == OrderData.OrderStatus.Shipped || o.Status == OrderData.OrderStatus.Cancelled) continue;
+                foreach (var li in o.LineItems)
+                {
+                    if (li == null || string.IsNullOrEmpty(li.SkuId) || li.QuantityRemaining <= 0) continue;
+                    if (!owed.TryGetValue(li.SkuId, out var list)) owed[li.SkuId] = list = new List<(string, int)>();
+                    list.Add((o.OrderId, li.QuantityRemaining));
+                }
+            }
+            foreach (var row in rows)
+            {
+                if (!owed.TryGetValue(row.SkuId, out var entries) || !entries.Any(e => ids.Contains(e.order))) continue;
+                int chosenOwed = 0, chosenBought = 0, allBought = 0, othersUncovered = 0;
+                foreach (var e in entries)
+                {
+                    int held = Mathf.Min(Bought(e.order, row.SkuId), e.qty);
+                    allBought += held;
+                    if (ids.Contains(e.order)) { chosenOwed += e.qty; chosenBought += held; }
+                    else othersUncovered += e.qty - held;
+                }
+                int shared = Mathf.Max(0, row.OnHand + row.Inbound - allBought);
+                int free = Mathf.Max(0, shared - othersUncovered);
+                int shortBy = chosenOwed - chosenBought - free;
+                if (shortBy > 0) result[row.SkuId] = shortBy;
+            }
+            return result;
+        }
+
+        /// <summary>True when the chosen orders still have a SKU that is short AND a vendor sells it.
         /// The same test <see cref="Plan"/> uses, without the dice, so the Scheduler's BUY IT FOR ME button can show "all covered"
-        /// the moment the Buyer's purchase orders exist (they count as inbound at once).</summary>
+        /// once the Buyer's purchase orders exist.</summary>
         public static bool NeedsBuying(IEnumerable<string> orderIds)
         {
             if (!ServiceLocator.TryGet(out OrderService orders) || orders == null) return false;
             var ids = new HashSet<string>(orderIds ?? Enumerable.Empty<string>());
-            var skus = new HashSet<string>();
-            foreach (var o in orders.ActiveOrders)
-                if (o != null && ids.Contains(o.OrderId))
-                    foreach (var li in o.LineItems)
-                        if (li != null && !string.IsNullOrEmpty(li.SkuId) && li.QuantityRemaining > 0) skus.Add(li.SkuId);
-            if (skus.Count == 0) return false;
-            foreach (var row in ItemAvailability.Build())
-                if (skus.Contains(row.SkuId) && row.VendorId != null && row.CasesPerPallet > 0 && row.Pending - row.OnHand - row.Inbound > 0) return true;
+            var rows = ItemAvailability.Build();
+            var need = ShortBy(ids, orders, rows);
+            foreach (var row in rows)
+                if (need.ContainsKey(row.SkuId) && row.VendorId != null && row.CasesPerPallet > 0) return true;
             return false;
         }
+
+        /// <summary>Most trailers one click may raise.</summary>
+        public const int MaxPosPerClick = 2;
 
         public static BuyPlan Plan(IEnumerable<string> orderIds, int buyerLevel, System.Random rng = null)
         {
@@ -79,19 +134,16 @@ namespace GameCore.Inventory
             if (!ServiceLocator.TryGet(out OrderService orders) || orders == null) return plan;
 
             var ids = new HashSet<string>(orderIds ?? Enumerable.Empty<string>());
-            var skus = new HashSet<string>();
-            foreach (var o in orders.ActiveOrders)
-                if (o != null && ids.Contains(o.OrderId))
-                    foreach (var li in o.LineItems)
-                        if (li != null && !string.IsNullOrEmpty(li.SkuId) && li.QuantityRemaining > 0) skus.Add(li.SkuId);
-            if (skus.Count == 0) { plan.Notes.Add("Nothing on this order is left to pick, so there is nothing to buy."); return plan; }
+            bool anyOwed = orders.ActiveOrders.Any(o => o != null && ids.Contains(o.OrderId) && o.LineItems.Any(li => li != null && li.QuantityRemaining > 0));
+            if (!anyOwed) { plan.Notes.Add("Nothing on this order is left to pick, so there is nothing to buy."); return plan; }
+
+            var rows = ItemAvailability.Build();
+            var need = ShortBy(ids, orders, rows);
 
             var lines = new List<BuyLine>();
-            foreach (var row in ItemAvailability.Build())
+            foreach (var row in rows)
             {
-                if (!skus.Contains(row.SkuId)) continue;
-                int shortBy = row.Pending - row.OnHand - row.Inbound;
-                if (shortBy <= 0) continue;
+                if (!need.TryGetValue(row.SkuId, out int shortBy)) continue;
                 if (row.VendorId == null || row.CasesPerPallet <= 0)
                 {
                     plan.Notes.Add($"No vendor sells {row.Description} right now, so I could not cover it.");
@@ -114,19 +166,47 @@ namespace GameCore.Inventory
             foreach (var g in lines.GroupBy(l => l.Row.VendorId))
             {
                 var vendor = registry != null ? registry.GetById(g.Key) : null;
-                var po = new BuyPo { VendorId = g.Key, VendorName = vendor != null ? vendor.DisplayName : g.Key, MinimumCases = vendor != null ? vendor.MinimumOrderCases : 0 };
-                po.Lines.AddRange(g);
-                // Top up to the vendor's minimum with extra pallets of SKUs already on the PO (the surplus stays in stock).
-                int have = po.Lines.Sum(l => l.Cases);
-                for (int guard = 0; have < po.MinimumCases && guard < 60; guard++)
+                string vName = vendor != null ? vendor.DisplayName : g.Key;
+                int minCases = vendor != null ? vendor.MinimumOrderCases : 0;
+
+                // Up to two trailers per vendor: fill the first, whatever did not fit goes on the second.
+                var todo = g.ToList();
+                for (int trailer = 0; trailer < MaxPosPerClick && todo.Count > 0; trailer++)
                 {
-                    var l = po.Lines[guard % po.Lines.Count];
-                    l.Pallets++; have += l.Row.CasesPerPallet; po.PaddedToMinimum = true;
+                    var fit = TrailerCapacity.TrimToFit(todo.Select(l => (l.Row.Sku, l.Cases)).ToList());
+                    var po = new BuyPo { VendorId = g.Key, VendorName = vName, MinimumCases = minCases };
+                    po.OrderIds.AddRange(ids);
+                    var rest = new List<BuyLine>();
+                    foreach (var l in todo)
+                    {
+                        int fitCases = 0;
+                        foreach (var f in fit) if (f.sku.SkuId == l.Row.SkuId) fitCases += f.cases;
+                        int fitPallets = Mathf.Min(l.Pallets, fitCases / Mathf.Max(1, l.Row.CasesPerPallet));
+                        if (fitPallets > 0)
+                            po.Lines.Add(new BuyLine { Row = l.Row, Pallets = fitPallets, Deal = l.Deal, Slipped = l.Slipped });
+                        if (l.Pallets - fitPallets > 0)
+                            rest.Add(new BuyLine { Row = l.Row, Pallets = l.Pallets - fitPallets, Deal = l.Deal, Slipped = l.Slipped });
+                    }
+                    if (po.Lines.Count == 0) break;
+                    // Top up to the vendor's minimum with extra pallets of SKUs already on the PO (the surplus stays in stock).
+                    int have = po.Lines.Sum(l => l.Cases);
+                    for (int guard = 0; have < po.MinimumCases && guard < 60; guard++)
+                    {
+                        var l = po.Lines[guard % po.Lines.Count];
+                        l.Pallets++; have += l.Row.CasesPerPallet; po.PaddedToMinimum = true;
+                    }
+                    var fit2 = TrailerCapacity.TrimToFit(po.Lines.Select(l => (l.Row.Sku, l.Cases)).ToList());
+                    po.Lines = po.Lines.Where(l => fit2.Any(f => f.sku.SkuId == l.Row.SkuId)).ToList();
+                    if (po.Lines.Count > 0) plan.Pos.Add(po);
+                    todo = rest;
                 }
-                // One trailer per PO: trim what does not fit.
-                var fit = TrailerCapacity.TrimToFit(po.Lines.Select(l => (l.Row.Sku, l.Cases)).ToList());
-                po.Lines = po.Lines.Where(l => fit.Any(f => f.sku.SkuId == l.Row.SkuId)).ToList();
-                if (po.Lines.Count > 0) plan.Pos.Add(po);
+                if (todo.Count > 0)
+                    plan.Notes.Add($"{vName}: more than two trailers' worth is needed, so I left the rest for another click.");
+            }
+            if (plan.Pos.Count > MaxPosPerClick)
+            {
+                plan.Pos = plan.Pos.Take(MaxPosPerClick).ToList();
+                plan.Notes.Add("I stopped at two trailers; click again for the rest.");
             }
             return plan;
         }
@@ -179,7 +259,72 @@ namespace GameCore.Inventory
             var made = ship.CreatePlayerPurchaseOrder(OrderNumberGenerator.GetNext('I', 'G', time.Day), po.VendorId, po.VendorName, items, time.Day, 0);
             if (made == null) { po.Failure = "The purchase order could not be created."; return false; }
             po.PoNumber = made.PONumber;
+            RecordBought(po);
             return true;
+        }
+
+        /// <summary>Holds each line's cases for the orders it was bought for, so the next order cannot count them as its own cover.</summary>
+        static void RecordBought(BuyPo po)
+        {
+            if (!ServiceLocator.TryGet(out OrderService orders) || orders == null) return;
+            foreach (var l in po.Lines)
+            {
+                int left = l.Cases;
+                foreach (var id in po.OrderIds)
+                {
+                    if (left <= 0) break;
+                    var o = orders.ActiveOrders.FirstOrDefault(x => x != null && x.OrderId == id);
+                    if (o == null) continue;
+                    int owed = o.LineItems.Where(li => li != null && li.SkuId == l.Row.SkuId).Sum(li => Mathf.Max(0, li.QuantityRemaining));
+                    int give = Mathf.Min(left, owed - Bought(id, l.Row.SkuId));
+                    if (give <= 0) continue;
+                    AddBought(id, l.Row.SkuId, give);
+                    left -= give;
+                }
+            }
+        }
+
+        /// <summary>Slots a placed PO into the dock schedule at the SAME DOOR as the order it was bought for, in the next free time
+        /// (a couple of hours ahead so the truck has time to drive in). Stopgap until a dock planner does this. Sets po.Booking on
+        /// success, otherwise po.BookingFailure (the PO then simply waits in the unscheduled pool).</summary>
+        public static bool BookAtOrderDoor(BuyPo po)
+        {
+            if (po == null || string.IsNullOrEmpty(po.PoNumber)) return false;
+            if (!ServiceLocator.TryGet(out DockScheduleService dock) || dock == null) { po.BookingFailure = "There is no dock schedule."; return false; }
+            var appt = dock.FindForPo(po.PoNumber);
+            if (appt == null) { po.BookingFailure = "The PO has no dock appointment to place."; return false; }
+
+            int door = 0;
+            ServiceLocator.TryGet(out OrderService orders);
+            foreach (var id in po.OrderIds)
+            {
+                var o = orders?.ActiveOrders.FirstOrDefault(x => x != null && x.OrderId == id);
+                if (o != null && o.AssignedDoorNumber > 0) { door = o.AssignedDoorNumber; break; }
+                var oa = dock.FindForOrder(id);
+                if (oa != null && oa.DoorNumber > 0) { door = oa.DoorNumber; break; }
+            }
+            var doors = dock.OutboundDoors();
+            if (door <= 0 || !doors.Contains(door)) door = doors.Count > 0 ? doors[0] : 0;
+            if (door <= 0) { po.BookingFailure = "No dock door can take a delivery."; return false; }
+
+            int leadBlocks = 2 * 60 / DockScheduleService.BlockMinutes;   // two hours: the truck is sent two hours ahead of its slot
+            int startDay = dock.CurrentDay, startBlock = dock.CurrentBlock + leadBlocks;
+            for (int d = startDay; d <= startDay + 4; d++)
+            {
+                int first = d == startDay ? startBlock : 0;
+                for (int b = Mathf.Max(0, first); b < DockScheduleService.BlocksPerDay; b++)
+                {
+                    if (!DockScheduleService.FitsDay(b, appt.SpanBlocks)) break;
+                    if (dock.DoorBusy(d, b, appt.SpanBlocks, door, appt.Id)) continue;
+                    if (dock.TryMoveToDoor(appt.Id, d, b, door, out _))
+                    {
+                        po.Booking = $"Door {door}, day {d} at {DockScheduleService.BlockLabel(b)}";
+                        return true;
+                    }
+                }
+            }
+            po.BookingFailure = $"Door {door} has no free slot in the next few days.";
+            return false;
         }
     }
 }

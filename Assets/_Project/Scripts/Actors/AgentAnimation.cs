@@ -243,9 +243,15 @@ public class AgentAnimation : MonoBehaviour
         UpdateSpeed(isWalking, turningLeft || turningRight);
     }
 
+    private BreakActivity _breakActivity;
+
     void LateUpdate()
     {
         if (!_hasPendingRotation) return;
+        // A worker sitting down (break room chair, the Buyer's desk) turns to the chair in BreakActivity.LateUpdate. Restoring the old
+        // heading here every frame fought it: the whole body twitched a few degrees each frame (2026-12-14). Let it own the facing.
+        if (_breakActivity == null) TryGetComponent(out _breakActivity);   // added at runtime by BreakActivity.For, so look again until it exists
+        if (_breakActivity != null && _breakActivity.OwnsFacing) { _pendingRotation = transform.rotation; return; }
         transform.rotation = _pendingRotation;
         if (_rb != null) _rb.MoveRotation(_pendingRotation);
     }

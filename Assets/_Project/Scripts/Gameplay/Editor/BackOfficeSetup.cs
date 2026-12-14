@@ -68,6 +68,9 @@ public static class BackOfficeSetup
         // Floor slab (so the room reads as one unit on the warehouse floor) and the rug.
         Prim(root, PrimitiveType.Cube, "Floor", new Vector3(0, 0.005f, 0), new Vector3(W, 0.01f, D), slabMat);
         Prim(root, PrimitiveType.Cube, "Rug", new Vector3(0, 0.015f, 0.4f), new Vector3(3.6f, 0.01f, 2.2f), floorMat);
+        // Entrance mat just outside the door. It is walkable ground (the nav mesh bakes it), so the Buyer can always reach her door even
+        // when the office is set a cell back from the warehouse floor (2026-12-14: she walked round to the back and through the wall).
+        Prim(root, PrimitiveType.Cube, "DoorMat", new Vector3(0, 0.02f, -D / 2 - 0.95f), new Vector3(2.6f, 0.01f, 1.9f), floorMat);
 
         // Glass walls: back, left, right solid glass; front = glass either side of a door gap.
         Prim(root, PrimitiveType.Cube, "GlassBack", new Vector3(0, H / 2, D / 2), new Vector3(W, H, T), glass);

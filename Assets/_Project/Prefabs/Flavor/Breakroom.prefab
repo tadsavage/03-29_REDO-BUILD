@@ -7321,6 +7321,7 @@ GameObject:
   - component: {fileID: 485238804617772021}
   - component: {fileID: 2899390403439471805}
   - component: {fileID: 1125142847635155168}
+  - component: {fileID: 2538466551286293122}
   m_Layer: 0
   m_Name: Clock_Wall_Brk
   m_TagString: Untagged
@@ -7418,6 +7419,40 @@ MonoBehaviour:
   m_EditorClassIdentifier: GameCore.Simulation::WallMountedDecor
   wall: {fileID: 8659944403882154016}
   group: 3
+--- !u!114 &2538466551286293122
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8649750685487188623}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4716db936dea8ea4fbf0fe7bbb23fa5f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::BreakRoomClock
+  hours:
+    transform: {fileID: 7597570945333858592}
+    restAngle: 15.524549
+    restPos: {x: 0, y: 0, z: 0}
+    restRot: {x: 0, y: 0, z: 0, w: 1}
+    center: {x: 1.8165331, y: 2.8637536, z: -2.2979834}
+    axis: {x: 0, y: 1, z: -0.0000001192093}
+  minutes:
+    transform: {fileID: 7011825006558230362}
+    restAngle: 73.631325
+    restPos: {x: 0, y: 0, z: 0}
+    restRot: {x: 0, y: 0, z: 0, w: 1}
+    center: {x: 1.8165331, y: 2.8637536, z: -2.2979834}
+    axis: {x: 0, y: 1, z: -0.0000001192093}
+  seconds:
+    transform: {fileID: 3235487221092741872}
+    restAngle: 287.20892
+    restPos: {x: 0, y: 0, z: 0}
+    restRot: {x: 0, y: 0, z: 0, w: 1}
+    center: {x: 1.8165331, y: 2.8637536, z: -2.2979834}
+    axis: {x: 0, y: 1, z: -0.0000001192093}
+  _baked: 1
 --- !u!1 &8669069464540807001
 GameObject:
   m_ObjectHideFlags: 0

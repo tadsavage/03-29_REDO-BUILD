@@ -206,6 +206,7 @@ public static class BuyerShow
             {
                 status.text = "Placing the order...";
                 bool ok = OrderBuyPlanner.Place(poRef);
+                bool booked = ok && OrderBuyPlanner.BookAtOrderDoor(poRef);
                 var stamp = K.Text(ok ? $"PO {poRef.PoNumber} PLACED  ${poRef.Cost:N0}" : "NOT PLACED: " + poRef.Failure, 14 * Z, ok ? K.Good : K.Bad, true);
                 stamp.style.marginTop = 6 * Z;
                 block.Add(stamp);
@@ -217,6 +218,11 @@ public static class BuyerShow
                     Bulge(vendorIcon, 1.7f);
                     Bulge(stamp, 1.2f);
                     FloatMoney(overlay, stamp, $"-${poRef.Cost:N0}", SpendRed, big: true);
+                    var slot = K.Text(booked ? $"Booked: {poRef.Booking}" : "Left in the unscheduled pool: " + poRef.BookingFailure, 12 * Z, booked ? K.Good : K.Warn);
+                    block.Add(slot);
+                    SystemsLogWindow.Log(booked
+                        ? $"Buyer booked PO {poRef.PoNumber} at {poRef.Booking}."
+                        : $"Buyer could not slot PO {poRef.PoNumber}: {poRef.BookingFailure}", new Color(1f, 0.45f, 0.78f));
                 }
                 else failed++;
                 scroll.scrollOffset = new Vector2(0, 99999);
