@@ -37,21 +37,36 @@ MonoBehaviour:
   blockedByTallObstructions: 0
   wallMounted: 0
   defaultFloorTile: {fileID: 0}
-  footprint: {x: 5, y: 3}
+  footprint: {x: 6, y: 5}
   customShapeOffsets:
+  - {x: -3, y: -2}
+  - {x: -3, y: -1}
+  - {x: -3, y: 0}
+  - {x: -3, y: 1}
+  - {x: -3, y: 2}
+  - {x: -2, y: -2}
   - {x: -2, y: -1}
   - {x: -2, y: 0}
   - {x: -2, y: 1}
+  - {x: -2, y: 2}
+  - {x: -1, y: -2}
   - {x: -1, y: -1}
   - {x: -1, y: 0}
   - {x: -1, y: 1}
+  - {x: -1, y: 2}
+  - {x: 0, y: -2}
   - {x: 0, y: -1}
   - {x: 0, y: 0}
   - {x: 0, y: 1}
+  - {x: 0, y: 2}
+  - {x: 1, y: -2}
   - {x: 1, y: -1}
   - {x: 1, y: 0}
   - {x: 1, y: 1}
+  - {x: 1, y: 2}
+  - {x: 2, y: -2}
   - {x: 2, y: -1}
   - {x: 2, y: 0}
   - {x: 2, y: 1}
+  - {x: 2, y: 2}
   bufferOffsets: []
