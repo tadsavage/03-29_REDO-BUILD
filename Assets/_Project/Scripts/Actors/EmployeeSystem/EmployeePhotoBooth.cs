@@ -289,6 +289,16 @@ public class EmployeePhotoBooth : MonoBehaviour
     {
         cam.cullingMask &= ~(1 << MatteCardLayer());
         cam.backgroundColor = Color.Lerp(BackdropTop, BackdropBottom, 0.45f).gamma;
+        // A hand-made render into this long-lived target does NOT clear its depth buffer (URP only clears colour here),
+        // so stale depth from an earlier frame hid the person and left an empty grey frame (seen with the Buyer).
+        // Clear colour and depth ourselves first.
+        if (cam.targetTexture != null)
+        {
+            var prev = RenderTexture.active;
+            RenderTexture.active = cam.targetTexture;
+            GL.Clear(true, true, cam.backgroundColor);
+            RenderTexture.active = prev;
+        }
         StudioRender(cam, () => cam.Render());
     }
 
@@ -608,6 +618,8 @@ public class EmployeePhotoBooth : MonoBehaviour
     }
     /// <summary>How far below the head bone the still-portrait camera aims (metres). Bigger = head higher in frame.</summary>
     private const float StillAimBelowHead = 0.31f;
+    /// <summary>Same for a model lent a controller (Synty rig: its head bone is at the base of the skull, lower than Head_M).</summary>
+    private const float LentStillAimBelowHead = 0.16f;
     /// <summary>Same for the animated Employee Info feed, which is zoomed in tighter.</summary>
     private const float LiveAimBelowHead = 0.20f;
     /// <summary>Field of view of the animated Employee Info feed for modular avatars (placeholder bodies use 26) — tighter = bigger person.</summary>
@@ -945,21 +957,27 @@ public class EmployeePhotoBooth : MonoBehaviour
     /// there is no NavMesh, and every plain Instantiate logged "Failed to create agent because it is not close enough to the NavMesh" -
     /// about 3,000 console errors per few sessions (a portrait is re-shot for every employee and candidate at each game start). The clone is
     /// created under an inactive holder (so nothing wakes up), its agents are switched off, and only then is it moved into the active booth.</summary>
+    /// <summary>Booth models that were lent a controller (a model from another pack, e.g. the Buyer's skirt suit). Their
+    /// height differs from the models the fixed 1.35 m still aim was tuned for, so stills frame them by the head bone.</summary>
+    private readonly HashSet<GameObject> _lentController = new HashSet<GameObject>();
+
     private GameObject InstantiateInert(GameObject prefab)
     {
+        _lentController.RemoveWhere(g => g == null);
         var holder = new GameObject("__booth_spawn_holder");
         holder.SetActive(false);
         holder.transform.SetParent(transform, false);
         var go = Instantiate(prefab, holder.transform);
         foreach (var a in go.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>(true)) a.enabled = false;
         // A model that ships without an animation controller (the Buyer's Synty skirt suit) would stand in a T-pose:
-        // lend it the reporter's controller (the same humanoid clips, "Waving" included), as the world body borrows the worker's.
+        // lend it the worker's controller, the same one its world body uses (the reporter's controller plays a crouching
+        // idle for a tired employee, which dropped the Buyer out of her Employee Info frame).
         var anim = go.GetComponent<Animator>();
         if (anim != null && anim.runtimeAnimatorController == null)
         {
-            var donor = _reporterPrefabFemale != null ? _reporterPrefabFemale : _workerFemalePrefab;
+            var donor = _workerFemalePrefab != null ? _workerFemalePrefab : _reporterPrefabFemale;
             var donorAnim = donor != null ? donor.GetComponentInChildren<Animator>(true) : null;
-            if (donorAnim != null) anim.runtimeAnimatorController = donorAnim.runtimeAnimatorController;
+            if (donorAnim != null) { anim.runtimeAnimatorController = donorAnim.runtimeAnimatorController; _lentController.Add(go); }
         }
         go.transform.SetParent(transform, false);
         Destroy(holder);
@@ -1082,13 +1100,20 @@ public class EmployeePhotoBooth : MonoBehaviour
         StripNonVisualComponents(modelInstance);
 
         Transform stillHead = ModularHead(modularAnimator);
+        float aimBelowHead = StillAimBelowHead;
+        if (stillHead == null && animator != null && animator.isHuman && _lentController.Contains(modelInstance))
+        {
+            animator.Update(0f);   // pose it first, so the head bone sits where the shot will see it
+            stillHead = animator.GetBoneTransform(HumanBodyBones.Head);
+            aimBelowHead = LentStillAimBelowHead;   // this head bone sits at the base of the skull
+        }
 
         // 2. Spawn temporary camera for passport driver/license style portrait (waist up)
         GameObject camGO = new GameObject("PhotoBooth_Camera");
         camGO.transform.SetParent(transform);
         camGO.transform.localPosition = new Vector3(2.0f, 1.45f, 0f); // Match camera preview position
         camGO.transform.LookAt(stillHead != null
-            ? new Vector3(modelInstance.transform.position.x, stillHead.position.y - StillAimBelowHead, modelInstance.transform.position.z)
+            ? new Vector3(modelInstance.transform.position.x, stillHead.position.y - aimBelowHead, modelInstance.transform.position.z)
             : modelInstance.transform.position + new Vector3(0f, 1.35f, 0f));
 
         Camera cam = camGO.AddComponent<Camera>();
