@@ -50,6 +50,15 @@ public class ShiftDutyService : MonoBehaviour
     private int _lastDay = -1;
     private int _lastHour = -1;
     private float _tick;
+    private bool _startArrivalsDone;   // the "everyone on shift pulls in" moment at the very first Play of a new game has happened
+
+    /// <summary>A new game's clock starts at Day 1, 08:00 (SimulationTimeService's default).</summary>
+    public const int GameStartMinute = 8 * 60;
+
+    /// <summary>True while the game's clock still stands at its starting minute (a new game that has not been played yet).
+    /// Schedules confirmed now take effect at once: the 48 h notice rule only starts once the game is running.</summary>
+    public static bool BeforeGameStart =>
+        ServiceLocator.TryGet(out SimulationTimeService c) && c != null && c.TotalMinutesElapsed <= GameStartMinute;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_instance = null; s_states.Clear(); }
@@ -63,7 +72,7 @@ public class ShiftDutyService : MonoBehaviour
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) =>
         {
             s_states.Clear();
-            if (s_instance != null) { s_instance._lastMinute = -1; s_instance._lastDay = -1; s_instance._lastHour = -1; }
+            if (s_instance != null) { s_instance._lastMinute = -1; s_instance._lastDay = -1; s_instance._lastHour = -1; s_instance._startArrivalsDone = false; }
         };
         s_instance = go.AddComponent<ShiftDutyService>();
     }
@@ -215,6 +224,15 @@ public class ShiftDutyService : MonoBehaviour
             return;
         }
 
+        // ── a new game's first Play: everyone who is on shift right now pulls in (Mr Savage, 2026-12-13) ──
+        // They are hired while the game is paused, so they would otherwise simply be standing in the yard at 08:00. Instead they
+        // start "at home" and the normal shift-start path below drives them in (car, parking lot, walk to work).
+        if (!_startArrivalsDone && Time.timeScale > 0f)
+        {
+            _startArrivalsDone = true;
+            if (now <= GameStartMinute + 5) BringCrewInForStart(now);
+        }
+
         // ── duty ──
         int clockedOut = 0, clockedIn = 0;
         foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
@@ -326,6 +344,20 @@ public class ShiftDutyService : MonoBehaviour
             }
             GoHome(who, st);
         });
+    }
+
+    /// <summary>Puts every floor worker whose shift is on right now "at home" (hidden); the next tick drives them in.</summary>
+    private void BringCrewInForStart(long now)
+    {
+        foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
+        {
+            if (!BreakService.IsFloorCrew(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
+            if (!ShiftClock.ShouldBeWorking(e.Record, now)) continue;
+            if (e.AssignedSlot != null) BreakService.StepOffMachine(e);
+            var st = new DutyState { phase = Phase.Home, since = now };
+            s_states[e] = st;
+            GoHome(e, st);
+        }
     }
 
     private void GoHome(EmployeeIdentity e, DutyState s)

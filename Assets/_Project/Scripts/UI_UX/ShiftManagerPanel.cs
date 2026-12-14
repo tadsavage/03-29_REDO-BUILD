@@ -198,8 +198,9 @@ public class ShiftManagerPanel : IUIPanel
         return c;
     }
 
+    // Before the game's first Play nobody has worked a shift yet: setting up the crew costs no morale and needs no notice.
     private static float ConfirmCost(Draft d) =>
-        d.Changed ? Mathf.Max(0f, ShapeCost(d.r, d.plan) - (d.wasScheduled ? ShapeCost(d.r, d.original) : 0f)) : 0f;
+        ShiftDutyService.BeforeGameStart ? 0f : d.Changed ? Mathf.Max(0f, ShapeCost(d.r, d.plan) - (d.wasScheduled ? ShapeCost(d.r, d.original) : 0f)) : 0f;
 
     // ── shell ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -822,13 +823,14 @@ public class ShiftManagerPanel : IUIPanel
         var changed = _drafts.Where(d => d.Changed).ToList();
         if (changed.Count == 0) return;
         int eff = EffectiveDayFromNow();
+        bool instant = ShiftDutyService.BeforeGameStart;   // game not played yet: every change starts now, no 48 h notice
         float total = 0f;
         foreach (var d in changed)
         {
             float cost = ConfirmCost(d);
-            if (!d.wasScheduled)
+            if (!d.wasScheduled || instant)
             {
-                d.r.shiftPlan = d.plan.Clone();       // first schedule: starts now
+                d.r.shiftPlan = d.plan.Clone();       // first schedule (or set up before the game starts): starts now
                 d.r.pendingShiftPlan = new ShiftPlan();
                 d.r.pendingEffectiveDay = -1;
             }
@@ -840,7 +842,7 @@ public class ShiftManagerPanel : IUIPanel
             if (cost > 0f) total += -EmployeeMorale.Change(d.who, -cost, "schedule change");
         }
         AudioManager.Play("UI_Save");
-        int firsts = changed.Count(d => !d.wasScheduled), later = changed.Count - firsts;
+        int firsts = changed.Count(d => !d.wasScheduled || instant), later = changed.Count - firsts;
         string when = later == 0 ? "They start right away."
             : firsts == 0 ? $"Changes take effect {GameWeek.Label(eff)}."
             : $"New schedules start now; changes take effect {GameWeek.Label(eff)}.";
