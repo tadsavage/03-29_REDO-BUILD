@@ -35,7 +35,9 @@ public class ShiftDutyService : MonoBehaviour
         public long since;
         public int seekTries;
         public List<Renderer> hidden;
-        public Vector3? arrivalPoint;   // where the car let them out (Phase.Arriving -> Home -> Return)
+        public List<Collider> hiddenColliders;   // switched off with the body: a worker who is "gone home" is not there to click, bump or steer round
+        public bool agentWasOn;
+        public Vector3? arrivalPoint;  // where the car let them out (Phase.Arriving -> Home -> Return)
     }
 
     private static ShiftDutyService s_instance;
@@ -335,7 +337,14 @@ public class ShiftDutyService : MonoBehaviour
         s.hidden = new List<Renderer>();
         foreach (var rend in e.GetComponentsInChildren<Renderer>())
             if (rend != null && rend.enabled) { rend.enabled = false; s.hidden.Add(rend); }
-        EmployeeCarService.Depart(e);   // in the car: it backs out and drives off (nothing happens if they have no car here)
+        // Not just invisible: out of the world. No collider to click or bump, no nav agent for others to steer round.
+        s.hiddenColliders = new List<Collider>();
+        foreach (var col in e.GetComponentsInChildren<Collider>())
+            if (col != null && col.enabled) { col.enabled = false; s.hiddenColliders.Add(col); }
+        var homeAgent = e.GetComponent<NavMeshAgent>();
+        s.agentWasOn = homeAgent != null && homeAgent.enabled;
+        if (s.agentWasOn) homeAgent.enabled = false;
+        EmployeeCarService.Depart(e);  // in the car: it backs out and drives off (nothing happens if they have no car here)
     }
 
     /// <summary>The car has let them out (in a bay, or at the lot entrance): show them there and send them to work.</summary>
@@ -355,6 +364,15 @@ public class ShiftDutyService : MonoBehaviour
         if (s.hidden != null)
             foreach (var rend in s.hidden) if (rend != null) rend.enabled = true;
         s.hidden = null;
+        if (s.hiddenColliders != null)
+            foreach (var col in s.hiddenColliders) if (col != null) col.enabled = true;
+        s.hiddenColliders = null;
+        if (s.agentWasOn)
+        {
+            var back = e.GetComponent<NavMeshAgent>();
+            if (back != null) back.enabled = true;   // re-enabled before the warp below, so the agent lands on the entrance
+        }
+        s.agentWasOn = false;
 
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) return;

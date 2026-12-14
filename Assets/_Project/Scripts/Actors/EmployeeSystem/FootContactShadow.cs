@@ -102,6 +102,13 @@ public class FootContactShadow : MonoBehaviour
     private void LateUpdate()
     {
         if (_left == null || _ground == null) return;
+        // Gone home / hidden (ShiftDutyService switches the body's renderers off): the shadows go too, or a hidden worker
+        // leaves three dark blobs standing in the yard (they re-enable themselves every frame below).
+        if (_body != null && !BodyShown())
+        {
+            _left.r.enabled = _right.r.enabled = _body.r.enabled = false;
+            return;
+        }
         float groundY = _ground.position.y + GroundLift;
 
         PlaceFoot(_left, _lFoot, _lToe, groundY);
@@ -113,6 +120,25 @@ public class FootContactShadow : MonoBehaviour
             _body.t.rotation = Quaternion.Euler(90f, _ground.eulerAngles.y, 0f);
             SetAlpha(_body, BodyAlpha);
         }
+    }
+
+    private SkinnedMeshRenderer[] _bodyRenderers;
+    private float _nextBodyScan;
+
+    /// <summary>True while at least one of the avatar's own skinned meshes is drawn.</summary>
+    private bool BodyShown()
+    {
+        if (_bodyRenderers != null)
+            for (int i = 0; i < _bodyRenderers.Length; i++)
+                if (_bodyRenderers[i] != null && _bodyRenderers[i].enabled) return true;
+        // None drawn (or not looked up yet / the avatar's meshes were swapped): look again, at most once a second.
+        if (Time.unscaledTime < _nextBodyScan) return false;
+        _nextBodyScan = Time.unscaledTime + 1f;
+        _bodyRenderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        if (_bodyRenderers.Length == 0) return true;   // nothing to judge by: keep the old behaviour
+        for (int i = 0; i < _bodyRenderers.Length; i++)
+            if (_bodyRenderers[i].enabled) return true;
+        return false;
     }
 
     private void PlaceFoot(Blob blob, Transform foot, Transform toe, float groundY)
