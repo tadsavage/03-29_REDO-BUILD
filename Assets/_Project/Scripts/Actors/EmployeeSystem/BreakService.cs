@@ -39,7 +39,8 @@ public class BreakService : MonoBehaviour
     private const int GiveUpWalkingMinutes = 45;   // could not reach the room in this long: back to work
     private const int DriverOffMachineGraceMinutes = 20;
 
-    private enum Phase { Due, Walking, Resting }
+    private enum Phase { Due, Walking, Resting, WrappingUp }
+    private const int WrapUpMaxMinutes = 15;   // carrying the mug back takes longer than this: it snaps home and they go
 
     private class BreakState
     {
@@ -148,6 +149,7 @@ public class BreakService : MonoBehaviour
         {
             Phase.Due => "Break called: finishing current job",
             Phase.Walking => "Walking to the break room",
+            Phase.WrappingUp => "Putting the coffee mug back",
             _ => $"On break ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
         };
     }
@@ -281,22 +283,49 @@ public class BreakService : MonoBehaviour
                     Finish(e, s, back: true);
                     return;
                 }
-                if (!nav.IsSeekingTask)   // someone cancelled the walk (a rebake, a recovery): ask again
+                if (!nav.IsSeekingTask)   // someone cancelled the walk (a rebake, a recovery), or it "arrived" far off: ask again
                 {
+                    var walker = e.GetComponent<NavMeshAgent>();
+                    if (walker != null && !walker.isActiveAndEnabled) break;   // agent switched off for now: wait (the 45 min cap still holds)
                     if (++s.seekTries > 4) { Finish(e, s, back: true); return; }
                     Seek(e, s, nav);
                 }
                 break;
 
             case Phase.Resting:
-                if (now >= s.restUntil) { Finish(e, s, back: true); return; }
+                if (now >= s.restUntil)
+                {
+                    // Cigarette out, up from the chair, and the mug goes back where it came from before anyone returns to work.
+                    var act = BreakActivity.Get(e);
+                    var who = e;
+                    if (act != null && act.TryWrapUp(() => OnWrappedUp(who)))
+                    {
+                        s.phase = Phase.WrappingUp;
+                        s.since = now;
+                        return;
+                    }
+                    Finish(e, s, back: true);
+                    return;
+                }
+                var habits = BreakActivity.Get(e);
+                if (habits != null && habits.OwnsFacing) break;
                 if (s.spot != null)
                 {
                     Vector3 f = s.spot.forward; f.y = 0f;
                     if (f.sqrMagnitude > 0.01f) e.transform.rotation = Quaternion.RotateTowards(e.transform.rotation, Quaternion.LookRotation(f), 360f * Time.unscaledDeltaTime);
                 }
                 break;
+
+            case Phase.WrappingUp:
+                if (now - s.since > WrapUpMaxMinutes) Finish(e, s, back: true);   // Finish snaps the mug home
+                break;
         }
+    }
+
+    private void OnWrappedUp(EmployeeIdentity e)
+    {
+        if (e == null || !s_states.TryGetValue(e, out var s) || s.phase != Phase.WrappingUp) return;
+        Finish(e, s, back: true);
     }
 
     /// <summary>Between jobs: no live task, not on a pick run, not receiving, and a driver's machine is standing, empty and not on an errand.</summary>
@@ -327,8 +356,9 @@ public class BreakService : MonoBehaviour
 
     private void StartWalk(EmployeeIdentity e, BreakState s, AiNavigation nav, long now)
     {
-        // A driver steps off; the machine stays where it is parked.
+        // A driver steps off; the machine stays where it is parked. The Buyer gets up from her desk.
         if (e.AssignedSlot != null) s.machine = StepOffMachine(e);
+        BreakActivity.Get(e)?.Abort();
 
         // Nearest room that still has a free spot; all full: the nearest room anyway.
         BreakRoom best = null; float bestD = float.MaxValue; bool bestFree = false;
@@ -359,10 +389,19 @@ public class BreakService : MonoBehaviour
     private void OnArrived(EmployeeIdentity e)
     {
         if (e == null || !s_states.TryGetValue(e, out var s) || s.phase != Phase.Walking || _clock == null) return;
+        // A false arrival (2026-12-13: a worker whose agent was off, e.g. just out of their car, "arrived" in the yard 30 m away and
+        // took the whole break there): not there yet, so keep walking; Advance asks again once the seek has ended.
+        if (s.spot != null)
+        {
+            Vector3 d = e.transform.position - s.spot.position; d.y = 0f;
+            if (d.magnitude > 2.5f) return;
+        }
         long now = _clock.TotalMinutesElapsed;
         s.phase = Phase.Resting;
         s.since = now;
         s.restUntil = now + s.length;
+        // Coffee, a smoke, a chair (BreakActivity).
+        BreakActivity.For(e)?.BeginBreak(s.room, s.spot);
     }
 
     private void Finish(EmployeeIdentity e, BreakState s, bool back)
@@ -370,6 +409,7 @@ public class BreakService : MonoBehaviour
         s_states.Remove(e);
         if (s.room != null) s.room.Release(e);
         if (e == null) return;
+        BreakActivity.Get(e)?.Abort();   // cigarette gone, mug home, chair free, standing
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) return;
         if (s.phase == Phase.Due) return;   // never left their work: nothing to undo

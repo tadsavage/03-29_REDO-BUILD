@@ -134,6 +134,20 @@ public class BuildingData : MonoBehaviour
             return;
         }
 
+        // 2b. Walk-in rooms (the Break Room, the Buyer's Office): people go INSIDE, so the footprint must not be carved as one solid
+        // box (it was, until 2026-12-13: nobody could walk into either room; workers rested outside and the Buyer was teleported to her
+        // seat). Their walls and big furniture carve instead; the floor under them is the warehouse floor (the room is not baked).
+        if (GetComponent<BreakRoom>() != null || GetComponent<BuyerOffice>() != null)
+        {
+            if (TryGetComponent<NavMeshObstacle>(out var roomBox)) DestroyImmediate(roomBox);
+            _obstacle = null;
+            WalkInRoomObstacles(transform);
+            if (_modifier == null) _modifier = GetComponent<NavMeshModifier>();
+            if (_modifier == null) _modifier = gameObject.AddComponent<NavMeshModifier>();
+            _modifier.ignoreFromBuild = true;
+            return;
+        }
+
         // 3. Standard blocking objects (Walls, Barriers, MHE) — carving obstacle only.
         ConfigureObstacle();
 
@@ -142,6 +156,39 @@ public class BuildingData : MonoBehaviour
         if (_modifier == null) _modifier = GetComponent<NavMeshModifier>();
         if (_modifier == null) _modifier = gameObject.AddComponent<NavMeshModifier>();
         _modifier.ignoreFromBuild = true;
+    }
+
+    /// <summary>A carving box on every wall (tall and thin) and every big piece of floor-standing furniture of a walk-in room.
+    /// Doors, chairs, small things, rugs and anything hung up high are left open. Each box sits on the mesh's own object, sized to its
+    /// mesh, so it turns with the room.</summary>
+    private static void WalkInRoomObstacles(Transform room)
+    {
+        foreach (var mr in room.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var mf = mr.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null) continue;
+            if (Named(mr.transform, room, "Door") || mr.name.IndexOf("Chair", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            Bounds wb = mr.bounds;
+            Vector3 s = wb.size;
+            float floorY = room.position.y;
+            bool wall = s.y > 2f && Mathf.Min(s.x, s.z) < 0.35f && Mathf.Max(s.x, s.z) > 0.8f;
+            bool furniture = s.y > 0.5f && wb.min.y < floorY + 0.5f && s.x * s.z > 0.12f && s.x < 4f && s.z < 4f;
+            if (!wall && !furniture) continue;
+            if (mr.GetComponent<NavMeshObstacle>() != null) continue;
+            var ob = mr.gameObject.AddComponent<NavMeshObstacle>();
+            ob.shape = NavMeshObstacleShape.Box;
+            ob.center = mf.sharedMesh.bounds.center;
+            ob.size = mf.sharedMesh.bounds.size;
+            ob.carving = true;
+            ob.carveOnlyStationary = true;
+        }
+    }
+
+    private static bool Named(Transform t, Transform stop, string part)
+    {
+        for (; t != null && t != stop; t = t.parent)
+            if (t.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+        return false;
     }
 
     private void ConfigureObstacle()

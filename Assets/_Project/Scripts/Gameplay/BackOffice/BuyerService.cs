@@ -177,6 +177,7 @@ public class BuyerService : MonoBehaviour
     {
         if (s_states.TryGetValue(e, out var st) && st.room != null && e != null) st.room.Release(e);
         s_states.Remove(e);
+        BreakActivity.Get(e)?.LeaveDesk();   // up from the desk chair, monitor off
     }
 
     private void Drive(EmployeeIdentity e)
@@ -244,6 +245,7 @@ public class BuyerService : MonoBehaviour
 
     private static void GoTo(EmployeeIdentity e, AiNavigation nav, State st, Vector3 target, Mode mode)
     {
+        BreakActivity.Get(e)?.LeaveDesk();
         st.mode = mode; st.since = Time.time;
         nav.Patrol();
         nav.CancelSeekPosition();
@@ -278,6 +280,8 @@ public class BuyerService : MonoBehaviour
         st.mode = Mode.AtDesk;
         nav.CancelSeekPosition();
         nav.SetTaskBusy(true);
+        // Into her office chair (only a Buyer may sit in it): the monitor lights up and she types away.
+        if (st.office != null) BreakActivity.For(e)?.SitAtDesk(st.office);
     }
 
     private static void SnapToSeat(EmployeeIdentity e, BuyerOffice office)
@@ -291,8 +295,14 @@ public class BuyerService : MonoBehaviour
 
     private static void HoldAtDesk(EmployeeIdentity e, BuyerOffice office)
     {
-        // Face the desk; if something pushed her off her spot, walk back.
-        e.transform.rotation = Quaternion.RotateTowards(e.transform.rotation, office.SeatRotation, 270f * Time.unscaledDeltaTime * 0.5f);
+        // Seated: the chair decides how she faces; if she somehow is not, sit her down. Standing: face the desk.
+        var act = BreakActivity.Get(e);
+        if (act == null || !act.AtDesk)
+        {
+            if (office.Chair == null || BreakActivity.For(e) == null || !BreakActivity.For(e).SitAtDesk(office))
+                e.transform.rotation = Quaternion.RotateTowards(e.transform.rotation, office.SeatRotation, 270f * Time.unscaledDeltaTime * 0.5f);
+        }
+        // If something pushed her off her spot, walk back.
         if (Flat(e.transform.position, office.SeatPoint) > 2.5f && s_states.TryGetValue(e, out var st))
         {
             var nav = e.GetComponent<AiNavigation>();

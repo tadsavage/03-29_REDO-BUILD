@@ -41,6 +41,7 @@ public static class BackOfficeSetup
     {
         var prefab = Build();
         var so = BuildSO(prefab);
+        SeatSetup.AddSeats(SeatSetup.OfficePrefab, buyerOnly: true);   // her office chair: sit-able, Buyer only
         var breakSo = AssetDatabase.LoadAssetAtPath<ObjDataSO>(BreakSoPath);
         if (breakSo != null) { breakSo.category = CategoryId; EditorUtility.SetDirty(breakSo); }
         else Debug.LogWarning("[BackOfficeSetup] No Break Room asset found (run Tools > Breakroom > Build Breakroom); the Offices tab gets the Buyer's Office only.");

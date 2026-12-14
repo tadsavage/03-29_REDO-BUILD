@@ -17,17 +17,62 @@ public class BreakRoom : MonoBehaviour
 
     private readonly List<Transform> _spots = new();
     private readonly Dictionary<Transform, EmployeeIdentity> _taken = new();
+    private readonly List<BreakMug> _mugs = new();
+    public IReadOnlyList<BreakMug> Mugs => _mugs;
 
     private void Awake()
     {
         var parent = transform.Find("BreakSpots");
         if (parent != null) foreach (Transform t in parent) _spots.Add(t);
+
+        // The coffee mugs of the model ("Cup_Blue", "Mug_Brn" ...): taken on a break, put back where they came from at its end.
+        foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
+        {
+            string n = r.name;
+            if (!n.StartsWith("Cup_", System.StringComparison.OrdinalIgnoreCase) && !n.StartsWith("Mug_", System.StringComparison.OrdinalIgnoreCase)) continue;
+            _mugs.Add(new BreakMug(r));
+        }
     }
 
     // Only enabled rooms count. The build-mode ghost disables every behaviour (PreviewController), and undoing a placement
     // deactivates the room, so neither is ever a destination.
     private void OnEnable() { if (!s_rooms.Contains(this)) s_rooms.Add(this); }
-    private void OnDisable() { s_rooms.Remove(this); _taken.Clear(); }
+    private void OnDisable()
+    {
+        s_rooms.Remove(this); _taken.Clear();
+        foreach (var m in _mugs) m.SnapHome();
+    }
+
+    /// <summary>The break spot (clear floor, built around the furniture) nearest <paramref name="p"/>: where to stand to reach a mug or
+    /// a chair without walking into the table. Falls back to <paramref name="p"/> itself in a room without spots.</summary>
+    public Vector3 StandPointNear(Vector3 p)
+    {
+        Transform best = null; float bestD = float.MaxValue;
+        foreach (var s in _spots)
+        {
+            if (s == null) continue;
+            Vector3 d = s.position - p; d.y = 0f;
+            if (d.sqrMagnitude < bestD) { bestD = d.sqrMagnitude; best = s; }
+        }
+        return best != null ? best.position : p;
+    }
+
+    /// <summary>The free mug nearest <paramref name="from"/>, now held by <paramref name="who"/>. One mug each, first come first served.</summary>
+    public bool TryTakeMug(EmployeeIdentity who, Vector3 from, out BreakMug mug)
+    {
+        mug = null;
+        float best = float.MaxValue;
+        foreach (var m in _mugs)
+        {
+            if (m.Holder == who) { mug = m; return true; }
+            if (!m.IsFree) continue;
+            float d = (m.HomeCenter - from).sqrMagnitude;
+            if (d < best) { best = d; mug = m; }
+        }
+        if (mug == null) return false;
+        mug.Holder = who;
+        return true;
+    }
 
     public bool HasSpots => _spots.Count > 0;
 
@@ -64,5 +109,56 @@ public class BreakRoom : MonoBehaviour
         Transform held = null;
         foreach (var kv in _taken) if (kv.Value == who) { held = kv.Key; break; }
         if (held != null) _taken.Remove(held);
+    }
+}
+
+/// <summary>A coffee mug of a break room. It is never re-parented: while held it is simply moved to the drinker's hand every frame,
+/// and <see cref="SnapHome"/> puts it back exactly where the model had it.</summary>
+public class BreakMug
+{
+    public readonly Transform T;
+    private readonly Vector3 _homeLocalPos;
+    private readonly Quaternion _homeLocalRot;
+    private readonly Vector3 _localCenter;   // the mesh's middle, in the mug's own space (its pivot may be anywhere)
+    public EmployeeIdentity Holder;
+
+    public BreakMug(Renderer r)
+    {
+        T = r.transform;
+        _homeLocalPos = T.localPosition;
+        _homeLocalRot = T.localRotation;
+        _localCenter = T.InverseTransformPoint(r.bounds.center);
+    }
+
+    public bool IsFree => Holder == null || !Holder.isActiveAndEnabled;
+
+    /// <summary>The mug's middle when it stands at home.</summary>
+    public Vector3 HomeCenter
+    {
+        get
+        {
+            var p = T.parent;
+            Vector3 pos = p != null ? p.TransformPoint(_homeLocalPos) : _homeLocalPos;
+            Quaternion rot = p != null ? p.rotation * _homeLocalRot : _homeLocalRot;
+            return pos + rot * Vector3.Scale(T.lossyScale, _localCenter);
+        }
+    }
+
+    public Quaternion HomeRotation => T.parent != null ? T.parent.rotation * _homeLocalRot : _homeLocalRot;
+
+    /// <summary>Puts the mug's middle at <paramref name="center"/>, turned to <paramref name="rotation"/>.</summary>
+    public void HoldAt(Vector3 center, Quaternion rotation)
+    {
+        if (T == null) return;
+        T.rotation = rotation;
+        T.position += center - T.TransformPoint(_localCenter);
+    }
+
+    public void SnapHome()
+    {
+        Holder = null;
+        if (T == null) return;
+        T.localPosition = _homeLocalPos;
+        T.localRotation = _homeLocalRot;
     }
 }

@@ -1,0 +1,616 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.AI;
+
+/// <summary>
+/// What a worker does with their hands and a chair (Tad, 2026-12-13). Added to an employee on demand.
+///
+/// BREAK (started by <see cref="BreakService"/> once they reach the break room):
+///  - Smokers (about 4 in 10, fixed per person) light a cigarette made out of thin air: a white stick with a glowing red tip.
+///    Every few seconds they take a drag (hand to mouth, the tip flares) and a puff of smoke comes out of their mouth.
+///  - Most grab a free coffee mug first (one each, first come first served), carry it and sip from it.
+///  - Then they sit in the nearest free chair (one person per chair, first come first served); with none free they stand at their spot.
+///  - The first sip and the first drag of a break each give a burst of energy: fatigue -1 and an "!!" bubble.
+///  - End of break (<see cref="TryWrapUp"/>): the cigarette is put out (destroyed), they stand up and carry the mug back to the exact
+///    place they took it from, and only then go back to work. Any other end (<see cref="Abort"/>) snaps the mug home at once.
+///
+/// DESK (the Buyer, from <see cref="BuyerService"/>): <see cref="SitAtDesk"/> sits her in her office chair, the monitor glows blue,
+/// her hands type on the keyboard and every few seconds her right hand goes to the mouse and moves it.
+///
+/// THE POSE (procedural, layered on the Animator in LateUpdate like <see cref="BodyLean"/>): sitting plays the staff controllers'
+/// existing "Drive_Sit" state (DriveStyle = 1) and moves the hips onto the seat; each arm is a two-bone IK to a point in front of the
+/// body (lap, mug, mouth, keyboard, mouse). The NavMeshAgent stays on and stands where they stopped; only the body is moved onto the chair.
+/// </summary>
+[DefaultExecutionOrder(1000)]
+public class BreakActivity : MonoBehaviour
+{
+    public const float SmokerShare = 0.4f;
+    public const float CoffeeChance = 0.8f;
+
+    private enum Mode { None, Break, Desk }
+    private enum Step { Idle, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug }
+    private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach }
+
+    private EmployeeIdentity _e;
+    private AiNavigation _nav;
+    private NavMeshAgent _agent;
+    private Mode _mode;
+    private Step _step;
+
+    // Break
+    private BreakRoom _room;
+    private Transform _spot;
+    private BreakMug _mug;
+    private Transform _cig;
+    private bool _sipped, _dragged;
+    private float _nextSip, _sipLeft, _nextDrag, _dragLeft, _puffAt = -1f;
+    private Action _onWrapped;
+
+    // Chair
+    private Seat _seat;
+    private float _sit;             // 0 standing .. 1 seated (blend)
+    private bool _wantSit;
+    private Vector3 _sitRootPos;    // where the agent stood when they sat down: if it walks off, they stand up
+
+    // Desk
+    private BuyerOffice _office;
+    private float _nextMouse, _mouseLeft;
+
+    // Walking
+    private Vector3 _walkTarget;
+    private float _walkSince;
+    private bool _walkArrived;
+    private float _reachLeft;
+
+    // Pose
+    private Hand _right, _left;
+    private float _wR, _wL;
+    private Vector3 _tR, _tL;      // smoothed IK targets in the ROOT's local space
+    private bool _tRSet, _tLSet;
+    private Animator[] _anims;
+    private Animator _visible;
+    private float _phase;
+
+    // ── public API ──────────────────────────────────────────────────────────────────────────────────────────
+
+    public static BreakActivity For(EmployeeIdentity e)
+    {
+        if (e == null) return null;
+        var a = e.GetComponent<BreakActivity>();
+        return a != null ? a : e.gameObject.AddComponent<BreakActivity>();
+    }
+
+    public static BreakActivity Get(EmployeeIdentity e) => e != null ? e.GetComponent<BreakActivity>() : null;
+
+    /// <summary>True while this component decides where the worker faces (seated, or walking to a mug / chair).</summary>
+    public bool OwnsFacing => _mode != Mode.None && (_sit > 0f || _step == Step.ToMug || _step == Step.ToChair || _step == Step.ToMugHome || _step == Step.ReachMug || _step == Step.PlaceMug);
+    public bool IsSeated => _seat != null && _sit > 0.5f;
+    public bool AtDesk => _mode == Mode.Desk;
+
+    private void Awake()
+    {
+        _e = GetComponent<EmployeeIdentity>();
+        _nav = GetComponent<AiNavigation>();
+        _agent = GetComponent<NavMeshAgent>();
+        _phase = UnityEngine.Random.value * 10f;
+    }
+
+    private void OnDisable() => Abort();
+    private void OnDestroy() => Abort();
+
+    /// <summary>Arrived in the break room: smoke, fetch a mug, find a chair.</summary>
+    public void BeginBreak(BreakRoom room, Transform spot)
+    {
+        Abort();
+        if (room == null) return;
+        _mode = Mode.Break;
+        _room = room; _spot = spot;
+        _sipped = _dragged = false;
+
+        if (IsSmoker(_e))
+        {
+            _cig = BreakProps.MakeCigarette();
+            _nextDrag = Time.time + UnityEngine.Random.Range(1.5f, 3f);
+        }
+
+        if (UnityEngine.Random.value < CoffeeChance && room.TryTakeMug(_e, transform.position, out _mug))
+        {
+            _nextSip = Time.time + UnityEngine.Random.Range(2f, 4f);
+            WalkTo(room.StandPointNear(_mug.HomeCenter), Step.ToMug);
+            return;
+        }
+        GoToChair();
+    }
+
+    /// <summary>Break is over. Puts the cigarette out and stands up; with a mug in hand, carries it back first and calls
+    /// <paramref name="done"/> once it is home (returns true). Returns false when there is nothing to carry back (all tidied already).</summary>
+    public bool TryWrapUp(Action done)
+    {
+        if (_mode != Mode.Break) { Abort(); return false; }
+        PutOutCigarette();
+        StandUp();
+        if (_mug == null || _room == null) { Abort(); return false; }
+        _onWrapped = done;
+        _right = Hand.HoldMug;
+        _left = Hand.None;
+        WalkTo(_room.StandPointNear(_mug.HomeCenter), Step.ToMugHome);
+        return true;
+    }
+
+    /// <summary>Ends everything at once: cigarette gone, mug snapped home, chair freed, standing, desk screen off.</summary>
+    public void Abort()
+    {
+        PutOutCigarette();
+        if (_mug != null) { _mug.SnapHome(); _mug = null; }
+        if (_office != null) { _office.SetScreen(false); _office = null; }
+        StandUp(instant: true);
+        _mode = Mode.None; _step = Step.Idle;
+        _right = _left = Hand.None;
+        _room = null; _spot = null; _onWrapped = null;
+        _puffAt = -1f;
+    }
+
+    /// <summary>The Buyer sits at her desk and works on her computer. False when the chair is taken or missing.</summary>
+    public bool SitAtDesk(BuyerOffice office)
+    {
+        if (office == null || office.Chair == null) return false;
+        if (_mode == Mode.Desk && _office == office) return true;
+        Abort();
+        if (!office.Chair.TryClaim(_e)) return false;
+        _mode = Mode.Desk;
+        _office = office;
+        _seat = office.Chair;
+        SitDown();
+        office.SetScreen(true);
+        _nextMouse = Time.time + UnityEngine.Random.Range(2f, 5f);
+        return true;
+    }
+
+    public void LeaveDesk() { if (_mode == Mode.Desk) Abort(); }
+
+    /// <summary>Same person, same habit, every break.</summary>
+    public static bool IsSmoker(EmployeeIdentity e)
+    {
+        string key = e != null && e.Record != null && !string.IsNullOrEmpty(e.Record.employeeGuid) ? e.Record.employeeGuid : (e != null ? e.name : "");
+        uint h = 2166136261;
+        foreach (char c in key) h = (h ^ c) * 16777619;
+        return (h % 1000) / 1000f < SmokerShare;
+    }
+
+    // ── break steps ─────────────────────────────────────────────────────────────────────────────────────────
+
+    private void GoToChair()
+    {
+        if (_room == null) { _step = Step.Settled; return; }
+        var seat = Seat.NearestFree(_room.transform, _e, transform.position);
+        if (seat != null && seat.TryClaim(_e))
+        {
+            _seat = seat;
+            WalkTo(_room.StandPointNear(seat.SeatPoint), Step.ToChair);
+            return;
+        }
+        // No chair: back to the spot the break service gave them, and stand.
+        if (_spot != null && Flat(transform.position, _spot.position) > 0.8f) WalkTo(_spot.position, Step.ToChair);
+        else _step = Step.Settled;
+    }
+
+    private void WalkTo(Vector3 point, Step step)
+    {
+        _step = step;
+        _walkSince = Time.time;
+        _walkArrived = false;
+        _walkTarget = point;
+        if (_nav == null || _agent == null || !_agent.isActiveAndEnabled) { _walkArrived = true; return; }
+        var filter = new NavMeshQueryFilter { agentTypeID = _agent.agentTypeID, areaMask = NavMesh.AllAreas };
+        Vector3 floor = new Vector3(point.x, transform.position.y, point.z);
+        if (NavMesh.SamplePosition(floor, out var hit, 1.5f, filter)) _walkTarget = hit.position;
+        _nav.CancelSeekPosition();
+        _nav.SetTaskBusy(true);
+        _nav.SeekPosition(_walkTarget, () => _walkArrived = true);
+    }
+
+    /// <summary>Close enough to stop: the walk said so (and it is near), or the agent is at the point, or it gave up nearby.</summary>
+    private bool Arrived(Vector3 goal, float near)
+    {
+        float d = Flat(transform.position, goal);
+        if (d < 0.45f) return true;
+        if (_walkArrived && d < near) return true;
+        if (Time.time - _walkSince > 12f && d < near + 1f) return true;
+        return false;
+    }
+
+    private bool WalkFailed => Time.time - _walkSince > 12f;
+
+    private void Update()
+    {
+        if (_e == null || _mode == Mode.None) return;
+        float now = Time.time;
+
+        switch (_step)
+        {
+            case Step.ToMug:
+                if (_mug == null) { GoToChair(); break; }
+                if (Arrived(_walkTarget, 1.3f)) { _nav?.CancelSeekPosition(); _step = Step.ReachMug; _reachLeft = 0.6f; }
+                else if (WalkFailed) { _mug.SnapHome(); _mug = null; GoToChair(); }
+                break;
+            case Step.ReachMug:
+                _right = Hand.Reach;
+                if (_mug != null) TurnToward(_mug.HomeCenter);
+                if ((_reachLeft -= Time.deltaTime) <= 0f) { _right = Hand.HoldMug; GoToChair(); }
+                break;
+            case Step.ToChair:
+                if (Arrived(_walkTarget, 1.4f))
+                {
+                    _nav?.CancelSeekPosition();
+                    if (_seat != null) SitDown();
+                    _step = Step.Settled;
+                }
+                else if (WalkFailed) { if (_seat != null) { _seat.Release(_e); _seat = null; } _step = Step.Settled; }
+                break;
+            case Step.ToMugHome:
+                if (_mug == null) { FinishWrap(); break; }
+                if (Arrived(_walkTarget, 1.3f) || WalkFailed) { _nav?.CancelSeekPosition(); _step = Step.PlaceMug; _reachLeft = 0.6f; }
+                break;
+            case Step.PlaceMug:
+                _right = Hand.Reach;
+                if (_mug != null) TurnToward(_mug.HomeCenter);
+                if ((_reachLeft -= Time.deltaTime) <= 0f) FinishWrap();
+                break;
+        }
+
+        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug) TickBreakHabits(now);
+        if (_mode == Mode.Desk) TickDesk(now);
+    }
+
+    private void FinishWrap()
+    {
+        var cb = _onWrapped;
+        _onWrapped = null;
+        Abort();
+        cb?.Invoke();
+    }
+
+    private void TickBreakHabits(float now)
+    {
+        bool reaching = _step == Step.ReachMug;
+
+        // Coffee: sip every few seconds.
+        if (_mug != null && !reaching && _step != Step.ToMug)
+        {
+            if (_sipLeft > 0f) { _sipLeft -= Time.deltaTime; _right = Hand.Sip; if (_sipLeft <= 0f) _right = Hand.HoldMug; }
+            else
+            {
+                _right = Hand.HoldMug;
+                if (now >= _nextSip && _left != Hand.Drag)
+                {
+                    _sipLeft = 1.6f;
+                    _nextSip = now + UnityEngine.Random.Range(5f, 9f);
+                    if (!_sipped) { _sipped = true; EnergyBurst("coffee"); }
+                }
+            }
+        }
+        else if (!reaching && _right != Hand.Reach) _right = _sit > 0f ? Hand.Lap : Hand.None;
+
+        // Cigarette: a drag every few seconds, the smoke comes out a moment after the hand comes down.
+        if (_cig != null)
+        {
+            if (_dragLeft > 0f)
+            {
+                _dragLeft -= Time.deltaTime;
+                _left = Hand.Drag;
+                if (_dragLeft <= 0f) { _left = Hand.HoldCig; _puffAt = now + 0.55f; }
+            }
+            else
+            {
+                _left = Hand.HoldCig;
+                if (now >= _nextDrag && _right != Hand.Sip)
+                {
+                    _dragLeft = 1.3f;
+                    _nextDrag = now + UnityEngine.Random.Range(4.5f, 8f);
+                    if (!_dragged) { _dragged = true; EnergyBurst("cigarette"); }
+                }
+            }
+            if (_puffAt > 0f && now >= _puffAt) { _puffAt = -1f; if (TryMouth(out var mouth)) BreakProps.Puff(mouth, transform.forward); }
+        }
+        else _left = _sit > 0f ? Hand.Lap : Hand.None;
+    }
+
+    private void TickDesk(float now)
+    {
+        if (_mouseLeft > 0f)
+        {
+            _mouseLeft -= Time.deltaTime;
+            _right = Hand.Mouse;
+            float t = now * 2.3f + _phase;
+            _office?.NudgeMouse(transform.right * (Mathf.Sin(t) * 0.035f) + transform.forward * (Mathf.Sin(t * 1.7f) * 0.025f));
+            if (_mouseLeft <= 0f) { _right = Hand.Type; _office?.NudgeMouse(Vector3.zero); }
+        }
+        else
+        {
+            _right = Hand.Type;
+            if (now >= _nextMouse) { _mouseLeft = UnityEngine.Random.Range(1.5f, 3.2f); _nextMouse = now + UnityEngine.Random.Range(4f, 9f); }
+        }
+        _left = Hand.Type;
+    }
+
+    /// <summary>Coffee or a smoke perks them up: fatigue -1 and an excited bubble. Once per kind per break.</summary>
+    private void EnergyBurst(string what)
+    {
+        var r = _e != null ? _e.Record : null;
+        if (r != null) r.fatigue = Mathf.Max(0f, r.fatigue - 1f);
+        var bubble = GetComponentInChildren<EmoteBubble>();
+        if (bubble != null && bubble.isActiveAndEnabled) bubble.Play(EmoteLibrary.Get("emote_exclamations"), 1.6f);
+    }
+
+    private void PutOutCigarette()
+    {
+        if (_cig != null) Destroy(_cig.gameObject);
+        _cig = null;
+        _dragLeft = 0f;
+    }
+
+    // ── sitting ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private void SitDown()
+    {
+        if (_seat == null) return;
+        _wantSit = true;
+        _sitRootPos = transform.position;
+        SetDriveStyle(1);
+    }
+
+    private void StandUp(bool instant = false)
+    {
+        if (_seat != null) _seat.Release(_e);
+        _seat = null;
+        _wantSit = false;
+        if (instant) _sit = 0f;
+        SetDriveStyle(0);
+    }
+
+    private void SetDriveStyle(int style)
+    {
+        foreach (var anim in GetComponentsInChildren<Animator>(true))
+        {
+            if (anim == null || anim.runtimeAnimatorController == null || !anim.isActiveAndEnabled) continue;
+            foreach (var p in anim.parameters)
+                if (p.name == "DriveStyle" && p.type == AnimatorControllerParameterType.Int) { anim.SetInteger("DriveStyle", style); break; }
+        }
+    }
+
+    // ── pose (after the Animator) ───────────────────────────────────────────────────────────────────────────
+
+    private void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) dt = 0f;
+
+        // Walked off while seated (shift over, a recall, a break called from her desk): stand up.
+        if (_wantSit && Flat(transform.position, _sitRootPos) > 0.6f)
+        {
+            if (_mode == Mode.Desk) Abort(); else StandUp();
+        }
+
+        _sit = Mathf.MoveTowards(_sit, _wantSit && _seat != null ? 1f : 0f, dt * 2.2f);
+        float wantR = _right == Hand.None ? 0f : 1f, wantL = _left == Hand.None ? 0f : 1f;
+        _wR = Mathf.MoveTowards(_wR, wantR, dt * 3f);
+        _wL = Mathf.MoveTowards(_wL, wantL, dt * 3f);
+        if (_sit <= 0f && _wR <= 0f && _wL <= 0f && _cig == null && _mug == null) return;
+
+        CollectAnimators();
+        if (_visible == null) return;
+
+        // 1. Face the chair's way and put the hips on the seat.
+        Seat seat = _seat;
+        if (_sit > 0f && seat != null)
+        {
+            Quaternion face = Quaternion.LookRotation(seat.Forward, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, face, 1f - Mathf.Exp(-10f * dt));
+            Vector3 hipsAt = seat.SeatPoint + Vector3.up * 0.1f - seat.Forward * 0.06f;
+            foreach (var a in _anims)
+            {
+                var hips = a.GetBoneTransform(HumanBodyBones.Hips);
+                if (hips != null) hips.position = Vector3.Lerp(hips.position, hipsAt, Smooth(_sit));
+            }
+        }
+
+        // 2. Where each hand wants to be (from the visible body), smoothed in the root's space.
+        float k = 1f - Mathf.Exp(-9f * dt);
+        if (_right != Hand.None && TargetFor(_visible, _right, true, out var wr))
+        {
+            Vector3 l = transform.InverseTransformPoint(wr);
+            _tR = _tRSet ? Vector3.Lerp(_tR, l, k) : l; _tRSet = true;
+        }
+        if (_left != Hand.None && TargetFor(_visible, _left, false, out var wl))
+        {
+            Vector3 l = transform.InverseTransformPoint(wl);
+            _tL = _tLSet ? Vector3.Lerp(_tL, l, k) : l; _tLSet = true;
+        }
+        if (_wR <= 0f) _tRSet = false;
+        if (_wL <= 0f) _tLSet = false;
+
+        // 3. Two-bone IK on every humanoid body (the hidden base rig and the visible modular one move alike).
+        foreach (var a in _anims)
+        {
+            if (_wR > 0f && _tRSet) ArmIK(a, true, transform.TransformPoint(_tR), Smooth(_wR));
+            if (_wL > 0f && _tLSet) ArmIK(a, false, transform.TransformPoint(_tL), Smooth(_wL));
+        }
+
+        // 4. Props follow the visible hands.
+        PlaceProps();
+    }
+
+    private void CollectAnimators()
+    {
+        if (_anims != null && _visible != null && Array.TrueForAll(_anims, x => x != null)) return;
+        var list = new List<Animator>();
+        foreach (var a in GetComponentsInChildren<Animator>(true))
+            if (a != null && a.isHuman && a.isActiveAndEnabled) list.Add(a);
+        _anims = list.ToArray();
+        _visible = null;
+        var rig = GetComponentInChildren<ModularAvatarRig>(true);
+        if (rig != null) _visible = rig.GetComponentInChildren<Animator>(true);
+        if (_visible == null || !_visible.isHuman) _visible = _anims.Length > 0 ? _anims[_anims.Length - 1] : null;
+    }
+
+    private bool TryMouth(out Vector3 mouth)
+    {
+        mouth = default;
+        CollectAnimators();
+        var head = _visible != null ? _visible.GetBoneTransform(HumanBodyBones.Head) : null;
+        if (head == null) return false;
+        mouth = head.position + transform.forward * 0.1f + Vector3.up * 0.02f;
+        return true;
+    }
+
+    private bool TargetFor(Animator a, Hand hand, bool right, out Vector3 target)
+    {
+        target = default;
+        var shoulder = a.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
+        var hips = a.GetBoneTransform(HumanBodyBones.Hips);
+        var head = a.GetBoneTransform(HumanBodyBones.Head);
+        if (shoulder == null || hips == null || head == null) return false;
+        Vector3 fwd = transform.forward, up = Vector3.up, outw = transform.right * (right ? 1f : -1f);
+        Vector3 mouth = head.position + fwd * 0.1f + up * 0.02f;
+        float t = Time.time + _phase;
+
+        switch (hand)
+        {
+            case Hand.Lap:     target = hips.position + fwd * 0.3f + outw * 0.14f + up * 0.1f; break;
+            case Hand.HoldMug: target = shoulder.position + fwd * 0.3f - up * 0.3f - outw * 0.02f; break;
+            case Hand.Sip:     target = mouth + fwd * 0.13f + outw * 0.03f - up * 0.07f; break;
+            case Hand.HoldCig: target = shoulder.position + fwd * 0.2f - up * 0.06f + outw * 0.04f; break;
+            case Hand.Drag:    target = mouth + fwd * 0.09f + outw * 0.03f - up * 0.03f; break;
+            case Hand.Reach:
+                if (_mug == null) return false;
+                target = _mug.HomeCenter - fwd * 0.05f + up * 0.04f; break;
+            case Hand.Type:
+            {
+                var kb = _office != null ? _office.KeyboardPoint : null;
+                if (kb == null) { target = hips.position + fwd * 0.4f + outw * 0.15f + up * 0.35f; break; }
+                // Each hand taps on its half of the keyboard, out of step with the other.
+                float tap = Mathf.Abs(Mathf.Sin(t * 13f + (right ? 0f : 1.3f))) * 0.018f;
+                float drift = Mathf.Sin(t * 1.7f + (right ? 0f : 2f)) * 0.03f;
+                target = kb.Value + outw * (0.12f + drift * 0.5f) - fwd * 0.07f + up * (0.03f + tap);
+                break;
+            }
+            case Hand.Mouse:
+            {
+                var m = _office != null ? _office.MousePoint : null;
+                if (m == null) goto case Hand.Type;
+                target = m.Value - fwd * 0.07f + up * 0.04f;
+                break;
+            }
+            default: return false;
+        }
+        return true;
+    }
+
+    private void ArmIK(Animator a, bool right, Vector3 target, float weight)
+    {
+        var upper = a.GetBoneTransform(right ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
+        var lower = a.GetBoneTransform(right ? HumanBodyBones.RightLowerArm : HumanBodyBones.LeftLowerArm);
+        var hand = a.GetBoneTransform(right ? HumanBodyBones.RightHand : HumanBodyBones.LeftHand);
+        if (upper == null || lower == null || hand == null) return;
+        Vector3 pole = transform.right * (right ? 0.6f : -0.6f) - Vector3.up - transform.forward * 0.35f;
+
+        Quaternion upper0 = upper.rotation, lower0 = lower.rotation;
+        SolveTwoBone(upper, lower, hand, target, pole);
+        if (weight >= 0.999f) return;
+        Quaternion upper1 = upper.rotation, lower1 = lower.rotation;
+        upper.rotation = Quaternion.Slerp(upper0, upper1, weight);
+        lower.rotation = Quaternion.Slerp(lower0, lower1, weight);
+    }
+
+    /// <summary>Analytic two-bone IK (law of cosines), then the elbow is swung toward <paramref name="pole"/>.</summary>
+    private static void SolveTwoBone(Transform a, Transform b, Transform c, Vector3 t, Vector3 pole)
+    {
+        Vector3 A = a.position, B = b.position, C = c.position;
+        float lab = (B - A).magnitude, lbc = (C - B).magnitude;
+        if (lab < 1e-4f || lbc < 1e-4f) return;
+        float lat = Mathf.Clamp((t - A).magnitude, 0.01f, lab + lbc - 0.002f);
+
+        float ac_ab_0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot((C - A).normalized, (B - A).normalized), -1f, 1f));
+        float ba_bc_0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot((A - B).normalized, (C - B).normalized), -1f, 1f));
+        float ac_ab_1 = Mathf.Acos(Mathf.Clamp((lbc * lbc - lab * lab - lat * lat) / (-2f * lab * lat), -1f, 1f));
+        float ba_bc_1 = Mathf.Acos(Mathf.Clamp((lat * lat - lab * lab - lbc * lbc) / (-2f * lab * lbc), -1f, 1f));
+
+        Vector3 axis = Vector3.Cross(C - A, B - A);
+        if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(C - A, pole);
+        if (axis.sqrMagnitude < 1e-8f) return;
+        axis.Normalize();
+
+        // Bend the elbow first (rotating the upper arm afterwards carries it along unchanged).
+        b.rotation = Quaternion.AngleAxis((ba_bc_1 - ba_bc_0) * Mathf.Rad2Deg, axis) * b.rotation;
+        a.rotation = Quaternion.AngleAxis((ac_ab_1 - ac_ab_0) * Mathf.Rad2Deg, axis) * a.rotation;
+        // Swing the whole arm so the hand points at the target.
+        a.rotation = Quaternion.FromToRotation(c.position - A, t - A) * a.rotation;
+
+        // Twist about the shoulder-to-target line so the elbow points toward the pole.
+        Vector3 at = (t - A).normalized;
+        Vector3 e = Vector3.ProjectOnPlane(b.position - A, at);
+        Vector3 p = Vector3.ProjectOnPlane(pole, at);
+        if (e.sqrMagnitude > 1e-6f && p.sqrMagnitude > 1e-6f)
+            a.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(e, p, at), at) * a.rotation;
+    }
+
+    private void PlaceProps()
+    {
+        if (_visible == null) return;
+        Vector3 fwd = transform.forward;
+
+        // In hand from halfway through the grab until halfway through setting it down.
+        bool inHand = _mug != null && _step != Step.ToMug
+                      && !(_step == Step.ReachMug && _reachLeft > 0.3f)
+                      && !(_step == Step.PlaceMug && _reachLeft < 0.3f);
+        if (_mug != null && _step == Step.PlaceMug && _reachLeft < 0.3f) { _mug.SnapHome(); _mug.Holder = _e; }   // set down: home already
+        if (inHand)
+        {
+            var hand = _visible.GetBoneTransform(HumanBodyBones.RightHand);
+            var fore = _visible.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            if (hand != null && fore != null)
+            {
+                Vector3 dir = (hand.position - fore.position).normalized;
+                Vector3 grip = hand.position + dir * 0.06f - transform.right * 0.02f;
+                float sip = _right == Hand.Sip ? Smooth(Mathf.Clamp01(Mathf.Min(1.6f - _sipLeft, _sipLeft) / 0.4f)) : 0f;
+                Quaternion upright = Quaternion.LookRotation(fwd, Vector3.up);
+                Quaternion rot = Quaternion.AngleAxis(-38f * sip, transform.right) * upright * Quaternion.Inverse(Quaternion.LookRotation(Flat3(_mug.HomeRotation * Vector3.forward), Vector3.up)) * _mug.HomeRotation;
+                _mug.HoldAt(grip, rot);
+            }
+        }
+
+        if (_cig != null)
+        {
+            var hand = _visible.GetBoneTransform(HumanBodyBones.LeftHand);
+            var fore = _visible.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            if (hand != null && fore != null)
+            {
+                Vector3 dir = (hand.position - fore.position).normalized;
+                Vector3 along = (dir + fwd * 0.6f - transform.right * 0.3f).normalized;
+                _cig.position = hand.position + dir * 0.07f + along * 0.03f;
+                _cig.rotation = Quaternion.FromToRotation(Vector3.up, along);
+                // The tip flares while they draw on it.
+                var ember = _cig.childCount > 0 ? _cig.GetChild(0) : null;
+                if (ember != null)
+                {
+                    float flare = _left == Hand.Drag ? 1.35f + Mathf.Sin(Time.time * 20f) * 0.08f : 1f + Mathf.Sin(Time.time * 3f + _phase) * 0.05f;
+                    ember.localScale = new Vector3(1.05f * flare, 0.3f * flare, 1.05f * flare);
+                }
+            }
+        }
+    }
+
+    // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────
+
+    private void TurnToward(Vector3 p)
+    {
+        Vector3 d = p - transform.position; d.y = 0f;
+        if (d.sqrMagnitude < 0.01f) return;
+        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 360f * Time.deltaTime);
+    }
+
+    private static float Smooth(float x) => x * x * (3f - 2f * x);
+    private static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+    private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
+}

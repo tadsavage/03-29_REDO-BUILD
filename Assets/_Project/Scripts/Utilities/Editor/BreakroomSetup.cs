@@ -34,6 +34,7 @@ public static class BreakroomSetup
     {
         var prefab = BuildPrefab();
         var so = BuildSO(prefab);
+        SeatSetup.AddSeats(PrefabPath, buyerOnly: false);   // the chairs: workers on break sit in them
         AddToMenu(so);
         AssetDatabase.SaveAssets();
         Debug.LogWarning("[Breakroom] Built. Save the scene (Ctrl+S) to keep the build-menu entry.");
