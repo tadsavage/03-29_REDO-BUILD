@@ -54,6 +54,28 @@ public static class BreakProps
         return stick.transform;
     }
 
+    private static Material s_spark;
+    public static Material Spark => s_spark != null ? s_spark : (s_spark = Make("EnergySpark", true, new Color(1.2f, 3.2f, 1.4f)));   // HDR green-white: blooms
+
+    /// <summary>The "energy boost" when coffee kicks in: a ring of glowing sparks shoots up and out around the head, then a
+    /// soft green ring pulses out at the shoulders (Tad, 2026-12-13: something that catches the eye as fatigue drops).</summary>
+    public static void EnergyBurst(Vector3 head, float floorY)
+    {
+        for (int i = 0; i < 14; i++)
+        {
+            var go = Prim(PrimitiveType.Sphere, "EnergySpark", Spark);
+            go.transform.position = head;
+            go.transform.localScale = Vector3.zero;
+            float a = i / 14f * Mathf.PI * 2f + Random.Range(-0.2f, 0.2f);
+            var dir = new Vector3(Mathf.Cos(a) * Random.Range(0.5f, 0.9f), Random.Range(0.9f, 1.8f), Mathf.Sin(a) * Random.Range(0.5f, 0.9f));
+            go.AddComponent<EnergySpark>().Init(dir, 0.05f + Random.value * 0.05f, Random.Range(0.7f, 1.1f));
+        }
+        var ring = Prim(PrimitiveType.Cylinder, "EnergyRing", Spark);
+        ring.transform.position = new Vector3(head.x, floorY + 0.03f, head.z);   // a glow that pulses out across the floor
+        ring.transform.localScale = new Vector3(0.1f, 0.004f, 0.1f);
+        ring.AddComponent<EnergyRing>();
+    }
+
     /// <summary>A breath of smoke from <paramref name="mouth"/>, drifting along <paramref name="forward"/> and up.</summary>
     public static void Puff(Vector3 mouth, Vector3 forward, int balls = 3)
     {
@@ -97,5 +119,40 @@ public class SmokePuff : MonoBehaviour
         float grow = Mathf.SmoothStep(0.25f, 1f, Mathf.Clamp01(t * 2.5f));
         float fade = t < 0.65f ? 1f : 1f - (t - 0.65f) / 0.35f;
         transform.localScale = Vector3.one * (_size * grow * fade);
+    }
+}
+
+/// <summary>One glowing spark of the coffee boost: flies up and out, slows under "gravity", shrinks away.</summary>
+public class EnergySpark : MonoBehaviour
+{
+    private Vector3 _vel; private float _size, _life, _age;
+
+    public void Init(Vector3 vel, float size, float life) { _vel = vel; _size = size; _life = life; }
+
+    private void Update()
+    {
+        _age += Time.unscaledDeltaTime;   // feedback for the player: the same at any game speed
+        float t = _age / _life;
+        if (t >= 1f) { Destroy(gameObject); return; }
+        _vel.y -= 1.6f * Time.unscaledDeltaTime;
+        transform.position += _vel * Time.unscaledDeltaTime;
+        transform.localScale = Vector3.one * (_size * (1f - t) * (0.6f + 0.4f * Mathf.Sin(_age * 30f)));
+    }
+}
+
+/// <summary>A flat glowing ring that swells out from the worker and fades away (the shock-wave of the coffee boost).</summary>
+public class EnergyRing : MonoBehaviour
+{
+    private float _age;
+    private const float Life = 0.7f;
+
+    private void Update()
+    {
+        _age += Time.unscaledDeltaTime;
+        float t = _age / Life;
+        if (t >= 1f) { Destroy(gameObject); return; }
+        float r = Mathf.Lerp(0.2f, 1.6f, 1f - (1f - t) * (1f - t));
+        float thick = Mathf.Lerp(0.012f, 0.001f, t);
+        transform.localScale = new Vector3(r, thick, r);
     }
 }

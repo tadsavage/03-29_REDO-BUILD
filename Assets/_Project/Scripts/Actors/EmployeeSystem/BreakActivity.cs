@@ -339,6 +339,13 @@ public class BreakActivity : MonoBehaviour
     {
         var r = _e != null ? _e.Record : null;
         if (r != null) r.fatigue = Mathf.Max(0f, r.fatigue - 1f);
+        if (what == "coffee" && TryMouth(out var head))
+        {
+            // Something to catch the eye: sparks + a glowing ring + a floating "FATIGUE -1" over the head.
+            Vector3 top = head + Vector3.up * 0.25f;
+            BreakProps.EnergyBurst(top, transform.position.y);
+            FloatingMoneyText.ShowText(top + Vector3.up * 0.3f, "FATIGUE -1", new Color(0.35f, 1f, 0.45f), 4.5f);
+        }
         var bubble = GetComponentInChildren<EmoteBubble>();
         if (bubble != null && bubble.isActiveAndEnabled) bubble.Play(EmoteLibrary.Get("emote_exclamations"), 1.6f);
     }
@@ -357,6 +364,9 @@ public class BreakActivity : MonoBehaviour
         if (_seat == null) return;
         _wantSit = true;
         _sitRootPos = transform.position;
+        // Stop dead: the agent was still gliding to its stand point, and a drift of half a metre read as "walked off" below,
+        // so the worker stood up again at once and never stayed in the chair (Tad, 2026-12-13).
+        if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh) { _agent.ResetPath(); _agent.velocity = Vector3.zero; }
         SetDriveStyle(1);
     }
 
@@ -387,7 +397,8 @@ public class BreakActivity : MonoBehaviour
         if (dt <= 0f) dt = 0f;
 
         // Walked off while seated (shift over, a recall, a break called from her desk): stand up.
-        if (_wantSit && Flat(transform.position, _sitRootPos) > 0.6f)
+        // A real departure takes them well past 2 m; a nudge from another agent or a settling path does not.
+        if (_wantSit && Flat(transform.position, _sitRootPos) > 2.0f)
         {
             if (_mode == Mode.Desk) Abort(); else StandUp();
         }
@@ -407,7 +418,8 @@ public class BreakActivity : MonoBehaviour
         {
             Quaternion face = Quaternion.LookRotation(seat.Forward, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, face, 1f - Mathf.Exp(-10f * dt));
-            Vector3 hipsAt = seat.SeatPoint + Vector3.up * 0.1f - seat.Forward * 0.06f;
+            // A worker on a break sits a touch higher than the Buyer: their pelvis was sinking into the cushion (2026-12-13).
+            Vector3 hipsAt = seat.SeatPoint + Vector3.up * (_mode == Mode.Break ? 0.15f : 0.1f) - seat.Forward * 0.06f;
             foreach (var a in _anims)
             {
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
@@ -437,8 +449,43 @@ public class BreakActivity : MonoBehaviour
             if (_wL > 0f && _tLSet) ArmIK(a, false, transform.TransformPoint(_tL), Smooth(_wL));
         }
 
+        // 3b. Legs: the "Drive_Sit" clip leaves the legs hanging straight down through the chair. On a break the thighs go
+        // forward and the feet go flat on the floor in front of the chair (the Buyer's legs stay as they were: they sit under her desk).
+        if (_mode == Mode.Break && _sit > 0f && seat != null)
+        {
+            Vector3 fwd = transform.forward, outw = transform.right;
+            float floorY = transform.position.y + 0.09f;
+            foreach (var a in _anims)
+            {
+                var hips = a.GetBoneTransform(HumanBodyBones.Hips);
+                if (hips == null) continue;
+                for (int side = 0; side < 2; side++)
+                {
+                    Vector3 foot = hips.position + fwd * 0.40f + outw * (side == 0 ? 0.11f : -0.11f);
+                    foot.y = floorY;
+                    LegIK(a, side == 0, foot, Smooth(_sit));
+                }
+            }
+        }
+
         // 4. Props follow the visible hands.
         PlaceProps();
+    }
+
+    private void LegIK(Animator a, bool right, Vector3 target, float weight)
+    {
+        var upper = a.GetBoneTransform(right ? HumanBodyBones.RightUpperLeg : HumanBodyBones.LeftUpperLeg);
+        var lower = a.GetBoneTransform(right ? HumanBodyBones.RightLowerLeg : HumanBodyBones.LeftLowerLeg);
+        var foot = a.GetBoneTransform(right ? HumanBodyBones.RightFoot : HumanBodyBones.LeftFoot);
+        if (upper == null || lower == null || foot == null) return;
+        Vector3 pole = transform.forward + Vector3.up * 0.35f;   // knees point forward
+
+        Quaternion upper0 = upper.rotation, lower0 = lower.rotation, foot0 = foot.rotation;
+        SolveTwoBone(upper, lower, foot, target, pole);
+        if (weight >= 0.999f) return;
+        upper.rotation = Quaternion.Slerp(upper0, upper.rotation, weight);
+        lower.rotation = Quaternion.Slerp(lower0, lower.rotation, weight);
+        foot.rotation = Quaternion.Slerp(foot0, foot.rotation, weight);
     }
 
     private void CollectAnimators()
