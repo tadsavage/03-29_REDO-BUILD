@@ -120,9 +120,16 @@ public class ShiftManagerPanel : IUIPanel
     public void RequestClose(Action onClosed)
     {
         if (!HasUnsavedChanges) { Hide(); onClosed?.Invoke(); return; }
+        // One discard prompt at a time: a second close request while ours is still up (a double-fired X, Tab, a
+        // panel hotkey) must not stack or replace it, and the flag clears the moment it is answered.
+        if (_discardPromptOpen && ConfirmationModal.IsOpen) return;
+        _discardPromptOpen = true;
         ConfirmationModal.Show("You have schedule changes you have not confirmed. Close and throw them away?",
-            () => { Hide(); onClosed?.Invoke(); });
+            () => { _discardPromptOpen = false; Hide(); onClosed?.Invoke(); },
+            () => { _discardPromptOpen = false; });
     }
+
+    private bool _discardPromptOpen;
 
     // ── data ──────────────────────────────────────────────────────────────────────────────────────────────
 

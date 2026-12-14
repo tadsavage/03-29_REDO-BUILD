@@ -101,6 +101,7 @@ public class ConfirmationModal : MonoBehaviour
         _instance._yesNoRow.style.display = DisplayStyle.Flex;
         _instance._okButton.style.display = DisplayStyle.None;
         _instance._modal.style.display = DisplayStyle.Flex;
+        UIInputGuard.RaiseToFront(_instance._modal);   // every window shares one panel: a later-added container (the TopBar's Shift Manager) drew OVER the prompt
     }
 
     /// <summary>Shows an information-only notice: the message and a single OK button, no choice.
@@ -123,6 +124,7 @@ public class ConfirmationModal : MonoBehaviour
         _instance._yesNoRow.style.display = DisplayStyle.None;
         _instance._okButton.style.display = DisplayStyle.Flex;
         _instance._modal.style.display = DisplayStyle.Flex;
+        UIInputGuard.RaiseToFront(_instance._modal);
     }
 
     private void Build()
