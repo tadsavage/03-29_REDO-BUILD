@@ -735,6 +735,13 @@ public class EmployeeSpawner : MonoBehaviour
     /// <summary>Dedicated fixed-look FBX for roles that always use the same model — null for
     /// every other role, which then falls through to the random modular avatar (if enabled) or
     /// the default worker mesh.</summary>
+private static GameObject _buyerAvatarFemale;
+    private static GameObject BuyerAvatarFemale()
+    {
+        if (_buyerAvatarFemale == null) _buyerAvatarFemale = Resources.Load<GameObject>("Prefabs/BuyerAvatar_Female");
+        return _buyerAvatarFemale;
+    }
+
 private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, string employeeGuid)
     {
         // Each pool is split by gender so the picked model always matches the employee's actual
@@ -771,7 +778,9 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
             // which disagreed with the portrait and was the actual bug (not the portrait, which was
             // already correctly mapped to reporter — see EmployeePhotoBooth.GetPrefabForRoleAndGender).
             // The Buyer wears the Admin uniform (Tad, 2026-12-12): shirt and tie, skirt and heels for her.
-            EmployeeRole.Admin or EmployeeRole.Buyer => PoolOrSingle(null, female ? _adminAvatarModelFemale : _adminAvatarModel),
+            // The Buyer is her own look (Tad, 2026-12-13): a skirt suit and pumps (Resources/Prefabs/BuyerAvatar_Female). Falls back to the Admin look if it is missing.
+            EmployeeRole.Buyer => PoolOrSingle(null, female ? (BuyerAvatarFemale() ?? _adminAvatarModelFemale) : _adminAvatarModel),
+            EmployeeRole.Admin => PoolOrSingle(null, female ? _adminAvatarModelFemale : _adminAvatarModel),
             // Every remaining role (Supervisor, Sanitation placeholders) — still reads
             // as a blend of men and women overall, since the employee population itself is a blend;
             // each individual hire just always matches their own gender now.

@@ -39,26 +39,259 @@ public class EmployeePhotoBooth : MonoBehaviour
     [Tooltip("Clear color of the camera (backdrop color).")]
     [SerializeField] private Color _backdropColor = new Color(0.322f, 0.419f, 0.401f, 1.0f);
     [SerializeField] private float _studioLightIntensity = 1.0f;
-    // 2026-10-01: portraits read too dark against the new female body — every booth light is brightened
-    // by this factor on top of the serialized intensity (+50%). Applied in code, not by editing the
-    // scene value, so the Inspector number stays the "base" and this is one place to retune.
-    private const float StudioLightBoost = 4.8f;   // 3.0 -> 4.8 (2026-10-20): a little more highlight on the face
-    // 2026-10-12: a soft, shadowless fill from the other side lifts the shadowed half of the face to a normal lit-room look; the hard key keeps the low-poly edges.
-    private const float FillLightIntensity = 2.9f;
+    // ─── Studio look (Tad, 2026-12-14) ────────────────────────────────────────────────────────────────
+    // Clean, evenly lit low-poly portraits: soft key from the upper left, a gentle fill and rim, flat neutral
+    // ambient, no ambient occlusion / outline passes (Portrait_Renderer has no renderer features), no post FX,
+    // and a soft drop shadow of the person on a light gradient backdrop. The game's sun is switched off for the
+    // shot, so the time of day no longer changes a portrait. Public statics so the look can be tuned live.
+    public static Color StudioAmbient   = new Color(0.30f, 0.31f, 0.34f);
+    public static float KeyIntensity    = 1.5f;
+    public static Color KeyColor        = new Color(1.00f, 0.97f, 0.92f);
+    // The booth camera looks along world -X (screen right = +Z) at a person facing +X; these are world rotations.
+    public static Vector3 KeyEuler      = new Vector3(32f, 315f, 0f);    // from the upper left of the camera
+    public static float FillIntensity   = 0.38f;
+    public static Color FillColor       = new Color(0.86f, 0.90f, 1.00f);
+    public static Vector3 FillEuler     = new Vector3(10f, 245f, 0f);    // from the right, low
+    public static float RimIntensity    = 0.45f;
+    public static Vector3 RimEuler      = new Vector3(40f, 105f, 0f);    // from behind, edges the shoulders and hair
+    public static Color BackdropTop     = new Color(0.86f, 0.88f, 0.90f);
+    public static Color BackdropBottom  = new Color(0.66f, 0.70f, 0.75f);
+    public static float ShadowOpacity   = 0.45f;
+    public static int   ShadowBlur      = 9;                             // px at the 512 working size (box blur, applied twice)
+    public static Vector2Int ShadowOffset = new Vector2Int(20, -10);     // px at 512: to the right and a little down
+    private const string PortraitRendererName = "Portrait_Renderer";
+    private const int StillWork = 512, StillOut = 256;
 
-    private void AddFillLight(Transform keyLight)
+    private Light[] _studioLights;   // key, fill, rim: switched on only while a booth camera renders
+
+    private void EnsureStudioLights()
     {
-        var go = new GameObject("PhotoBooth_Fill");
-        go.transform.SetParent(transform);
-        go.transform.localPosition = new Vector3(0.60f, 1.40f, -1.10f);
-        go.transform.SetParent(keyLight, true);   // destroyed together with the key light
-        var l = go.AddComponent<Light>();
-        l.type = LightType.Point;
-        l.intensity = FillLightIntensity;
-        l.range = 5.0f;
-        l.color = new Color(0.90f, 0.92f, 0.96f, 1f);
-        l.shadows = LightShadows.None;
+        if (_studioLights != null && _studioLights.Length == 3 && _studioLights[0] != null) return;
+        // The booth's old set (the BackDrop walls and PhotoBoothLight) belongs to the previous look and would sit in front of
+        // the studio backdrop. Switched off for good, not per shot: with the GPU Resident Drawer a renderer switched off
+        // just before a synchronous cam.Render() is still drawn in that render.
+        foreach (Transform child in transform)
+            if (child.name.StartsWith("BackDrop") || child.name == "PhotoBoothLight") child.gameObject.SetActive(false);
+        _studioLights = new Light[3];
+        _studioLights[0] = MakeStudioLight("PhotoBooth_Key", LightShadows.None);
+        _studioLights[1] = MakeStudioLight("PhotoBooth_Fill", LightShadows.None);
+        _studioLights[2] = MakeStudioLight("PhotoBooth_Rim", LightShadows.None);
     }
+
+    private Light MakeStudioLight(string name, LightShadows shadows)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var l = go.AddComponent<Light>();
+        l.type = LightType.Directional;
+        l.shadows = shadows;
+        l.enabled = false;
+        return l;
+    }
+
+    private void ApplyStudioLightValues()
+    {
+        float boost = Mathf.Max(0.1f, _studioLightIntensity);
+        Set(_studioLights[0], KeyEuler, KeyColor, KeyIntensity * boost);
+        Set(_studioLights[1], FillEuler, FillColor, FillIntensity * boost);
+        Set(_studioLights[2], RimEuler, Color.white, RimIntensity * boost);
+        static void Set(Light l, Vector3 euler, Color c, float i) { l.transform.rotation = Quaternion.Euler(euler); l.color = c; l.intensity = i; }
+    }
+
+    private static readonly List<Light> s_sceneLights = new List<Light>();
+    private static float s_sceneLightsAt = -999f;
+
+    /// <summary>Renders a booth camera under studio conditions: Ultra lighting values, the portrait renderer (no AO / outline
+    /// features), no post FX, the booth's own lights, flat neutral ambient, and every other directional light (the sun) off.
+    /// <paramref name="render"/> does the actual cam.Render() call(s) and any read-back.</summary>
+    private void StudioRender(Camera cam, Action render)
+    {
+        EnsureStudioLights();
+        ApplyStudioLightValues();
+        if (Time.realtimeSinceStartup - s_sceneLightsAt > 10f)
+        {
+            s_sceneLights.Clear();
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type == LightType.Directional && Array.IndexOf(_studioLights, l) < 0) s_sceneLights.Add(l);
+            s_sceneLightsAt = Time.realtimeSinceStartup;
+        }
+        var switchedOff = new List<Light>();
+        foreach (var l in s_sceneLights) if (l != null && l.enabled) { l.enabled = false; switchedOff.Add(l); }
+        var prevMode = RenderSettings.ambientMode;
+        var prevAmbient = RenderSettings.ambientLight;
+        bool prevFog = RenderSettings.fog;
+        RenderSettings.fog = false;   // the scene's haze would wash the person out
+        try
+        {
+            GraphicsPresetManager.RenderWithUltraPipeline(() =>
+            {
+                RenderSettings.ambientMode = AmbientMode.Flat;
+                RenderSettings.ambientLight = StudioAmbient;
+                var data = cam.GetUniversalAdditionalCameraData();
+                data.renderPostProcessing = false;
+                // (Do NOT set data.renderShadows = false: in this URP it makes the camera ignore its clear colour and the
+                // background comes out sky blue. The studio lights cast no shadows anyway.)
+                data.SetRenderer(PortraitRendererIndex());
+                foreach (var l in _studioLights) l.enabled = true;
+                try { render(); }
+                finally { foreach (var l in _studioLights) if (l != null) l.enabled = false; }
+            });
+        }
+        finally
+        {
+            RenderSettings.ambientMode = prevMode;
+            RenderSettings.ambientLight = prevAmbient;
+            RenderSettings.fog = prevFog;
+            foreach (var l in switchedOff) if (l != null) l.enabled = true;
+        }
+    }
+
+    private static System.Reflection.FieldInfo s_rendererList;
+    /// <summary>Index of Portrait_Renderer in the ACTIVE pipeline asset's renderer list (-1 = the default renderer).</summary>
+    private static int PortraitRendererIndex()
+    {
+        if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return -1;
+        if (s_rendererList == null)
+            s_rendererList = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        if (s_rendererList?.GetValue(urp) is ScriptableRendererData[] list)
+            for (int i = 0; i < list.Length; i++) if (list[i] != null && list[i].name == PortraitRendererName) return i;
+        return -1;
+    }
+
+    /// <summary>Backdrop colour (linear) at a point of the frame: a top-to-bottom gradient, a touch lighter behind the head.</summary>
+    private static Color BackdropAt(float u, float v)
+    {
+        Color top = BackdropTop.linear, bottom = BackdropBottom.linear;
+        Color c = Color.Lerp(bottom, top, Mathf.SmoothStep(0f, 1f, v));
+        float du = (u - 0.5f) / 0.55f, dv = (v - 0.68f) / 0.45f;
+        float glow = Mathf.Clamp01(1f - (du * du + dv * dv));
+        return Color.Lerp(c, top * 1.06f, glow * 0.45f);
+    }
+
+    /// <summary>Builds the finished portrait from two renders of the same shot, one on a black and one on a white background.
+    /// Their difference gives the person's exact coverage (antialiased edges included) without needing an alpha channel from
+    /// the pipeline; the person is then laid over the gradient backdrop with a blurred, offset copy of their silhouette as
+    /// a soft drop shadow, and the result is shrunk 2x for clean edges.</summary>
+    private static Texture2D ComposeStudioPortrait(Color32[] onBlack, Color32[] onWhite, int n)
+    {
+        var alpha = new float[n * n];
+        var col = new Color[n * n];
+        for (int i = 0; i < alpha.Length; i++)
+        {
+            Color b = ((Color)onBlack[i]).linear, w = ((Color)onWhite[i]).linear;
+            float a = Mathf.Clamp01(1f - ((w.r - b.r) + (w.g - b.g) + (w.b - b.b)) / 3f);
+            alpha[i] = a;
+            col[i] = a > 0.004f ? new Color(Mathf.Min(1f, b.r / a), Mathf.Min(1f, b.g / a), Mathf.Min(1f, b.b / a)) : Color.black;
+        }
+
+        // Drop shadow = the silhouette shifted and softened.
+        var shadow = new float[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int sx = x - ShadowOffset.x, sy = y - ShadowOffset.y;
+                if (sy < 0) sy = 0;   // the frame cuts the person off at the bottom: their shadow continues off the bottom too
+                shadow[y * n + x] = (sx >= 0 && sx < n && sy < n) ? alpha[sy * n + sx] : 0f;
+            }
+        for (int pass = 0; pass < 2; pass++) { BoxBlur(shadow, n, ShadowBlur, true); BoxBlur(shadow, n, ShadowBlur, false); }
+
+        var full = new Color[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                int i = y * n + x;
+                Color bg = BackdropAt((x + 0.5f) / n, (y + 0.5f) / n) * (1f - ShadowOpacity * shadow[i]);
+                full[i] = Color.Lerp(bg, col[i], alpha[i]);
+            }
+
+        int m = n / 2;
+        var outPx = new Color32[m * m];
+        for (int y = 0; y < m; y++)
+            for (int x = 0; x < m; x++)
+            {
+                Color c = (full[(2 * y) * n + 2 * x] + full[(2 * y) * n + 2 * x + 1] + full[(2 * y + 1) * n + 2 * x] + full[(2 * y + 1) * n + 2 * x + 1]) * 0.25f;
+                c = c.gamma; c.a = 1f;
+                outPx[y * m + x] = c;
+            }
+        var tex = new Texture2D(m, m, TextureFormat.RGBA32, false);
+        tex.SetPixels32(outPx);
+        tex.Apply();
+        return tex;
+    }
+
+    private static void BoxBlur(float[] a, int n, int r, bool horizontal)
+    {
+        if (r <= 0) return;
+        var line = new float[n];
+        float inv = 1f / (2 * r + 1);
+        for (int k = 0; k < n; k++)
+        {
+            for (int j = 0; j < n; j++) line[j] = horizontal ? a[k * n + j] : a[j * n + k];
+            float sum = 0f;
+            for (int j = -r; j <= r; j++) sum += line[Mathf.Clamp(j, 0, n - 1)];
+            for (int j = 0; j < n; j++)
+            {
+                float v = sum * inv;
+                if (horizontal) a[k * n + j] = v; else a[j * n + k] = v;
+                sum += line[Mathf.Min(j + r + 1, n - 1)] - line[Mathf.Max(j - r, 0)];
+            }
+        }
+    }
+
+    private MeshRenderer _matteCard;
+    /// <summary>A large unlit card standing behind the person (the camera looks along -X at a person at the booth origin).
+    /// Stays switched on (see EnsureStudioLights for why renderers are not toggled per shot); only its paint changes:
+    /// black / white for the two matte shots of a still. The animated Employee Info feed does not see it (LiveRender).</summary>
+    private MeshRenderer MatteCard()
+    {
+        if (_matteCard != null) return _matteCard;
+        EnsureStudioLights();   // also retires the old booth walls, which would stand in front of the card
+        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        quad.name = "PhotoBooth_MatteCard";
+        quad.layer = MatteCardLayer();
+        DestroyImmediate(quad.GetComponent<Collider>());
+        quad.transform.SetParent(transform, false);
+        quad.transform.localPosition = new Vector3(-0.9f, 1.4f, 0f);
+        quad.transform.localRotation = Quaternion.Euler(0f, -90f, 0f);   // front face toward +X, i.e. toward the camera
+        quad.transform.localScale = new Vector3(8f, 8f, 1f);
+        var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+        var mat = new Material(shader);
+        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+        _matteCard = quad.GetComponent<MeshRenderer>();
+        _matteCard.sharedMaterial = mat;
+        _matteCard.shadowCastingMode = ShadowCastingMode.Off;
+        _matteCard.receiveShadows = false;
+        return _matteCard;
+    }
+
+    private static void SetMatte(MeshRenderer card, Texture tex, Color color)
+    {
+        var mat = card.sharedMaterial;
+        if (mat.HasProperty("_BaseMap"))
+        {
+            mat.SetTexture("_BaseMap", tex != null ? tex : Texture2D.whiteTexture);
+            if (tex == null) { mat.SetTextureScale("_BaseMap", Vector2.one); mat.SetTextureOffset("_BaseMap", Vector2.zero); }
+        }
+        mat.SetColor("_BaseColor", color);
+    }
+
+    /// <summary>The live camera never sees the matte card: it is a scene object, and with the GPU Resident Drawer a change made
+    /// to it just before a hand-made render (paint, place) is drawn a frame late, which left half the Info feed on the clear
+    /// colour. The feed uses a plain soft-grey clear colour (the middle of the stills' backdrop) instead.</summary>
+    private static int MatteCardLayer()
+    {
+        int l = LayerMask.NameToLayer("PhotoBoothFX");
+        return l >= 0 ? l : 31;
+    }
+
+    /// <summary>One frame of the animated Employee Info feed, under studio lighting.</summary>
+    private void LiveRender(Camera cam)
+    {
+        cam.cullingMask &= ~(1 << MatteCardLayer());
+        cam.backgroundColor = Color.Lerp(BackdropTop, BackdropBottom, 0.45f).gamma;
+        StudioRender(cam, () => cam.Render());
+    }
+
     [Tooltip("Vertical offset for the IC Clerk model in the booth. The clerk model is ~0.17 units shorter than the Worker models, so without this it sits noticeably lower in frame than Worker portraits.")]
     [SerializeField] private float _clerkVerticalOffset = 0.17f;
 
@@ -78,7 +311,6 @@ public class EmployeePhotoBooth : MonoBehaviour
     [SerializeField] private VolumeProfile _photoBoothProfile;
 
     private Camera _liveCamera;
-    private Light _liveLight;
     private GameObject _liveModelInstance;
     private RenderTexture _liveRenderTexture;
     private bool _isLiveFeedActive = false;
@@ -112,6 +344,9 @@ public class EmployeePhotoBooth : MonoBehaviour
 
         // Clear the cache first to discard any destroyed sprites from previous play sessions/domain loads
         CustomAvatarCache.Clear();
+
+        // Build the studio set now: a renderer created (or switched) in the same frame as a capture is not drawn in it.
+        MatteCard();
 
         // Pre-load existing custom portraits from disk so they survive game restarts/saves
         LoadAllPortraitsFromDisk();
@@ -151,8 +386,7 @@ public class EmployeePhotoBooth : MonoBehaviour
     {
         yield return new WaitForSecondsRealtime(0.2f);   // let the pose settle
         if (cam == null || cam != _liveCamera) yield break;
-        GraphicsPresetManager.RenderWithUltraPipeline(() => cam.Render());
-        cam.enabled = false;
+        LiveRender(cam);
         _liveFrozen = true;
         if (_liveAnimator != null) _liveAnimator.enabled = false;
     }
@@ -233,6 +467,8 @@ public class EmployeePhotoBooth : MonoBehaviour
         Vector3 aim = transform.position + new Vector3(0f, _lookAtHeight, 0f);
         if (_liveHead != null) aim = new Vector3(transform.position.x, _liveHead.position.y - LiveAimBelowHead, transform.position.z);
         _liveCamera.transform.LookAt(aim);
+        // Ultra: the feed renders every frame (by hand, so it gets the studio lighting). Other profiles froze one frame.
+        LiveRender(_liveCamera);
 
         // 2. Handle mood-driven gesture animation (happy = wave, angry = rude gesture, ...)
         if (_liveAnimator != null)
@@ -313,6 +549,9 @@ public class EmployeePhotoBooth : MonoBehaviour
             // See the matching note in CapturePortrait — without this, the very first rendered frame(s)
             // of the live feed can flash bind-pose/T-pose before the renderer is marked visible.
             _liveAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            // The feed is UI: it keeps moving while the game is paused (on game time a paused game left a
+            // model like the Buyer's standing in its T-pose).
+            _liveAnimator.updateMode = AnimatorUpdateMode.UnscaledTime;
             // See the matching note in CapturePortrait — this raw prefab's own Animator is otherwise
             // free to physically translate the transform if its current state has baked-in root motion.
             _liveAnimator.applyRootMotion = false;
@@ -339,19 +578,8 @@ public class EmployeePhotoBooth : MonoBehaviour
         _liveCamera.backgroundColor = _backdropColor;
         _liveCamera.fieldOfView = _liveModular ? ModularLiveFov : 26f;
         _liveCamera.targetTexture = _liveRenderTexture;
-        ApplyPhotoBoothPostFX(_liveCamera);
-
-        // Light
-        GameObject lightGO = new GameObject("LiveFeed_Light");
-        lightGO.transform.SetParent(transform);
-        lightGO.transform.localPosition = new Vector3(0.10f, 1.38f, 0.81f);
-        _liveLight = lightGO.AddComponent<Light>();
-        _liveLight.type = LightType.Point;
-        _liveLight.intensity = _studioLightIntensity * StudioLightBoost;
-        _liveLight.range = 2.0f;
-        _liveLight.color = new Color(0.872f, 0.857f, 0.834f, 1.0f);
-        _liveLight.shadows = LightShadows.Hard;
-        AddFillLight(lightGO.transform);
+        _liveCamera.farClipPlane = 10f;
+        _liveCamera.enabled = false;   // rendered by hand under studio lighting (LiveRender)
 
         _liveStartTime = Time.time;
         _isGesturing = false;
@@ -360,10 +588,7 @@ public class EmployeePhotoBooth : MonoBehaviour
 
         _liveFrozen = false;
         if (GraphicsPresetManager.Instance != null && GraphicsPresetManager.Instance.CurrentPreset != GraphicsPresetManager.Preset.Ultra)
-        {
-            _liveCamera.enabled = false;
             StartCoroutine(FreezeLiveFeedOnUltraFrame(_liveCamera));
-        }
     }
 
     private EmployeeRecord _liveRecord;
@@ -412,10 +637,8 @@ public class EmployeePhotoBooth : MonoBehaviour
         _isLiveFeedActive = false;
         if (_liveModelInstance != null) Destroy(_liveModelInstance);
         if (_liveCamera != null) Destroy(_liveCamera.gameObject);
-        if (_liveLight != null) Destroy(_liveLight.gameObject);
         _liveModelInstance = null;
         _liveCamera = null;
-        _liveLight = null;
         _liveAnimator = null;
     }
 
@@ -566,8 +789,15 @@ public class EmployeePhotoBooth : MonoBehaviour
             // case at all and was silently falling through to its own generic-worker default, which
             // resolves to man_large) and needed a dedicated Admin->reporter case added there — see
             // EmployeeSpawner.FixedAvatarFor. This portrait mapping was correct all along.
-            case EmployeeRole.Admin:
             case EmployeeRole.Buyer:
+                // Same skirt suit as her world body (EmployeeSpawner.FixedAvatarFor, Tad 2026-12-13).
+                if (gender == EmployeeGender.Female)
+                {
+                    var suit = Resources.Load<GameObject>("Prefabs/BuyerAvatar_Female");
+                    if (suit != null) { finalGender = EmployeeGender.Female; return suit; }
+                }
+                goto case EmployeeRole.Admin;
+            case EmployeeRole.Admin:
                 if (gender == EmployeeGender.Female && _reporterPrefabFemale != null)
                 {
                     finalGender = EmployeeGender.Female;
@@ -722,6 +952,15 @@ public class EmployeePhotoBooth : MonoBehaviour
         holder.transform.SetParent(transform, false);
         var go = Instantiate(prefab, holder.transform);
         foreach (var a in go.GetComponentsInChildren<UnityEngine.AI.NavMeshAgent>(true)) a.enabled = false;
+        // A model that ships without an animation controller (the Buyer's Synty skirt suit) would stand in a T-pose:
+        // lend it the reporter's controller (the same humanoid clips, "Waving" included), as the world body borrows the worker's.
+        var anim = go.GetComponent<Animator>();
+        if (anim != null && anim.runtimeAnimatorController == null)
+        {
+            var donor = _reporterPrefabFemale != null ? _reporterPrefabFemale : _workerFemalePrefab;
+            var donorAnim = donor != null ? donor.GetComponentInChildren<Animator>(true) : null;
+            if (donorAnim != null) anim.runtimeAnimatorController = donorAnim.runtimeAnimatorController;
+        }
         go.transform.SetParent(transform, false);
         Destroy(holder);
         return go;
@@ -853,52 +1092,44 @@ public class EmployeePhotoBooth : MonoBehaviour
             : modelInstance.transform.position + new Vector3(0f, 1.35f, 0f));
 
         Camera cam = camGO.AddComponent<Camera>();
+        cam.enabled = false;   // rendered by hand below, never by the normal camera loop
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = _backdropColor;
         cam.fieldOfView = 26f; // Match camera preview FOV
         cam.nearClipPlane = 0.1f;
         cam.farClipPlane = 10f;
-        ApplyPhotoBoothPostFX(cam);
 
-        // Solve lighting issue: Create a nice Point light to get shadows/angles on low poly polygons
-        GameObject lightGO = new GameObject("PhotoBooth_Light");
-        lightGO.transform.SetParent(transform);
-        // Positioned close and slightly to the side/front to create high-contrast shadows on low-poly edges
-        lightGO.transform.localPosition = new Vector3(0.10f, 1.38f, 0.81f);
-        
-        Light light = lightGO.AddComponent<Light>();
-        light.type = LightType.Point;
-        light.intensity = _studioLightIntensity * StudioLightBoost;
-        light.range = 2.0f;
-        light.color = new Color(0.872f, 0.857f, 0.834f, 1.0f);
-        light.shadows = LightShadows.Hard; // Hard shadows for low poly look
-        lightGO.transform.LookAt(modelInstance.transform.position + new Vector3(0f, 1.4f, 0f));
-        AddFillLight(lightGO.transform);
-
-        // 3. Render to temporary texture
-        RenderTexture rt = new RenderTexture(256, 256, 24, RenderTextureFormat.ARGB32);
+        // 3. Render the shot twice (on black, then on white) at 2x size, read both back, and compose the studio
+        // portrait from them (see ComposeStudioPortrait). The first capture of the session is preceded by a
+        // throwaway render (shader / skinning warm-up).
+        RenderTexture rt = new RenderTexture(StillWork, StillWork, 24, RenderTextureFormat.ARGB32);
         cam.targetTexture = rt;
-
-        // The first capture of the session can come back wrong (shader / post-volume /
-        // skinning warm-up) — that's why candidate #0's portrait looked off. Prime the
-        // pipeline with a throwaway render the first time, then render for real.
-        // Always rendered with the Ultra pipeline so the portrait is identical on every graphics profile.
-        GraphicsPresetManager.RenderWithUltraPipeline(() =>
+        Color32[] onBlack = null, onWhite = null;
+        var grab = new Texture2D(StillWork, StillWork, TextureFormat.RGBA32, false);
+        var matte = MatteCard();
+        Color32[] Shoot(Color bg)
+        {
+            // The black / white background is a real unlit card behind the person, not the camera's clear colour:
+            // the clear proved unreliable here (some renders kept the booth wall's colour whatever it was set to).
+            cam.backgroundColor = bg;
+            SetMatte(matte, null, bg);
+            cam.Render();
+            RenderTexture prevActive = RenderTexture.active;
+            RenderTexture.active = rt;
+            grab.ReadPixels(new Rect(0, 0, StillWork, StillWork), 0, 0);
+            RenderTexture.active = prevActive;
+            return grab.GetPixels32();
+        }
+        StudioRender(cam, () =>
         {
             if (!_warmedUp) { cam.Render(); _warmedUp = true; }
-            cam.Render();
+            onBlack = Shoot(Color.black);
+            onWhite = Shoot(Color.white);
         });
-
-        // 4. Read back pixels to Texture2D
-        RenderTexture prevActive = RenderTexture.active;
-        RenderTexture.active = rt;
-        Texture2D tex = new Texture2D(256, 256, TextureFormat.RGBA32, false);
-        tex.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
-        tex.Apply();
-        RenderTexture.active = prevActive;
+        DestroyImmediate(grab);
+        Texture2D tex = ComposeStudioPortrait(onBlack, onWhite, StillWork);
 
         // 5. Create Sprite
-        Sprite sprite = Sprite.Create(tex, new Rect(0, 0, 256, 256), new Vector2(0.5f, 0.5f));
+        Sprite sprite = Sprite.Create(tex, new Rect(0, 0, StillOut, StillOut), new Vector2(0.5f, 0.5f));
 
         // 6. Cache it
         string customKey = "Custom_" + record.employeeGuid;
@@ -917,7 +1148,6 @@ public class EmployeePhotoBooth : MonoBehaviour
         // model/camera/light visible (and rendered) in the next candidate's shot.
         DestroyImmediate(modelInstance);
         DestroyImmediate(camGO);
-        DestroyImmediate(lightGO);
         rt.Release();
         DestroyImmediate(rt);
 
