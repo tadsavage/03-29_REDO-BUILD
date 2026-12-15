@@ -124,8 +124,9 @@ namespace GameCore.Inventory
             return false;
         }
 
-        /// <summary>Most trailers one click may raise.</summary>
-        public const int MaxPosPerClick = 2;
+        /// <summary>Most trailers ONE vendor may need for one click (a safety stop; a normal order is 1). There is no cap on the number of
+        /// vendors: one click buys EVERY case the order is short (Tad, 2026-12-14), one purchase order per vendor because a PO is one vendor.</summary>
+        public const int MaxPosPerClick = 8;
 
         public static BuyPlan Plan(IEnumerable<string> orderIds, int buyerLevel, System.Random rng = null)
         {
@@ -169,7 +170,7 @@ namespace GameCore.Inventory
                 string vName = vendor != null ? vendor.DisplayName : g.Key;
                 int minCases = vendor != null ? vendor.MinimumOrderCases : 0;
 
-                // Up to two trailers per vendor: fill the first, whatever did not fit goes on the second.
+                // Fill the first trailer, whatever did not fit goes on the next (a vendor's goods rarely need more than one).
                 var todo = g.ToList();
                 for (int trailer = 0; trailer < MaxPosPerClick && todo.Count > 0; trailer++)
                 {
@@ -201,13 +202,12 @@ namespace GameCore.Inventory
                     todo = rest;
                 }
                 if (todo.Count > 0)
-                    plan.Notes.Add($"{vName}: more than two trailers' worth is needed, so I left the rest for another click.");
+                    plan.Notes.Add($"{vName}: more than {MaxPosPerClick} trailers' worth is needed, so I left the rest for another click.");
             }
-            if (plan.Pos.Count > MaxPosPerClick)
-            {
-                plan.Pos = plan.Pos.Take(MaxPosPerClick).ToList();
-                plan.Notes.Add("I stopped at two trailers; click again for the rest.");
-            }
+            if (plan.Pos.Count > 0 && ServiceLocator.TryGet(out MoneyService cashSvc) && cashSvc != null && plan.TotalCost > cashSvc.CurrentCapital)
+                plan.Notes.Add($"Heads up: the whole order costs ${plan.TotalCost:N0} and you have ${cashSvc.CurrentCapital:N0}, so the later purchase orders will not go through.");
+            if (plan.Pos.Count > 1)
+                plan.Notes.Add($"This order needs goods from {plan.Pos.Select(p => p.VendorId).Distinct().Count()} vendors, so it comes on {plan.Pos.Count} trailers (a purchase order covers one vendor).");
             return plan;
         }
 

@@ -23,6 +23,7 @@ public class EmployeeCar : MonoBehaviour
     public const float Accel = 3.5f;
     public const float Brake = 5f;
     public const float CarWidth = 1.7f;
+    public const float MinPaint = 0.28f;   // darkest brightest-channel a car body may be (see Setup)
 
     public enum Mode { Arriving, Parked, Leaving, Gone }
 
@@ -60,6 +61,10 @@ public class EmployeeCar : MonoBehaviour
     public void Setup(EmployeeIdentity owner, Color paint)
     {
         Owner = owner;
+        // The paint multiplies the whole car texture, glass and tyres included, so a real black turned the car into a solid blob (Tad,
+        // 2026-12-14). Never go darker than a deep charcoal: the windows and wheels then still read.
+        float top = Mathf.Max(paint.r, Mathf.Max(paint.g, paint.b));
+        if (top < MinPaint) { float k = MinPaint / Mathf.Max(0.01f, top); paint = new Color(Mathf.Min(1f, paint.r * k), Mathf.Min(1f, paint.g * k), Mathf.Min(1f, paint.b * k), paint.a); }
         Paint = paint;
         _mpb = new MaterialPropertyBlock();
         _mpb.SetColor("_BaseColor", paint);

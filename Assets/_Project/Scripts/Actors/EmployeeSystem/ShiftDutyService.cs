@@ -227,6 +227,19 @@ public class ShiftDutyService : MonoBehaviour
         // ── a new game's first Play: everyone who is on shift right now pulls in (Mr Savage, 2026-12-13) ──
         // They are hired while the game is paused, so they would otherwise simply be standing in the yard at 08:00. Instead they
         // start "at home" and the normal shift-start path below drives them in (car, parking lot, walk to work).
+        // Workers with the day off are not on the property at all while a new game sits paused: they used to stand in the lot until the
+        // clock ran, then walk out and vanish (Mr Savage, 2026-12-14). Send them home (hidden) the moment they exist.
+        if (!_startArrivalsDone && now <= GameStartMinute + 5)
+        {
+            foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
+            {
+                if (!BreakService.IsFloorCrew(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
+                if (ShiftClock.ShouldBeWorking(e.Record, now)) continue;
+                var off = new DutyState { phase = Phase.Home, since = now };
+                s_states[e] = off;
+                GoHome(e, off);
+            }
+        }
         if (!_startArrivalsDone && Time.timeScale > 0f)
         {
             _startArrivalsDone = true;

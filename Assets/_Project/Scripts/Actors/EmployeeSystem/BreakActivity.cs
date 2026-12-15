@@ -419,7 +419,7 @@ public class BreakActivity : MonoBehaviour
             Quaternion face = Quaternion.LookRotation(seat.Forward, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, face, 1f - Mathf.Exp(-10f * dt));
             // A worker on a break sits a touch higher than the Buyer: their pelvis was sinking into the cushion (2026-12-13).
-            Vector3 hipsAt = seat.SeatPoint + Vector3.up * (_mode == Mode.Break ? 0.15f : 0.1f) - seat.Forward * 0.06f;
+            Vector3 hipsAt = seat.SeatPoint + Vector3.up * (_mode == Mode.Break ? 0.15f : 0.1f) - seat.Forward * (0.06f + (_mode == Mode.Desk ? DeskBackOff : 0f));
             foreach (var a in _anims)
             {
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
@@ -579,6 +579,9 @@ public class BreakActivity : MonoBehaviour
         }
         return true;
     }
+
+    /// <summary>Extra metres the Buyer sits back from her seat point at the desk. 0: the chair itself was moved back 0.25 in BuyerOffice.prefab (her legs clipped the desk, 2026-12-14), so she and the chair move together.</summary>
+    public static float DeskBackOff = 0f;
 
     /// <summary>Degrees the Buyer's left hand is rolled about her forearm at the desk.</summary>
     public static float DeskLeftHandRoll = -90f;
