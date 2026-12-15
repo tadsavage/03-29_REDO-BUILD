@@ -23,7 +23,8 @@ using K = StaffUIKit;
 public class NightSkipService : MonoBehaviour
 {
     public const int AfterLastShiftMinutes = 30;
-    public const int WakeBeforeMinutes = 30;
+    // The crew leaves home ArriveLeadMinutes before a shift (2026-12-15): wake a quarter hour before that.
+    public const int WakeBeforeMinutes = ShiftDutyService.ArriveLeadMinutes + 15;
     public const int MinGapMinutes = 120;
     private const float TurboMaxDelta = 3f;       // scaled seconds per frame in turbo (60 game seconds)
     private const float TurboTimeScale = 100f;    // Unity's ceiling for Time.timeScale (it clamps anything above 100)
@@ -145,7 +146,7 @@ public class NightSkipService : MonoBehaviour
 
         string when = GameWeek.Clock((int)(nextStart % 1440));
         _wakeLine.text = $"Crew back at {when} ({GameWeek.Long[GameWeek.DayOfWeek((int)(nextStart / 1440) + 1)]})";
-        SystemsLogWindow.Log($"Everyone has gone home - skipping ahead to {GameWeek.Clock((int)(_wakeAt % 1440))}, 30 minutes before the {when} shift.");
+        SystemsLogWindow.Log($"Everyone has gone home - skipping ahead to {GameWeek.Clock((int)(_wakeAt % 1440))}, {WakeBeforeMinutes} minutes before the {when} shift.");
         if (AudioManager.Has("SchedulerDayChange")) AudioManager.Play("SchedulerDayChange");
         _check = 0f;
     }

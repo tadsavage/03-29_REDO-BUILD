@@ -117,19 +117,51 @@ public class ShiftManagerPanel : IUIPanel
     /// <summary>Tab / the key: an untouched schedule just closes; unconfirmed edits ask first.</summary>
     public void TryClose() => RequestClose(null);
 
+    /// <summary>Opens the panel right after new people were hired: says some of them have no schedule yet (2026-12-15).</summary>
+    public void ShowForNewHires()
+    {
+        if (!_visible) Show();
+        ConfirmationModal.ShowNotice("Some employees don't have schedules. Please set up their schedule.");
+    }
+
     public void RequestClose(Action onClosed)
     {
-        if (!HasUnsavedChanges) { Hide(); onClosed?.Invoke(); return; }
+        if (!HasUnsavedChanges) { LeaveUnlessUnscheduled(onClosed); return; }
         // One discard prompt at a time: a second close request while ours is still up (a double-fired X, Tab, a
         // panel hotkey) must not stack or replace it, and the flag clears the moment it is answered.
         if (_discardPromptOpen && ConfirmationModal.IsOpen) return;
         _discardPromptOpen = true;
         ConfirmationModal.Show("You have schedule changes you have not confirmed. Close and throw them away?",
-            () => { _discardPromptOpen = false; Hide(); onClosed?.Invoke(); },
+            () => { _discardPromptOpen = false; LeaveUnlessUnscheduled(onClosed); },
             () => { _discardPromptOpen = false; });
     }
 
     private bool _discardPromptOpen;
+    private bool _leavePromptOpen;
+
+    /// <summary>Closes, but first asks once if anyone on the crew still has no schedule in force (a simple yes / no).</summary>
+    private void LeaveUnlessUnscheduled(Action onClosed)
+    {
+        bool anyMissing = false;
+        if (EmployeeRegistry.Instance != null)
+            foreach (var e in EmployeeRegistry.Instance.All)
+                if (IsScheduleable(e) && !ShiftClock.IsScheduled(e.Record)) { anyMissing = true; break; }
+        if (!anyMissing) { Hide(); onClosed?.Invoke(); return; }
+        if (_leavePromptOpen && ConfirmationModal.IsOpen) return;
+        _leavePromptOpen = true;
+        ConfirmationModal.Show("Not all employees have a schedule. Are you sure you want to leave?",
+            () => { _leavePromptOpen = false; Hide(); onClosed?.Invoke(); },
+            () => { _leavePromptOpen = false; });
+    }
+
+    // Shifts cannot start in the past (2026-12-15): on today's row the earliest start is the first snap step after the now line.
+    private static int EarliestStart(int dayOfWeek)
+    {
+        var c = GameWeek.Service();
+        if (c == null || dayOfWeek != GameWeek.DayOfWeek(GameWeek.Today)) return 0;
+        int now = c.Hour * 60 + c.Minute;
+        return Mathf.Min((now / Snap + 1) * Snap, 1440 - Snap);
+    }
 
     // ── data ──────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -663,7 +695,7 @@ public class ShiftManagerPanel : IUIPanel
     {
         if (evt.button != 0 || _dragDraft != null) return;
         // Place a block starting where the click landed (snapped), so the click reads as "start here".
-        int start = SnapMinute(MinuteAt(d.timeline, evt.position));
+        int start = Mathf.Max(SnapMinute(MinuteAt(d.timeline, evt.position)), EarliestStart(_day));
         d.plan.SetStart(_day, start);
         AudioManager.Play("UIClick");
         RefreshRow(d);
@@ -687,7 +719,7 @@ public class ShiftManagerPanel : IUIPanel
     private void OnTimelineMove(PointerMoveEvent evt)
     {
         if (_dragDraft == null || _dragBlock == null) return;
-        int s = SnapMinute(MinuteAt(_dragDraft.timeline, evt.position) - _dragGrabOffset);
+        int s = Mathf.Max(SnapMinute(MinuteAt(_dragDraft.timeline, evt.position) - _dragGrabOffset), EarliestStart(_day));   // never left of the now line
         if (s == _dragDraft.plan.StartOn(_day)) return;
         _dragMoved = true;
         _dragDraft.plan.SetStart(_day, s);
@@ -820,7 +852,9 @@ public class ShiftManagerPanel : IUIPanel
         var confirm = K.Primary("CONFIRM SCHEDULE", Confirm);
         confirm.SetEnabled(changed.Count > 0);
         confirm.style.opacity = changed.Count > 0 ? 1f : 0.45f;
+        confirm.style.marginRight = 8;
         buttons.Add(confirm);
+        buttons.Add(K.Ghost("DONE", () => { AudioManager.Play("UIClick"); RequestClose(null); }));
         right.Add(buttons);
         _footer.Add(right);
     }

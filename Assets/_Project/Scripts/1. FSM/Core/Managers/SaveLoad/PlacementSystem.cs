@@ -573,6 +573,8 @@ public class PlacementSystem : MonoBehaviour
         // Any pallets on a dock stocker's forks are folded back into the truck's snapshot so
         // they restore on the trailer rather than disappearing.
         save.trucks = GameCore.Persistence.TruckPersistenceService.CaptureAll();
+        save.parkedCars = EmployeeCarService.CaptureCars();
+        save.dutyStates = ShiftDutyService.Capture();
 
         foreach (var entry in PlacedObjectRegistry.All)
         {
@@ -1101,7 +1103,9 @@ public class PlacementSystem : MonoBehaviour
                 Object.Destroy(ident.gameObject);
         }
 
-        StartCoroutine(RespawnEmployeesAfterDestroyFlush(save.employeeRecords ?? new List<EmployeeRecord>(), save.carriedPallets));
+        EmployeeCarService.ClearAllCars();
+        ShiftDutyService.BeginLoad();   // hold the shift rules until the saved duty states are back (end of the coroutine below)
+        StartCoroutine(RespawnEmployeesAfterDestroyFlush(save.employeeRecords ?? new List<EmployeeRecord>(), save.carriedPallets, save.parkedCars, save.dutyStates));
 
         grid.RebuildFromRegistry();
         ServiceLocator.Get<EconomyService>()?.RebuildFromRegistry();
@@ -1244,7 +1248,7 @@ public class PlacementSystem : MonoBehaviour
     // deferred OnDestroy → Unregister(guid) completes first and frees the saved GUIDs.
     // Spawning in the same frame as Destroy() lets the old Unregister wipe the new
     // employees (shared GUIDs), leaving the registry empty.
-    private IEnumerator RespawnEmployeesAfterDestroyFlush(List<EmployeeRecord> records, List<CarriedPalletSnapshot> carriedPallets)
+    private IEnumerator RespawnEmployeesAfterDestroyFlush(List<EmployeeRecord> records, List<CarriedPalletSnapshot> carriedPallets, List<EmployeeCarService.CarSnapshot> parkedCars = null, List<ShiftDutyService.DutySnapshot> dutyStates = null)
     {
         yield return null; // wait one frame for Destroy() → Unregister to flush
 
@@ -1252,6 +1256,7 @@ public class PlacementSystem : MonoBehaviour
         if (spawner == null)
         {
             Debug.LogWarning("[PlacementSystem] No EmployeeSpawner found — saved employees not restored.");
+            ShiftDutyService.RestoreDuty(null);
             yield break;
         }
 
@@ -1272,6 +1277,13 @@ public class PlacementSystem : MonoBehaviour
 
         // A save can carry two pallets in the same spot (a double-booked rack slot from an earlier session): separate them now.
         GameCore.Persistence.PalletOverlapRepair.Run();
+
+        // Who was at home, in a car, in line at the time clock ... first; then every car (parked, driving in or out, queued) with
+        // its driver in it. Their owners exist now.
+        yield return null;
+        ShiftDutyService.RestoreDuty(dutyStates);
+        int cars = EmployeeCarService.RestoreCars(parkedCars, ShiftDutyService.ArrivalCallbackFor);
+        if (cars > 0) Debug.Log($"[PlacementSystem] Restored {cars} employee car(s).");
     }
 
     // ---------------------------------------------------------

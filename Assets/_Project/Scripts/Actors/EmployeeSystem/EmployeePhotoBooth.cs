@@ -54,8 +54,15 @@ public class EmployeePhotoBooth : MonoBehaviour
     public static Vector3 FillEuler     = new Vector3(10f, 245f, 0f);    // from the right, low
     public static float RimIntensity    = 0.45f;
     public static Vector3 RimEuler      = new Vector3(40f, 105f, 0f);    // from behind, edges the shoulders and hair
-    public static Color BackdropTop     = new Color(0.86f, 0.88f, 0.90f);
-    public static Color BackdropBottom  = new Color(0.66f, 0.70f, 0.75f);
+    // Backdrop by gender (Mr Savage, 2026-12-15): mostly white with a hint of colour and a hint of grey, just enough to tell
+    // them apart. Men: light blue-grey. Women: light pink-grey.
+    public static Color BackdropTopMale       = new Color(0.91f, 0.93f, 0.96f);
+    public static Color BackdropBottomMale    = new Color(0.76f, 0.79f, 0.84f);
+    public static Color BackdropTopFemale     = new Color(0.96f, 0.91f, 0.93f);
+    public static Color BackdropBottomFemale  = new Color(0.84f, 0.77f, 0.80f);
+    private static bool s_shotFemale;   // whose shot is being composed / rendered right now
+    private static Color BackdropTop    => s_shotFemale ? BackdropTopFemale : BackdropTopMale;
+    private static Color BackdropBottom => s_shotFemale ? BackdropBottomFemale : BackdropBottomMale;
     public static float ShadowOpacity   = 0.45f;
     public static int   ShadowBlur      = 9;                             // px at the 512 working size (box blur, applied twice)
     public static Vector2Int ShadowOffset = new Vector2Int(20, -10);     // px at 512: to the right and a little down
@@ -288,6 +295,7 @@ public class EmployeePhotoBooth : MonoBehaviour
     private void LiveRender(Camera cam)
     {
         cam.cullingMask &= ~(1 << MatteCardLayer());
+        s_shotFemale = _liveRecord != null && _liveRecord.gender == EmployeeGender.Female;
         cam.backgroundColor = Color.Lerp(BackdropTop, BackdropBottom, 0.45f).gamma;
         // A hand-made render into this long-lived target does NOT clear its depth buffer (URP only clears colour here),
         // so stale depth from an earlier frame hid the person and left an empty grey frame (seen with the Buyer).
@@ -1151,6 +1159,7 @@ public class EmployeePhotoBooth : MonoBehaviour
             onWhite = Shoot(Color.white);
         });
         DestroyImmediate(grab);
+        s_shotFemale = record.gender == EmployeeGender.Female;
         Texture2D tex = ComposeStudioPortrait(onBlack, onWhite, StillWork);
 
         // 5. Create Sprite

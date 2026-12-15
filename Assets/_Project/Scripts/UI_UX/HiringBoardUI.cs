@@ -252,9 +252,43 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
     }
 
     // ─── Open / Close ─────────────────────────────────────────────────────────
+    // Who already had no schedule when the board opened: only people who show up AFTER that count as new hires (2026-12-15).
+    private HashSet<string> _unscheduledAtOpen;
+
+    private static bool NeedsSchedule(EmployeeIdentity e) =>
+        ShiftManagerPanel.IsScheduleable(e) && !ShiftClock.IsScheduled(e.Record) && !string.IsNullOrEmpty(e.Record.employeeGuid);
+
+    private void SnapshotUnscheduled()
+    {
+        _unscheduledAtOpen = new HashSet<string>();
+        if (EmployeeRegistry.Instance == null) return;
+        foreach (var e in EmployeeRegistry.Instance.All)
+            if (e != null && e.Record != null && NeedsSchedule(e)) _unscheduledAtOpen.Add(e.Record.employeeGuid);
+    }
+
+    /// <summary>After the board closes: anyone hired during this visit still has no schedule, so open the Shift Manager and say so.</summary>
+    private void CheckNewHiresNeedSchedules()
+    {
+        if (EmployeeRegistry.Instance == null) return;
+        bool any = false;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (e == null || e.Record == null || !NeedsSchedule(e)) continue;
+            if (_unscheduledAtOpen != null && _unscheduledAtOpen.Contains(e.Record.employeeGuid)) continue;
+            any = true; break;
+        }
+        if (!any) return;
+        var topBar = FindAnyObjectByType<TopBarUI>();
+        var panel = topBar != null ? topBar.ShiftManagerPanel : null;
+        if (panel == null) return;
+        UIKeyBindingManager.Instance?.CloseAll();
+        panel.ShowForNewHires();
+    }
+
     public void Open()
     {
         if (_overlay == null) return;
+        if (!IsOpen) SnapshotUnscheduled();
         TrySubscribe();
         _overlay.style.display = DisplayStyle.Flex;
         // The overlay stays PickingMode.Ignore (its UXML default) rather than Position: it's a
@@ -272,8 +306,11 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
     public void Close()
     {
         if (_overlay == null) return;
+        bool wasOpen = IsOpen;
         _overlay.style.display = DisplayStyle.None;
         if (_modal != null) _modal.pickingMode = PickingMode.Ignore;
+        // A beat later, so the new hires' employee objects exist and whatever closed the board has finished closing things.
+        if (wasOpen) _overlay.schedule.Execute(CheckNewHiresNeedSchedules).StartingIn(500);
     }
 
     public void Toggle()

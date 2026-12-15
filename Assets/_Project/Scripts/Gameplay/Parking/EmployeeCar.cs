@@ -89,38 +89,102 @@ public class EmployeeCar : MonoBehaviour
         }
     }
 
+    /// <summary>A car restored from a save: sits in its bay, already parked, no driving.</summary>
+    public void PlaceParked(ParkingStall stall, Vector3 pos, Quaternion rot)
+    {
+        transform.SetPositionAndRotation(pos, rot);
+        Stall = stall;
+        if (stall != null) stall.Occupant = this;
+        State = Mode.Parked;
+        _speed = 0f;
+    }
+
     // ── arriving ─────────────────────────────────────────────────────────────────────────────────────
+
+    // ── where it is in its trip (saved with the game, 2026-12-15) ───────────────────────────────────
+    /// <summary>The step of the trip the car is on. Saved, so a loaded game picks the trip up at the same step.</summary>
+    public enum Step { ToGate, AtGate, ThroughGate, ToStall, DropOff, BackingOut, ToExit }
+    public Step Stage { get; private set; }
+
+    // the leg being driven right now, so the rest of it can be saved and driven after a load
+    private List<Vector3> _legPts;
+    private float[] _legCum;
+    private float _legS;
+    private int _legCreep = int.MaxValue;
+
+    /// <summary>What is left of the leg being driven: the car's position, then the points still ahead. Null between legs.</summary>
+    public List<Vector3> RemainingLeg(out int creepFrom)
+    {
+        creepFrom = int.MaxValue;
+        if (_legPts == null || _legCum == null || _legPts.Count < 2) return null;
+        int seg = 0;
+        while (seg < _legPts.Count - 2 && _legS >= _legCum[seg + 1]) seg++;
+        var rest = new List<Vector3> { transform.position };
+        for (int i = seg + 1; i < _legPts.Count; i++) rest.Add(_legPts[i]);
+        if (_legCreep != int.MaxValue) creepFrom = Mathf.Max(0, _legCreep - seg);
+        return rest;
+    }
 
     /// <summary>Drive in, park (or drop the driver at the lot entrance). <paramref name="onOut"/> gets the spot where the driver steps out.</summary>
     public IEnumerator Arrive(Yard y, Action<Vector3> onOut)
     {
-        State = Mode.Arriving;
         transform.SetPositionAndRotation(y.spawn, y.spawnRot);
+        return ArriveFrom(y, onOut, Step.ToGate, null, int.MaxValue, null);
+    }
+
+    /// <summary>The arrival, starting at <paramref name="from"/>. A car loaded from a save resumes here with the rest of the leg it was driving
+    /// (<paramref name="leg"/>, may be null) and the bay it was heading for.</summary>
+    public IEnumerator ArriveFrom(Yard y, Action<Vector3> onOut, Step from, List<Vector3> leg, int legCreep, ParkingStall towardStall)
+    {
+        State = Mode.Arriving;
 
         // 1. up to the gate and stop, like a truck
-        yield return Drive(new List<Vector3> { y.spawn, y.gateStop }, true);
-        yield return Wait(2.2f);                       // the guard looks the car over
-        if (y.arm != null) y.arm.RaiseArm();
-        yield return Wait(1.4f);
+        if (from <= Step.ToGate)
+        {
+            Stage = Step.ToGate;
+            yield return Drive(leg ?? new List<Vector3> { transform.position, y.gateStop }, true);
+            leg = null;
+        }
+        if (from <= Step.AtGate)
+        {
+            Stage = Step.AtGate;
+            yield return Wait(2.2f);                       // the guard looks the car over
+            if (y.arm != null) y.arm.RaiseArm();
+            yield return Wait(1.4f);
+        }
 
         // 2. through the gate (drive-through leg, no stop), arm drops behind it
-        yield return Drive(new List<Vector3> { y.gateStop, y.enterNoTurn }, false);
-        if (y.arm != null) y.arm.LowerArm();
-
-        // 3. nearest free bay we can actually reach
-        var tried = new HashSet<ParkingStall>();
-        List<Vector3> route = null; int creepFrom = int.MaxValue; ParkingStall stall = null;
-        while ((stall = ParkingStall.FindFree(transform.position, tried)) != null)
+        if (from <= Step.ThroughGate)
         {
-            route = PlanPark(stall, out creepFrom);
-            if (route != null) break;
-            tried.Add(stall);
-            stall = null;
+            Stage = Step.ThroughGate;
+            if (from == Step.ThroughGate && y.arm != null) y.arm.RaiseArm();   // resumed mid-gate: the arm is up again
+            yield return Drive(leg ?? new List<Vector3> { transform.position, y.enterNoTurn }, false);
+            leg = null;
+            if (y.arm != null) y.arm.LowerArm();
+        }
+
+        // 3. nearest free bay we can actually reach (a resumed car keeps the rest of its route into the bay it had)
+        List<Vector3> route = null; int creepFrom = int.MaxValue; ParkingStall stall = null;
+        if (from == Step.ToStall && leg != null && towardStall != null && (towardStall.IsFree || towardStall.Occupant == this))
+        {
+            stall = towardStall; route = leg; creepFrom = legCreep;
+        }
+        else if (from != Step.DropOff)
+        {
+            var tried = new HashSet<ParkingStall>();
+            while ((stall = ParkingStall.FindFree(transform.position, tried)) != null)
+            {
+                route = PlanPark(stall, out creepFrom);
+                if (route != null) break;
+                tried.Add(stall);
+                stall = null;
+            }
         }
 
         if (stall == null)
         {
             // Lot full (or no lot at all): stop at the lot entrance, the driver walks in, the car disappears.
+            Stage = Step.DropOff;
             yield return Drive(new List<Vector3> { transform.position, transform.position + transform.forward * 2.5f }, true);
             onOut?.Invoke(DoorPoint());
             yield return Wait(1.0f);
@@ -128,6 +192,7 @@ public class EmployeeCar : MonoBehaviour
             yield break;
         }
 
+        Stage = Step.ToStall;
         Stall = stall; stall.Occupant = this;
         yield return Drive(route, true, creepFrom);
         // lined up in the middle of the bay
@@ -177,33 +242,58 @@ public class EmployeeCar : MonoBehaviour
     // ── leaving ──────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Reverse out of the bay, turn round at the apron and drive out the exit gate.</summary>
-    public IEnumerator Leave(Yard y)
+    public IEnumerator Leave(Yard y) => LeaveFrom(y, Step.BackingOut, null);
+
+    /// <summary>The way out, starting at <paramref name="from"/> (BackingOut or ToExit); a loaded car resumes with the rest of its leg.</summary>
+    public IEnumerator LeaveFrom(Yard y, Step from, List<Vector3> leg)
     {
         if (State == Mode.Gone) yield break;
         State = Mode.Leaving;
 
-        if (Stall != null)
+        if (from <= Step.BackingOut)
         {
-            Vector3 f = Stall.Forward;
-            Vector3 outPt = Stall.Mouth - f * 3.5f; outPt.y = transform.position.y;
-            yield return Drive(new List<Vector3> { transform.position, outPt }, true, 0, true);   // backing out
+            Stage = Step.BackingOut;
+            if (leg != null) { yield return Drive(leg, true, 0, true); leg = null; }
+            else if (Stall != null)
+            {
+                Vector3 f = Stall.Forward;
+                Vector3 outPt = Stall.Mouth - f * 3.5f; outPt.y = transform.position.y;
+                yield return Drive(new List<Vector3> { transform.position, outPt }, true, 0, true);   // backing out
+            }
             ReleaseStall();
         }
 
-        // turn round on the spot (a pivot turn) to face the way out
-        var target = y.hasLeave ? y.leaveNoTurn : (y.hasExit ? y.exit : transform.position + transform.forward * 20f);
-        var path = NavPath(transform.position, target);
-        var route = path != null ? Smooth(path) : new List<Vector3> { transform.position, target };
-        if (route.Count >= 2)
+        Stage = Step.ToExit;
+        if (leg != null && leg.Count >= 2)
         {
-            Vector3 dir = route[Mathf.Min(2, route.Count - 1)] - transform.position; dir.y = 0f;
-            if (dir.sqrMagnitude > 0.01f) yield return Spin(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y);
+            // resumed on the road out: drive the rest of it
+            yield return Drive(leg, false);
         }
-        if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
+        else
+        {
+            // turn round on the spot (a pivot turn) to face the way out
+            var target = y.hasLeave ? y.leaveNoTurn : (y.hasExit ? y.exit : transform.position + transform.forward * 20f);
+            var path = NavPath(transform.position, target);
+            var route = path != null ? Smooth(path) : new List<Vector3> { transform.position, target };
+            if (route.Count >= 2)
+            {
+                Vector3 dir = route[Mathf.Min(2, route.Count - 1)] - transform.position; dir.y = 0f;
+                if (dir.sqrMagnitude > 0.01f) yield return Spin(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y);
+            }
+            if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
+        }
 
-        if (y.hasLeave && y.hasExit)
+        if (y.hasLeave && y.hasExit && (transform.position - y.exit).sqrMagnitude > 1f)
             yield return Drive(new List<Vector3> { transform.position, y.exit }, false);
         Vanish();
+    }
+
+    /// <summary>A car loaded from a save mid-trip: put it where it was, in the state it was in (the caller then resumes the trip).</summary>
+    public void PlaceMoving(Mode mode, Step stage, ParkingStall stall, Vector3 pos, Quaternion rot)
+    {
+        transform.SetPositionAndRotation(pos, rot);
+        State = mode; Stage = stage; _speed = 0f;
+        if (stall != null && stall.IsFree) { Stall = stall; stall.Occupant = this; }
     }
 
     // ── driving ──────────────────────────────────────────────────────────────────────────────────────
@@ -218,6 +308,7 @@ public class EmployeeCar : MonoBehaviour
         if (total < 0.05f) yield break;
 
         float s = 0f;
+        _legPts = pts; _legCum = cum; _legS = 0f; _legCreep = creepFrom;
         float yaw = transform.eulerAngles.y;
         int seg = 0;
         while (s < total - 0.02f)
@@ -250,6 +341,7 @@ public class EmployeeCar : MonoBehaviour
 
             _speed = Mathf.MoveTowards(_speed, vmax, (vmax > _speed ? Accel : Brake * 1.4f) * dt);
             s = Mathf.Min(total, s + _speed * dt);
+            _legS = s;
 
             Vector3 pos = Along(pts, cum, s);
             if (!reverse)
@@ -263,6 +355,7 @@ public class EmployeeCar : MonoBehaviour
         }
         transform.position = pts[pts.Count - 1];
         if (stopAtEnd) _speed = 0f;
+        _legPts = null; _legCum = null;
     }
 
     private IEnumerator Spin(float targetYaw)

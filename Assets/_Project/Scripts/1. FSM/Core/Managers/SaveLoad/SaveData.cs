@@ -119,6 +119,12 @@ public class SaveData
     // older saves (empty list → yard starts empty, which was the old behaviour).
     public List<TruckSnapshot> trucks = new();
 
+    // Employee cars at save time: parked, driving in or out, or queued to drive in (EmployeeCarService.CaptureCars). Absent in older saves.
+    public List<EmployeeCarService.CarSnapshot> parkedCars = new();
+
+    // Where each worker is in getting to / leaving work (at home, in their car, in line at the time clock ...): ShiftDutyService.Capture.
+    public List<ShiftDutyService.DutySnapshot> dutyStates = new();
+
     // ── MHE OPERATOR CARRIED-PALLET PERSISTENCE ──────────────────────────────
     // Any pallet physically riding an MHE operator's forks/anchor at save time (mid-putaway on a
     // Reach Truck, or the rare late-stage Dock Stocker carry after the pallet already has an

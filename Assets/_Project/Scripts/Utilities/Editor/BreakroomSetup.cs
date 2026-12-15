@@ -35,9 +35,58 @@ public static class BreakroomSetup
         var prefab = BuildPrefab();
         var so = BuildSO(prefab);
         SeatSetup.AddSeats(PrefabPath, buyerOnly: false);   // the chairs: workers on break sit in them
+        AddTimeClock();
         AddToMenu(so);
         AssetDatabase.SaveAssets();
         Debug.LogWarning("[Breakroom] Built. Save the scene (Ctrl+S) to keep the build-menu entry.");
+    }
+
+    // ── time clock (2026-12-15) ──────────────────────────────────────────────────────────────────────
+    // A punch clock on the OUTSIDE of the right wall (as you face the open front), near the front corner. The line runs along the
+    // wall toward the back. The look is a placeholder box built at runtime by TimeClock.
+    const float ClockZ = -2.2f, StandOut = 0.65f;
+
+    [MenuItem("Tools/Breakroom/Add Time Clock")]
+    public static void AddTimeClock()
+    {
+        var contents = PrefabUtility.LoadPrefabContents(PrefabPath);
+        try
+        {
+            var old = contents.transform.Find("TimeClock");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var root = new GameObject("TimeClock");
+            root.transform.SetParent(contents.transform, false);
+            var tc = root.AddComponent<TimeClock>();
+            var mounts = new System.Collections.Generic.List<TimeClock.Mount>();
+            // The right wall as you face the open front (Mr Savage): its outside face first; its inside face when the outside is blocked.
+            var wall = contents.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(r => r.name == "Wall_RIght");
+            if (wall == null) { Debug.LogError("[Breakroom] No Wall_RIght"); return; }
+            foreach (bool outside in new[] { true, false })
+            {
+                var wb = wall.bounds;   // prefab contents sit at the origin, so world = room space
+                float face = outside ? wb.max.x : wb.min.x;
+                float outSign = outside ? 1f : -1f;
+
+                var visual = new GameObject(outside ? "Clock_Outside" : "Clock_Inside").transform;
+                visual.SetParent(root.transform, false);
+                visual.localPosition = new Vector3(face + outSign * 0.004f, 0f, ClockZ);
+                visual.localRotation = Quaternion.Euler(0f, outside ? 90f : -90f, 0f);   // local +Z = out of the wall
+                // The box itself is built by TimeClock.Awake (placeholder). Hidden with the wall when the wall is lowered.
+                var d = visual.gameObject.AddComponent<WallMountedDecor>();
+                d.wall = wall.transform;
+                d.group = 900;
+
+                var stand = new GameObject(outside ? "Stand_Outside" : "Stand_Inside").transform;
+                stand.SetParent(root.transform, false);
+                stand.localPosition = new Vector3(face + outSign * StandOut, FloorLift, ClockZ);
+                stand.localRotation = Quaternion.LookRotation(Vector3.forward);   // the line runs toward the back wall
+                mounts.Add(new TimeClock.Mount { visual = visual, stand = stand });
+            }
+            tc.mounts = mounts.ToArray();
+            PrefabUtility.SaveAsPrefabAsset(contents, PrefabPath);
+            Debug.LogWarning($"[Breakroom] Time clock added ({mounts.Count} mounts).");
+        }
+        finally { PrefabUtility.UnloadPrefabContents(contents); }
     }
 
     static GameObject BuildPrefab()

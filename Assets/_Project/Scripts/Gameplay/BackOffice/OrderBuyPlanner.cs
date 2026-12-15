@@ -30,7 +30,16 @@ namespace GameCore.Inventory
         public List<BuyLine> Lines = new();
         public bool PaddedToMinimum;
         public int MinimumCases;
+        public int MinimumDollars;
         public int Cost => Lines.Sum(l => l.Cost);
+        public int TotalCases => Lines.Sum(l => l.Cases);
+        /// <summary>True when even after topping up and trimming to one trailer this PO is under the vendor's minimum (cases or dollars), so
+        /// the vendor would not release it. The Buyer asks the player: rush it anyway, or order it by hand on the Purchasing screen.</summary>
+        public bool BelowMinimum => (MinimumCases > 0 && TotalCases < MinimumCases) || (MinimumDollars > 0 && Cost < MinimumDollars);
+        /// <summary>Set when the player chose RUSH ORDER for a PO that was below the vendor's minimum.</summary>
+        public bool Rush;
+        /// <summary>Set when the player chose to order this one by hand.</summary>
+        public bool LeftForManual;
         public string PoNumber;      // set once placed
         public string Failure;       // set when it could not be placed
         public List<string> OrderIds = new();   // the customer orders this PO is bought for
@@ -141,13 +150,14 @@ namespace GameCore.Inventory
                 var vendor = registry != null ? registry.GetById(g.Key) : null;
                 string vName = vendor != null ? vendor.DisplayName : g.Key;
                 int minCases = vendor != null ? vendor.MinimumOrderCases : 0;
+                int minDollars = vendor != null ? vendor.MinimumOrderDollars : 0;
 
                 // Fill the first trailer, whatever did not fit goes on the next (a vendor's goods rarely need more than one).
                 var todo = g.ToList();
                 for (int trailer = 0; trailer < MaxPosPerClick && todo.Count > 0; trailer++)
                 {
                     var fit = TrailerCapacity.TrimToFit(todo.Select(l => (l.Row.Sku, l.Cases)).ToList());
-                    var po = new BuyPo { VendorId = g.Key, VendorName = vName, MinimumCases = minCases };
+                    var po = new BuyPo { VendorId = g.Key, VendorName = vName, MinimumCases = minCases, MinimumDollars = minDollars };
                     po.OrderIds.AddRange(ids);
                     var rest = new List<BuyLine>();
                     foreach (var l in todo)
@@ -163,10 +173,20 @@ namespace GameCore.Inventory
                     if (po.Lines.Count == 0) break;
                     // Top up to the vendor's minimum with extra pallets of SKUs already on the PO (the surplus stays in stock).
                     int have = po.Lines.Sum(l => l.Cases);
-                    for (int guard = 0; have < po.MinimumCases && guard < 60; guard++)
+                    var before = po.Lines.Select(l => l.Pallets).ToList();
+                    // (cases AND dollars: the Purchasing screen holds a dispatch back until both minimums are met)
+                    for (int guard = 0; (have < po.MinimumCases || po.Cost < po.MinimumDollars) && guard < 400; guard++)
                     {
                         var l = po.Lines[guard % po.Lines.Count];
                         l.Pallets++; have += l.Row.CasesPerPallet; po.PaddedToMinimum = true;
+                        if (TrailerCapacity.Plan(po.Lines.Select(x => (x.Row.Sku, x.Cases)).ToList()).OverCapacity)
+                        {
+                            // The minimum cannot be reached inside one trailer: undo the padding. The PO stays BelowMinimum and the
+                            // player is asked (rush it as it is, or order by hand).
+                            for (int k = 0; k < po.Lines.Count; k++) po.Lines[k].Pallets = before[k];
+                            po.PaddedToMinimum = false;
+                            break;
+                        }
                     }
                     var fit2 = TrailerCapacity.TrimToFit(po.Lines.Select(l => (l.Row.Sku, l.Cases)).ToList());
                     po.Lines = po.Lines.Where(l => fit2.Any(f => f.sku.SkuId == l.Row.SkuId)).ToList();

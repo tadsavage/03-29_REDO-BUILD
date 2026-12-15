@@ -11,7 +11,8 @@ using UnityEngine;
 /// near the spawn or the gate stop.
 ///
 /// Each employee keeps ONE car colour for good (<see cref="EmployeeRecord.carColorHex"/>, picked the first time they drive in).
-/// Cars are not saved: after a load the lot is empty and people simply walk in and out until the next shift change.
+/// Every car is saved with the game (<see cref="CaptureCars"/> / <see cref="RestoreCars"/>, 2026-12-15): parked ones, ones driving in or
+/// out (they carry on from the same spot and step of the trip), and drivers still queued to drive in.
 /// </summary>
 public class EmployeeCarService : MonoBehaviour
 {
@@ -85,6 +86,136 @@ public class EmployeeCarService : MonoBehaviour
         if (!TryGetParkedCar(e, out var car) || s_instance == null) return;
         if (!s_instance.TryYard(out var yard)) { car.Vanish(); return; }
         car.StartCoroutine(car.Leave(yard));
+    }
+
+    // ── save / load (2026-12-15) ─────────────────────────────────────────────────────────────────────
+
+    /// <summary>One car as written to the save file: parked, driving in or out (with the step and the rest of the leg it was on), or a driver
+    /// still waiting at home for their turn to drive in (<see cref="queued"/>, no position). Old saves hold only parked cars: every new
+    /// field defaults to "parked".</summary>
+    [Serializable]
+    public class CarSnapshot
+    {
+        public string employeeGuid;
+        public Vector3 position;
+        public Quaternion rotation = Quaternion.identity;
+        public bool moving;               // false = parked in a bay
+        public bool leaving;              // moving: true = on the way out, false = on the way in
+        public int stage;                 // EmployeeCar.Step
+        public List<Vector3> leg = new(); // rest of the leg being driven (empty = between legs)
+        public int legCreep = int.MaxValue;
+        public bool hasStall;
+        public Vector3 stallCenter;
+        public bool queued;               // not on the road yet: waiting for its turn at the yard spawn
+    }
+
+    /// <summary>Every car in the world right now (parked, driving in, driving out) and every driver queued to drive in, in queue order.</summary>
+    public static List<CarSnapshot> CaptureCars()
+    {
+        var list = new List<CarSnapshot>();
+        foreach (var car in EmployeeCar.All)
+        {
+            if (car == null || car.State == EmployeeCar.Mode.Gone || car.Owner == null || car.Owner.Record == null) continue;
+            if (string.IsNullOrEmpty(car.Owner.Record.employeeGuid)) continue;
+            var s = new CarSnapshot { employeeGuid = car.Owner.Record.employeeGuid, position = car.transform.position, rotation = car.transform.rotation };
+            if (car.State != EmployeeCar.Mode.Parked)
+            {
+                s.moving = true;
+                s.leaving = car.State == EmployeeCar.Mode.Leaving;
+                s.stage = (int)car.Stage;
+                var rest = car.RemainingLeg(out int creep);
+                if (rest != null) { s.leg = rest; s.legCreep = creep; }
+            }
+            if (car.Stall != null) { s.hasStall = true; s.stallCenter = car.Stall.Center; }
+            list.Add(s);
+        }
+        foreach (var r in s_queue)
+            if (r.who != null && r.who.Record != null && !string.IsNullOrEmpty(r.who.Record.employeeGuid))
+                list.Add(new CarSnapshot { employeeGuid = r.who.Record.employeeGuid, queued = true });
+        return list;
+    }
+
+    /// <summary>A load wipes the world: every car in the lot goes with it (the saved ones are put back afterwards).</summary>
+    public static void ClearAllCars()
+    {
+        foreach (var car in new List<EmployeeCar>(EmployeeCar.All))
+            if (car != null) Destroy(car.gameObject);
+        s_cars.Clear(); s_pending.Clear(); s_queue.Clear();
+    }
+
+    /// <summary>Puts the saved cars back where they were, each carrying on with its trip, and re-queues drivers that were waiting to drive
+    /// in. <paramref name="arrivalCallback"/> gives the "driver stepped out" callback for an arriving car's owner (ShiftDutyService).
+    /// Run after the employees and the parking pieces exist.</summary>
+    public static int RestoreCars(List<CarSnapshot> saved, Func<EmployeeIdentity, Action<Vector3>> arrivalCallback)
+    {
+        if (saved == null || saved.Count == 0) return 0;
+        var prefab = LoadPrefab();
+        if (prefab == null) return 0;
+
+        var owners = new Dictionary<string, EmployeeIdentity>();
+        foreach (var e in FindObjectsByType<EmployeeIdentity>(FindObjectsSortMode.None))
+            if (e != null && e.Record != null && !string.IsNullOrEmpty(e.Record.employeeGuid)) owners[e.Record.employeeGuid] = e;
+
+        if (s_instance != null) { s_instance._yard = null; s_instance._yardSearchAt = 0f; }   // the load rebuilt the yard: look again now
+        bool haveYard = s_instance != null && s_instance.TryYard(out _);
+        int made = 0;
+        foreach (var s in saved)
+        {
+            if (s == null || string.IsNullOrEmpty(s.employeeGuid)) continue;
+            if (!owners.TryGetValue(s.employeeGuid, out var owner)) continue;               // fired / gone: no car
+            if (s_cars.TryGetValue(s.employeeGuid, out var old) && old != null) continue;   // already restored
+
+            if (s.queued)
+            {
+                var cbq = arrivalCallback?.Invoke(owner);
+                if (cbq != null) { s_queue.Enqueue(new Request { who = owner, onOut = cbq }); made++; }
+                continue;
+            }
+
+            ParkingStall stall = null;
+            Vector3 near = s.moving ? s.stallCenter : s.position;
+            if (!s.moving || s.hasStall)
+            {
+                float bestD = 2.5f * 2.5f;
+                foreach (var st in ParkingStall.All)
+                {
+                    if (st == null || !st.IsFree) continue;
+                    float d = (st.Center - near).sqrMagnitude;
+                    if (d < bestD) { bestD = d; stall = st; }
+                }
+            }
+
+            var go = Instantiate(prefab, s.position, s.rotation);
+            var car = go.GetComponent<EmployeeCar>() ?? go.AddComponent<EmployeeCar>();
+            car.Setup(owner, ColorFor(owner.Record));
+            s_cars[s.employeeGuid] = car;
+            made++;
+
+            if (!s.moving) { car.PlaceParked(stall, s.position, s.rotation); continue; }
+
+            var stage = (EmployeeCar.Step)s.stage;
+            var leg = s.leg != null && s.leg.Count >= 2 ? s.leg : null;
+            if (leg != null) leg[0] = s.position;
+            if (!haveYard || !s_instance.TryYard(out var yard)) { car.Vanish(); continue; }
+
+            if (s.leaving)
+            {
+                car.PlaceMoving(EmployeeCar.Mode.Leaving, stage, stall, s.position, s.rotation);
+                car.StartCoroutine(car.LeaveFrom(yard, stage, leg));
+            }
+            else
+            {
+                var cb = arrivalCallback?.Invoke(owner);
+                car.PlaceMoving(EmployeeCar.Mode.Arriving, stage, stall, s.position, s.rotation);
+                s_pending[car] = new Pending { onOut = cb, since = Time.time };
+                car.StartCoroutine(car.ArriveFrom(yard, at =>
+                {
+                    s_pending.Remove(car);
+                    cb?.Invoke(at);
+                }, stage, leg, s.legCreep, stall));
+            }
+        }
+        return made;
     }
 
     internal static void Forget(EmployeeCar car)

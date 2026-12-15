@@ -30,6 +30,28 @@ public static class BuyerShow
     /// plan the same shortfall again (nothing is "inbound" yet) and order it twice.</summary>
     public static bool Busy => s_card != null && s_card.parent != null;
 
+    // "Pause game while buying" (Tad, 2026-12-15): a checkbox beside DONE, remembered between sessions. While her card is up and it is
+    // ticked the game clock stands still; closing the card (or un-ticking) gives the game its old speed back.
+    private const string PausePref = "BuyerShow.PauseWhileBuying";
+    private static bool s_pausedByUs;
+    private static float s_speedBefore = 1f;
+
+    private static void ApplyPause(bool want)
+    {
+        if (want)
+        {
+            if (s_pausedByUs || Time.timeScale <= 0f) return;   // already stopped (by us, or by the player's own pause)
+            s_speedBefore = Time.timeScale;
+            Time.timeScale = 0f;
+            s_pausedByUs = true;
+        }
+        else if (s_pausedByUs)
+        {
+            s_pausedByUs = false;
+            if (Time.timeScale <= 0f) Time.timeScale = Mathf.Max(0.01f, s_speedBefore);   // untouched since we paused it
+        }
+    }
+
     public static void Run(VisualElement anchor, IEnumerable<string> orderIds)
     {
         if (anchor?.panel == null) return;
@@ -79,6 +101,19 @@ public static class BuyerShow
         var totalLabel = K.Text("", 16 * Z, K.Good, true);
         totalLabel.style.flexGrow = 1;
         footer.Add(totalLabel);
+        var pauseBox = new Toggle("Pause game while buying") { value = PlayerPrefs.GetInt(PausePref, 0) == 1 };
+        pauseBox.style.marginRight = 14 * Z;
+        pauseBox.style.flexShrink = 0;
+        pauseBox.style.height = 28 * Z;
+        pauseBox.style.marginTop = pauseBox.style.marginBottom = 0;
+        pauseBox.style.alignItems = Align.Center;
+        pauseBox.style.whiteSpace = WhiteSpace.NoWrap;
+        pauseBox.style.fontSize = 13 * Z;
+        pauseBox.style.color = K.Subtle;
+        if (pauseBox.labelElement != null) { pauseBox.labelElement.style.color = K.Subtle; pauseBox.labelElement.style.minWidth = 0; pauseBox.labelElement.style.whiteSpace = WhiteSpace.NoWrap; pauseBox.labelElement.style.unityTextAlign = TextAnchor.MiddleLeft; pauseBox.labelElement.style.marginTop = pauseBox.labelElement.style.marginBottom = 0; pauseBox.labelElement.style.paddingTop = pauseBox.labelElement.style.paddingBottom = 0;pauseBox.labelElement.style.fontSize = 13 * Z; }
+        pauseBox.RegisterValueChangedCallback(e => { PlayerPrefs.SetInt(PausePref, e.newValue ? 1 : 0); ApplyPause(e.newValue); });
+        footer.Add(pauseBox);
+        ApplyPause(pauseBox.value);
         // DONE is ALWAYS on screen (2026-12-15, Tad: the card got stuck open with no way out). Grey until she has placed every order,
         // then green; clicking it closes the card. Clicking the dim area outside the card (or Escape) also closes it, and finishes any
         // orders she had not got to yet in one go, so nothing is left half bought.
@@ -94,6 +129,11 @@ public static class BuyerShow
         footer.Add(close);
         card.Add(footer);
         bool allDone = false, dismissed = false;
+        bool waiting = false;      // true while the "too small an order" question is up: the show holds until it is answered
+        bool fastForward = false;  // true while the rest of the show is played instantly (closed early): no questions, small orders are left for the player
+        VisualElement askPanel = null;
+        BuyPo askedPo = null;      // the PO the open question is about
+        Action resume = null;     // set below: carries on with the next step after a question is answered
         Action runRest = null;   // set below: plays every step that has not run yet, instantly
         void MarkDone()
         {
@@ -107,6 +147,8 @@ public static class BuyerShow
             if (dismissed) return;
             dismissed = true;
             Debug.LogWarning($"[BuyerShow] card closed ({why}); finished={allDone}");
+            fastForward = true;
+            if (askPanel != null) { askPanel.RemoveFromHierarchy(); askPanel = null; waiting = false; if (askedPo != null) askedPo.LeftForManual = true; askedPo = null; }   // an unanswered question = left for the player
             try { runRest?.Invoke(); } catch (Exception ex) { Debug.LogWarning("[BuyerShow] finishing the order on close failed: " + ex.Message); }
             Close(overlay);
         }
@@ -131,7 +173,7 @@ public static class BuyerShow
 
         // ── the show: a list of timed steps ───────────────────────────────────────────────────────────
         var steps = new List<(int delayMs, Action act)>();
-        int running = 0, placed = 0, failed = 0, chings = 0;
+        int running = 0, placed = 0, failed = 0, chings = 0, left = 0;
         int planTotal = Mathf.Max(1, plan.TotalCost);
         var registry = VendorRegistry.Load();
         steps.Add((600, () => status.text = "Checking what the order is short of..."));
@@ -235,34 +277,96 @@ public static class BuyerShow
 
             steps.Add((900, () =>
             {
-                status.text = "Placing the order...";
-                bool ok = OrderBuyPlanner.Place(poRef);
-                bool booked = ok && OrderBuyPlanner.BookAtOrderDoor(poRef);
-                var stamp = K.Text(ok ? $"PO {poRef.PoNumber} PLACED  ${poRef.Cost:N0}" : "NOT PLACED: " + poRef.Failure, 14 * Z, ok ? K.Good : K.Bad, true);
-                stamp.style.marginTop = 6 * Z;
-                block.Add(stamp);
-                K.Box(block, ok ? K.Good : K.Bad, 2 * Z, 10 * Z);
-                if (ok)
+                void PlaceNow(bool rush)
                 {
-                    placed++; BuyerService.AddExperience(buyer);
-                    ChaChing(chings++ + 2);
-                    Bulge(vendorIcon, 1.7f);
-                    Bulge(stamp, 1.2f);
-                    FloatMoney(overlay, stamp, $"-${poRef.Cost:N0}", SpendRed, big: true);
-                    var slot = K.Text(booked ? $"Booked: {poRef.Booking}" : "Left in the unscheduled pool: " + poRef.BookingFailure, 12 * Z, booked ? K.Good : K.Warn);
-                    block.Add(slot);
-                    SystemsLogWindow.Log(booked
-                        ? $"Buyer booked PO {poRef.PoNumber} at {poRef.Booking}."
-                        : $"Buyer could not slot PO {poRef.PoNumber}: {poRef.BookingFailure}", new Color(1f, 0.45f, 0.78f));
+                    status.text = rush ? "Placing the rush order..." : "Placing the order...";
+                    poRef.Rush = rush;
+                    bool ok = OrderBuyPlanner.Place(poRef);
+                    bool booked = ok && OrderBuyPlanner.BookAtOrderDoor(poRef);
+                    var stamp = K.Text(ok ? $"{(rush ? "RUSH " : "")}PO {poRef.PoNumber} PLACED  ${poRef.Cost:N0}" : "NOT PLACED: " + poRef.Failure, 14 * Z, ok ? K.Good : K.Bad, true);
+                    stamp.style.marginTop = 6 * Z;
+                    block.Add(stamp);
+                    K.Box(block, ok ? K.Good : K.Bad, 2 * Z, 10 * Z);
+                    if (ok)
+                    {
+                        placed++; BuyerService.AddExperience(buyer);
+                        ChaChing(chings++ + 2);
+                        Bulge(vendorIcon, 1.7f);
+                        Bulge(stamp, 1.2f);
+                        FloatMoney(overlay, stamp, $"-${poRef.Cost:N0}", SpendRed, big: true);
+                        var slot = K.Text(booked ? $"Booked: {poRef.Booking}" : "Left in the unscheduled pool: " + poRef.BookingFailure, 12 * Z, booked ? K.Good : K.Warn);
+                        block.Add(slot);
+                        SystemsLogWindow.Log(booked
+                            ? $"Buyer {(rush ? "rushed" : "booked")} PO {poRef.PoNumber} at {poRef.Booking}."
+                            : $"Buyer could not slot PO {poRef.PoNumber}: {poRef.BookingFailure}", new Color(1f, 0.45f, 0.78f));
+                    }
+                    else failed++;
+                    scroll.scrollOffset = new Vector2(0, 99999);
                 }
-                else failed++;
-                scroll.scrollOffset = new Vector2(0, 99999);
+
+                void LeaveForManual(bool explain)
+                {
+                    poRef.LeftForManual = true; left++;
+                    K.Box(block, K.Warn, 2 * Z, 10 * Z);
+                    if (explain) block.Add(K.Text($"Too small for {poRef.VendorName} to release ({poRef.TotalCases} cases, ${poRef.Cost:N0}). Left for you to order by hand.", 12 * Z, K.Warn));
+                    scroll.scrollOffset = new Vector2(0, 99999);
+                }
+
+                if (!poRef.BelowMinimum) { PlaceNow(false); return; }
+                if (fastForward) { LeaveForManual(true); return; }
+
+                // Under the vendor's minimum even after topping it up: she cannot order it. Ask the player. The show holds until they answer.
+                status.text = "She can't order this one...";
+                waiting = true; askedPo = poRef;
+                var dim = new VisualElement { pickingMode = PickingMode.Position };
+                dim.style.position = Position.Absolute;
+                dim.style.left = dim.style.right = dim.style.top = dim.style.bottom = 0;
+                dim.style.alignItems = Align.Center; dim.style.justifyContent = Justify.Center;
+                dim.style.backgroundColor = new Color(0, 0, 0, 0.55f);
+                dim.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
+                var ask = new VisualElement();
+                ask.style.width = 440 * Z;
+                ask.style.backgroundColor = K.Bg;
+                K.Box(ask, K.Orange, 2 * Z, 12 * Z);
+                K.Pad(ask, 16 * Z, 18 * Z);
+                ask.Add(K.Text("TOO SMALL AN ORDER", 17 * Z, K.Title, true));
+                ask.Add(K.Spacer(h: 8 * Z));
+                var m1 = K.Text($"{buyerName} cannot order this quantity. It is too small an order.", 14 * Z, K.Title);
+                var minParts = new List<string>();
+                if (poRef.MinimumCases > 0) minParts.Add($"{poRef.MinimumCases:N0} cases");
+                if (poRef.MinimumDollars > 0) minParts.Add($"${poRef.MinimumDollars:N0}");
+                var m2 = K.Text($"{poRef.VendorName} needs at least {string.Join(" and ", minParts)} to dispatch a load; this one is {poRef.TotalCases:N0} cases (${poRef.Cost:N0}).", 13 * Z, K.Subtle);
+                var m3 = K.Text($"Should {buyerName} put in a rush order, or would you like to order manually?", 14 * Z, K.Title);
+                foreach (var m in new[] { m1, m2, m3 }) { m.style.whiteSpace = WhiteSpace.Normal; m.style.marginBottom = 8 * Z; ask.Add(m); }
+                var btns = new VisualElement { style = { flexDirection = FlexDirection.Row, justifyContent = Justify.FlexEnd, marginTop = 6 * Z } };
+                var rushBtn = K.Primary("RUSH ORDER", () =>
+                {
+                    if (askPanel == null) return;
+                    askPanel.RemoveFromHierarchy(); askPanel = null; askedPo = null; waiting = false;
+                    PlaceNow(true);
+                    resume?.Invoke();
+                }, 14 * Z);
+                var manualBtn = K.Primary("CREATE MANUAL ORDER", () =>
+                {
+                    if (askPanel == null) return;
+                    askPanel.RemoveFromHierarchy(); askPanel = null; askedPo = null; waiting = false;
+                    LeaveForManual(false);
+                    Dismiss("manual order chosen");
+                    OpenPurchasing();
+                }, 14 * Z);
+                rushBtn.style.marginRight = 10 * Z;
+                btns.Add(rushBtn); btns.Add(manualBtn);
+                ask.Add(btns);
+                dim.Add(ask);
+                overlay.Add(dim);
+                askPanel = dim;
+                UIInputGuard.RaiseToFront(overlay);
             }));
         }
         steps.Add((600, () =>
         {
-            status.text = failed == 0 ? "All done." : $"Done, but {failed} order(s) could not be placed.";
-            status.style.color = failed == 0 ? K.Good : K.Warn;
+            status.text = failed == 0 && left == 0 ? "All done." : left > 0 ? $"Done. {left} order(s) left for you to order by hand." : $"Done, but {failed} order(s) could not be placed.";
+            status.style.color = failed == 0 && left == 0 ? K.Good : K.Warn;
             int spent = plan.Pos.Where(p => p.PoNumber != null).Sum(p => p.Cost);
             totalLabel.text = $"{placed} purchase order(s)  ${spent:N0}";
             overallFill.style.width = Length.Percent(100f);
@@ -282,8 +386,9 @@ public static class BuyerShow
         {
             if (dismissed || i >= steps.Count) return;
             var (d, act) = steps[i++];
-            overlay.schedule.Execute(() => { if (dismissed) return; RunStep(act); Next(); }).StartingIn(d);
+            overlay.schedule.Execute(() => { if (dismissed) return; RunStep(act); if (!waiting) Next(); }).StartingIn(d);
         }
+        resume = Next;
         Next();
     }
 
@@ -291,6 +396,17 @@ public static class BuyerShow
     {
         overlay.RemoveFromHierarchy();
         if (s_card == overlay) s_card = null;
+        ApplyPause(false);   // give the game its speed back if the "pause while buying" box had stopped it
+    }
+
+    /// <summary>Closes the buying card's world and opens the Purchasing screen (key 9) so the player can order by hand.</summary>
+    private static void OpenPurchasing()
+    {
+        var topBar = UnityEngine.Object.FindAnyObjectByType<TopBarUI>();
+        var purchasing = topBar != null ? topBar.PurchasingPanel : null;
+        if (purchasing == null) { UIToast.Show("Couldn't open purchasing — the panel isn't loaded."); return; }
+        UIKeyBindingManager.Instance?.CloseAll();
+        purchasing.Show();
     }
 
     // ── fun ───────────────────────────────────────────────────────────────────────────────────────────

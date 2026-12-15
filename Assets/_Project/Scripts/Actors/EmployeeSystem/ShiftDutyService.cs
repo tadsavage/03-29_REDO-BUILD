@@ -24,10 +24,20 @@ public class ShiftDutyService : MonoBehaviour
     public const int WalkOutGiveUpMinutes = 40;
     public const float OffPreferenceMorale = 2f;
 
-    private enum Phase { ClockingOut, WalkingOut, Home, Arriving }
+    // Saved as ints (DutySnapshot.phase): only ever add to the end.
+    private enum Phase { ClockingOut, WalkingOut, Home, Arriving, ToClock, Waiting }
 
     /// <summary>Game minutes a car may take to bring someone in before they simply appear at the entrance.</summary>
     private const int ArriveGiveUpMinutes = 120;
+
+    /// <summary>Workers leave home this many game minutes before their shift (Mr Savage, 2026-12-15): drive in, park, walk to the time
+    /// clock, punch in, and are at work when the shift starts.</summary>
+    public const int ArriveLeadMinutes = 45;
+
+    private const float TickSeconds = 0.25f;   // real seconds between duty ticks
+
+    /// <summary>Longest a worker spends getting to and through the time clock before they skip it and go to work.</summary>
+    private const int ClockGiveUpMinutes = 90;
 
     private class DutyState
     {
@@ -38,7 +48,16 @@ public class ShiftDutyService : MonoBehaviour
         public List<Collider> hiddenColliders;   // switched off with the body: a worker who is "gone home" is not there to click, bump or steer round
         public bool agentWasOn;
         public Vector3? arrivalPoint;  // where the car let them out (Phase.Arriving -> Home -> Return)
+        public TimeClock clock;        // ToClock: the clock they are lining up at
+        public int place = -1;         // ToClock: place in its line last seen (0 = at the clock)
+        public float punchUntil;       // ToClock: real seconds of punching in still to go (> 0 = at the clock punching)
+        public BreakRoom room;         // Waiting: the break room spot they hold
+        public Transform spot;
     }
+
+    // A load wipes and respawns every employee: the shift rules stand still until the saved duty states are back (RestoreDuty).
+    private static bool s_loadHold;
+    private static float s_loadHoldUntil;
 
     private static ShiftDutyService s_instance;
     private static readonly Dictionary<EmployeeIdentity, DutyState> s_states = new();
@@ -61,7 +80,73 @@ public class ShiftDutyService : MonoBehaviour
         ServiceLocator.TryGet(out SimulationTimeService c) && c != null && c.TotalMinutesElapsed <= GameStartMinute;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_instance = null; s_states.Clear(); }
+    private static void ResetStatics() { s_instance = null; s_states.Clear(); s_loadHold = false; }
+
+    // ── save / load (2026-12-15) ──────────────────────────────────────────────────────────────────────────
+
+    /// <summary>One worker's step in getting to or leaving work, as written to the save file.</summary>
+    [System.Serializable]
+    public class DutySnapshot
+    {
+        public string employeeGuid;
+        public int phase;    // Phase
+        public long since;
+        public int place;    // ToClock: place in the time clock line
+    }
+
+    public static List<DutySnapshot> Capture()
+    {
+        var list = new List<DutySnapshot>();
+        foreach (var kv in s_states)
+        {
+            var e = kv.Key;
+            if (e == null || e.Record == null || string.IsNullOrEmpty(e.Record.employeeGuid)) continue;
+            list.Add(new DutySnapshot { employeeGuid = e.Record.employeeGuid, phase = (int)kv.Value.phase, since = kv.Value.since, place = kv.Value.place });
+        }
+        return list;
+    }
+
+    /// <summary>A load is about to destroy every employee: forget their states and hold the shift rules until <see cref="RestoreDuty"/>.</summary>
+    public static void BeginLoad()
+    {
+        s_states.Clear();
+        s_loadHold = true;
+        s_loadHoldUntil = Time.unscaledTime + 20f;   // never hold for ever (a load that fails half way)
+    }
+
+    /// <summary>Puts every saved worker back at their step: at home and in their car hidden, in line at the clock, waiting for the shift.
+    /// Run after the employees are respawned and before the cars (which need the Arriving drivers).</summary>
+    public static void RestoreDuty(List<DutySnapshot> saved)
+    {
+        s_states.Clear();
+        if (saved != null && saved.Count > 0 && EmployeeRegistry.Instance != null)
+        {
+            var byGuid = new Dictionary<string, EmployeeIdentity>();
+            foreach (var e in EmployeeRegistry.Instance.All)
+                if (e != null && e.Record != null && !string.IsNullOrEmpty(e.Record.employeeGuid)) byGuid[e.Record.employeeGuid] = e;
+            var ordered = new List<DutySnapshot>(saved);
+            ordered.Sort((a, b) => a.place.CompareTo(b.place));   // the clock line re-forms in the same order
+            foreach (var s in ordered)
+            {
+                if (s == null || string.IsNullOrEmpty(s.employeeGuid) || !byGuid.TryGetValue(s.employeeGuid, out var e)) continue;
+                var phase = (Phase)s.phase;
+                var st = new DutyState { phase = phase, since = s.since };
+                s_states[e] = st;
+                if (phase == Phase.Home || phase == Phase.Arriving) Hide(e, st);
+                else if (phase == Phase.ToClock || phase == Phase.Waiting)
+                {
+                    WalkOnFoot(e);   // the load may have put a driver back on their machine
+                    var nav = e.GetComponent<AiNavigation>();
+                    if (nav != null) { nav.CancelSeekPosition(); nav.SetTaskBusy(true); }
+                }
+            }
+        }
+        s_loadHold = false;
+        if (s_instance != null) s_instance._lastMinute = -1;
+    }
+
+    /// <summary>The "car let them out here" callback for a worker driving in (used when a saved car resumes its trip).</summary>
+    public static System.Action<Vector3> ArrivalCallbackFor(EmployeeIdentity e) => at => CarArrived(e, at);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -111,6 +196,8 @@ public class ShiftDutyService : MonoBehaviour
             Phase.ClockingOut => "Shift over: finishing current job",
             Phase.WalkingOut => "Shift over: heading home",
             Phase.Arriving => "Driving in to work",
+            Phase.ToClock => s.punchUntil > 0f ? "Punching in" : s.place > 0 ? $"In line at the time clock ({s.place} ahead)" : "Walking to the time clock",
+            Phase.Waiting => "Punched in: waiting for the shift to start",
             _ =>ShiftClock.Describe(e.Record, GameWeek.NowMinute),
         };
     }
@@ -159,7 +246,12 @@ public class ShiftDutyService : MonoBehaviour
     {
         _tick -= Time.unscaledDeltaTime;
         if (_tick > 0f) return;
-        _tick = 0.25f;
+        _tick = TickSeconds;
+        if (s_loadHold)
+        {
+            if (Time.unscaledTime < s_loadHoldUntil) return;
+            s_loadHold = false;
+        }
 
         ServiceLocator.TryGet(out _clock);
         if (_clock == null || EmployeeRegistry.Instance == null) return;
@@ -172,9 +264,8 @@ public class ShiftDutyService : MonoBehaviour
 
         // ...and a default shift if they have none (new hires, old saves), so nobody works around the clock.
         // Not during HAL blocks: HAL's crews stay on the old around-the-clock rule.
-        if (Active)
-            foreach (var e in EmployeeRegistry.Instance.All)
-                if (ShiftManagerPanel.IsScheduleable(e) && !ShiftClock.IsScheduled(e.Record)) AssignDefaultShift(e.Record);
+        // (2026-12-15, Tad: new hires start with a BLANK schedule. Closing the Hiring Board opens the Shift Manager so the player
+        // fills it in. AssignDefaultShift stays for anything that wants it, but nobody gets one automatically any more.)
 
         // ── minute accounting ──
         if (_lastMinute < 0 || now < _lastMinute || now - _lastMinute > 24 * 60) _lastMinute = now;   // first tick / loaded save
@@ -257,32 +348,36 @@ public class ShiftDutyService : MonoBehaviour
             }
             var r = e.Record;
             bool should = ShiftClock.ShouldBeWorking(r, now);
+            // "soon": the shift starts within the lead time, so they should already be on their way in (2026-12-15)
+            bool soon = should || ShiftClock.ShouldBeWorking(r, now + ArriveLeadMinutes);
             bool away = s_states.TryGetValue(e, out var st);
-            if (!should && !away)
+            if (!away)
             {
-                s_states[e] = new DutyState { phase = Phase.ClockingOut, since = now };
-                clockedOut++;
-            }
-            else if (should && away && st.phase != Phase.Arriving)
-            {
-                if (st.phase == Phase.Home)
+                // At work. Off the clock and no shift coming up: clock out. (Early and the shift is coming: stay.)
+                if (!soon)
                 {
-                    clockedIn++;
-                    // Shift starts: they drive in. The car parks (or drops them at the lot entrance) and calls back.
-                    var who = e;
-                    if (EmployeeCarService.TryArrive(e, at => CarArrived(who, at)))
-                    {
-                        st.phase = Phase.Arriving; st.since = now;
-                        continue;
-                    }
+                    s_states[e] = new DutyState { phase = Phase.ClockingOut, since = now };
+                    clockedOut++;
                 }
+            }
+            else if (st.phase == Phase.Home && soon)
+            {
+                clockedIn++;
+                // Their shift is coming up: they drive in. The car parks (or drops them at the lot entrance) and calls back.
+                var who = e;
+                if (EmployeeCarService.TryArrive(e, at => CarArrived(who, at))) { st.phase = Phase.Arriving; st.since = now; }
+                else ShowUpAt(e, st, Exit(), now);   // no yard / car: they walk in from the entrance
+            }
+            else if (should && (st.phase == Phase.ClockingOut || st.phase == Phase.WalkingOut))
+            {
+                // On shift again (asked to stay, schedule changed) before they got away: straight back to work.
                 Return(e, st);
                 s_states.Remove(e);
             }
             if (should) ChargeOffPreference(e, now);
         }
         if (clockedOut > 0) SystemsLogWindow.Log($"Shift change: {clockedOut} worker(s) clock out and head home.");
-        if (clockedIn > 0) SystemsLogWindow.Log($"Shift change: {clockedIn} worker(s) clock in.");
+        if (clockedIn > 0) SystemsLogWindow.Log($"Shift change: {clockedIn} worker(s) on their way in for their shift.");
 
         foreach (var e in new List<EmployeeIdentity>(s_states.Keys)) Advance(e, now);
     }
@@ -303,11 +398,20 @@ public class ShiftDutyService : MonoBehaviour
             if (now - s.since > ArriveGiveUpMinutes) CarArrived(e, Exit());
             return;
         }
+        if (s.phase == Phase.Home) return;
         var nav = e.GetComponent<AiNavigation>();
-        if (nav == null) { GoHome(e, s); return; }
+        if (nav == null)
+        {
+            if (s.phase == Phase.ToClock || s.phase == Phase.Waiting) { Return(e, s); s_states.Remove(e); }
+            else GoHome(e, s);
+            return;
+        }
 
         switch (s.phase)
         {
+            case Phase.ToClock: AdvanceClock(e, s, nav, now); break;
+            case Phase.Waiting: AdvanceWaiting(e, s, nav, now); break;
+
             case Phase.ClockingOut:
                 if (BreakService.IsOnRealBreak(e)) BreakService.EndBreakFor(e);
                 if (now - s.since < ClockOutGiveUpMinutes && !BreakService.IsBetweenJobs(e)) return;
@@ -377,35 +481,29 @@ public class ShiftDutyService : MonoBehaviour
     {
         s.phase = Phase.Home;
         if (e == null) return;
+        Hide(e, s);
+        EmployeeCarService.Depart(e);  // in the car: it backs out and drives off (nothing happens if they have no car here)
+    }
+
+    /// <summary>Out of the world (at home, or sitting in their car): no body to see, click, bump or steer round.</summary>
+    private static void Hide(EmployeeIdentity e, DutyState s)
+    {
+        if (e.AssignedSlot != null) BreakService.StepOffMachine(e);   // nobody goes home sitting on a machine (a load re-boards drivers)
         var nav = e.GetComponent<AiNavigation>();
         if (nav != null) { nav.CancelSeekPosition(); nav.SetTaskBusy(true); }
         s.hidden = new List<Renderer>();
         foreach (var rend in e.GetComponentsInChildren<Renderer>())
             if (rend != null && rend.enabled) { rend.enabled = false; s.hidden.Add(rend); }
-        // Not just invisible: out of the world. No collider to click or bump, no nav agent for others to steer round.
         s.hiddenColliders = new List<Collider>();
         foreach (var col in e.GetComponentsInChildren<Collider>())
             if (col != null && col.enabled) { col.enabled = false; s.hiddenColliders.Add(col); }
         var homeAgent = e.GetComponent<NavMeshAgent>();
         s.agentWasOn = homeAgent != null && homeAgent.enabled;
         if (s.agentWasOn) homeAgent.enabled = false;
-        EmployeeCarService.Depart(e);  // in the car: it backs out and drives off (nothing happens if they have no car here)
     }
 
-    /// <summary>The car has let them out (in a bay, or at the lot entrance): show them there and send them to work.</summary>
-    private static void CarArrived(EmployeeIdentity e, Vector3 at)
+    private static void Unhide(EmployeeIdentity e, DutyState s)
     {
-        if (e == null || !s_states.TryGetValue(e, out var st) || st.phase != Phase.Arriving) return;
-        st.phase = Phase.Home;
-        st.arrivalPoint = at;
-        if (s_instance != null) s_instance.Return(e, st);
-        s_states.Remove(e);
-    }
-
-    /// <summary>Back to work: shown again at the entrance if they had gone home, then off to work / their machine.</summary>
-    private void Return(EmployeeIdentity e, DutyState s)
-    {
-        if (e == null) return;
         if (s.hidden != null)
             foreach (var rend in s.hidden) if (rend != null) rend.enabled = true;
         s.hidden = null;
@@ -415,29 +513,180 @@ public class ShiftDutyService : MonoBehaviour
         if (s.agentWasOn)
         {
             var back = e.GetComponent<NavMeshAgent>();
-            if (back != null) back.enabled = true;   // re-enabled before the warp below, so the agent lands on the entrance
+            if (back != null) back.enabled = true;   // re-enabled before any warp, so the agent lands where it is put
         }
         s.agentWasOn = false;
+    }
 
+    /// <summary>Off any machine and walking: the time clock line and the break room are done on foot.</summary>
+    private static void WalkOnFoot(EmployeeIdentity e)
+    {
+        if (e.AssignedSlot != null) BreakService.StepOffMachine(e);
+        var agent = e.GetComponent<NavMeshAgent>();
+        if (agent != null && !agent.enabled && e.AssignedSlot == null) agent.enabled = true;
+    }
+
+    private static void WarpTo(EmployeeIdentity e, Vector3 at)
+    {
+        var agent = e.GetComponent<NavMeshAgent>();
+        if (agent != null && NavMesh.SamplePosition(at, out var hit, 4f, new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
+            at = hit.position;
+        e.transform.position = at;
+        if (agent != null && agent.isActiveAndEnabled) agent.Warp(at);
+    }
+
+    private static void GoToWork(EmployeeIdentity e)
+    {
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) return;
-        if (s.phase == Phase.Home)
+        nav.CancelSeekPosition();
+        nav.SetTaskBusy(false);
+        nav.Patrol();
+        var machine = BreakService.FindMachineFor(e);
+        if (machine != null) nav.SeekEquipment(machine);
+    }
+
+    /// <summary>The car has let them out (in a bay, or at the lot entrance): show them there and send them to the time clock.</summary>
+    private static void CarArrived(EmployeeIdentity e, Vector3 at)
+    {
+        if (e == null || !s_states.TryGetValue(e, out var st) || st.phase != Phase.Arriving) return;
+        ShowUpAt(e, st, at, GameWeek.Service() != null ? GameWeek.Service().TotalMinutesElapsed : st.since);
+    }
+
+    /// <summary>They are here (out of the car, or walked in from the entrance): visible again, off to punch in.</summary>
+    private static void ShowUpAt(EmployeeIdentity e, DutyState st, Vector3 at, long now)
+    {
+        st.arrivalPoint = at;
+        Unhide(e, st);
+        WalkOnFoot(e);
+        WarpTo(e, at);
+        st.since = now; st.place = -1; st.punchUntil = 0f; st.seekTries = 0;
+        st.clock = TimeClock.Nearest(e.transform.position);
+        if (st.clock == null) { AfterPunch(e, st, now); return; }   // no break room / clock: straight on, as before
+        st.phase = Phase.ToClock;
+        var nav = e.GetComponent<AiNavigation>();
+        if (nav != null) { nav.CancelSeekPosition(); nav.SetTaskBusy(true); }
+    }
+
+    /// <summary>Punched in (or there was no clock): to work if the shift is on, else wait in the break room until it starts.</summary>
+    private static void AfterPunch(EmployeeIdentity e, DutyState st, long now)
+    {
+        if (ShiftClock.ShouldBeWorking(e.Record, now) || BreakRoom.All.Count == 0)
         {
-            Vector3 at = s.arrivalPoint ?? Exit();
-            var agent = e.GetComponent<NavMeshAgent>();
-            if (agent != null && NavMesh.SamplePosition(at, out var hit, 4f, new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas }))
-                at = hit.position;
-            e.transform.position = at;
-            if (agent != null && agent.isActiveAndEnabled) agent.Warp(at);
+            GoToWork(e);
+            s_states.Remove(e);
+            return;
         }
-        if (s.phase != Phase.ClockingOut)
+        st.phase = Phase.Waiting; st.since = now; st.seekTries = 0; st.room = null; st.spot = null;
+    }
+
+    /// <summary>The shift got called off while they were on their way in (schedule changed, sent home): leave again.</summary>
+    private static bool ShiftCalledOff(EmployeeIdentity e, DutyState s, long now)
+    {
+        if (ShiftClock.ShouldBeWorking(e.Record, now + ArriveLeadMinutes + 30)) return false;
+        s.clock?.Leave(e); s.clock = null;
+        s.room?.Release(e); s.room = null;
+        s.punchUntil = 0f;
+        s.phase = Phase.ClockingOut; s.since = now;
+        return true;
+    }
+
+    private static void AdvanceClock(EmployeeIdentity e, DutyState s, AiNavigation nav, long now)
+    {
+        if (ShiftCalledOff(e, s, now)) return;
+        if (s.clock == null || !s.clock.isActiveAndEnabled || !s.clock.IsUsable)
         {
+            s.clock?.Leave(e);
+            s.clock = TimeClock.Nearest(e.transform.position); s.place = -1; s.punchUntil = 0f;
+            if (s.clock == null) { AfterPunch(e, s, now); return; }
+        }
+        if (s.punchUntil <= 0f && now - s.since > ClockGiveUpMinutes)
+        {
+            Debug.LogWarning($"[ShiftDutyService] {e.Record.employeeName} could not get to the time clock in {ClockGiveUpMinutes} game minutes - going straight to work.");
+            s.clock.Leave(e); s.clock = null;
+            AfterPunch(e, s, now);
+            return;
+        }
+
+        if (s.punchUntil > 0f)
+        {
+            // punchUntil = real seconds of punching left; Advance runs every TickSeconds of real time, and the clock waits while paused
+            e.transform.rotation = s.clock.FacingClock;
+            if (Time.timeScale > 0f) s.punchUntil -= TickSeconds;
+            if (s.punchUntil > 0f) return;
+            s.clock.Leave(e); s.clock = null; s.punchUntil = 0f; s.place = -1;
+            Debug.Log($"[ShiftDutyService] {e.Record.employeeName} punched in at {GameWeek.Clock((int)(now % 1440))}.");
+            AfterPunch(e, s, now);
+            return;
+        }
+
+        int place = s.clock.Join(e);
+        // The give-up clock only runs while the line is not moving (a 5-real-second punch at 8x is a lot of game time each).
+        if (s.place >= 0 && place < s.place) s.since = now;
+        Vector3 spot = s.clock.SpotFor(place);
+        Vector3 d = e.transform.position - spot; d.y = 0f;
+        if (e.AssignedSlot != null) WalkOnFoot(e);   // something boarded them on the way: off again, the line is on foot
+        // At the front: on the spot, or as close as the floor lets them get (a rail or bin in front of the wall).
+        bool atClock = d.sqrMagnitude < 0.8f * 0.8f;
+        if (place == 0 && !atClock && d.sqrMagnitude < 1.5f * 1.5f && ++s.seekTries >= 4) atClock = true;   // within reach for a second
+        if (place == 0 && atClock)
+        {
+            s.seekTries = 0;
             nav.CancelSeekPosition();
-            nav.SetTaskBusy(false);
-            nav.Patrol();
-            var machine = BreakService.FindMachineFor(e);
-            if (machine != null) nav.SeekEquipment(machine);
+            e.transform.rotation = s.clock.FacingClock;
+            s.punchUntil = TimeClock.PunchSeconds;
+            return;
         }
+        if (place != s.place || (!nav.IsSeekingTask && d.sqrMagnitude > 0.6f * 0.6f))
+        {
+            s.place = place;
+            nav.CancelSeekPosition();
+            nav.SeekPosition(spot, null);
+        }
+    }
+
+    private static void AdvanceWaiting(EmployeeIdentity e, DutyState s, AiNavigation nav, long now)
+    {
+        if (ShiftClock.ShouldBeWorking(e.Record, now))
+        {
+            s.room?.Release(e); s.room = null;
+            GoToWork(e);
+            s_states.Remove(e);
+            return;
+        }
+        if (ShiftCalledOff(e, s, now)) return;
+        if (s.room == null || !s.room.isActiveAndEnabled)
+        {
+            BreakRoom best = null; float bestD = float.MaxValue;
+            foreach (var r in BreakRoom.All)
+            {
+                if (r == null || !r.HasSpots) continue;
+                float dd = (r.transform.position - e.transform.position).sqrMagnitude;
+                if (dd < bestD) { bestD = dd; best = r; }
+            }
+            if (best == null || !best.TryTakeSpot(e, e.transform.position, out var spot)) return;   // nowhere to wait: stand where they are
+            s.room = best; s.spot = spot; s.seekTries = 0;
+            nav.CancelSeekPosition();
+            nav.SeekPosition(spot.position, null);
+            return;
+        }
+        if (s.spot != null && !nav.IsSeekingTask && s.seekTries < 6)
+        {
+            Vector3 d = e.transform.position - s.spot.position; d.y = 0f;
+            if (d.sqrMagnitude > 1f) { s.seekTries++; nav.SeekPosition(s.spot.position, null); }
+        }
+    }
+
+    /// <summary>Back to work: shown again at the entrance if they had gone home, then off to work / their machine.</summary>
+    private void Return(EmployeeIdentity e, DutyState s)
+    {
+        if (e == null) return;
+        s.clock?.Leave(e); s.clock = null;
+        s.room?.Release(e); s.room = null;
+        Unhide(e, s);
+        if (e.GetComponent<AiNavigation>() == null) return;
+        if (s.phase == Phase.Home) WarpTo(e, s.arrivalPoint ?? Exit());
+        if (s.phase != Phase.ClockingOut) GoToWork(e);
     }
 
     private void EndAll(string why)
