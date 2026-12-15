@@ -112,3 +112,163 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Donald Miller cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
 - day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
 - day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Richard Rodriguez cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE ERROR** | Assertion failed
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Assertion failed
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:26 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Brian Rivers cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Brian Rivers cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:18 | **WARN** | [AiNavigation] Employee_Melissa Robinson: task target (-2.94, 1.11, 48.60) only partially reachable — stopped 0.62m short. Treating as arrived.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:45 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 10:02 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | [AiNavigation] Employee_Brian Rivers cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Joyce Edwards cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:20 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:23 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:30 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:02 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:48 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:03 | **START-STATE WARN** | [AiNavigation] Employee_Karen Reyes cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:36 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 09:30 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:36 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 10:06 | **WARN** | [AiNavigation] Employee_Melissa Robinson: task target (9.48, 1.20, 50.73) is not reachable — the partial path ends 4.61m short of it. Handing the task back.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:08 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:08 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:08 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:36 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:44 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 09:27 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 10:50 | **REPEATING** | x25 and counting: Invalid texture used for cursor - check importer settings or texture creation. Texture must be RGBA32, readable, have alphaIsTransparency enabled and have no mip chain.
+- day 1 11:15 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:45 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:23 | **WARN** | [AiNavigation] Employee_Alice Rodriguez cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:30 | **WARN** | [AiNavigation] Employee_Christina Ritter cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:36 | **WARN** | [AiNavigation] Employee_Elizabeth Gutierrez cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:36 | **WARN** | [AiNavigation] Employee_Debra Barnes: task target (15.15, 1.17, 47.44) only partially reachable — stopped 1.16m short. Treating as arrived.
+- day 1 08:37 | **WARN** | [AiNavigation] Employee_Debra Barnes cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:39 | **WARN** | [AiNavigation] Employee_Rachel Phillips: task target (15.15, 1.17, 47.44) only partially reachable — stopped 1.15m short. Treating as arrived.
+- day 1 08:42 | **WARN** | [AiNavigation] Employee_Rachel Phillips cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:42 | **WARN** | [AiNavigation] Employee_Gloria Sanchez: task target (15.15, 1.17, 47.44) only partially reachable — stopped 1.18m short. Treating as arrived.
+- day 1 08:43 | **WARN** | [AiNavigation] Employee_Debra Barnes: stuck at (13.94, 1.20, 46.80) — walking out to (2.68, 1.12, 40.30) (12.00m to mesh).
+- day 1 08:45 | **WARN** | [AiNavigation] Employee_Gloria Sanchez cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:54 | **WARN** | [AiNavigation] Employee_Elizabeth Gutierrez: task target (15.15, 1.17, 47.44) only partially reachable — stopped 1.16m short. Treating as arrived.
+- day 1 09:28 | **WARN** | [AiNavigation] Employee_Karen Reyes cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 09:30 | **WARN** | [AiNavigation] Employee_Rachel Phillips: stuck at (14.02, 1.20, 48.16) — walking out to (2.76, 1.11, 41.66) (12.00m to mesh).
+- day 1 09:34 | **WARN** | [AiNavigation] Employee_Kelly Finch: task target (15.15, 1.17, 47.44) only partially reachable — stopped 1.14m short. Treating as arrived.
+- day 1 09:34 | **EXCEPTION** | MissingReferenceException: The object of type 'UnityEngine.Transform' has been destroyed but you are still trying to access it.
+  ```
+  UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  UnityEngine.Transform.get_position () (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  AiNavigation.CheckDockLedge () (at Assets/_Project/Scripts/Actors/AiNavigation.cs:1729)
+  AiNavigation.Update () (at Assets/_Project/Scripts/Actors/AiNavigation.cs:1373)
+  UnityEngine.StackTraceUtility:ExtractStringFromExceptionInternal(Object, String&, String&)
+  ```
+- day 1 10:08 | **WARN** | [AiNavigation] Employee_Kelly Finch cannot reach task position at (15.15, 1.17, 47.44) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:45 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:28 | **EXCEPTION** | MissingReferenceException: The object of type 'UnityEngine.Transform' has been destroyed but you are still trying to access it.
+  ```
+  UnityEngine.Object+MarshalledUnityObject.TryThrowEditorNullExceptionObject (UnityEngine.Object unityObj, System.String parameterName) (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  UnityEngine.Bindings.ThrowHelper.ThrowNullReferenceException (System.Object obj) (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  UnityEngine.Transform.get_position () (at <d5ea965f39d74501b56f4006ef80da34>:0)
+  AiNavigation.CheckDockLedge () (at Assets/_Project/Scripts/Actors/AiNavigation.cs:1729)
+  AiNavigation.Update () (at Assets/_Project/Scripts/Actors/AiNavigation.cs:1373)
+  UnityEngine.StackTraceUtility:ExtractStringFromExceptionInternal(Object, String&, String&)
+  ```
+- day 1 08:58 | **REPEATING** | x25 and counting: MissingReferenceException: The object of type 'UnityEngine.Transform' has been destroyed but you are still trying to access it.
+- day 1 09:03 | **WARN** | [AiNavigation] Employee_Christopher Stewart cannot reach equipment at (37.71, 1.11, 28.44) (path invalid) — seeking next available
+- day 1 09:21 | **WARN** | [AiNavigation] Employee_Christopher Stewart: stuck at (14.76, 1.18, 43.40) — walking out to (3.52, 1.12, 36.30) (12.29m to mesh).
+- day 1 08:45 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:04 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:18 | **WARN** | [AiNavigation] Employee_Justin Cross cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
+- day 1 08:28 | **WARN** | [AiNavigation] Employee_Alice Rodriguez cannot reach equipment at (13.86, 1.11, 41.69) (path invalid) — seeking next available
