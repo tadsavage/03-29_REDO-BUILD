@@ -57,26 +57,8 @@ namespace GameCore.Inventory
     /// </summary>
     public static class OrderBuyPlanner
     {
-        // What Brenda has bought FOR which order (orderId -> skuId -> cases). It is how she tells "200 cases of butter are on order for
-        // THIS order" from "200 are on order for the other one": without it the second order sees the first order's inbound butter and
-        // thinks it is covered. Session-only (a stopgap until proper per-order allocation exists).
-        static readonly Dictionary<string, Dictionary<string, int>> s_bought = new();
-
-        static int Bought(string orderId, string skuId)
-            => s_bought.TryGetValue(orderId, out var d) && d.TryGetValue(skuId, out var n) ? n : 0;
-
-        static void AddBought(string orderId, string skuId, int cases)
-        {
-            if (!s_bought.TryGetValue(orderId, out var d)) s_bought[orderId] = d = new Dictionary<string, int>();
-            d[skuId] = (d.TryGetValue(skuId, out var n) ? n : 0) + cases;
-        }
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => s_bought.Clear();
-
-        /// <summary>Cases still to buy per SKU for ONLY the chosen orders. Everything owed to OTHER orders is treated as reserved
-        /// for them: the shelf and the open POs only count for the chosen orders once the other orders' own needs are covered
-        /// (what Brenda bought for an order is held for that order).</summary>
+        /// <summary>Cases still to buy per SKU, for the SKUs the chosen orders contain. The need is pooled across ALL open orders:
+        /// what every order owes of that SKU, less the shelf and the open POs.</summary>
         static Dictionary<string, int> ShortBy(HashSet<string> ids, OrderService orders, List<ItemAvailabilityRow> rows)
         {
             var result = new Dictionary<string, int>();
@@ -94,17 +76,10 @@ namespace GameCore.Inventory
             foreach (var row in rows)
             {
                 if (!owed.TryGetValue(row.SkuId, out var entries) || !entries.Any(e => ids.Contains(e.order))) continue;
-                int chosenOwed = 0, chosenBought = 0, allBought = 0, othersUncovered = 0;
-                foreach (var e in entries)
-                {
-                    int held = Mathf.Min(Bought(e.order, row.SkuId), e.qty);
-                    allBought += held;
-                    if (ids.Contains(e.order)) { chosenOwed += e.qty; chosenBought += held; }
-                    else othersUncovered += e.qty - held;
-                }
-                int shared = Mathf.Max(0, row.OnHand + row.Inbound - allBought);
-                int free = Mathf.Max(0, shared - othersUncovered);
-                int shortBy = chosenOwed - chosenBought - free;
+                // One pool per SKU (Tad, 2026-12-14): when she buys an item she buys EVERY case owed to ALL open orders for it, less the
+                // shelf and the open POs, so the item turns orange on the Scheduler and comes on one truck instead of one per order.
+                int totalOwed = entries.Sum(e => e.qty);
+                int shortBy = totalOwed - (row.OnHand + row.Inbound);
                 if (shortBy > 0) result[row.SkuId] = shortBy;
             }
             return result;
@@ -259,29 +234,7 @@ namespace GameCore.Inventory
             var made = ship.CreatePlayerPurchaseOrder(OrderNumberGenerator.GetNext('I', 'G', time.Day), po.VendorId, po.VendorName, items, time.Day, 0);
             if (made == null) { po.Failure = "The purchase order could not be created."; return false; }
             po.PoNumber = made.PONumber;
-            RecordBought(po);
             return true;
-        }
-
-        /// <summary>Holds each line's cases for the orders it was bought for, so the next order cannot count them as its own cover.</summary>
-        static void RecordBought(BuyPo po)
-        {
-            if (!ServiceLocator.TryGet(out OrderService orders) || orders == null) return;
-            foreach (var l in po.Lines)
-            {
-                int left = l.Cases;
-                foreach (var id in po.OrderIds)
-                {
-                    if (left <= 0) break;
-                    var o = orders.ActiveOrders.FirstOrDefault(x => x != null && x.OrderId == id);
-                    if (o == null) continue;
-                    int owed = o.LineItems.Where(li => li != null && li.SkuId == l.Row.SkuId).Sum(li => Mathf.Max(0, li.QuantityRemaining));
-                    int give = Mathf.Min(left, owed - Bought(id, l.Row.SkuId));
-                    if (give <= 0) continue;
-                    AddBought(id, l.Row.SkuId, give);
-                    left -= give;
-                }
-            }
         }
 
         /// <summary>Slots a placed PO into the dock schedule at the SAME DOOR as the order it was bought for, in the next free time

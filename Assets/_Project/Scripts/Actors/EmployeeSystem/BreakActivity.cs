@@ -533,8 +533,24 @@ public class BreakActivity : MonoBehaviour
         CollectAnimators();
         var head = _visible != null ? _visible.GetBoneTransform(HumanBodyBones.Head) : null;
         if (head == null) return false;
-        mouth = head.position + transform.forward * 0.1f + Vector3.up * 0.02f;
+        // The smoke starts a little in front of and above the lips, not on them (Tad, 2026-12-14).
+        mouth = MouthPoint(head) + transform.forward * 0.1f + Vector3.up * 0.1f;
         return true;
+    }
+
+    /// <summary>Where the lips are: the upper-lip bone when the rig has one, else 12 cm below the head bone (the Polyperfect heads put it at the eyes/brow, not the mouth) and 10 cm forward.</summary>
+    private Vector3 MouthPoint(Transform head)
+    {
+        var lip = FindDeepChild(head, "UpperLip_M");
+        if (lip != null) return lip.position;
+        return head.position + transform.forward * 0.1f - Vector3.up * 0.12f;
+    }
+
+    private static Transform FindDeepChild(Transform t, string n)
+    {
+        if (t.name == n) return t;
+        foreach (Transform c in t) { var r = FindDeepChild(c, n); if (r != null) return r; }
+        return null;
     }
 
     private bool TargetFor(Animator a, Hand hand, bool right, out Vector3 target)
@@ -545,16 +561,16 @@ public class BreakActivity : MonoBehaviour
         var head = a.GetBoneTransform(HumanBodyBones.Head);
         if (shoulder == null || hips == null || head == null) return false;
         Vector3 fwd = transform.forward, up = Vector3.up, outw = transform.right * (right ? 1f : -1f);
-        Vector3 mouth = head.position + fwd * 0.1f + up * 0.02f;
+        Vector3 mouth = MouthPoint(head);
         float t = Time.time + _phase;
 
         switch (hand)
         {
             case Hand.Lap:     target = hips.position + fwd * 0.3f + outw * 0.14f + up * 0.1f; break;
             case Hand.HoldMug: target = shoulder.position + fwd * 0.3f - up * 0.3f - outw * 0.02f; break;
-            case Hand.Sip:     target = mouth + fwd * 0.13f + outw * 0.03f - up * 0.07f; break;
+            case Hand.Sip:     target = mouth + fwd * 0.13f + outw * 0.03f - up * 0.05f; break;
             case Hand.HoldCig: target = shoulder.position + fwd * 0.2f - up * 0.06f + outw * 0.04f; break;
-            case Hand.Drag:    target = mouth + fwd * 0.09f + outw * 0.03f - up * 0.03f; break;
+            case Hand.Drag:    target = mouth + fwd * 0.12f + outw * 0.03f - up * 0.05f; break;
             case Hand.Reach:
                 if (_mug == null) return false;
                 target = _mug.HomeCenter - fwd * 0.05f + up * 0.04f; break;
