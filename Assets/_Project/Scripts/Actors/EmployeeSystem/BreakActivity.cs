@@ -583,8 +583,9 @@ public class BreakActivity : MonoBehaviour
     /// <summary>Extra metres the Buyer sits back from her seat point at the desk. 0: the chair itself was moved back 0.25 in BuyerOffice.prefab (her legs clipped the desk, 2026-12-14), so she and the chair move together.</summary>
     public static float DeskBackOff = 0f;
 
-    /// <summary>Degrees the Buyer's left hand is rolled about her forearm at the desk.</summary>
-    public static float DeskLeftHandRoll = -90f;
+    /// <summary>Degrees the Buyer's left hand is rolled about her forearm at the desk. 0 for the Polyperfect woman_business body she wears now (2026-12-14);
+    /// the Synty suit she had before needed -90.</summary>
+    public static float DeskLeftHandRoll = 0f;
 
     private void ArmIK(Animator a, bool right, Vector3 target, float weight)
     {
@@ -602,14 +603,34 @@ public class BreakActivity : MonoBehaviour
             upper.rotation = Quaternion.Slerp(upper0, upper1, weight);
             lower.rotation = Quaternion.Slerp(lower0, lower1, weight);
         }
-        // At the desk the Buyer's left hand came out of the sit clip turned like it was gripping something: roll it about the forearm
-        // so the palm lies flat on the keyboard like her right hand (Tad, 2026-12-14).
-        if (!right && _mode == Mode.Desk)
+        // At the desk the sit clip leaves a hand turned like it was gripping something: roll it about the forearm so the palm lies
+        // flat on the keyboard / mouse (Tad, 2026-12-14). The palm is measured from the finger bones, so it works on any humanoid rig;
+        // a rig without them falls back to the fixed roll.
+        if (_mode == Mode.Desk)
         {
             Vector3 forearm = hand.position - lower.position;
             if (forearm.sqrMagnitude > 1e-6f)
-                hand.rotation = Quaternion.AngleAxis(DeskLeftHandRoll * weight, forearm.normalized) * hand.rotation;
+            {
+                forearm.Normalize();
+                if (!FlattenPalm(a, right, hand, forearm, weight) && !right)
+                    hand.rotation = Quaternion.AngleAxis(DeskLeftHandRoll * weight, forearm) * hand.rotation;
+            }
         }
+    }
+
+    /// <summary>Rolls the hand about the forearm until its palm faces the desk. False when the rig has no finger bones to read the palm from.</summary>
+    private static bool FlattenPalm(Animator a, bool right, Transform hand, Vector3 forearm, float weight)
+    {
+        var index = a.GetBoneTransform(right ? HumanBodyBones.RightIndexProximal : HumanBodyBones.LeftIndexProximal);
+        var little = a.GetBoneTransform(right ? HumanBodyBones.RightLittleProximal : HumanBodyBones.LeftLittleProximal);
+        var middle = a.GetBoneTransform(right ? HumanBodyBones.RightMiddleProximal : HumanBodyBones.LeftMiddleProximal);
+        if (index == null || little == null || middle == null) return false;
+        // Palm-down on a right hand: little finger outward, fingers forward -> (little - index) x (middle - wrist) points down. Mirrored for the left.
+        Vector3 n = Vector3.Cross(little.position - index.position, middle.position - hand.position) * (right ? 1f : -1f);
+        Vector3 np = Vector3.ProjectOnPlane(n, forearm), dp = Vector3.ProjectOnPlane(Vector3.down, forearm);
+        if (np.sqrMagnitude < 1e-8f || dp.sqrMagnitude < 1e-8f) return true;
+        hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(np, dp, forearm) * weight, forearm) * hand.rotation;
+        return true;
     }
 
     /// <summary>Analytic two-bone IK (law of cosines), then the elbow is swung toward <paramref name="pole"/>.</summary>
