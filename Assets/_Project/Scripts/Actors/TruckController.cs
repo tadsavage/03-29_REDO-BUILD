@@ -582,7 +582,7 @@ private DockSlot        _dock;
 
         // The doors keep the position and scale the prefab gives them (the prefab is correct). Each swings from a hinge on its outer edge
         // (BuildDoorHinge), because the mesh origin sits well away from the mesh.
-        _driverSwing = BuildDoorHinge(_driverDoor, hingeOnInnerEdge: true);
+        _driverSwing = BuildDoorHinge(_driverDoor, hingeOnInnerEdge: false);
         _passSwing   = BuildDoorHinge(_passDoor, hingeOnInnerEdge: false);
 
         _cab = FindDeepChild(transform, cabChildName);
@@ -3368,14 +3368,23 @@ private DockSlot        _dock;
         if (door == null || door.parent == null) return door;
         if (door.parent.name.StartsWith("DoorHinge")) return door.parent;
 
-        var rend = door.GetComponent<Renderer>();
-        if (rend == null) return door;
-        var b = rend.bounds;
-        // Outer edge = the side away from the trailer centreline; inner = the side toward it.
-        bool towardPlusX = b.center.x > 0f;
-        bool useMax = hingeOnInnerEdge ? !towardPlusX : towardPlusX;
-        float hingeX = useMax ? b.max.x : b.min.x;
-        var hingeWorld = new Vector3(hingeX, b.center.y, b.center.z);
+        var mf = door.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return door;
+        // Measured in the TRUCK's own space, never world space: the old test used the door's world X, so the hinge landed on the seam
+        // between the doors (or on the wrong side) for any truck not parked at the right spot/heading when it was built, and the doors
+        // swung about the middle and ended up back across the opening instead of open (2026-12-14: "the doors are not opening").
+        var mb = mf.sharedMesh.bounds;
+        float minX = float.MaxValue, maxX = float.MinValue, sumY = 0f, sumZ = 0f;
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+            Vector3 l = transform.InverseTransformPoint(door.TransformPoint(corner));
+            minX = Mathf.Min(minX, l.x); maxX = Mathf.Max(maxX, l.x); sumY += l.y / 8f; sumZ += l.z / 8f;
+        }
+        // Barn doors hang from their OUTER edge (the side away from the trailer centreline); inner = toward it.
+        bool onPlusSide = (minX + maxX) * 0.5f > 0f;
+        bool useMax = hingeOnInnerEdge ? !onPlusSide : onPlusSide;
+        var hingeWorld = transform.TransformPoint(new Vector3(useMax ? maxX : minX, sumY, sumZ));
 
         // Parented to the truck root, not the trailer mesh: the trailer is rotated, so its local Y is not vertical. The root's local Y is
         // the truck's up, so the hinge turns the door about a vertical axis.

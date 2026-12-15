@@ -127,12 +127,9 @@ namespace GameCore.Inventory
                 }
                 int pallets = Mathf.Max(1, Mathf.CeilToInt(shortBy / (float)row.CasesPerPallet));
                 var line = new BuyLine { Row = row, Pallets = pallets };
-                if (buyerLevel == 1 && rng.NextDouble() < BuyerService.LevelOneMistakeChance)
-                {
-                    line.Pallets = Mathf.Max(0, pallets - 1);
-                    line.Slipped = true;
-                    if (line.Pallets == 0) continue;
-                }
+                // No quantity slips any more (Tad, 2026-12-14): a Buyer I used to order a pallet short on about 1 line in 5, so one click
+                // never covered the whole order and BUY IT FOR ME had to be pressed twice. One click buys everything; Buyer I vs II is
+                // now only about the prices she finds (RollDeal).
                 RollDeal(line, buyerLevel, rng);
                 lines.Add(line);
             }
