@@ -79,11 +79,42 @@ public static class BuyerShow
         var totalLabel = K.Text("", 16 * Z, K.Good, true);
         totalLabel.style.flexGrow = 1;
         footer.Add(totalLabel);
-        var close = K.Primary("DONE", () => Close(overlay), 14 * Z);
-        close.style.display = DisplayStyle.None;
-        close.style.height = 28 * Z;
+        // DONE is ALWAYS on screen (2026-12-15, Tad: the card got stuck open with no way out). Grey until she has placed every order,
+        // then green; clicking it closes the card. Clicking the dim area outside the card (or Escape) also closes it, and finishes any
+        // orders she had not got to yet in one go, so nothing is left half bought.
+        var GreyBg = new Color(0.30f, 0.31f, 0.34f); var GreyText = new Color(0.58f, 0.60f, 0.64f);
+        var GreenBg = new Color(0.18f, 0.62f, 0.30f); var GreenEdge = new Color(0.30f, 0.80f, 0.42f);
+        var close = K.Text("DONE", 14 * Z, GreyText, true);
+        close.style.unityTextAlign = TextAnchor.MiddleCenter;
+        close.style.backgroundColor = GreyBg;
+        close.style.height = 28 * Z; close.style.minWidth = 90 * Z;
+        close.style.paddingLeft = close.style.paddingRight = 16 * Z;
+        K.Box(close, new Color(0.42f, 0.43f, 0.47f), 2, 7 * Z);
+        close.pickingMode = PickingMode.Position;
         footer.Add(close);
         card.Add(footer);
+        bool allDone = false, dismissed = false;
+        Action runRest = null;   // set below: plays every step that has not run yet, instantly
+        void MarkDone()
+        {
+            allDone = true;
+            close.style.backgroundColor = GreenBg;
+            close.style.color = Color.white;
+            K.Box(close, GreenEdge, 2, 7 * Z);
+        }
+        void Dismiss(string why = "")
+        {
+            if (dismissed) return;
+            dismissed = true;
+            Debug.LogWarning($"[BuyerShow] card closed ({why}); finished={allDone}");
+            try { runRest?.Invoke(); } catch (Exception ex) { Debug.LogWarning("[BuyerShow] finishing the order on close failed: " + ex.Message); }
+            Close(overlay);
+        }
+        close.RegisterCallback<PointerUpEvent>(e => { if (allDone) { Dismiss("DONE clicked"); e.StopPropagation(); } });
+        overlay.RegisterCallback<PointerDownEvent>(e => { if (e.target == overlay) { Dismiss("clicked outside the card"); e.StopPropagation(); } });
+        overlay.focusable = true;
+        overlay.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Escape) { Dismiss("Escape"); e.StopPropagation(); } });
+        overlay.schedule.Execute(() => overlay.Focus()).StartingIn(50);
 
         anchor.panel.visualTree.Add(overlay);
         UIInputGuard.RaiseToFront(overlay);
@@ -93,8 +124,8 @@ public static class BuyerShow
         {
             status.text = "Nothing to buy.";
             foreach (var n in plan.Notes) scroll.Add(K.Text(n, 14 * Z, K.Subtle));
-            close.style.display = DisplayStyle.Flex;
-            overlay.schedule.Execute(() => Close(overlay)).StartingIn(4000);
+            MarkDone();
+            overlay.schedule.Execute(() => Dismiss("nothing to buy")).StartingIn(4000);
             return;
         }
 
@@ -236,15 +267,22 @@ public static class BuyerShow
             totalLabel.text = $"{placed} purchase order(s)  ${spent:N0}";
             overallFill.style.width = Length.Percent(100f);
             foreach (var n in plan.Notes) scroll.Add(K.Text(n, 12 * Z, K.Faint));
-            close.style.display = DisplayStyle.Flex;
+            MarkDone();
         }));
 
         int i = 0;
+        // One step, never allowed to break the chain: an exception in a step used to stop everything after it, so DONE never came.
+        void RunStep(Action act)
+        {
+            try { act(); }
+            catch (Exception ex) { Debug.LogWarning("[BuyerShow] a step failed, carrying on: " + ex.Message); }
+        }
+        runRest = () => { while (i < steps.Count) { var (_, a) = steps[i++]; RunStep(a); } };
         void Next()
         {
-            if (overlay.parent == null || i >= steps.Count) return;
+            if (dismissed || i >= steps.Count) return;
             var (d, act) = steps[i++];
-            overlay.schedule.Execute(() => { if (overlay.parent == null) return; act(); Next(); }).StartingIn(d);
+            overlay.schedule.Execute(() => { if (dismissed) return; RunStep(act); Next(); }).StartingIn(d);
         }
         Next();
     }
