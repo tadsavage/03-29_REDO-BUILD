@@ -327,7 +327,7 @@ namespace GameCore.Actors
             for (int i = 0; i < takeQty; i++)
             {
                 if (ReturnsRequested) { StartCoroutine(MidPickReturnRoutine()); yield break; }
-                yield return new WaitForSeconds(PickSecondsPerCase);
+                yield return new WaitForSeconds(WorkPace.Scale(PickSecondsPerCase, _identity ??= GetComponent<EmployeeIdentity>()));
 
                 if (!string.IsNullOrEmpty(location.PalletId))
                     _inventoryService.PickFromPallet(location.PalletId, 1);

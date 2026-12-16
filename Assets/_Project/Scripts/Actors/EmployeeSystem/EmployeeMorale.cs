@@ -53,8 +53,12 @@ public static class EmployeeMorale
 
     private static bool IsVisible(EmployeeIdentity e)
     {
-        var rend = e.GetComponentInChildren<Renderer>();
-        return rend == null || rend.enabled;
+        // ANY drawn part counts: the first renderer is often the hidden logic-only worker mesh under the modular avatar
+        // (2026-12-15), which used to swallow the "+2 morale" text for those people.
+        var rends = e.GetComponentsInChildren<Renderer>();
+        if (rends.Length == 0) return true;
+        foreach (var rend in rends) if (rend.enabled && rend.gameObject.activeInHierarchy) return true;
+        return false;
     }
 
     private static void PlaySound(bool up)

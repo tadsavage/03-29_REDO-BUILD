@@ -1,5 +1,13 @@
 # CLAUDE.md
 
+## 2026-12-15 (later): mood you can see and feel - built, compiled 0 errors, seen working in Play (slot quicksave), NOT committed
+
+- The cloud "Phase 1 morale ledger" handoff (branch `claude/pensive-mayer-ep3uv4`) predates this code; most of it already exists. Do not run its plan.
+- `WorkPace` (morale + fatigue -> x0.60..1.15 walk speed, animation speed, selector hand-work waits; HAL blocks x1.00) and `EmployeeBodyLanguage` (slump / hunch / stand tall, yawn, stretch, fist shake, head shake, fist pump, emotes). Rules + numbers: `Assets/_Project/Docs/Shifts_Morale_Traits_Design.md`, last section. Employee banner shows "Work pace N% (why)".
+- Seen in Play (screenshots): exhausted worker walks head-down, yawn (hand to mouth), stretch (both arms up), fist shake (fist jabbed forward, leaning in), fist pump (arm straight up), emotes. Not yet seen: a whole shift of natural gestures at normal camera zoom, emote size at that zoom, and the effect of pace on throughput.
+- Bug found + fixed: "is this person visible?" checks that read the FIRST renderer hit the hidden logic-only worker mesh (`WorkerFemaleMesh`, disabled) under the modular avatar, so they treated everyone as invisible. Fixed in `EmployeeBodyLanguage` and in `EmployeeMorale.IsVisible`, which had been hiding the "+2 morale" text for those people. Any new visibility test must check ANY renderer.
+- Test trick: workers keep walking (shift system, time clock), so gestures are skipped. To pose them, disable their NavMeshAgent and call the private `StartGesture` by reflection; set `FreeLookCamera.SetFollowTarget` + `_distance`/`_yaw`/`_pitch` to frame them.
+
 ## 2026-12-15: shift arrival, time clock, cars saved in every state, new-hire schedules (tested live in Play, slot 1)
 
 - **Cars are saved wherever they are** (`SaveData.parkedCars` is now `List<EmployeeCarService.CarSnapshot>`): parked, at the gate, driving in, backing out, leaving, plus drivers still queued to drive in. `EmployeeCar.Step` + the remaining leg of the drive (`RemainingLeg`) are saved; `ArriveFrom` / `LeaveFrom` resume at that step. Duty state is saved too (`SaveData.dutyStates`, `ShiftDutyService.Capture/BeginLoad/RestoreDuty`); while a load is in progress `ShiftDutyService` holds (max 20 s) so it does not act on respawned employees. Round-trip tested through JsonUtility: 13 cars (5 moving, 7 queued, 1 parked) came back at the same spots and steps.

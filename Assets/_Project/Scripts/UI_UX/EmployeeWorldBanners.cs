@@ -326,6 +326,16 @@ public class EmployeeWorldBanners : MonoBehaviour
         var lvl = MakeLabel($"LVL {rec.skillLevel}", 21, new Color(130 / 255f, 175 / 255f, 205 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
         lvl.style.marginTop = 6f; root.Add(lvl);
 
+        // Mood has a real cost (2026-12-15): how fast they are working, and why.
+        string pace = WorkPace.Describe(rec);
+        if (pace != null)
+        {
+            bool slow = WorkPace.For(rec) < 1f;
+            var paceLabel = MakeLabel(pace, 13, slow ? EmployeeMorale.DownColor : EmployeeMorale.UpColor, TextAnchor.MiddleCenter, wrap: false);
+            paceLabel.style.marginTop = 2f;
+            root.Add(paceLabel);
+        }
+
         // the one LIVE line: what the work queue has them doing
         var status = MakeLabel("", 14, new Color(160 / 255f, 180 / 255f, 200 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
         status.style.marginTop = 2f; status.style.overflow = Overflow.Hidden; status.style.textOverflow = TextOverflow.Ellipsis;
