@@ -38,6 +38,7 @@ public static class MoodClipLibraryBuilder
         { "Yelling", new[] { MoodClipKind.Angry } },
         { "Standing Arguing", new[] { MoodClipKind.Angry } },
         { "Taunt", new[] { MoodClipKind.Angry } },
+        { "Insult", new[] { MoodClipKind.Fight } },   // the rude gesture: only the fired-worker gate scene plays it (by name), never random moods
         { "Defeat", new[] { MoodClipKind.Sad } },
         { "Defeated", new[] { MoodClipKind.Sad } },
         { "Praying", new[] { MoodClipKind.Sad } },
@@ -63,7 +64,7 @@ public static class MoodClipLibraryBuilder
         { "Sitting Talking", new[] { MoodClipKind.Seated } },
         { "Sitting Clap", new[] { MoodClipKind.Seated } },
         { "Sitting Laughing", new[] { MoodClipKind.Seated } },
-        { "Entering Code", new[] { MoodClipKind.Office } },
+        { "Entering Code", new[] { MoodClipKind.Office, MoodClipKind.PunchIn } },
         { "Searching Files High", new[] { MoodClipKind.Office } },
         // Fights
         { "Action Idle To Fight Idle", new[] { MoodClipKind.Fight } },
@@ -95,7 +96,7 @@ public static class MoodClipLibraryBuilder
     private static readonly HashSet<string> OneShot = new HashSet<string>
     {
         "Big Side Hit", "Dodging Right", "Kick To The Groin", "Receiving An Uppercut", "Short Left Side Step", "Shoved Reaction With Spin",
-        "Defeated", "Dying", "Fall Flat", "Tripping", "Surprised", "Defeat", "Death From Back Headshot", "Action Idle To Fight Idle", "Taunt",
+        "Defeated", "Dying", "Fall Flat", "Tripping", "Surprised", "Defeat", "Death From Back Headshot", "Action Idle To Fight Idle", "Taunt", "Insult",
     };
 
     [MenuItem("Tools/Employees/Rebuild Mood Clip Library")]
@@ -162,9 +163,12 @@ public static class MoodClipLibraryBuilder
         var clips = mi.clipAnimations.Length > 0 ? mi.clipAnimations : mi.defaultClipAnimations;
         foreach (var c in clips)
         {
-            if (c.name != name || c.loopTime != loop) changed = true;
+            // Turning and sideways travel are NOT baked into the pose (Mr Savage, 2026-12-15: smokers "moonwalked"): they go to root
+            // motion, which the avatar Animator never applies (applyRootMotion off), so a clip plays on the spot, facing where the
+            // worker faces. Height stays baked so sitting / lying clips keep their level.
+            if (c.name != name || c.loopTime != loop || c.lockRootRotation || c.lockRootPositionXZ) changed = true;
             c.name = name; c.loopTime = loop;
-            c.lockRootRotation = true; c.lockRootHeightY = true; c.lockRootPositionXZ = true;
+            c.lockRootRotation = false; c.lockRootHeightY = true; c.lockRootPositionXZ = false;
             c.keepOriginalOrientation = true; c.keepOriginalPositionY = true; c.keepOriginalPositionXZ = true;
         }
         mi.clipAnimations = clips;

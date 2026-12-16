@@ -1,3 +1,4 @@
+using System.Collections;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -78,6 +79,33 @@ public class EmployeeCarService : MonoBehaviour
         car = null;
         if (e == null || e.Record == null || string.IsNullOrEmpty(e.Record.employeeGuid)) return false;
         return s_cars.TryGetValue(e.Record.employeeGuid, out car) && car != null && car.State == EmployeeCar.Mode.Parked;
+    }
+
+    /// <summary>True while this employee is still OFF the property on the way in: waiting at home for their turn to drive, or in a
+    /// car that has not yet gone through the truck gate (on the road or stopped at the gate). The Roster (key 3) uses it.</summary>
+    public static bool NotThroughGateYet(EmployeeIdentity e)
+    {
+        if (e == null || e.Record == null) return false;
+        foreach (var q in s_queue) if (q.who == e) return true;
+        if (!string.IsNullOrEmpty(e.Record.employeeGuid) && s_cars.TryGetValue(e.Record.employeeGuid, out var car) && car != null
+            && car.State == EmployeeCar.Mode.Arriving && car.Stage < EmployeeCar.Step.ThroughGate) return true;
+        return false;
+    }
+
+    /// <summary>Like <see cref="Depart"/>, but the car stops at the gate on the way out and plays <paramref name="atGate"/> there
+    /// before leaving the property. False = no parked car or no yard.</summary>
+    public static bool DepartWithGateScene(EmployeeIdentity e, Func<EmployeeCar, IEnumerator> atGate)
+    {
+        if (!TryGetParkedCar(e, out var car) || s_instance == null) return false;
+        if (!s_instance.TryYard(out var yard)) return false;
+        // stop beside the gate: nearest the guard on duty, else the guard shack, else the gate stop
+        Vector3? near = null;
+        var guard = FindAnyObjectByType<GuardController>();
+        if (guard != null && guard.gameObject.activeInHierarchy) near = guard.transform.position;
+        else if (s_instance._yard != null && s_instance._yard.GuardShackMain.HasValue) near = s_instance._yard.GuardShackMain.Value;
+        else near = yard.gateStop;
+        car.StartCoroutine(car.LeaveFrom(yard, EmployeeCar.Step.BackingOut, null, atGate == null ? null : () => atGate(car), near));
+        return true;
     }
 
     /// <summary>The owner is in the car: it backs out and drives off.</summary>

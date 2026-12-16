@@ -68,7 +68,7 @@ public static class BreakProps
         {
             m.EnableKeyword("_EMISSION");
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-            m.SetColor("_EmissionColor", new Color(3.2f, 0.75f, 0.04f));   // HDR orange-yellow
+            m.SetColor("_EmissionColor", new Color(8f, 1.9f, 0.1f));   // HDR orange-yellow (2.5x brighter, Mr Savage 2026-12-15)
         }
         else if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(3.2f, 0.75f, 0.04f));   // unlit fallback
         return m;
@@ -103,8 +103,8 @@ public static class BreakProps
         var light = lg.AddComponent<Light>();
         light.type = LightType.Point;
         light.color = new Color(1f, 0.5f, 0.15f);
-        light.range = 0.7f;
-        light.intensity = 0.9f;
+        light.range = 1.0f;
+        light.intensity = 2.2f;
         light.shadows = LightShadows.None;
         return stick.transform;
     }

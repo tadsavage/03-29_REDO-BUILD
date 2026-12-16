@@ -123,6 +123,9 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>Buyer experience: one point per purchase order she places for the player. Buyer II from <see cref="BuyerService.LevelTwoAt"/> points.</summary>
     public int buyerXp;
 
+    /// <summary>Work record + history for the Employee List (2026-12-16). Null in older saves until first touched.</summary>
+    public EmployeeCareer career = new EmployeeCareer();
+
     // ─── Last-known world transform (save/restore of roaming position) ────────────
     // Captured at save time so a loaded employee resumes exactly where they were instead of
     // teleporting back to the spawn point. hasSavedPosition is false for freshly hired staff

@@ -14,10 +14,11 @@ public enum MoodClipKind
     Exercise,       // burpees, sit-ups: fresh people killing time
     Nap,            // lying down / sleeping: exhausted people killing time
     Seated,         // seated idle, talking, clapping, laughing (not used yet: the break-room chairs are posed by BreakActivity)
-    Office,         // entering a code, searching files (not used yet)
+    Office,         // entering a code, searching files
     Fight,          // for the fights phase (not used yet)
     Hurt,           // for accidents / injuries (not used yet)
     LightUp,        // the full smoking routine (pack out, light, drags): start of a smoker's break
+    PunchIn,        // keying a code into the time clock (TimeClock)
 }
 
 /// <summary>

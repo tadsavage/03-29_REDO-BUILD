@@ -12,7 +12,7 @@
 
 
             <ui:VisualElement class="er-filter-row">
-                <ui:Label text="SORT / FILTER" class="er-filter-label"/>
+                <ui:Label text="SORT" class="er-filter-label"/>
                 <ui:DropdownField name="er-filter" class="er-filter"/>
             </ui:VisualElement>
 
@@ -22,6 +22,7 @@
 
             <ui:VisualElement name="er-summary-box" class="er-summary-box">
                 <ui:Label name="er-summary-text" text="Total Employees: 0" class="er-summary-text"/>
+                <ui:Label text="Shift + click a card to find them on the floor" class="er-hint"/>
             </ui:VisualElement>
 
         </ui:VisualElement>

@@ -1,0 +1,45 @@
+/* HUD look for UI Toolkit dropdown LISTS (Unity's GenericDropdownMenu). The list is added to the panel root, outside every
+   card's style sheet, so this sheet is attached to the panel's root by HudDropdownStyle (2026-12-16, Mr Savage: "white and lame"). */
+.unity-base-dropdown {
+    background-color: rgba(0, 0, 0, 0) !important;
+}
+.unity-base-dropdown__container-outer {
+    background-color: rgba(0, 0, 0, 0) !important;
+    border-width: 0 !important;
+}
+.unity-base-dropdown__container-inner {
+    background-color: rgba(18, 26, 36, 0.98) !important;
+    border-width: 2px !important;
+    border-color: rgb(92, 155, 196) !important;
+    border-radius: 8px !important;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    margin-top: 2px;
+}
+.unity-base-dropdown__item {
+    background-color: rgba(0, 0, 0, 0) !important;
+    min-height: 32px;
+    padding-left: 6px;
+    padding-right: 10px;
+}
+.unity-base-dropdown__item:hover,
+.unity-base-dropdown__item:focus,
+.unity-base-dropdown__item:hover:checked {
+    background-color: rgba(92, 155, 196, 0.30) !important;
+}
+.unity-base-dropdown__label {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    -unity-font-style: normal;
+    font-size: 16px;
+    color: rgb(234, 244, 255) !important;
+}
+.unity-base-dropdown__item:hover .unity-base-dropdown__label,
+.unity-base-dropdown__item:focus .unity-base-dropdown__label {
+    color: rgb(126, 204, 232) !important;
+}
+.unity-base-dropdown__checkmark {
+    -unity-background-image-tint-color: rgb(126, 204, 232) !important;
+}
+.unity-base-dropdown__separator {
+    background-color: rgba(92, 155, 196, 0.35) !important;
+}

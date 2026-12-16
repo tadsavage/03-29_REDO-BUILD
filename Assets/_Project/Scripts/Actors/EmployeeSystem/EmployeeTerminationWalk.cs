@@ -91,6 +91,135 @@ public class EmployeeTerminationWalk : MonoBehaviour
         Destroy(gameObject);
     }
 
+    // ── storm off by car (2026-12-16) ───────────────────────────────────────────────────────────────
+
+    /// <summary>Fired with a car in the lot: huff, walk to the car, get in; the car backs out and stops at the gate, where they get
+    /// out, face the guard, yell and taunt, get back in, and the car drives off the property (<see cref="EmployeeCarService.DepartWithGateScene"/>).</summary>
+    public void BeginToCar(EmployeeCar car, Sprite emote)
+    {
+        StartCoroutine(RunToCar(car, emote));
+    }
+
+    private Sprite _angry;
+    private readonly System.Collections.Generic.List<Renderer> _hidden = new System.Collections.Generic.List<Renderer>();
+
+    private IEnumerator RunToCar(EmployeeCar car, Sprite emote)
+    {
+        _animator = GetComponentInChildren<Animator>();
+        _bubble   = GetComponent<EmoteBubble>();
+        _rb       = GetComponent<Rigidbody>();
+        _angry    = emote != null ? emote : EmoteLibrary.Get("emote_faceAngry");
+
+        TintRed();
+        TakeOver();
+        DisableByName("EmployeeBodyLanguage");   // its own gestures / clip stops must not fight the scene
+        DisableByName("BreakActivity");
+
+        // a short huff where it caught them
+        if (_bubble != null && _angry != null) _bubble.SetPriority(_angry);
+        yield return PlayAngryClip("Banging Fist", 2.5f);
+        if (_bubble != null) _bubble.ClearPriority();
+
+        yield return JumpDownFromDockIfElevated();
+        if (car == null) { Destroy(gameObject); yield break; }
+        yield return MarchAlongPath(car.DoorPoint());
+        if (car == null) { Destroy(gameObject); yield break; }
+
+        HideBody(true);   // in the car
+        if (!EmployeeCarService.DepartWithGateScene(GetComponent<EmployeeIdentity>(), GateScene))
+        {
+            // no yard to drive through: the car just goes, and so do they
+            car.Vanish();
+            Destroy(gameObject);
+            yield break;
+        }
+        while (car != null) yield return null;   // the car vanishes at the exit
+        Destroy(gameObject);
+    }
+
+    /// <summary>Played by the car, stopped at the gate: out of the car, face the guard, let them have it, back in.</summary>
+    private IEnumerator GateScene(EmployeeCar car)
+    {
+        if (this == null || car == null) yield break;
+        yield return new WaitForSeconds(0.6f);   // car door, a beat
+
+        Vector3 door = car.DoorPoint();
+        door.y = GetGroundHeight(door);
+        transform.position = door;
+        if (_rb != null) _rb.position = door;
+        HideBody(false);
+
+        Vector3 target = GuardSpot(car);
+        float t = 0f;
+        while (t < 0.5f) { FaceFlat(target); t += Time.deltaTime; yield return null; }
+        transform.rotation = Quaternion.LookRotation(Flat(target - transform.position, transform.forward));
+
+        // Mr Savage's own anger face for the gate (Resources/Emotes/emote_angryGate.png), else the usual angry face
+        Sprite gateFace = EmoteLibrary.Get("emote_angryGate");
+        if (gateFace == null) gateFace = _angry;
+        if (_bubble != null && gateFace != null) _bubble.SetPriority(gateFace);
+        yield return PlayAngryClip("Yelling", 3.5f);
+        yield return PlayAngryClip("Insult", 4.0f);   // Mr Savage's rude gesture clip (Fighting/Male_Regular_Body@Insult)
+        if (_bubble != null) _bubble.ClearPriority();
+
+        yield return new WaitForSeconds(0.3f);
+        HideBody(true);   // back in, door slams, off they go
+        yield return new WaitForSeconds(0.5f);
+    }
+
+    /// <summary>Who they yell at: the guard if one is on duty, else the guard shack, else the gate ahead of the car.</summary>
+    private static Vector3 GuardSpot(EmployeeCar car)
+    {
+        var guard = FindAnyObjectByType<GuardController>();
+        if (guard != null && guard.gameObject.activeInHierarchy) return guard.transform.position;
+        var yard = FindAnyObjectByType<TruckYardManager>();
+        if (yard != null && yard.GuardShackMain.HasValue) return yard.GuardShackMain.Value;
+        return car.transform.position + car.transform.forward * 6f;
+    }
+
+    private static Vector3 Flat(Vector3 v, Vector3 fallback)
+    {
+        v.y = 0f;
+        if (v.sqrMagnitude < 0.0001f) { v = fallback; v.y = 0f; }
+        return v.sqrMagnitude < 0.0001f ? Vector3.forward : v.normalized;
+    }
+
+    /// <summary>Plays the Mixamo clip whose name contains <paramref name="namePart"/> (else any Angry clip), and waits for it.</summary>
+    private IEnumerator PlayAngryClip(string namePart, float maxSeconds)
+    {
+        AnimationClip clip = null;
+        var lib = MoodClipLibrary.Instance;
+        if (lib != null)
+            foreach (var e in lib.entries)
+                if (e != null && e.clip != null && e.clip.name.IndexOf(namePart, System.StringComparison.OrdinalIgnoreCase) >= 0) { clip = e.clip; break; }
+        if (clip == null) clip = MoodClipLibrary.Pick(MoodClipKind.Angry);
+        SetAnim(walking: false, waving: clip == null);
+        float secs = clip != null ? Mathf.Min(clip.length, maxSeconds) : maxSeconds;
+        var player = clip != null ? MoodClipPlayer.For(this) : null;
+        if (player != null && !player.Play(clip, secs)) player = null;
+        float t = 0f;
+        while (t < secs) { t += Time.deltaTime; yield return null; }
+        if (player != null) player.Stop();
+        SetAnim(walking: false, waving: false);
+        yield return new WaitForSeconds(0.25f);
+    }
+
+    private void HideBody(bool hide)
+    {
+        if (hide)
+        {
+            _hidden.Clear();
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                if (r != null && r.enabled) { r.enabled = false; _hidden.Add(r); }
+            if (_bubble != null) _bubble.ClearPriority();
+        }
+        else
+        {
+            foreach (var r in _hidden) if (r != null) r.enabled = true;
+            _hidden.Clear();
+        }
+    }
+
     /// <summary>True if a security guard NPC is currently spawned and active — i.e. there's
     /// actually someone to confront with the angry wave. The guard is a TruckYardManager-owned
     /// child (SecurityGuard_Lightweight.prefab, GuardController), not tracked by EmployeeRegistry.</summary>

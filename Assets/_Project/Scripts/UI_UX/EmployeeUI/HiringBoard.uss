@@ -70,9 +70,9 @@
 }
 
 .hb-header-label {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 12px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(122, 153, 176);
     -unity-text-align: middle-left;
 }
@@ -90,221 +90,276 @@
 }
 
 .hb-scroll {
-    height: 540px;
+    height: 640px;
     flex-shrink: 0;
 }
 
+/* ── Applicant cards (2026-12-16, Mr Savage: "breathe some life into it, not a spreadsheet") ──────────────
+   A grid of profile cards, three across. Role colour comes from code (band + stripe + hover rim). */
 .hb-list {
-    flex-direction: column;
-    padding: 2px 14px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 6px 10px 10px 14px;
 }
 
 .hb-card {
-    flex-direction: row;
-    align-items: center;
-    height: 80px;
-    margin-bottom: 8px;
-    padding: 8px 4px;
-    background-color: rgba(34, 44, 56, 0.55);
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
+    width: 344px;
+    margin: 0 8px 12px 0;
+    flex-direction: column;
     flex-shrink: 0;
+    background-color: rgb(28, 38, 50);
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    overflow: hidden;
+    transition-property: translate, border-color, background-color;
+    transition-duration: 0.12s, 0.12s, 0.12s;
 }
 
 .hb-card:hover {
-    background-color: rgba(46, 60, 76, 0.65);
-    border-color: rgba(92, 155, 196, 0.35);
+    translate: 0 -4px;
+    background-color: rgb(34, 46, 60);
 }
 
 .hb-card-rejected {
-    background-color: rgba(200, 60, 60, 0.55);
-    border-color: rgba(220, 80, 48, 0.85);
+    background-color: rgba(200, 60, 60, 0.85);
+    border-color: rgba(220, 80, 48, 1);
 }
 
 .hb-card-hired {
-    background-color: rgba(70, 200, 80, 0.6);
-    border-color: rgba(80, 220, 90, 0.9);
+    background-color: rgba(70, 200, 80, 0.85);
+    border-color: rgba(80, 220, 90, 1);
 }
 
-.hb-col-portrait {
-    width: 67px;
-    flex-shrink: 0;
+/* Role band across the top */
+.hb-band {
+    flex-direction: row;
     align-items: center;
+    height: 36px;
+    padding: 0 10px 0 8px;
 }
+.hb-band-icon {
+    width: 26px;
+    height: 26px;
+    margin-right: 8px;
+    border-radius: 6px;
+    background-color: rgba(0, 0, 0, 0.25);
+    -unity-background-scale-mode: scale-to-fit;
+    flex-shrink: 0;
+}
+.hb-band-role {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 14px;
+    color: rgb(255, 255, 255);
+    flex-grow: 1;
+    -unity-text-align: middle-left;
+}
+.hb-ribbon {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 10px;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 10px;
+    color: rgb(20, 26, 34);
+    -unity-text-align: middle-center;
+}
+.hb-ribbon-vet   { background-color: rgb(244, 200, 70); }
+.hb-ribbon-rookie { background-color: rgb(120, 220, 210); }
+.hb-ribbon-deal  { background-color: rgb(110, 220, 110); }
 
+/* Portrait + name / experience / traits */
+.hb-body {
+    flex-direction: row;
+    padding: 10px 10px 4px 10px;
+}
 .hb-portrait {
-    width: 67px;
-    height: 67px;
-    border-radius: 8px;
-    background-color: rgba(22, 28, 36, 0.8);
+    width: 108px;
+    height: 132px;
+    flex-shrink: 0;
+    border-radius: 10px;
     border-width: 2px;
-    border-color: rgb(92, 155, 196);
-    background-size: cover;
-    background-position-y: top;
-    background-repeat: no-repeat;
+    background-color: rgba(10, 15, 22, 0.6);
+    -unity-background-scale-mode: scale-and-crop;
+    margin-right: 12px;
 }
-
-.hb-col-name {
+.hb-info {
     flex-grow: 1;
     flex-shrink: 1;
     flex-direction: column;
-    padding-left: 12px;
 }
-
 .hb-firstname {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 13px;
-    letter-spacing: -1px;
-    color: rgb(138, 170, 187);
-    -unity-text-align: upper-left;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 14px;
+    color: rgb(160, 190, 212);
+    margin: 0;
+    padding: 0;
 }
-
 .hb-lastname {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 18px;
-    letter-spacing: -2px;
-    color: rgb(234, 244, 255);
-    -unity-text-align: upper-left;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 22px;
+    color: rgb(240, 247, 255);
+    margin: -2px 0 6px 0;
+    padding: 0;
+    white-space: normal;
 }
-
-.hb-col-position {
-    width: 180px;
-    flex-shrink: 0;
+.hb-exp-row {
     flex-direction: row;
     align-items: center;
+    margin-bottom: 8px;
 }
-
-.hb-role-icon {
-    width: 34px;
-    height: 34px;
-    flex-shrink: 0;
+.hb-pips {
+    flex-direction: row;
     margin-right: 8px;
-    background-color: rgba(22, 28, 36, 0.7);
-    border-radius: 6px;
-    border-width: 1px;
-    border-color: rgba(92, 155, 196, 0.3);
-    -unity-background-scale-mode: scale-to-fit;
-    background-image: none;
 }
-
-.hb-role-name {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 13px;
-    letter-spacing: -1px;
-    color: rgb(207, 226, 240);
-    -unity-text-align: middle-left;
-    white-space: normal;
-    flex-shrink: 1;
+.hb-pip {
+    width: 8px;
+    height: 10px;
+    margin-right: 2px;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.10);
 }
-
-.hb-col-exp {
-    width: 90px;
-    flex-shrink: 0;
+.hb-pip-on {
+    background-color: rgb(244, 200, 70);
 }
-
 .hb-exp {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 14px;
-    letter-spacing: -1px;
-    color: rgb(184, 212, 232);
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 13px;
+    color: rgb(244, 200, 70);
+}
+.hb-chip {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 12px;
+    color: rgb(170, 240, 180);
+    background-color: rgba(80, 200, 110, 0.16);
+    border-width: 1px;
+    border-color: rgba(80, 200, 110, 0.55);
+    border-radius: 12px;
+    padding: 3px 10px;
+    margin-bottom: 5px;
+    align-self: flex-start;
     -unity-text-align: middle-left;
 }
-
-.hb-col-trait {
-    width: 132px;
-    flex-shrink: 0;
-    padding-right: 8px;
-}
-
-.hb-chip {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 11px;
-    letter-spacing: -1px;
-    color: rgb(207, 226, 240);
-    background-color: rgba(15, 20, 28, 0.55);
-    border-radius: 6px;
-    padding: 8px 8px;
-    border-top-width: 2px;
-    border-top-color: rgb(236, 201, 64);
-    -unity-text-align: middle-center;
-    white-space: normal;
-}
-
 .hb-chip-weak {
-    border-top-color: rgb(122, 153, 176);
+    color: rgb(255, 180, 170);
+    background-color: rgba(220, 80, 70, 0.16);
+    border-color: rgba(220, 80, 70, 0.55);
 }
 
-.hb-col-salary {
-    width: 110px;
-    flex-shrink: 0;
+/* The applicant's pitch, in their own words */
+.hb-quote {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-MediumItalic");
+    font-size: 13px;
+    color: rgb(196, 212, 226);
+    white-space: normal;
+    margin: 4px 10px 8px 10px;
+    padding: 7px 10px;
+    min-height: 46px;
+    background-color: rgba(0, 0, 0, 0.22);
+    border-left-width: 3px;
+    border-radius: 6px;
+}
+
+/* Asking wage + buttons */
+.hb-foot {
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px 10px 12px;
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.06);
+}
+.hb-wage {
+    flex-grow: 1;
     flex-direction: column;
 }
-
+.hb-wage-label {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: rgb(122, 153, 176);
+}
 .hb-salary {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 15px;
-    letter-spacing: -1px;
-    color: rgb(234, 244, 255);
-    -unity-text-align: middle-left;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 22px;
+    color: rgb(240, 247, 255);
+    margin: -2px 0 0 0;
 }
-
 .hb-salary-countered {
-    color: rgb(80, 200, 100);
+    color: rgb(110, 225, 110);
 }
-
 .hb-salary-note {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 9px;
-    letter-spacing: -1px;
-    color: rgb(80, 200, 100);
-    -unity-text-align: upper-left;
-}
-
-.hb-col-actions {
-    width: 150px;
-    flex-shrink: 0;
-    flex-direction: row;
-    align-items: center;
-    justify-content: flex-end;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 10px;
+    color: rgb(110, 225, 110);
 }
 
 .hb-btn {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    font-size: 13px;
-    letter-spacing: -1px;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 14px;
     -unity-text-align: middle-center;
-    border-radius: 8px;
+    border-radius: 10px;
     border-width: 0;
-    padding: 8px 0;
-    margin-left: 6px;
+    height: 38px;
+    margin-left: 8px;
+    transition-property: scale, background-color;
+    transition-duration: 0.08s, 0.08s;
 }
+.hb-btn:hover { scale: 1.06 1.06; }
+.hb-btn:active { scale: 0.96 0.96; }
 
 .hb-btn-hire {
-    width: 64px;
+    width: 78px;
     color: rgb(255, 255, 255);
     background-color: rgb(240, 126, 45);
+    border-bottom-width: 3px;
+    border-bottom-color: rgb(176, 84, 22);
 }
-
 .hb-btn-hire:hover {
     background-color: rgb(255, 147, 68);
 }
-
 .hb-btn-counter {
-    width: 72px;
+    width: 88px;
     color: rgb(220, 234, 245);
-    background-color: rgba(76, 144, 192, 0.35);
+    background-color: rgba(76, 144, 192, 0.30);
     border-width: 1px;
     border-color: rgb(76, 144, 192);
 }
-
 .hb-btn-counter:hover {
     background-color: rgba(76, 144, 192, 0.6);
     color: rgb(255, 255, 255);
 }
-
 .hb-btn-disabled {
     opacity: 0.35;
+}
+
+/* Sort pills (in the filter bar) */
+.hb-sort-label {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    font-size: 12px;
+    color: rgb(122, 153, 176);
+    margin-left: 18px;
+    margin-right: 6px;
+    -unity-text-align: middle-left;
+}
+.hb-sort-pill {
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
+    font-size: 12px;
+    color: rgb(190, 212, 228);
+    background-color: rgba(255, 255, 255, 0.05);
+    border-width: 1px;
+    border-color: rgba(92, 155, 196, 0.35);
+    border-radius: 12px;
+    padding: 4px 12px;
+    margin-right: 6px;
+    -unity-text-align: middle-center;
+}
+.hb-sort-pill:hover {
+    border-color: rgb(92, 155, 196);
+    color: rgb(255, 255, 255);
+}
+.hb-sort-pill.hb-header-active {
+    color: rgb(255, 255, 255);
+    background-color: rgba(240, 126, 45, 0.35);
+    border-color: rgb(240, 126, 45);
 }
 
 .hb-footer {
@@ -318,16 +373,16 @@
 }
 
 .hb-count {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 12px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(122, 153, 176);
 }
 
 .hb-refresh {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 13px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(220, 234, 245);
     background-color: rgba(76, 144, 192, 0.25);
     border-width: 1px;
@@ -355,35 +410,22 @@
 }
 
 .hb-tooltip-text {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 15px;
     -unity-font-style: normal;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(207, 226, 240);
     white-space: normal;
     -unity-text-align: middle-left;
 }
 
 .hb-empty {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 16px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(122, 153, 176);
     -unity-text-align: middle-center;
     padding: 40px 0;
-}
-
-.hb-scroll .unity-scroller--vertical {
-    width: 8px;
-}
-
-.hb-scroll .unity-scroller--vertical .unity-base-slider__tracker {
-    background-color: rgba(255, 255, 255, 0.05);
-}
-
-.hb-scroll .unity-scroller--vertical .unity-base-slider__dragger {
-    background-color: rgba(92, 155, 196, 0.35);
-    border-radius: 4px;
 }
 
 /* ─── Role filter bar ───────────────────────────────────────────────────────
@@ -399,9 +441,9 @@
 }
 
 .hb-filter-label {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 12px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(122, 153, 176);
     margin-right: 10px;
     -unity-text-align: middle-left;
@@ -416,9 +458,9 @@
 }
 
 .hb-filter-dropdown .unity-base-field__input {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 13px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(220, 234, 245);
     background-color: rgba(34, 44, 56, 0.85);
     border-width: 1px;
@@ -445,9 +487,9 @@
 }
 
 .hb-filter-clear {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 11px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(138, 170, 187);
     background-color: rgba(255, 255, 255, 0.05);
     border-width: 1px;
@@ -463,4 +505,43 @@
     color: rgb(255, 255, 255);
     border-color: rgb(240, 126, 45);
     background-color: rgba(240, 126, 45, 0.25);
+}
+
+/* Slim scrollbar (2026-12-16): no arrow buttons, a dark rounded track, a blue thumb that brightens on hover / drag. */
+.hb-scroll .unity-scroller--vertical {
+    width: 10px !important;
+    min-width: 10px !important;
+    margin: 4px 3px 4px 0;
+    background-color: rgba(0, 0, 0, 0) !important;
+    border-width: 0 !important;
+}
+.hb-scroll .unity-scroller--vertical .unity-scroller__low-button,
+.hb-scroll .unity-scroller--vertical .unity-scroller__high-button {
+    display: none;
+}
+.hb-scroll .unity-scroller--vertical .unity-base-slider__tracker {
+    background-color: rgba(0, 0, 0, 0.35) !important;
+    border-width: 0 !important;
+    border-radius: 5px;
+    width: 6px;
+    left: 2px;
+}
+.hb-scroll .unity-scroller--vertical .unity-base-slider__dragger {
+    background-color: rgba(92, 155, 196, 0.75) !important;
+    border-width: 0 !important;
+    border-radius: 5px;
+    width: 10px;
+    left: 0;
+    min-height: 40px;
+}
+.hb-scroll .unity-scroller--vertical .unity-base-slider__dragger:hover,
+.hb-scroll .unity-scroller--vertical .unity-base-slider__dragger:active {
+    background-color: rgb(126, 204, 232) !important;
+}
+.hb-scroll .unity-scroller--vertical .unity-base-slider__dragger-border {
+    border-width: 0 !important;
+    background-color: rgba(0, 0, 0, 0) !important;
+}
+.hb-scroll .unity-scroller--vertical .unity-base-slider__drag-container {
+    margin: 0;
 }

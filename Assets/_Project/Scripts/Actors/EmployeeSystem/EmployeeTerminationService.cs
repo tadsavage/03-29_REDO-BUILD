@@ -66,6 +66,14 @@ public static class EmployeeTerminationService
             ? yard.YardExit.Value : new Vector3(pos.x + fwd.x * 20f, 0f, pos.z + fwd.z * 20f);
 
         var walk = identity.gameObject.AddComponent<EmployeeTerminationWalk>();
+        // Car in the lot (2026-12-16, Mr Savage: "terminated people are a pain"): walk to it, drive to the gate, get out,
+        // give the guard a piece of their mind, get back in and drive off the property.
+        if (!ShiftDutyService.IsHome(identity) && EmployeeCarService.TryGetParkedCar(identity, out var car))
+        {
+            ShiftDutyService.Forget(identity);
+            walk.BeginToCar(car, angryEmote);
+            return;
+        }
         walk.Begin(stop, face, exit, angryEmote, waveSeconds);
     }
 }

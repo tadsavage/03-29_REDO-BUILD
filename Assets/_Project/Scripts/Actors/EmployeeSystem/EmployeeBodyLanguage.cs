@@ -76,7 +76,8 @@ public class EmployeeBodyLanguage : MonoBehaviour
         SetAnimatorSpeed(riding ? 1f : WorkPace.For(r));
         if (riding || !IsVisible()) { _gesture = Gesture.None; return; }
 
-        bool walking = _agent != null && _agent.enabled && _agent.velocity.sqrMagnitude > 0.04f;
+        // Punching in at the time clock: held still by ShiftDutyService, so leftover agent speed is not walking (it cut the clip short).
+        bool walking = _agent != null && _agent.enabled && _agent.velocity.sqrMagnitude > 0.04f && !ShiftDutyService.IsPunchingIn(_identity);
         bool carrying = Bool("CarryCase") || Bool("Carry") || Bool("CarryHold") || Bool("isReceiving");
         bool onBreak = BreakService.IsOnBreak(_identity);
         float t = Time.time + _phase;
@@ -269,6 +270,9 @@ public class EmployeeBodyLanguage : MonoBehaviour
         if (_clips == null) _clips = MoodClipPlayer.For(this);
         return _clips.Play(clip, seconds);
     }
+
+    /// <summary>Fades out whatever clip is playing (the time clock ends its punch-in clip this way).</summary>
+    public void StopClip() { if (_clips != null) _clips.Stop(); }
 
     /// <summary>For crowd reactions: may this person drop what they are doing for a moment? (standing, free hands, not on a machine)</summary>
     public bool CanReact()

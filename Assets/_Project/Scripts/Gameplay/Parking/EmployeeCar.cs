@@ -245,7 +245,9 @@ public class EmployeeCar : MonoBehaviour
     public IEnumerator Leave(Yard y) => LeaveFrom(y, Step.BackingOut, null);
 
     /// <summary>The way out, starting at <paramref name="from"/> (BackingOut or ToExit); a loaded car resumes with the rest of its leg.</summary>
-    public IEnumerator LeaveFrom(Yard y, Step from, List<Vector3> leg)
+    /// <param name="atGate">Optional scene played with the car stopped at the gate on the way out (a fired employee getting out to
+    /// make a rude gesture at the guard, 2026-12-16). Only on a fresh leave, not on a trip resumed from a save.</param>
+    public IEnumerator LeaveFrom(Yard y, Step from, List<Vector3> leg, Func<IEnumerator> atGate = null, Vector3? stopNear = null)
     {
         if (State == Mode.Gone) yield break;
         State = Mode.Leaving;
@@ -280,12 +282,43 @@ public class EmployeeCar : MonoBehaviour
                 Vector3 dir = route[Mathf.Min(2, route.Count - 1)] - transform.position; dir.y = 0f;
                 if (dir.sqrMagnitude > 0.01f) yield return Spin(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y);
             }
-            if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
+            bool scene = atGate != null && route.Count >= 2;
+            if (scene)
+            {
+                // stop at the point of the way out nearest the guard (beside the gate), play the scene, then drive on
+                SplitAtNearest(route, stopNear ?? (y.hasLeave ? y.leaveNoTurn : route[route.Count - 1]), out var first, out var rest);
+                if (first.Count >= 2) yield return Drive(first, true);
+                _speed = 0f;
+                yield return atGate();
+                if (rest.Count >= 2) yield return Drive(rest, !y.hasExit && !y.hasLeave);
+            }
+            else if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
         }
 
         if (y.hasLeave && y.hasExit && (transform.position - y.exit).sqrMagnitude > 1f)
             yield return Drive(new List<Vector3> { transform.position, y.exit }, false);
         Vanish();
+    }
+
+    /// <summary>Cuts a polyline at its point nearest <paramref name="near"/> (on any segment): the part up to it and the part after.</summary>
+    private static void SplitAtNearest(List<Vector3> pts, Vector3 near, out List<Vector3> first, out List<Vector3> rest)
+    {
+        int bestSeg = 0; float bestT = 0f, bestD = float.MaxValue;
+        for (int i = 0; i + 1 < pts.Count; i++)
+        {
+            Vector3 a = pts[i], b = pts[i + 1], ab = b - a; ab.y = 0f;
+            Vector3 an = near - a; an.y = 0f;
+            float t = ab.sqrMagnitude > 1e-4f ? Mathf.Clamp01(Vector3.Dot(an, ab) / ab.sqrMagnitude) : 0f;
+            Vector3 p = a + (b - a) * t;
+            float d = (new Vector2(p.x - near.x, p.z - near.z)).sqrMagnitude;
+            if (d < bestD) { bestD = d; bestSeg = i; bestT = t; }
+        }
+        Vector3 cut = Vector3.Lerp(pts[bestSeg], pts[bestSeg + 1], bestT);
+        first = new List<Vector3>();
+        for (int i = 0; i <= bestSeg; i++) first.Add(pts[i]);
+        if ((first[first.Count - 1] - cut).sqrMagnitude > 0.01f) first.Add(cut);
+        rest = new List<Vector3> { cut };
+        for (int i = bestSeg + 1; i < pts.Count; i++) if ((pts[i] - rest[rest.Count - 1]).sqrMagnitude > 0.01f) rest.Add(pts[i]);
     }
 
     /// <summary>A car loaded from a save mid-trip: put it where it was, in the state it was in (the caller then resumes the trip).</summary>

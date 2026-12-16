@@ -312,7 +312,10 @@ public class EmployeeWorldBanners : MonoBehaviour
         if (sprite != null) icon.style.backgroundImage = new StyleBackground(sprite);
         head.Add(icon);
         var names = new VisualElement(); names.style.flexDirection = FlexDirection.Column; names.style.flexGrow = 1f; names.style.flexShrink = 1f;
-        names.Add(MakeLabel((rec.employeeName ?? "").ToUpper(), 17, ColTitle, TextAnchor.UpperLeft, wrap: false));
+        // A long name wraps onto a second line instead of running off the card (Mr Savage, 2026-12-16: CHRISTOPHER CARTWRIGHT).
+        var nameLabel = MakeLabel((rec.employeeName ?? "").ToUpper(), 17, ColTitle, TextAnchor.UpperLeft, wrap: true);
+        ReadableFont.Apply(nameLabel, bold: true, size: 17);
+        names.Add(nameLabel);
         names.Add(MakeLabel($"EMPLOYEE ID: {rec.employeeId}", 11, ColSub, TextAnchor.UpperLeft, wrap: false));
         head.Add(names);
         root.Add(head);
@@ -326,15 +329,7 @@ public class EmployeeWorldBanners : MonoBehaviour
         var lvl = MakeLabel($"LVL {rec.skillLevel}", 21, new Color(130 / 255f, 175 / 255f, 205 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
         lvl.style.marginTop = 6f; root.Add(lvl);
 
-        // Mood has a real cost (2026-12-15): how fast they are working, and why.
-        string pace = WorkPace.Describe(rec);
-        if (pace != null)
-        {
-            bool slow = WorkPace.For(rec) < 1f;
-            var paceLabel = MakeLabel(pace, 13, slow ? EmployeeMorale.DownColor : EmployeeMorale.UpColor, TextAnchor.MiddleCenter, wrap: false);
-            paceLabel.style.marginTop = 2f;
-            root.Add(paceLabel);
-        }
+        // (The work-pace line moved to the employee info panel, 2026-12-16: the hover card stays short.)
 
         // the one LIVE line: what the work queue has them doing
         var status = MakeLabel("", 14, new Color(160 / 255f, 180 / 255f, 200 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
@@ -367,7 +362,7 @@ public class EmployeeWorldBanners : MonoBehaviour
     private static Label MakeLabel(string text, int size, Color col, TextAnchor align, bool wrap)
     {
         var l = new Label(text);
-        ApplyLilita(l, size);
+        ReadableFont.Apply(l, size: size);
         l.style.color = col; l.style.unityTextAlign = align;
         l.style.whiteSpace = wrap ? WhiteSpace.Normal : WhiteSpace.NoWrap;
         l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0f;
@@ -382,22 +377,6 @@ public class EmployeeWorldBanners : MonoBehaviour
         e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = radius;
     }
 
-    // Lilita One, the same face as the info card and the AOD.
-    private static Font _lilita;
-    private static void ApplyLilita(VisualElement el, int size)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-        el.style.fontSize = size;
-    }
 }
 
 /// <summary>

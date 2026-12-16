@@ -181,11 +181,35 @@ public class ShiftDutyService : MonoBehaviour
         return false;
     }
 
+    /// <summary>On the property right now (Mr Savage, 2026-12-16: "the moment they come through that truck gate, they should show up"):
+    /// not at home, not still driving up to the gate, not off sick / suspended / on leave / gone. The Roster (key 3) lists only these.</summary>
+    public static bool IsOnProperty(EmployeeIdentity e)
+    {
+        if (e == null || e.Record == null || e.SystemManaged) return false;
+        var r = e.Record;
+        if (r.status != EmploymentStatus.Active || r.isInjured) return false;
+        if (!s_states.TryGetValue(e, out var s)) return true;   // at work
+        if (s.phase == Phase.Home) return false;
+        if (s.phase == Phase.Arriving) return !EmployeeCarService.NotThroughGateYet(e);
+        return true;
+    }
+
+    /// <summary>A fired employee: shifts stop managing them (no clocking out, no car trip of ours), the time clock line lets them go.</summary>
+    public static void Forget(EmployeeIdentity e)
+    {
+        if (e == null) return;
+        ReleaseFromClock(e);
+        s_states.Remove(e);
+    }
+
     /// <summary>Gone home (hidden at the entrance).</summary>
     public static bool IsHome(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.Home;
 
     /// <summary>Punched in, standing in the break room until the shift starts (killing time: mood clips).</summary>
     public static bool IsWaitingForShift(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.Waiting;
+
+    /// <summary>At the time clock, keying in (the 5 s punch). The punch-in clip must not be cut short by leftover walking speed.</summary>
+    public static bool IsPunchingIn(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.ToClock && s.punchUntil > 0f;
 
     /// <summary>True while shifts are actually enforced (not in a HAL block, not switched off).</summary>
     public static bool Active => Enabled && !HalIsPlaying();
@@ -587,6 +611,7 @@ public class ShiftDutyService : MonoBehaviour
     private static bool ShiftCalledOff(EmployeeIdentity e, DutyState s, long now)
     {
         if (ShiftClock.ShouldBeWorking(e.Record, now + ArriveLeadMinutes + 30)) return false;
+        if (s.punchUntil > 0f) ReleaseFromClock(e);
         s.clock?.Leave(e); s.clock = null;
         s.room?.Release(e); s.room = null;
         s.punchUntil = 0f;
@@ -599,6 +624,7 @@ public class ShiftDutyService : MonoBehaviour
         if (ShiftCalledOff(e, s, now)) return;
         if (s.clock == null || !s.clock.isActiveAndEnabled || !s.clock.IsUsable)
         {
+            if (s.punchUntil > 0f) ReleaseFromClock(e);
             s.clock?.Leave(e);
             s.clock = TimeClock.Nearest(e.transform.position); s.place = -1; s.punchUntil = 0f;
             if (s.clock == null) { AfterPunch(e, s, now); return; }
@@ -614,9 +640,11 @@ public class ShiftDutyService : MonoBehaviour
         if (s.punchUntil > 0f)
         {
             // punchUntil = real seconds of punching left; Advance runs every TickSeconds of real time, and the clock waits while paused
-            e.transform.rotation = s.clock.FacingClock;
+            HoldAtClock(e, s.clock);
             if (Time.timeScale > 0f) s.punchUntil -= TickSeconds;
             if (s.punchUntil > 0f) return;
+            ReleaseFromClock(e);
+            s.clock.Punched(e);
             s.clock.Leave(e); s.clock = null; s.punchUntil = 0f; s.place = -1;
             Debug.Log($"[ShiftDutyService] {e.Record.employeeName} punched in at {GameWeek.Clock((int)(now % 1440))}.");
             AfterPunch(e, s, now);
@@ -636,8 +664,9 @@ public class ShiftDutyService : MonoBehaviour
         {
             s.seekTries = 0;
             nav.CancelSeekPosition();
-            e.transform.rotation = s.clock.FacingClock;
+            HoldAtClock(e, s.clock);   // stop dead first: still coasting at walking speed, the body-language code cancels the clip at once
             s.punchUntil = TimeClock.PunchSeconds;
+            s.clock.BeginPunch(e);
             return;
         }
         if (place != s.place || (!nav.IsSeekingTask && d.sqrMagnitude > 0.6f * 0.6f))
@@ -646,6 +675,27 @@ public class ShiftDutyService : MonoBehaviour
             nav.CancelSeekPosition();
             nav.SeekPosition(spot, null);
         }
+    }
+
+    /// <summary>Punching in: no coasting or sliding (Mr Savage, 2026-12-15: they slid past the clock facing it, "moonwalking"),
+    /// face the clock, and step onto the punch spot so the hand reaches the clock.</summary>
+    private static void HoldAtClock(EmployeeIdentity e, TimeClock clock)
+    {
+        var ag = e.GetComponent<NavMeshAgent>();
+        if (ag != null && ag.isActiveAndEnabled && ag.isOnNavMesh)
+        {
+            ag.isStopped = true;
+            ag.velocity = Vector3.zero;
+            Vector3 d = clock.PunchSpot - e.transform.position; d.y = 0f;
+            if (d.sqrMagnitude > 0.0004f) ag.Move(Vector3.ClampMagnitude(d, 0.12f));   // a small shuffle each tick, kept on the mesh
+        }
+        e.transform.rotation = clock.FacingClock;
+    }
+
+    private static void ReleaseFromClock(EmployeeIdentity e)
+    {
+        var ag = e.GetComponent<NavMeshAgent>();
+        if (ag != null && ag.isActiveAndEnabled && ag.isOnNavMesh) ag.isStopped = false;
     }
 
     private static void AdvanceWaiting(EmployeeIdentity e, DutyState s, AiNavigation nav, long now)
@@ -732,6 +782,7 @@ public class ShiftDutyService : MonoBehaviour
                 EmployeeStatSystem.DailyTick(r, r.minutesWorkedToday, r.overtimeMinutesToday, scheduled);
                 EmployeeTraits.DailyGrowth(r, e);
             }
+            EmployeeCareer.EndOfDay(r, r.minutesWorkedToday, r.overtimeMinutesToday);
             r.minutesWorkedToday = 0;
             r.overtimeMinutesToday = 0;
 

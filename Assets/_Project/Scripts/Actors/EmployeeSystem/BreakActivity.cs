@@ -136,6 +136,8 @@ public class BreakActivity : MonoBehaviour
         _lightLeft = Mathf.Clamp(clip.length, 3f, 18f);
         if (!MoodClipPlayer.For(this).Play(clip, _lightLeft)) return false;
         _nav?.CancelSeekPosition();
+        // Stand still for the routine: a worker still coasting from the walk in slid across the room while the clip played (2026-12-15).
+        if (_agent != null && _agent.isActiveAndEnabled && _agent.isOnNavMesh) { _agent.ResetPath(); _agent.velocity = Vector3.zero; }
         _step = Step.LightUp;
         _right = _left = Hand.None;
         _lightHand = null; _handAtMouth = false; _handAtMouthFor = 0f;

@@ -56,10 +56,10 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
 
     // Sortable column headers
     private Label _hApplicant, _hPosition, _hExperience, _hSalary;
-    private const string T_APPLICANT  = "APPLICANT";
+    private const string T_APPLICANT  = "NAME";
     private const string T_POSITION   = "POSITION";
     private const string T_EXPERIENCE = "EXPERIENCE";
-    private const string T_SALARY     = "EXP. SALARY";
+    private const string T_SALARY     = "WAGE";
 
     private bool _subscribed;
 
@@ -301,6 +301,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         _resizer?.ResetToNormal();
         PanelTitleChrome.SyncScaleGlyph(_scaleButton, _resizer);
         RebuildList();
+        PlayEntrance();
     }
 
     public void Close()
@@ -533,102 +534,126 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
 
     private VisualElement BuildCard(HiringCandidate c)
     {
+        // A profile card, not a spreadsheet row (Mr Savage, 2026-12-16): role band, big portrait, experience pips,
+        // trait tags, the applicant's own pitch, the asking wage, HIRE / COUNTER.
+        Color roleCol = RoleColor(c.role);
+
         var card = new VisualElement();
         card.AddToClassList("hb-card");
         card.userData = c; // lets us find the rebuilt card again (e.g. after a counter)
+        card.RegisterCallback<PointerEnterEvent>(_ => SetRim(card, roleCol));
+        card.RegisterCallback<PointerLeaveEvent>(_ => SetRim(card, new Color(1f, 1f, 1f, 0.07f)));
 
-        // ── Portrait ──────────────────────────────────────────────────────────
-        var portraitCol = new VisualElement();
-        portraitCol.AddToClassList("hb-col-portrait");
-        var portrait = new VisualElement();
-        portrait.AddToClassList("hb-portrait");
-        var portraitSprite = LoadAvatar(c.record?.avatarResourceKey);
-        if (portraitSprite != null)
-            portrait.style.backgroundImage = new StyleBackground(portraitSprite);
-        portraitCol.Add(portrait);
-        card.Add(portraitCol);
-
-        // ── Name ──────────────────────────────────────────────────────────────
-        var nameCol = new VisualElement();
-        nameCol.AddToClassList("hb-col-name");
-        var first = new Label(c.FirstName.ToUpper());
-        first.AddToClassList("hb-firstname");
-        var last = new Label(c.LastName.ToUpper());
-        last.AddToClassList("hb-lastname");
-        nameCol.Add(first);
-        nameCol.Add(last);
-        card.Add(nameCol);
-
-        // ── Position (icon + name) ────────────────────────────────────────────
-        var posCol = new VisualElement();
-        posCol.AddToClassList("hb-col-position");
-        var roleIcon = new VisualElement();
-        roleIcon.AddToClassList("hb-role-icon");
+        // ── Role band ─────────────────────────────────────────────────────────
+        var band = new VisualElement();
+        band.AddToClassList("hb-band");
+        band.style.backgroundColor = new Color(roleCol.r * 0.55f, roleCol.g * 0.55f, roleCol.b * 0.55f, 1f);
+        var bandIcon = new VisualElement();
+        bandIcon.AddToClassList("hb-band-icon");
         if (_roleIconLibrary != null)
         {
             var sprite = _roleIconLibrary.GetIcon(c.role);
-            if (sprite != null) roleIcon.style.backgroundImage = new StyleBackground(sprite);
+            if (sprite != null) bandIcon.style.backgroundImage = new StyleBackground(sprite);
         }
-        var roleName = new Label(c.role.DisplayName());
-        roleName.AddToClassList("hb-role-name");
-        posCol.Add(roleIcon);
-        posCol.Add(roleName);
-        card.Add(posCol);
+        band.Add(bandIcon);
+        var roleName = new Label(c.role.DisplayName().ToUpper());
+        roleName.AddToClassList("hb-band-role");
+        band.Add(roleName);
+        string ribbon = c.counterAccepted ? "DEAL!" : c.yearsExperience >= 8 ? "VETERAN" : c.yearsExperience <= 2 ? "ROOKIE" : null;
+        if (ribbon != null)
+        {
+            var r = new Label(ribbon);
+            r.AddToClassList("hb-ribbon");
+            r.AddToClassList(c.counterAccepted ? "hb-ribbon-deal" : c.yearsExperience >= 8 ? "hb-ribbon-vet" : "hb-ribbon-rookie");
+            band.Add(r);
+        }
+        card.Add(band);
 
-        // ── Experience ────────────────────────────────────────────────────────
-        var expCol = new VisualElement();
-        expCol.AddToClassList("hb-col-exp");
-        var exp = new Label(c.yearsExperience == 1 ? "1 YEAR" : $"{c.yearsExperience} YEARS");
+        // ── Portrait + info ───────────────────────────────────────────────────
+        var body = new VisualElement();
+        body.AddToClassList("hb-body");
+        var portrait = new VisualElement();
+        portrait.AddToClassList("hb-portrait");
+        portrait.style.borderTopColor = portrait.style.borderBottomColor = portrait.style.borderLeftColor = portrait.style.borderRightColor = roleCol;
+        var portraitSprite = LoadAvatar(c.record?.avatarResourceKey);
+        if (portraitSprite != null)
+            portrait.style.backgroundImage = new StyleBackground(portraitSprite);
+        body.Add(portrait);
+
+        var info = new VisualElement();
+        info.AddToClassList("hb-info");
+        var first = new Label(c.FirstName);
+        first.AddToClassList("hb-firstname");
+        var last = new Label(c.LastName.ToUpper());
+        last.AddToClassList("hb-lastname");
+        info.Add(first);
+        info.Add(last);
+
+        var expRow = new VisualElement();
+        expRow.AddToClassList("hb-exp-row");
+        var pips = new VisualElement();
+        pips.AddToClassList("hb-pips");
+        for (int i = 0; i < 10; i++)
+        {
+            var pip = new VisualElement();
+            pip.AddToClassList("hb-pip");
+            if (i < c.yearsExperience) pip.AddToClassList("hb-pip-on");
+            pips.Add(pip);
+        }
+        expRow.Add(pips);
+        var exp = new Label(c.yearsExperience == 1 ? "1 yr" : $"{c.yearsExperience} yrs");
         exp.AddToClassList("hb-exp");
-        expCol.Add(exp);
-        card.Add(expCol);
+        expRow.Add(exp);
+        info.Add(expRow);
 
-        // ── Strength ──────────────────────────────────────────────────────────
-        var strCol = new VisualElement();
-        strCol.AddToClassList("hb-col-trait");
-        var strChip = new Label(c.strength.ToUpper());
+        var strChip = new Label("+  " + c.strength);
         strChip.AddToClassList("hb-chip");
         AttachTooltip(strChip, HiringTraitLoader.GetDescription(c.strength));
-        strCol.Add(strChip);
-        card.Add(strCol);
-
-        // ── Weakness ──────────────────────────────────────────────────────────
-        var weakCol = new VisualElement();
-        weakCol.AddToClassList("hb-col-trait");
-        var weakChip = new Label(c.weakness.ToUpper());
+        info.Add(strChip);
+        var weakChip = new Label("−  " + c.weakness);
         weakChip.AddToClassList("hb-chip");
         weakChip.AddToClassList("hb-chip-weak");
         AttachTooltip(weakChip, HiringTraitLoader.GetDescription(c.weakness));
-        weakCol.Add(weakChip);
-        card.Add(weakCol);
+        info.Add(weakChip);
+        body.Add(info);
+        card.Add(body);
 
-        // ── Salary ────────────────────────────────────────────────────────────
-        var salaryCol = new VisualElement();
-        salaryCol.AddToClassList("hb-col-salary");
-        var salary = new Label($"${c.EffectiveSalary:0.00}/HR");
+        // ── Their pitch ───────────────────────────────────────────────────────
+        var quote = new Label(ApplicantPitch.For(c));
+        quote.AddToClassList("hb-quote");
+        quote.style.borderLeftColor = roleCol;
+        card.Add(quote);
+
+        // ── Wage + actions ────────────────────────────────────────────────────
+        var foot = new VisualElement();
+        foot.AddToClassList("hb-foot");
+        var wage = new VisualElement();
+        wage.AddToClassList("hb-wage");
+        var wageLbl = new Label(c.counterAccepted ? "AGREED WAGE" : "ASKING");
+        wageLbl.AddToClassList("hb-wage-label");
+        wage.Add(wageLbl);
+        var salary = new Label($"${c.EffectiveSalary:0.00}/hr");
         salary.AddToClassList("hb-salary");
         if (c.counterAccepted)
-        {
             salary.AddToClassList("hb-salary-countered");
+        else if (c.maxWage > c.minWage)
+        {
+            // cheap for the role = green, pricey = orange
+            float t = Mathf.InverseLerp(c.minWage, c.maxWage, c.EffectiveSalary);
+            salary.style.color = Color.Lerp(new Color(0.55f, 0.92f, 0.60f), new Color(1f, 0.66f, 0.36f), t);
+        }
+        wage.Add(salary);
+        if (c.counterAccepted)
+        {
             var note = new Label("COUNTER ACCEPTED");
             note.AddToClassList("hb-salary-note");
-            salaryCol.Add(salary);
-            salaryCol.Add(note);
+            wage.Add(note);
         }
-        else
-        {
-            salaryCol.Add(salary);
-        }
-        card.Add(salaryCol);
-
-        // ── Actions ───────────────────────────────────────────────────────────
-        var actionsCol = new VisualElement();
-        actionsCol.AddToClassList("hb-col-actions");
+        foot.Add(wage);
 
         var hireBtn = new Button(() => OnHire(c, card)) { text = "HIRE" };
         hireBtn.AddToClassList("hb-btn");
         hireBtn.AddToClassList("hb-btn-hire");
-
         var counterBtn = new Button(() => OnCounter(c, card)) { text = "COUNTER" };
         counterBtn.AddToClassList("hb-btn");
         counterBtn.AddToClassList("hb-btn-counter");
@@ -637,12 +662,41 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
             counterBtn.SetEnabled(false);
             counterBtn.AddToClassList("hb-btn-disabled");
         }
-
-        actionsCol.Add(hireBtn);
-        actionsCol.Add(counterBtn);
-        card.Add(actionsCol);
+        foot.Add(counterBtn);
+        foot.Add(hireBtn);
+        card.Add(foot);
 
         return card;
+    }
+
+    private static void SetRim(VisualElement e, Color c)
+    {
+        e.style.borderTopColor = e.style.borderBottomColor = e.style.borderLeftColor = e.style.borderRightColor = c;
+    }
+
+    private static Color RoleColor(EmployeeRole role) => RoleColors.For(role);
+
+    /// <summary>On opening, the cards drop in one after another (only on open, not on every rebuild).</summary>
+    private void PlayEntrance()
+    {
+        if (_list == null) return;
+        int i = 0;
+        foreach (var child in _list.Children())
+        {
+            if (!child.ClassListContains("hb-card")) continue;
+            var card = child;
+            int delay = Mathf.Min(i++, 12) * 45;
+            card.style.opacity = 0f;
+            card.schedule.Execute(() =>
+            {
+                card.experimental.animation.Start(0f, 1f, 260, (e, t) =>
+                {
+                    float k = 1f - (1f - t) * (1f - t);
+                    e.style.opacity = k;
+                    e.style.translate = new Translate(0f, (1f - k) * 18f, 0f);
+                }).OnCompleted(() => { card.style.opacity = StyleKeyword.Null; card.style.translate = StyleKeyword.Null; });
+            }).ExecuteLater(delay);
+        }
     }
 
     // ─── Actions ───────────────────────────────────────────────────────────────
