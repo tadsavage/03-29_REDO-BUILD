@@ -184,6 +184,9 @@ public class ShiftDutyService : MonoBehaviour
     /// <summary>Gone home (hidden at the entrance).</summary>
     public static bool IsHome(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.Home;
 
+    /// <summary>Punched in, standing in the break room until the shift starts (killing time: mood clips).</summary>
+    public static bool IsWaitingForShift(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.Waiting;
+
     /// <summary>True while shifts are actually enforced (not in a HAL block, not switched off).</summary>
     public static bool Active => Enabled && !HalIsPlaying();
 

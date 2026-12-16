@@ -29,7 +29,7 @@ public class BreakActivity : MonoBehaviour
     public const float CoffeeChance = 0.8f;
 
     private enum Mode { None, Break, Desk }
-    private enum Step { Idle, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug }
+    private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug }
     private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach }
 
     private EmployeeIdentity _e;
@@ -86,6 +86,16 @@ public class BreakActivity : MonoBehaviour
     /// <summary>True while this component decides where the worker faces (seated, or walking to a mug / chair).</summary>
     public bool OwnsFacing => _mode != Mode.None && (_sit > 0f || _step == Step.ToMug || _step == Step.ToChair || _step == Step.ToMugHome || _step == Step.ReachMug || _step == Step.PlaceMug);
     public bool IsSeated => _seat != null && _sit > 0.5f;
+    /// <summary>On a break or at the desk: this component poses the body (mood clips stay off).</summary>
+    public bool Busy => _mode != Mode.None;
+    /// <summary>Playing the Mixamo "Smoking" routine at the start of a break (pack out, light up): the clip owns the body.</summary>
+    public bool LightingUp => _mode == Mode.Break && _step == Step.LightUp;
+
+    // Light-up routine (2026-12-15)
+    private float _lightLeft;
+    private Transform _lightHand;          // the hand the cigarette is in during the routine (the first one to reach the mouth)
+    private bool _handAtMouth;
+    private float _handAtMouthFor;
     public bool AtDesk => _mode == Mode.Desk;
 
     private void Awake()
@@ -112,12 +122,34 @@ public class BreakActivity : MonoBehaviour
         {
             _cig = BreakProps.MakeCigarette();
             _nextDrag = Time.time + UnityEngine.Random.Range(1.5f, 3f);
+            if (TryStartLightUp()) return;
         }
+        FetchMugOrSit();
+    }
 
-        if (UnityEngine.Random.value < CoffeeChance && room.TryTakeMug(_e, transform.position, out _mug))
+    /// <summary>Standing where they stopped, they play the whole "Smoking" clip once: pack out, light up, first drags.
+    /// The cigarette stays hidden until a hand first reaches the mouth (the lighter / first drag), then rides in that hand.</summary>
+    private bool TryStartLightUp()
+    {
+        var clip = MoodClipLibrary.Pick(MoodClipKind.LightUp);
+        if (clip == null) return false;
+        _lightLeft = Mathf.Clamp(clip.length, 3f, 18f);
+        if (!MoodClipPlayer.For(this).Play(clip, _lightLeft)) return false;
+        _nav?.CancelSeekPosition();
+        _step = Step.LightUp;
+        _right = _left = Hand.None;
+        _lightHand = null; _handAtMouth = false; _handAtMouthFor = 0f;
+        if (_cig != null) _cig.gameObject.SetActive(false);
+        return true;
+    }
+
+    private void FetchMugOrSit()
+    {
+        if (_room == null) { _step = Step.Settled; return; }
+        if (UnityEngine.Random.value < CoffeeChance && _room.TryTakeMug(_e, transform.position, out _mug))
         {
             _nextSip = Time.time + UnityEngine.Random.Range(2f, 4f);
-            WalkTo(room.StandPointNear(_mug.HomeCenter), Step.ToMug);
+            WalkTo(_room.StandPointNear(_mug.HomeCenter), Step.ToMug);
             return;
         }
         GoToChair();
@@ -141,6 +173,7 @@ public class BreakActivity : MonoBehaviour
     /// <summary>Ends everything at once: cigarette gone, mug snapped home, chair freed, standing, desk screen off.</summary>
     public void Abort()
     {
+        if (_step == Step.LightUp) { var clips = GetComponent<MoodClipPlayer>(); if (clips != null) clips.Stop(true); }
         PutOutCigarette();
         if (_mug != null) { _mug.SnapHome(); _mug = null; }
         if (_office != null) { _office.SetScreen(false); _office = null; }
@@ -229,6 +262,16 @@ public class BreakActivity : MonoBehaviour
 
         switch (_step)
         {
+            case Step.LightUp:
+                _right = _left = Hand.None;
+                if ((_lightLeft -= Time.deltaTime) <= 0f)
+                {
+                    if (_cig != null) _cig.gameObject.SetActive(true);
+                    _lightHand = null;
+                    _dragged = true;   // the routine had the first drag
+                    FetchMugOrSit();
+                }
+                break;
             case Step.ToMug:
                 if (_mug == null) { GoToChair(); break; }
                 if (Arrived(_walkTarget, 1.3f)) { _nav?.CancelSeekPosition(); _step = Step.ReachMug; _reachLeft = 0.6f; }
@@ -259,7 +302,7 @@ public class BreakActivity : MonoBehaviour
                 break;
         }
 
-        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug) TickBreakHabits(now);
+        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug && _step != Step.LightUp) TickBreakHabits(now);
         if (_mode == Mode.Desk) TickDesk(now);
     }
 
@@ -534,7 +577,7 @@ public class BreakActivity : MonoBehaviour
         var head = _visible != null ? _visible.GetBoneTransform(HumanBodyBones.Head) : null;
         if (head == null) return false;
         // The smoke starts a little in front of and above the lips, not on them (Tad, 2026-12-14).
-        mouth = MouthPoint(head) + transform.forward * 0.1f + Vector3.up * 0.1f;
+        mouth = MouthPoint(head) + transform.forward * 0.28f + Vector3.up * 0.12f;   // further out (Tad, 2026-12-15: off their faces)
         return true;
     }
 
@@ -706,6 +749,7 @@ public class BreakActivity : MonoBehaviour
             }
         }
 
+        if (_cig != null && _step == Step.LightUp) { TrackLightUp(); return; }
         if (_cig != null)
         {
             var hand = _visible.GetBoneTransform(HumanBodyBones.LeftHand);
@@ -725,6 +769,42 @@ public class BreakActivity : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>During the light-up clip: watch both hands. The first that comes to the mouth gets the cigarette; every time
+    /// that hand leaves the mouth after a moment there, a puff of smoke comes out.</summary>
+    private void TrackLightUp()
+    {
+        var head = _visible.GetBoneTransform(HumanBodyBones.Head);
+        if (head == null) return;
+        Vector3 mouth = MouthPoint(head);
+        if (_lightHand == null)
+        {
+            foreach (var b in new[] { HumanBodyBones.RightHand, HumanBodyBones.LeftHand })
+            {
+                var h = _visible.GetBoneTransform(b);
+                if (h != null && Vector3.Distance(h.position, mouth) < 0.2f) { _lightHand = h; _cig.gameObject.SetActive(true); break; }
+            }
+            if (_lightHand == null) return;
+        }
+        var fore = _lightHand.parent;
+        Vector3 dir = fore != null ? (_lightHand.position - fore.position).normalized : transform.forward;
+        Vector3 along = (dir + transform.forward * 0.4f).normalized;
+        _cig.position = _lightHand.position + dir * 0.07f + along * 0.03f;
+        _cig.rotation = Quaternion.FromToRotation(Vector3.up, along);
+
+        bool near = Vector3.Distance(_lightHand.position, mouth) < 0.22f;
+        if (near) _handAtMouthFor += Time.deltaTime;
+        else if (_handAtMouth && _handAtMouthFor > 0.35f) _puffAt = Time.time + 0.45f;
+        if (!near) _handAtMouthFor = 0f;
+        _handAtMouth = near;
+        var ember = _cig.childCount > 0 ? _cig.GetChild(0) : null;
+        if (ember != null)
+        {
+            float flare = near ? 1.35f + Mathf.Sin(Time.time * 20f) * 0.08f : 1f;
+            ember.localScale = new Vector3(1.05f * flare, 0.3f * flare, 1.05f * flare);
+        }
+        if (_puffAt > 0f && Time.time >= _puffAt) { _puffAt = -1f; if (TryMouth(out var m)) BreakProps.Puff(m, transform.forward); }
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────

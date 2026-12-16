@@ -1,5 +1,14 @@
 # CLAUDE.md
 
+## 2026-12-15 (night): Mixamo mood clips, crew cheers, smoking routine, room-filling smoke - compiled 0 errors, seen in Play, NOT committed
+
+- Mr Savage's clips live in `Assets/_Project/Animations/Anims/{Awake,Breakroom,Fighting,Happy,Injured,Sad,Tired}` (62 FBX). `Tools > Employees > Rebuild Mood Clip Library` (`Actors/Editor/MoodClipLibraryBuilder.cs`) imports them as Humanoid (avatar copied from the male body, root locked, one-shots not looped) and sorts them BY NAME into `Resources/MoodClipLibrary.asset` (`MoodClipKind`: Happy, Celebrate, Angry, Sad, Tired, Chill, Exercise, Nap, Seated, Office, Fight, Hurt, LightUp). A new clip needs its name added to the builder's `Sort` table.
+- `MoodClipPlayer`: one PlayableGraph per worker, its own output on the VISIBLE avatar Animator, faded by output weight, so the staff controllers are untouched. `EmployeeBodyLanguage`: 65% of mood gestures play a real clip; punched-in workers waiting for their shift kill time with Chill / Exercise (fresh) / Nap (exhausted) / Happy / Angry clips. A clip stops when they walk, carry or BreakActivity owns the body.
+- `CrewReactions`: an order shipped on time = +1 morale for everyone on site (quiet, one log line) and standing people cheer / clap / dance; shipped late = groans or yelling. Off in HAL blocks. Seen in Play by invoking the handler on a fake order.
+- Smokers' breaks start with the full Mixamo "Smoking" routine (Breakroom/…@Smoking, 17.9 s, `Step.LightUp`): the cigarette appears in whichever hand first reaches the mouth; every time that hand leaves the mouth, smoke puffs. Then mug / chair as before.
+- Smoke (`BreakProps.Smoke` / `SmokePuff`): transparent matte grey, life 4.5-6.6 s (was 1.5-2.2), swells ~4x, drifts and lingers, starts 28 cm in front of the lips. Not yet seen: 4-5 smokers at once at normal zoom; sphere edges can show on the biggest puffs (soft particles would fix that).
+- Gotcha: `Mathf.SmoothStep(a, b, t)` BLENDS a..b; it is not an edge function. Use `InverseLerp` + `x*x*(3-2x)`.
+
 ## 2026-12-15 (later): mood you can see and feel - built, compiled 0 errors, seen working in Play (slot quicksave), NOT committed
 
 - The cloud "Phase 1 morale ledger" handoff (branch `claude/pensive-mayer-ep3uv4`) predates this code; most of it already exists. Do not run its plan.

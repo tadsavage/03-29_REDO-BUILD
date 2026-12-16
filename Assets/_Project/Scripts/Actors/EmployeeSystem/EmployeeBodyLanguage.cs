@@ -41,6 +41,11 @@ public class EmployeeBodyLanguage : MonoBehaviour
     Gesture _gesture;
     float _gestureT;          // seconds into the current gesture
     float _nextWalkEmote;
+    float _nextIdleClip;
+    MoodClipPlayer _clips;
+
+    /// <summary>Share of mood gestures played as a Mixamo clip instead of the code-driven pose (when the library has one).</summary>
+    public static float ClipChance = 0.65f;
     float _phase;
 
     void Start()
@@ -76,7 +81,26 @@ public class EmployeeBodyLanguage : MonoBehaviour
         bool onBreak = BreakService.IsOnBreak(_identity);
         float t = Time.time + _phase;
 
-        Posture(walking, t);
+        // ── Mixamo clips (2026-12-15) ───────────────────────────────────────────────────────────────
+        var ba = BreakActivity.Get(_identity);
+        bool bodyBusy = ba != null && ba.Busy && !ba.LightingUp;   // break chair / mug / cigarette / desk: BreakActivity poses the body (its light-up clip excepted)
+        bool clipOn = _clips != null && _clips.IsPlaying;
+        if (clipOn && (walking || carrying || bodyBusy)) { _clips.Stop(true); }
+        bool clipShowing = _clips != null && _clips.Weight > 0.5f;
+
+        if (!clipShowing) Posture(walking, t);
+
+        // Killing time before the shift (punched in, standing in the break room): chat, music, smoke, exercise or nap, back to back.
+        if (ShiftDutyService.IsWaitingForShift(_identity) && !walking && !carrying && !bodyBusy && !clipOn && Time.time >= _nextIdleClip)
+        {
+            MoodClipKind kind = MoodClipKind.Chill;
+            if (r.fatigue >= 80f && Random.value < 0.45f) kind = MoodClipKind.Nap;
+            else if (r.fatigue <= 35f && r.morale >= 55f && Random.value < 0.35f) kind = MoodClipKind.Exercise;
+            else if (_happy > 0.6f && Random.value < 0.3f) kind = MoodClipKind.Happy;
+            else if (_low > 0.6f && Random.value < 0.4f) kind = MoodClipKind.Angry;
+            float len = kind == MoodClipKind.Nap ? Random.Range(10f, 20f) : Random.Range(6f, 12f);
+            _nextIdleClip = Time.time + (PlayClip(kind, len) ? len : 0f) + Random.Range(1f, 3f);
+        }
 
         // ── Gestures ────────────────────────────────────────────────────────────────────────────────
         if (_gesture != Gesture.None)
@@ -93,7 +117,12 @@ public class EmployeeBodyLanguage : MonoBehaviour
         {
             float strength = Mathf.Max(_tired, _low, _happy);
             _nextGesture = Time.time + Mathf.Lerp(GapMax, GapMin, strength) * Random.Range(0.7f, 1.3f);
-            if (strength > 0.3f && !walking && !carrying && !onBreak) StartGesture(Pick());
+            if (strength > 0.3f && !walking && !carrying && !onBreak && !clipOn)
+            {
+                var g = Pick();
+                StartGesture(g);   // the emote, and the code-driven gesture...
+                if (Random.value < ClipChance && PlayClip(ClipKindFor(g), -1f)) _gesture = Gesture.None;   // ...or a real clip instead
+            }
         }
 
         if (walking && Time.time >= _nextWalkEmote)
@@ -220,6 +249,40 @@ public class EmployeeBodyLanguage : MonoBehaviour
         Quaternion full = Quaternion.FromToRotation(current.normalized, target) * bone.rotation;
         bone.rotation = Quaternion.Slerp(bone.rotation, full, w);
     }
+
+    // ── Clips ───────────────────────────────────────────────────────────────────────────────────────
+
+    static MoodClipKind ClipKindFor(Gesture g) => g switch
+    {
+        Gesture.Yawn or Gesture.Stretch => MoodClipKind.Tired,
+        Gesture.FistShake => MoodClipKind.Angry,
+        Gesture.HeadShake => Random.value < 0.5f ? MoodClipKind.Sad : MoodClipKind.Angry,
+        _ => MoodClipKind.Happy,
+    };
+
+    /// <summary>Plays a random clip of this kind. <paramref name="seconds"/> &lt; 0: a one-shot clip plays once, a loop 3.5-6 s.</summary>
+    public bool PlayClip(MoodClipKind kind, float seconds)
+    {
+        var clip = MoodClipLibrary.Pick(kind);
+        if (clip == null) return false;
+        if (seconds < 0f) seconds = clip.isLooping ? Random.Range(3.5f, 6f) : clip.length;
+        if (_clips == null) _clips = MoodClipPlayer.For(this);
+        return _clips.Play(clip, seconds);
+    }
+
+    /// <summary>For crowd reactions: may this person drop what they are doing for a moment? (standing, free hands, not on a machine)</summary>
+    public bool CanReact()
+    {
+        if (!Enabled || _identity == null || !IsVisible()) return false;
+        if (_anim != null && !_anim.enabled) return false;
+        var ba = BreakActivity.Get(_identity);
+        if (ba != null && ba.Busy) return false;
+        if (Bool("CarryCase") || Bool("Carry") || Bool("CarryHold") || Bool("isReceiving")) return false;
+        return _agent == null || !_agent.enabled || _agent.velocity.sqrMagnitude <= 0.04f;
+    }
+
+    /// <summary>A floating word over the head (crowd reactions).</summary>
+    public void Say(string text, Color color) => Emote(text, color);
 
     // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────
 

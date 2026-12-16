@@ -25,7 +25,32 @@ public static class BreakProps
     }
 
     public static Material Paper => s_paper != null ? s_paper : (s_paper = Make("CigarettePaper", false, new Color(0.95f, 0.94f, 0.9f)));
-    public static Material Smoke => s_smoke != null ? s_smoke : (s_smoke = Make("SmokePuff", false, new Color(0.82f, 0.83f, 0.86f)));
+    public static Material Smoke => s_smoke != null ? s_smoke : (s_smoke = MakeSmoke());
+
+    /// <summary>See-through smoke (2026-12-15: it lingers and spreads now, so it must not be solid balls): URP Lit, transparent,
+    /// alpha blended, no depth write. Each puff fades its own alpha through a MaterialPropertyBlock.</summary>
+    private static Material MakeSmoke()
+    {
+        var m = Make("SmokePuff", false, new Color(0.84f, 0.85f, 0.88f, 0.5f));
+        if (m.HasProperty("_Surface"))
+        {
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        }
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0f);
+        // Matte: no shiny highlight / reflection on a cloud.
+        if (m.HasProperty("_SpecularHighlights")) { m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); }
+        if (m.HasProperty("_EnvironmentReflections")) { m.SetFloat("_EnvironmentReflections", 0f); m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
+        return m;
+    }
     /// <summary>The red tip. One shared material, so every cigarette flickers alike; the drag brightens the tip by scaling it.</summary>
     public static Material Ember => s_ember != null ? s_ember : (s_ember = MakeEmber());
 
@@ -123,18 +148,30 @@ public static class BreakProps
 /// <summary>One ball of a breath of smoke: waits its turn, swells as it drifts out and up, then shrinks away and is destroyed.</summary>
 public class SmokePuff : MonoBehaviour
 {
-    private Vector3 _vel;
-    private float _delay, _age, _life, _size;
+    // 2026-12-15 (Tad): three times as persistent, bigger, and spreading out like real smoke, so a few smokers fill the room.
+    // A puff shoots out, slows, rises gently, swells to ~4x its start size and thins out; it drifts sideways a little.
+    public const float AlphaStart = 0.6f;
+    private static MaterialPropertyBlock s_block;
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    private Renderer _rend;
+    private Vector3 _vel, _drift;
+    private float _delay, _age, _life, _size, _grow;
+
+    private static float Ease(float x) => x * x * (3f - 2f * x);
 
     public void Init(Vector3 forward, float delay)
     {
         forward.y = 0f;
         forward = forward.sqrMagnitude > 1e-4f ? forward.normalized : Vector3.forward;
-        Vector2 j = Random.insideUnitCircle * 0.06f;
-        _vel = forward * Random.Range(0.22f, 0.36f) + Vector3.up * Random.Range(0.16f, 0.28f) + new Vector3(j.x, 0f, j.y);
+        Vector2 j = Random.insideUnitCircle * 0.12f;
+        _vel = forward * Random.Range(0.3f, 0.5f) + Vector3.up * Random.Range(0.1f, 0.2f) + new Vector3(j.x, 0f, j.y);
+        Vector2 d = Random.insideUnitCircle * 0.05f;
+        _drift = new Vector3(d.x, Random.Range(0.03f, 0.07f), d.y);   // the slow lazy float once the breath has spent itself
         _delay = delay;
-        _life = Random.Range(1.5f, 2.2f);
-        _size = Random.Range(0.14f, 0.21f);
+        _life = Random.Range(4.5f, 6.6f);    // was 1.5-2.2
+        _size = Random.Range(0.18f, 0.27f);  // was 0.14-0.21
+        _grow = Random.Range(3.2f, 4.5f);    // how much it swells by the end
+        _rend = GetComponent<Renderer>();
     }
 
     private void Update()
@@ -144,11 +181,18 @@ public class SmokePuff : MonoBehaviour
         _age += dt;
         float t = _age / _life;
         if (t >= 1f) { Destroy(gameObject); return; }
-        transform.position += _vel * dt;
-        _vel *= 1f - 0.6f * dt;   // slows as it spreads
-        float grow = Mathf.SmoothStep(0.25f, 1f, Mathf.Clamp01(t * 2.5f));
-        float fade = t < 0.65f ? 1f : 1f - (t - 0.65f) / 0.35f;
-        transform.localScale = Vector3.one * (_size * grow * fade);
+        transform.position += (_vel + _drift) * dt;
+        _vel *= 1f - 1.1f * dt;   // the breath slows fast, then it just hangs and drifts
+        float swell = Mathf.Lerp(0.35f, _grow, 1f - Mathf.Pow(1f - t, 2.2f));
+        transform.localScale = Vector3.one * (_size * swell);
+        float alpha = AlphaStart * Mathf.Clamp01(t * 8f) * Mathf.Lerp(1f, 0.6f, Mathf.Clamp01(t / 0.6f)) * (1f - Ease(Mathf.InverseLerp(0.6f, 1f, t)));   // NOT Mathf.SmoothStep(0.6, 1, t): that blends 0.6..1, it is no edge function   // thins as it spreads, fades out in the last 40%
+        if (_rend != null)
+        {
+            s_block ??= new MaterialPropertyBlock();
+            _rend.GetPropertyBlock(s_block);
+            s_block.SetColor(BaseColorId, new Color(0.6f, 0.61f, 0.64f, alpha));   // grey: pure white vanished on the white break-room walls
+            _rend.SetPropertyBlock(s_block);
+        }
     }
 }
 
