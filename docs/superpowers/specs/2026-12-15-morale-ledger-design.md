@@ -44,6 +44,7 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 2. Break room placed object, scheduled + unscheduled breaks, seats, purchasable pizza/donuts, giving food away.
 3. Friendship, leadership, boss charisma, promotion/demotion, injuries (own or witnessed), Betty Page perk.
 4. Buyer room and buying system.
+5. (Added 2026-12-16, order to be confirmed) Commute and parking (section 12.1) and workplace conflict (section 12.2). Parking can slot in after Phase 2. Conflict needs Phase 3 (friendship, leadership) first.
 
 ## 7. Phase 1 design
 
@@ -64,7 +65,7 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 - Public event when an effect is added/removed, so the UI and the tutorial can react later.
 
 ### 7.4 Phase 1 drivers
-- Overtime hours (steady while in overtime), Night shift (steady), pay vs role/peers (steady, pay fairness), understaffed shift (steady, stress), schedule changed on short notice (timed).
+- Overtime hours (steady while in overtime), Night shift (steady), Evening (afternoon) shift (steady, exactly half the Night penalty; tuned as a single multiplier, default 0.5), pay vs role/peers (steady, pay fairness), understaffed shift (steady, stress), schedule changed on short notice (timed).
 - Remaining drivers (food, friendship, leadership, charisma, promotion, injury, rats, Betty Page) are Phases 2–3 and only need `Add(...)`.
 
 ### 7.5 Understaffed shift
@@ -101,3 +102,27 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 - Exact per-hour rates and caps (start from the existing daily values: +15 fatigue/day worked, +25 overtime, -20 rest, -1 morale/day).
 - Whether `StatTuning` also absorbs the existing `EmployeeStatSystem` inspector fields.
 - Where the ledger code lives (suggested: `Assets/_Project/Scripts/Actors/EmployeeSystem/`).
+
+## 12. Added 2026-12-16 (from the user)
+
+### 12.1 Parking and commuting
+- **Morale driver:** not enough parking is a steady negative morale effect on affected employees, through the ledger like any other driver.
+- **No-space behavior:** an employee arriving with no free space still drives in through the gate, drives slowly through the lot, shows an angry emoji over their head, and drives back out. When the car leaves the property it is removed, and the employee walks in from there.
+- **Late arrival:** the walk-in can make them late. How late is data-driven (walk distance / speed, so a bigger or farther lot matters).
+- Needs, none of which exist yet: a placeable parking lot with countable spaces, a gate, a car prop with a path, a per-employee "has car" flag, a head-emoji indicator, and a lateness rule on shift start.
+- Capacity rule (call made by Claude): spaces are compared with employees arriving for the current shift plus those still on site from the previous one, so the shift handover is the squeeze point.
+
+### 12.2 Conflict, fights and brawls
+- **Trigger:** low morale plus a provocation, for example someone blocking an aisle with a jack. Aggressor yells first. If the other employee's morale is also low, it escalates.
+- **States:** Calm, Arguing, Fighting. Fighting employees turn red (same visual language as terminated employees).
+- **Outcome:** if no supervisor defuses it in time, both employees are sent home for the day (lost shift, tunable pay effect).
+- **Defusing:** the player selects an employee, opens the employee info drop-down, and picks a new action, "Calm Down" (name tentative). The supervisor plays an arm-waving animation. There is a chance the fighter attacks the supervisor instead, and then the supervisor is also sent home.
+- **Brawl escalation:** nearby employees can be pulled in, with a chance that scales with their morale and proximity. Enough joiners makes it a warehouse-wide brawl.
+- **Hooks:** fights publish events, and injuries from fights feed the Phase 3 injury system and the witnessed-injury morale effect.
+- Tunables (all in `StatTuning`): morale thresholds, provocation rates, escalation chance, defuse success chance, attack-supervisor chance, brawl join radius and chance.
+
+### 12.3 More calls by Claude (please check)
+- Evening shift penalty is exactly half of Night, as a single multiplier.
+- Parking capacity rule above.
+- Fights are gated on Phase 3 systems, so they are not in Phase 1.
+- Sent-home employees lose that day's shift. Whether they also lose pay is open.
