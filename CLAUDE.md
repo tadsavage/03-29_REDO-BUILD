@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## 2026-12-15 (late): the neighborhood vanished - fixed with a fallback, compiled 0 errors, seen in Play, NOT committed
+
+- Cause: commit `d902bd424` ("C:\dev\BUILD", the other PC) saved `Main.unity` with the six `Neighborhood_Merged` pieces holding NO mesh (`m_Mesh: {fileID: 0}`). Their meshes live in `Assets/_Project/NeighborhoodMerged/`, which is gitignored (over 100 MB), so a PC that has not run the merge loads blanks, and the original Buildings/Trees/Props/StreetLights/Ground are switched off.
+- Fix: `NeighborhoodSky.Awake` checks the merged pieces; any missing mesh -> the originals go back on, the merged object goes off, and one warning is logged ("[Neighborhood] The merged neighborhood meshes are missing..."). Seen in Play: full town, 74 fps on Toaster.
+- For the faster merged version on a PC: `Tools > Neighborhood > Merge + Atlas (apply)`, then save the scene. That writes that PC's asset IDs into the scene, so the other PC falls back again until it runs the merge too: do not expect merged meshes to survive a commit.
+
 ## 2026-12-15 (night): Mixamo mood clips, crew cheers, smoking routine, room-filling smoke - compiled 0 errors, seen in Play, NOT committed
 
 - Mr Savage's clips live in `Assets/_Project/Animations/Anims/{Awake,Breakroom,Fighting,Happy,Injured,Sad,Tired}` (62 FBX). `Tools > Employees > Rebuild Mood Clip Library` (`Actors/Editor/MoodClipLibraryBuilder.cs`) imports them as Humanoid (avatar copied from the male body, root locked, one-shots not looped) and sorts them BY NAME into `Resources/MoodClipLibrary.asset` (`MoodClipKind`: Happy, Celebrate, Angry, Sad, Tired, Chill, Exercise, Nap, Seated, Office, Fight, Hurt, LightUp). A new clip needs its name added to the builder's `Sort` table.

@@ -74,6 +74,32 @@ public class NeighborhoodSky : MonoBehaviour
         clouds = cloudRoot;
     }
 
+    // ── Merged-mesh safety net (2026-12-15) ────────────────────────────────────────────────────────────────
+    // Tools > Neighborhood > Merge + Atlas replaces the separate pieces (Buildings, Trees, Props, StreetLights,
+    // Ground) with "Neighborhood_Merged" and switches the pieces off. The merged meshes are generated per PC and are
+    // NOT in git (over GitHub's 100 MB limit), so a PC without them loads a scene whose merged pieces draw nothing:
+    // the whole town vanished on 2026-12-15 after the scene was saved on a PC that had not run the merge. When any
+    // merged piece has no mesh, switch the originals back on and hide the merged object. Slower, but never empty.
+    static readonly string[] MergedGroups = { "Buildings", "Trees", "Props", "StreetLights", "Ground" };
+
+    private void Awake()
+    {
+        var merged = transform.Find("Neighborhood_Merged");
+        if (merged == null || !merged.gameObject.activeSelf) return;
+        bool broken = false;
+        foreach (var mf in merged.GetComponentsInChildren<MeshFilter>(true))
+            if (mf.sharedMesh == null) { broken = true; break; }
+        if (!broken) return;
+        foreach (var g in MergedGroups)
+        {
+            var t = transform.Find(g);
+            if (t != null) t.gameObject.SetActive(true);
+        }
+        merged.gameObject.SetActive(false);
+        Debug.LogWarning("[Neighborhood] The merged neighborhood meshes are missing on this PC (they are not in git) - showing the original " +
+                         "buildings, trees and props instead. Run Tools > Neighborhood > Merge + Atlas (apply) and save the scene for the faster version.");
+    }
+
     private void Start()
     {
         _cam = Camera.main;
