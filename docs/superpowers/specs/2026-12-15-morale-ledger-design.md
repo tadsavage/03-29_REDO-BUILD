@@ -141,3 +141,11 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 - **Tuning aid:** a running count of accidents per game day and a day-end summary line, so frequency can be judged at a glance.
 - **Later:** when physics and the Phase 3 injury system exist, the same roll drives real consequences through the existing `EmployeeLifecycleService` injury calls.
 - **Calls by Claude:** two-person accidents pick a random other on-shift employee (no positions exist yet). Log is in memory with an inspector readout and a Console summary, not an on-screen panel. One sound for all severities at first.
+
+### 12.6 Safety (added 2026-12-16)
+- **Meaning:** safety is a 0–100 stat. Higher safety means fewer accidents. It is the third core stat next to morale and fatigue.
+- **What raises it:** hours worked, weighted by skill (existing rule: +0.2 per work day, scaled by skill/100, converted to per hour in Phase 1). Later: experience levels and the "safer" perks, safety training, good leadership, and recovering from an injury.
+- **What it affects:** in Phase 1, the accident preview only (7 above, section 12.5): chance is lowered by high safety and raised by high fatigue and low morale.
+- **Later:** with physics and the Phase 3 injury system, safety also affects whether an accident happens in the world and how it ends.
+- **Not in Phase 1:** safety training, perks, and any effect of safety on morale.
+- **Map:** `docs/superpowers/diagrams/morale-map.html` now shows safety and its links.

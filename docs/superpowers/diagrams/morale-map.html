@@ -9,7 +9,7 @@ header{padding:14px 18px 6px}h1{margin:0 0 4px;font-size:20px}header p{margin:0;
 .bar label{display:flex;gap:5px;align-items:center;color:var(--ink);cursor:pointer}
 .k{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
 #wrap{position:relative;margin:0 12px 24px;overflow-x:auto}
-#stage{position:relative;min-width:980px;display:grid;grid-template-columns:1.15fr .8fr 1.15fr;gap:70px;padding:12px 8px}
+#stage{position:relative;min-width:980px;display:grid;grid-template-columns:1.15fr .8fr 1.15fr;gap:70px;padding:12px 48px 12px 8px}
 .col h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
 .col{display:flex;flex-direction:column;gap:7px;position:relative;z-index:2}
 .node{background:var(--panel);border:1px solid #2b303a;border-left:4px solid var(--mute);border-radius:8px;padding:7px 10px}
@@ -17,17 +17,17 @@ header{padding:14px 18px 6px}h1{margin:0 0 4px;font-size:20px}header p{margin:0;
 .node .tag{float:right;font-size:10.5px;padding:1px 6px;border-radius:9px;background:#2b303a;color:var(--mute);margin-left:6px}
 .p1{border-left-color:var(--core)}.p23{border-left-color:#a78bfa}.later{border-left-color:#6b7280;border-style:dashed}.prop{border-left-color:var(--mix);border-style:dashed}
 .core{padding:14px;text-align:center;border-left-width:1px;border-width:2px}
-#morale{border-color:var(--core)}#fatigue{border-color:#f59e0b;margin-top:60px}
+#morale{border-color:var(--core)}#fatigue{border-color:#f59e0b;margin-top:60px}#safety{border-color:#34d399;margin-top:60px}
 .core b{font-size:18px}
 svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
 .hide{display:none!important}.dim{opacity:.18}
 #note{margin:0 18px 20px;padding:12px 14px;background:var(--panel);border-radius:8px;color:var(--mute);font-size:13px}
 #note b{color:var(--ink)}
 </style></head><body>
-<header><h1>Employee morale map</h1><p>What pushes morale and fatigue, and what they touch. Tap a box to isolate its links.</p></header>
+<header><h1>Employee morale, fatigue and safety map</h1><p>What pushes morale, fatigue and safety, and what they touch. Tap a box to isolate its links.</p></header>
 <div class="bar">
- <span><i class="k" style="border-color:var(--neg)"></i>lowers</span>
- <span><i class="k" style="border-color:var(--pos)"></i>raises</span>
+ <span><i class="k" style="border-color:var(--neg)"></i>hurts</span>
+ <span><i class="k" style="border-color:var(--pos)"></i>helps</span>
  <span><i class="k" style="border-color:var(--mix)"></i>either way</span>
  <label><input type="checkbox" data-f="p1" checked> Phase 1 (planned now)</label>
  <label><input type="checkbox" data-f="p23" checked> Phases 2–3</label>
@@ -40,10 +40,11 @@ svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:no
  <div class="col" id="mid"><h2>The core</h2>
   <div class="node core p1" id="morale" data-s="p1"><b>MORALE</b><small>0–100, drifts toward its target each game hour</small></div>
   <div class="node core p1" id="fatigue" data-s="p1"><b>FATIGUE</b><small>0–100, ticks hourly from the game clock</small></div>
+  <div class="node core p1" id="safety" data-s="p1"><b>SAFETY</b><small>0–100, grows slowly with skill. Higher = fewer accidents</small></div>
  </div>
  <div class="col" id="right"><h2>What it touches</h2></div>
 </div></div>
-<div id="note"><b>Reading it:</b> blue-edged boxes are in the Phase 1 plan. Purple are Phases 2–3. Grey dashed are deferred (rats, fights, parking, perks). Yellow dashed are ideas I added from your notes that are <b>not in the spec yet</b>: fatigue feeding morale, and morale slowing experience gain. Levelling and perks are shown as a stub only, not designed.</div>
+<div id="note"><b>Reading it:</b> blue-edged boxes are in the Phase 1 plan. Purple are Phases 2–3. Grey dashed are deferred (rats, fights, parking, perks). Yellow dashed are ideas that are <b>not in the spec yet</b>: fatigue feeding morale, morale slowing fatigue, and quitting. Morale slowing experience gain is in the spec (a small multiplier). Safety sets the accident chance in the Phase 1 preview; real injuries come later. Levelling and perks are shown as a stub only, not designed.</div>
 <script>
 const L=[ // id,label,detail,status,tag
 ["overtime","Overtime","steady while on overtime","p1","P1"],
@@ -56,6 +57,8 @@ const L=[ // id,label,detail,status,tag
 ["food","Pizza, donuts, free food","buy or give away","p23","P2"],
 ["friend","Coworker friendship","","p23","P3"],
 ["lead","Leadership level","","p23","P3"],
+["skillhrs","Hours worked","skill grows as they work, safety follows","p1","P1"],
+["training","Safety training","not designed yet","later","Later"],
 ["charisma","Boss charisma","bad lowers, good raises","p23","P3"],
 ["promo","Promotion / demotion","","p23","P3"],
 ["injury","Injury (own or witnessed)","","p23","P3"],
@@ -65,9 +68,9 @@ const L=[ // id,label,detail,status,tag
 ];
 const R=[
 ["mood","Mood animation","angry ≤25, happy ≥75, tired ≥75 (exists)","p1","Exists"],
-["xp","Experience gain rate","low morale earns XP slower","prop","Idea"],
+["xp","Experience gain rate","low morale earns XP slower (small multiplier)","p1","P1"],
 ["quit","Quitting","low morale for long enough","prop","Idea"],
-["accident","Accident proneness","tired + low morale","prop","Idea"],
+["accident","Accident preview","hourly roll → toast + sound only. No injuries yet","p1","P1"],
 ["unsched","Unscheduled break","fatigue ≈80 sends them to the break room","p23","P2"],
 ["fights","Fights and brawls","low morale + provocation, supervisor can calm","later","Later"],
 ["sent","Sent home for the day","lost shift → can understaff a shift","later","Later"],
@@ -85,7 +88,8 @@ const E=[
 ["fatigue","morale","-",1],["morale","fatigue","-",1],
 ["morale","mood","±"],["fatigue","mood","-"],
 ["morale","xp","+",1],["morale","quit","-",1],
-["morale","accident","-",1],["fatigue","accident","-",1],["fatigue","unsched","-"],
+["morale","accident","-"],["fatigue","accident","-"],["safety","accident","+"],
+["skillhrs","safety","+"],["training","safety","+",1],["lead","safety","+",1],["xpchain","safety","+",1],["injury","safety","+",1],["fatigue","unsched","-"],
 ["morale","fights","-",1],["fights","injury","-",1],["fights","sent","-",1],["sent","under","-",1],
 ["xp","xpchain","+",1],["accident","injury","-",1]
 ];
