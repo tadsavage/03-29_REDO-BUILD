@@ -42,7 +42,7 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 
 1. **Clock, shifts, hourly tick, ledger** (detailed below).
 2. Break room placed object, scheduled + unscheduled breaks, seats, purchasable pizza/donuts, giving food away.
-3. Friendship, leadership, boss charisma, promotion/demotion, injuries (own or witnessed), Betty Page perk.
+3. Friendship, leadership, boss charisma, promotion/demotion, injuries (own or witnessed), Betty Page perk, and real accident consequences (injury, sent home, damage) once physics exists.
 4. Buyer room and buying system.
 5. (Added 2026-12-16, order to be confirmed) Commute and parking (section 12.1) and workplace conflict (section 12.2). Parking can slot in after Phase 2. Conflict needs Phase 3 (friendship, leadership) first.
 
@@ -132,3 +132,12 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 - Longer term, employees earn experience, level up and unlock perks (faster reach-truck driving, better accuracy, fewer collisions). **Not designed yet, deliberately.** Only the hook above is built now.
 - Ideas drawn on the morale map, not yet in this spec: high fatigue feeding morale down, low morale making fatigue build faster, quitting, and accident-proneness from tired + low-morale employees (also in CLAUDE.md's Employee Simulation notes).
 - Visual map: `docs/superpowers/diagrams/morale-map.html`.
+
+### 12.5 Accident preview (added 2026-12-16, in Phase 1)
+- **Purpose:** let the user feel how often accidents would happen, to tune frequency before any consequence exists. It is a non-event: no injury, no one sent home, no damage.
+- **Roll:** each game hour, each on-shift employee rolls for an accident. Chance = base rate, lowered by high safety, raised by high fatigue and by low morale. A global rate multiplier is tunable so frequency can be adjusted live.
+- **Output only:** a toast, an entry in an in-memory log, and a unique sound. Message says who and what happened, including the outcome that would apply later.
+- **Catalog (data-driven, weighted):** two-person collision ("Joe ran into Bill. Joe is hurt. Bill is hurt. Severe: both sent home pending investigation."), rack strike ("Fred hit the rack. The rack is damaged. Every location on it must be emptied to prevent a collapse."), plus more such as pallet dropped, reach truck tipped on a turn, slipped on a spill, back strain, clipped a column, forklift backed into the dock door.
+- **Tuning aid:** a running count of accidents per game day and a day-end summary line, so frequency can be judged at a glance.
+- **Later:** when physics and the Phase 3 injury system exist, the same roll drives real consequences through the existing `EmployeeLifecycleService` injury calls.
+- **Calls by Claude:** two-person accidents pick a random other on-shift employee (no positions exist yet). Log is in memory with an inspector readout and a Console summary, not an on-screen panel. One sound for all severities at first.

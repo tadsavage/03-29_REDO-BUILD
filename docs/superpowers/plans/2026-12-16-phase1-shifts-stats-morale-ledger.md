@@ -18,7 +18,7 @@
 - Event ids follow `GameEvents` const-string style, payloads are plain classes or structs under `GameCore.Events.Payloads`.
 - No magic numbers in code: every rate, threshold and penalty comes from `StatTuning`.
 - Old saves must load: a null `moraleEffects` list is treated as empty everywhere.
-- Rats, parking, fights, break room, buying are out of scope.
+- Rats, parking, fights, break room, buying are out of scope. Accidents in this plan are a preview only: no injury, no sent-home, no damage (spec 12.5).
 - Unity cannot run in the cloud session. Tasks marked **(Editor)** need the user to run Test Runner or Play Mode.
 
 ## Plan decisions (fill gaps the spec left open)
@@ -32,6 +32,7 @@
 
 ## Review Focus
 
+- Accident roll with zero or one on-shift employee (two-person accidents must be skipped) and with the chance never exceeding 1 (Task 8).
 - A Night shift crossing midnight: hour 02 on Tuesday belongs to Monday's Night shift (Task 1).
 - The game skipping several hours in one update, or a paused game: no hour is double-ticked or lost (Task 5).
 - Old saves with no `moraleEffects` field, or an empty list (Task 4).
@@ -53,6 +54,8 @@ New (all under `Assets/_Project/Scripts/Actors/EmployeeSystem/Stats/`):
 - `StatTuning.cs` — ScriptableObject that produces a `StatRates`. (Assembly-CSharp)
 - `MoraleService.cs` — `Add`/`SetSteady`/`Remove` per record, publishes events. (Assembly-CSharp)
 - `StaffingMonitor.cs` — hourly staffing check, toast, daily penalty. (Assembly-CSharp)
+
+New (Task 8): `.../Stats/AccidentMath.cs`, `AccidentCatalog.cs` (ScriptableObject, Assembly-CSharp), `AccidentPreview.cs`.
 
 Modified: `EmployeeRecord.cs`, `EmployeeStatSystem.cs`, `EmployeeScheduleManager.cs`, `GameEvents.cs`, `GameContext.cs`, `CLAUDE.md`.
 
@@ -96,7 +99,7 @@ Tests: `Assets/_Project/Tests/EditMode/GameCore.Stats.Tests.asmdef` plus one tes
 
 **Interfaces:**
 - Consumes: `ShiftClock`, `MoraleLedger`.
-- Produces: `[Serializable] public struct StatRates` with fields: `int dayStart, eveningStart, nightStart` (6, 14, 22); `float fatiguePerHourWork` (15/8), `fatiguePerHourOvertime` (25/8), `fatigueRecoverPerHourOff` (20/24), `nightFatigueMultiplier` (1.25), `consecutiveDayFatigueBonus` (0.05 per extra day, capped by `consecutiveDayCap` = 7), `skillPerHourWork` (0.5/8), `skillPerHourOvertimeBonus` (0.3/8), `safetyPerHourWork` (0.2/8), `lowMoraleSkillFloor` (0.25, XP multiplier at morale 0; 1.0 at morale 50 and above), `moraleBaseline` (50), `maxMoraleStepPerHour` (2), `nightMoraleEffect` (-4), `eveningPenaltyMultiplier` (0.5), `overtimeMoraleEffect` (-3), `understaffedStressEffect` (-3), `shortNoticeEffect` (-5), `shortNoticeDurationHours` (24), `shortNoticeThresholdHours` (12), `payFairnessScale` (10), `payFairnessMaxMagnitude` (5), `understaffedPenaltyPerShift` (500).
+- Produces: `[Serializable] public struct StatRates` with fields: `int dayStart, eveningStart, nightStart` (6, 14, 22); `float fatiguePerHourWork` (15/8), `fatiguePerHourOvertime` (25/8), `fatigueRecoverPerHourOff` (20/24), `nightFatigueMultiplier` (1.25), `consecutiveDayFatigueBonus` (0.05 per extra day, capped by `consecutiveDayCap` = 7), `skillPerHourWork` (0.5/8), `skillPerHourOvertimeBonus` (0.3/8), `safetyPerHourWork` (0.2/8), `lowMoraleSkillFloor` (0.25, XP multiplier at morale 0; 1.0 at morale 50 and above), `moraleBaseline` (50), `maxMoraleStepPerHour` (2), `nightMoraleEffect` (-4), `eveningPenaltyMultiplier` (0.5), `overtimeMoraleEffect` (-3), `understaffedStressEffect` (-3), `shortNoticeEffect` (-5), `shortNoticeDurationHours` (24), `shortNoticeThresholdHours` (12), `payFairnessScale` (10), `payFairnessMaxMagnitude` (5), `understaffedPenaltyPerShift` (500), `accidentBaseChancePerHour` (0.002), `accidentRateMultiplier` (1.0), `accidentFatigueWeight` (1.0), `accidentMoraleWeight` (0.5), `accidentsEnabled` (true).
 - `StatTuning : ScriptableObject` with `[CreateAssetMenu(menuName="Game/Stat Tuning")]`, the same fields as inspector values, and `StatRates ToRates()`. `static class StatMath`: `float FatigueDelta(bool onShift, bool overtime, ShiftKind? shift, int consecutiveDays, in StatRates r)`, `float ShiftMoraleEffect(ShiftKind shift, in StatRates r)` (Night = nightMoraleEffect, Evening = nightMoraleEffect * eveningPenaltyMultiplier, Day = 0), `float PayFairnessEffect(float wage, float roleAverageWage, in StatRates r)`, `bool IsShortNotice(long nowMinute, long shiftStartMinute, in StatRates r)`, `float MoraleSkillMultiplier(float morale, in StatRates r)`.
 
 - [ ] **Step 1: Write failing tests:** Night effect -4, Evening -2, Day 0 with defaults; Evening equals `0.5 * Night` for a custom `nightMoraleEffect` of -10 (-5); `FatigueDelta(onShift:true, overtime:false, Day, 1, r) == 15f/8`; overtime exceeds normal; Night exceeds Day by 1.25; consecutive days of 3 adds 10%, and 30 days is capped at the same as 7; off shift is negative; `PayFairnessEffect(10, 10) == 0`, `(5, 10)` is negative, `(20, 10)` is positive and never exceeds ±5, `(10, 0) == 0` (no division by zero); `IsShortNotice(now, now+11h) == true`, `(now, now+13h) == false`; `MoraleSkillMultiplier(0) == 0.25`, `(25) == 0.625`, `(50) == 1`, `(100) == 1`, and a NaN morale returns 1.
@@ -159,12 +162,27 @@ Tests: `Assets/_Project/Tests/EditMode/GameCore.Stats.Tests.asmdef` plus one tes
 - [ ] **Step 3:** Play Mode **(Editor)**: change an employee's shift to one starting in under 12 game hours, confirm the effect appears (log it via `GameEvents.Morale.OnEffectAdded`) and expires after 24 game hours.
 - [ ] **Step 4:** Commit `"Short-notice schedule change morale effect"`.
 
-### Task 8: Wiring, docs and manual test pass
+### Task 8: Accident preview (messages and sound only)
+
+**Files:** Create `.../Stats/AccidentMath.cs`, `.../Stats/AccidentCatalog.cs`, `.../Stats/AccidentPreview.cs`, `Tests/EditMode/AccidentMathTests.cs`; modify `GameEvents.cs`.
+
+**Interfaces:**
+- Consumes: `StatRates`, `EmployeeRegistry.All`, `UIToast`, `AudioManager.Play(string)`.
+- Produces: `[Serializable] public class AccidentEntry { string id; string template; bool needsSecondEmployee; AccidentSeverity severity; float weight; }` and `enum AccidentSeverity { Minor, Serious, Severe }`; `static class AccidentMath` with `float HourlyChance(float safety, float fatigue, float morale, in StatRates r)` (0 when `accidentsEnabled` is false, never above 1), `int PickEntry(IReadOnlyList<float> weights, float roll01)`, `string Format(string template, string a, string b)` (replaces `{A}` and `{B}`). `GameEvents.Accident.OnAccident` with payload `AccidentReported { string employeeGuid, otherGuid; string message; AccidentSeverity severity; int day; }`. `AccidentPreview : MonoBehaviour` subscribes to `OnHourChanged` and `OnDayChanged`, keeps `List<AccidentReported> log` (last 200) and `int accidentsToday`, shows a toast, plays sound `"accident_alert"`, and logs `"Accidents today: N"` at day change.
+- Catalog starter entries (weights tunable): collision (needs two, Severe: "{A} ran into {B}. {A} is hurt. {B} is hurt. The accident is severe. Both were sent home pending investigation."); rack strike (Serious: "{A} hit the rack. The rack is damaged. Every location on it must be emptied to prevent a collapse."); pallet dropped (Minor: "{A} dropped a pallet. Product is scattered across the aisle."); reach truck tipped on a turn (Serious: "{A} tipped a reach truck taking a corner too fast. {A} is shaken up."); slipped on a spill (Minor: "{A} slipped on a spill and landed hard."); back strain (Minor: "{A} strained their back lifting a case."); clipped a column (Minor: "{A} clipped a support column. The column has a new dent."); backed into the dock door (Serious: "{A} backed a forklift into the dock door. The door is stuck open.").
+
+- [ ] **Step 1: Write failing tests:** `HourlyChance(100, 0, 100, r)` is lower than `HourlyChance(0, 100, 0, r)`; `HourlyChance(0, 100, 0, r with accidentRateMultiplier 1000)` is `<= 1`; with `accidentsEnabled=false` it returns 0; `PickEntry([1,1,2], 0f) == 0`, `([1,1,2], 0.99f) == 2`, `([0,0,5], 0.1f) == 2` (zero weights never picked); `Format("{A} ran into {B}.", "Joe", "Bill") == "Joe ran into Bill."`; `Format` with a null name inserts `"someone"` instead of throwing.
+- [ ] **Step 2:** Run **(Editor)**. Expected: FAIL.
+- [ ] **Step 3:** Implement. In `AccidentPreview`, only `Active`, non-injured employees on shift roll. If only one is on shift, skip entries with `needsSecondEmployee`. Create `Assets/_Project/Settings/AccidentCatalog.asset` **(Editor)** with the starter entries, and add a sound named `accident_alert` to the `SoundDefinition` (use any existing clip as a placeholder until the user picks one).
+- [ ] **Step 4:** Run tests **(Editor)**. Play Mode: set `accidentRateMultiplier` high, confirm toasts, sound and the inspector log appear, nobody is injured, and nobody leaves their shift.
+- [ ] **Step 5:** Commit `"Accident preview: messages and sound only"`.
+
+### Task 9: Wiring, docs and manual test pass
 
 **Files:** Modify `GameContext.cs`, `CLAUDE.md`.
 
-- [ ] **Step 1:** In `GameContext.Awake`, create `MoraleService` and register it with `ServiceLocator.Register<MoraleService>(...)` next to the other services. Ensure scene objects `EmployeeStatSystem` (with the `StatTuning` asset assigned) and `StaffingMonitor` exist.
-- [ ] **Step 2: Manual checklist (Editor):** (a) clock hour change ticks stats; (b) Night shift worker loses more morale than Day, Evening exactly half of Night; (c) overtime drains faster; (d) all-Day staffing triggers understaffed toast and daily charge; (e) quicksave/quickload (F5/F9) keeps effects; (f) an old save loads with no errors; (g) pausing time ticks nothing.
+- [ ] **Step 1:** In `GameContext.Awake`, create `MoraleService` and register it with `ServiceLocator.Register<MoraleService>(...)` next to the other services. Ensure scene objects `AccidentPreview` (catalog assigned), `EmployeeStatSystem` (with the `StatTuning` asset assigned) and `StaffingMonitor` exist.
+- [ ] **Step 2: Manual checklist (Editor):** (a) clock hour change ticks stats; (b) Night shift worker loses more morale than Day, Evening exactly half of Night; (c) overtime drains faster; (d) all-Day staffing triggers understaffed toast and daily charge; (e) quicksave/quickload (F5/F9) keeps effects; (f) an old save loads with no errors; (g) pausing time ticks nothing; (h) accident toasts and sound fire at a believable rate with defaults, and nobody is hurt.
 - [ ] **Step 3:** Add a "Morale ledger" section to `CLAUDE.md` listing the new files, `GameEvents.Morale`, `GameEvents.Staffing`, and that other systems add morale through `MoraleService.Add`.
 - [ ] **Step 4:** Commit `"Wire morale service, document Phase 1"` and push.
 
@@ -172,6 +190,6 @@ Tests: `Assets/_Project/Tests/EditMode/GameCore.Stats.Tests.asmdef` plus one tes
 
 ## Self-Review
 
-- **Spec coverage:** 7.1 time → Tasks 1, 5. 7.2 states → Task 5. 7.3 ledger → Tasks 2, 4. 7.4 drivers (overtime, night, evening, pay, understaffed, short notice) → Tasks 3, 5, 6, 7. 7.5 understaffed → Task 6. 7.6 tuning → Task 3. Section 8 constraints → Global Constraints and Tasks 4, 8. Event on add/remove → Task 4.
+- **Spec coverage:** 7.1 time → Tasks 1, 5. 7.2 states → Task 5. 7.3 ledger → Tasks 2, 4. 7.4 drivers (overtime, night, evening, pay, understaffed, short notice) → Tasks 3, 5, 6, 7. 7.5 understaffed → Task 6. 7.6 tuning → Task 3. Section 8 constraints → Global Constraints and Tasks 4, 9. Spec 12.5 accident preview → Task 8. Event on add/remove → Task 4.
 - **Gaps accepted:** `StatTuning` does not absorb the old inspector fields beyond replacing them (spec section 11 open item, resolved by removal).
 - **Type consistency:** `ShiftKind` (pure) is mapped from `WorkShift` (record) in one place, Task 5; `StatRates` is always passed `in`.
