@@ -42,6 +42,18 @@ public class AgentAnimation : MonoBehaviour
     [Header("Movement")]
     [Tooltip("Base walk speed set on the NavMeshAgent.")]
     [SerializeField] private float walkSpeed         = 1.4f;   // matches the Polyperfect Walk_Male/Female clips (~1.3-1.4 m/s) so feet don't slide
+    // Walk speed after mood (Mr Savage, 2026-12-15): a happy worker walks up to 15% faster, a tired or miserable one slower (WorkPace).
+    private EmployeeIdentity _identity;
+    private bool _identityLooked;
+    private float Walk
+    {
+        get
+        {
+            if (!_identityLooked) { _identity = GetComponent<EmployeeIdentity>(); _identityLooked = true; }
+            return _identity != null ? walkSpeed * WorkPace.For(_identity) : walkSpeed;
+        }
+    }
+
     [Tooltip("Degrees per second for visual heading rotation (higher = snappier turns).")]
     [SerializeField] private float turnSpeed         = 480f;
     [Tooltip("Seconds the agent pauses at a waypoint before resuming.")]
@@ -101,11 +113,15 @@ public class AgentAnimation : MonoBehaviour
 
         _pendingRotation = transform.rotation;
 
-        _agent.speed            = walkSpeed;
+        _agent.speed            = Walk;
         _agent.angularSpeed     = turnSpeed;   // used for internal NavMesh path planning only
         _agent.acceleration     = 12f;
         _agent.stoppingDistance = waypointThreshold;
         _agent.updateRotation   = false;       // this script owns heading
+
+        // Mood you can see (2026-12-15): posture, little gestures and emotes from morale and fatigue.
+        if (GetComponent<EmployeeIdentity>() != null && GetComponent<EmployeeBodyLanguage>() == null)
+            gameObject.AddComponent<EmployeeBodyLanguage>();
     }
 
     /// <summary>
@@ -301,15 +317,15 @@ public class AgentAnimation : MonoBehaviour
     {
         if (!isWalking)
         {
-            _agent.speed = walkSpeed;
+            _agent.speed = Walk;
             return;
         }
 
-        float target = walkSpeed;
+        float target = Walk;
 
         if (turning)
         {
-            target = walkSpeed * speedAdj;
+            target = Walk * speedAdj;
         }
         else
         {
@@ -327,13 +343,13 @@ public class AgentAnimation : MonoBehaviour
                     if (ca >= angleThreshold)
                     {
                         float t = Mathf.Clamp01((ca - angleThreshold) / (180f - angleThreshold));
-                        target = Mathf.Lerp(walkSpeed, walkSpeed * speedAdj, t);
+                        target = Mathf.Lerp(Walk, Walk * speedAdj, t);
                     }
                 }
             }
         }
 
-        _agent.speed = Mathf.MoveTowards(_agent.speed, target, walkSpeed * 6f * Time.deltaTime);
+        _agent.speed = Mathf.MoveTowards(_agent.speed, target, Walk * 6f * Time.deltaTime);
     }
 
     // ── Coroutine ──────────────────────────────────────────────────────────────
@@ -341,7 +357,7 @@ public class AgentAnimation : MonoBehaviour
     private IEnumerator WaitAtWaypointRoutine()
     {
         _isWaiting   = true;
-        _agent.speed = walkSpeed;
+        _agent.speed = Walk;
 
         if (_agent.isActiveAndEnabled && _agent.isOnNavMesh)
             _agent.isStopped = true;

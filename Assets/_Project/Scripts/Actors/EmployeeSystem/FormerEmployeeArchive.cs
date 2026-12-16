@@ -91,6 +91,8 @@ public class FormerEmployeeArchive : MonoBehaviour
     public void Archive(EmployeeRecord record, EmploymentStatus separationStatus)
     {
         if (record == null || string.IsNullOrEmpty(record.employeeGuid)) return;
+        if (_former.Find(e => e.employeeGuid == record.employeeGuid) == null)
+            EmployeeCareer.Note(record, separationStatus == EmploymentStatus.Terminated ? "Let go" : separationStatus == EmploymentStatus.Resigned ? "Quit" : $"Left ({separationStatus})", 2);
 
         var clone = record.Clone();
         clone.status = separationStatus;

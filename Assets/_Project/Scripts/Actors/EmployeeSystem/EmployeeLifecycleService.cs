@@ -67,6 +67,7 @@ public class EmployeeLifecycleService : MonoBehaviour
     {
         if (record == null) return null;
         record.status = EmploymentStatus.Active;
+        EmployeeCareer.Note(record, $"Hired as {record.role.DisplayName()} at ${record.hourlyWage:0.00}/hr", 1);
         OnHired?.Invoke(record);
         OnStatusChanged?.Invoke(record);
         return record;
@@ -120,6 +121,7 @@ public class EmployeeLifecycleService : MonoBehaviour
         record.isInjured              = true;
         record.injuryDescription      = description ?? string.Empty;
         record.injuryRecoveryDaysLeft = Mathf.Max(recoveryDays, 1);
+        EmployeeCareer.Note(record, $"Injured: {(string.IsNullOrEmpty(description) ? "hurt on the job" : description)} ({record.injuryRecoveryDaysLeft} days to recover)", 2);
 
         OnInjured?.Invoke(record);
         OnStatusChanged?.Invoke(record);
@@ -140,6 +142,7 @@ public class EmployeeLifecycleService : MonoBehaviour
         record.injuryDescription      = string.Empty;
         record.injuryRecoveryDaysLeft = 0;
         record.status                 = EmploymentStatus.Active;
+        EmployeeCareer.Note(record, "Recovered and back to work", 1);
 
         OnRecovered?.Invoke(record);
         OnStatusChanged?.Invoke(record);
@@ -153,6 +156,15 @@ public class EmployeeLifecycleService : MonoBehaviour
     public void SetStatus(EmployeeRecord record, EmploymentStatus newStatus)
     {
         if (record == null) return;
+        if (record.status != newStatus)
+            EmployeeCareer.Note(record, newStatus switch
+            {
+                EmploymentStatus.Active => "Back to work",
+                EmploymentStatus.OnLeave => "Went on leave",
+                EmploymentStatus.Suspended => "Suspended",
+                EmploymentStatus.Injured => "Off injured",
+                _ => $"Status changed to {newStatus}",
+            }, newStatus == EmploymentStatus.Active ? 1 : 2);
         record.status = newStatus;
         OnStatusChanged?.Invoke(record);
     }

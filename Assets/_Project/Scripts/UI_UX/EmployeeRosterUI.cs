@@ -169,6 +169,8 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         TrySubscribe();
         _overlay.style.display = DisplayStyle.Flex;
         RebuildList();
+        PlayEntrance();
+        EnsureTicker();
     }
 
     public void Close()
@@ -206,6 +208,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
     {
         if (_list == null) return;
         _list.Clear();
+        _live.Clear();
 
         var registry = EmployeeRegistry.Instance;
         if (registry == null)
@@ -216,8 +219,11 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
 
         // Collect valid employees.
         var people = new List<EmployeeIdentity>();
+        // Only the warehouse crew on the property right now (2026-12-16): people show up when their car comes through the
+        // truck gate and drop off when they go home. Everyone else is in Staff Files (key 4). Truck drivers never show.
         foreach (var e in registry.All)
-            if (e != null && e.Record != null) people.Add(e);
+            if (e != null && e.Record != null && e.Record.role != EmployeeRole.TruckDriver && ShiftDutyService.IsOnProperty(e)) people.Add(e);
+        _shownSig = OnPropertySig();
 
         // Apply filter/sort from the dropdown.
         string sel = _filter != null ? _filter.value : SortNameAZ;
@@ -225,13 +231,14 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
 
         if (people.Count == 0)
         {
-            _list.Add(MakeEmpty("No employees."));
+            _list.Add(MakeEmpty("Nobody on the property right now. Everyone on staff is in Staff Files (key 4)."));
         }
         else
         {
             // Hoisted out of BuildCard/GetCurrentActionText: a full-scene FindObjectsByType scan
             // once per list rebuild instead of once per employee card (was O(cards × MHE slots)).
             var mheSlots = FindObjectsByType<MHEOperatorSlot>();
+            _mheSlots = mheSlots;
             foreach (var e in people)
                 _list.Add(BuildCard(e, mheSlots));
         }
@@ -266,7 +273,20 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             }
         }
 
-        _summaryText.text = $"{summaryLabel}: {count}";
+        // Crew at a glance (2026-12-16): how many are working, tired, unhappy.
+        int working = 0, tired = 0, unhappy = 0;
+        foreach (var l in _live)
+        {
+            if (l.Working) working++;
+            if (l.Id.Record.fatigue >= 75f) tired++;
+            if (l.Id.Record.morale < 30f) unhappy++;
+        }
+        string head = summaryLabel == "Total Employees" ? $"{count} on the property" : $"{count} {summaryLabel.Substring(6)}";
+        string text = $"{head}  ·  {working} working";
+        if (tired > 0) text += $"  ·  <color=#FF8C7A>{tired} tired</color>";
+        if (unhappy > 0) text += $"  ·  <color=#FFB45A>{unhappy} unhappy</color>";
+        _summaryText.enableRichText = true;
+        _summaryText.text = text;
     }
 
     private void ApplyFilterSort(List<EmployeeIdentity> people, string sel)
@@ -290,13 +310,34 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         }
     }
 
+    // ── Live bits of each card (status dot + text), refreshed every second while open ──
+    private sealed class LiveCard
+    {
+        public EmployeeIdentity Id;
+        public VisualElement Dot;
+        public Label Status;
+        public bool Working;
+    }
+    private readonly List<LiveCard> _live = new List<LiveCard>();
+    private MHEOperatorSlot[] _mheSlots = new MHEOperatorSlot[0];
+    private IVisualElementScheduledItem _ticker, _pulse;
+
+    private static readonly Color WorkingDot = new Color32(90, 225, 120, 255);
+    private static readonly Color IdleDot    = new Color32(120, 140, 160, 255);
+
     private VisualElement BuildCard(EmployeeIdentity identity, MHEOperatorSlot[] mheSlots)
     {
+        // A crew card, not a stat sheet (Mr Savage, 2026-12-16): job-colour stripe + portrait frame, job tag, a live status
+        // dot, stat bars that fill on open, level / mood / pace chips, the HUD-styled Actions dropdown.
         var r = identity.Record;
+        Color roleCol = RoleColors.For(r.role);
 
         var card = new VisualElement();
         card.AddToClassList("er-card");
         card.userData = identity;
+        card.style.borderLeftColor = roleCol;
+        card.RegisterCallback<PointerEnterEvent>(_ => Rim(card, roleCol));
+        card.RegisterCallback<PointerLeaveEvent>(_ => Rim(card, new Color(1f, 1f, 1f, 0.07f)));
 
         // Shift-click a card → tidy the screen (close roster), open this employee's detail
         // panel, and highlight + focus them in the world. Plain clicks are untouched, so the
@@ -308,69 +349,105 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             evt.StopPropagation();
         });
 
-        var body = new VisualElement();
-        body.AddToClassList("er-card-body");
-
-        // ── Left: identity + stats ────────────────────────────────────────────
-        var left = new VisualElement();
-        left.AddToClassList("er-left");
-
-        var name = new Label(r.employeeName.ToUpper());
-        name.AddToClassList("er-name");
-        var id = new Label(r.employeeId);
-        id.AddToClassList("er-id");
-        left.Add(name);
-        left.Add(id);
-
-        left.Add(StatRow("FATIGUE", r.fatigue, "er-fatigue", "er-fatigue-fill"));
-        left.Add(StatRow("SAFETY",  r.safety,  "er-safety",  "er-safety-fill"));
-        left.Add(StatRow("MORALE",  r.morale,  "er-morale",  "er-morale-fill"));
-        left.Add(StatRow("SKILL",   r.skill,   "er-skill",   "er-skill-fill"));
-
-        var levelRow = new VisualElement();
-        levelRow.style.flexDirection = FlexDirection.Row;
-        levelRow.style.justifyContent = Justify.SpaceBetween;
-        levelRow.style.marginTop = 4;
-
-        var level = new Label($"LVL {Mathf.Max(1, r.skillLevel)}");
-        level.AddToClassList("er-level");
-        levelRow.Add(level);
-
-        var currentAction = new Label(GetCurrentActionText(r, mheSlots));
-        currentAction.AddToClassList("er-level");
-        currentAction.style.marginLeft = 60;
-        levelRow.Add(currentAction);
-
-        left.Add(levelRow);
-        body.Add(left);
-
-        // ── Right: photo + current task ───────────────────────────────────────
-        var right = new VisualElement();
-        right.AddToClassList("er-right");
+        // ── Top: portrait + who they are + what they're doing ─────────────────
+        var top = new VisualElement();
+        top.AddToClassList("er-top");
 
         var avatar = new VisualElement();
         avatar.AddToClassList("er-avatar");
+        avatar.style.borderTopColor = avatar.style.borderBottomColor = avatar.style.borderLeftColor = avatar.style.borderRightColor = roleCol;
         var sprite = LoadAvatar(r);
         if (sprite != null) avatar.style.backgroundImage = new StyleBackground(sprite);
-        right.Add(avatar);
+        top.Add(avatar);
 
-        var taskBar = new VisualElement();
-        taskBar.AddToClassList("er-task-bar");
-        var taskIcon = new VisualElement();
-        taskIcon.AddToClassList("er-task-icon");
+        var who = new VisualElement();
+        who.AddToClassList("er-who");
+        var name = new Label(r.employeeName);
+        name.AddToClassList("er-name");
+        who.Add(name);
+
+        var rolePill = new VisualElement();
+        rolePill.AddToClassList("er-role");
+        rolePill.style.backgroundColor = new Color(roleCol.r, roleCol.g, roleCol.b, 0.22f);
+        rolePill.style.borderTopColor = rolePill.style.borderBottomColor = rolePill.style.borderLeftColor = rolePill.style.borderRightColor = new Color(roleCol.r, roleCol.g, roleCol.b, 0.7f);
+        var roleIcon = new VisualElement();
+        roleIcon.AddToClassList("er-role-icon");
         if (_roleIconLibrary != null)
         {
             var icon = _roleIconLibrary.GetIcon(r.role);
-            if (icon != null) taskIcon.style.backgroundImage = new StyleBackground(icon);
+            if (icon != null) roleIcon.style.backgroundImage = new StyleBackground(icon);
+            else roleIcon.style.display = DisplayStyle.None;
         }
-        var taskName = new Label(r.role.DisplayName());  // current task (role for now)
-        taskName.AddToClassList("er-task-name");
-        taskBar.Add(taskName);
-        taskBar.Add(taskIcon);
-        right.Add(taskBar);
+        rolePill.Add(roleIcon);
+        var roleName = new Label(r.role.DisplayName());
+        roleName.AddToClassList("er-role-name");
+        roleName.style.color = RoleColors.Light(r.role);
+        rolePill.Add(roleName);
+        who.Add(rolePill);
 
-        body.Add(right);
-        card.Add(body);
+        var id = new Label(r.employeeId);
+        id.AddToClassList("er-id");
+        who.Add(id);
+
+        var statusRow = new VisualElement();
+        statusRow.AddToClassList("er-status");
+        var dot = new VisualElement();
+        dot.AddToClassList("er-dot");
+        var status = new Label();
+        status.AddToClassList("er-status-text");
+        statusRow.Add(dot);
+        statusRow.Add(status);
+        who.Add(statusRow);
+        top.Add(who);
+        card.Add(top);
+
+        var live = new LiveCard { Id = identity, Dot = dot, Status = status };
+        _live.Add(live);
+        RefreshLive(live, mheSlots);
+
+        // ── Stats ─────────────────────────────────────────────────────────────
+        var stats = new VisualElement();
+        stats.AddToClassList("er-stats");
+        stats.Add(StatRow("Fatigue", r.fatigue, "er-fatigue", "er-fatigue-fill"));
+        stats.Add(StatRow("Safety",  r.safety,  "er-safety",  "er-safety-fill"));
+        stats.Add(StatRow("Morale",  r.morale,  "er-morale",  "er-morale-fill"));
+        stats.Add(StatRow("Skill",   r.skill,   "er-skill",   "er-skill-fill"));
+        card.Add(stats);
+
+        // ── Chips: level, mood, pace ──────────────────────────────────────────
+        var chips = new VisualElement();
+        chips.AddToClassList("er-chips");
+        var lvl = new Label($"LVL {Mathf.Max(1, r.skillLevel)}");
+        lvl.AddToClassList("er-chip");
+        lvl.AddToClassList("er-chip-level");
+        chips.Add(lvl);
+
+        string mood; string moodClass;
+        if (r.morale >= 75f)      { mood = "Happy";     moodClass = "er-chip-good"; }
+        else if (r.morale >= 45f) { mood = "Okay";      moodClass = "er-chip-ok"; }
+        else if (r.morale >= 25f) { mood = "Grumpy";    moodClass = "er-chip-warn"; }
+        else                      { mood = "Miserable"; moodClass = "er-chip-bad"; }
+        var moodChip = new Label(mood);
+        moodChip.AddToClassList("er-chip");
+        moodChip.AddToClassList(moodClass);
+        chips.Add(moodChip);
+
+        if (r.fatigue >= 75f)
+        {
+            var tired = new Label("Exhausted");
+            tired.AddToClassList("er-chip");
+            tired.AddToClassList("er-chip-bad");
+            chips.Add(tired);
+        }
+
+        float pace = WorkPace.For(r);
+        var paceChip = new Label($"Pace {Mathf.RoundToInt(pace * 100f)}%");
+        paceChip.AddToClassList("er-chip");
+        paceChip.AddToClassList(pace < 0.95f ? "er-chip-warn" : pace > 1.02f ? "er-chip-good" : "er-chip-ok");
+        string why = WorkPace.Describe(r);
+        if (!string.IsNullOrEmpty(why)) RuntimeTooltip.Attach(paceChip, why);
+        chips.Add(paceChip);
+        card.Add(chips);
 
         // ── Actions dropdown ──────────────────────────────────────────────────
         var actions = new DropdownField();
@@ -392,9 +469,96 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             OnRosterActionSelected(evt.newValue, identity);
             actions.SetValueWithoutNotify("Actions...");
         });
+        HudDropdownStyle.Apply(actions);
         card.Add(actions);
 
         return card;
+    }
+
+    private static void Rim(VisualElement e, Color c)
+    {
+        e.style.borderTopColor = e.style.borderBottomColor = e.style.borderRightColor = c;
+    }
+
+    private static void RefreshLive(LiveCard l, MHEOperatorSlot[] slots)
+    {
+        if (l?.Id == null || l.Id.Record == null) return;
+        string text = GetCurrentActionText(l.Id.Record, slots ?? new MHEOperatorSlot[0]);
+        l.Working = text != "Patrolling";
+        l.Status.text = text;
+        l.Status.style.color = l.Working ? (Color)new Color32(190, 240, 200, 255) : (Color)new Color32(150, 170, 190, 255);
+        l.Dot.style.backgroundColor = l.Working ? WorkingDot : IdleDot;
+        if (!l.Working) l.Dot.style.opacity = 1f;
+    }
+
+    /// <summary>While the roster is open: statuses refresh every second, working dots pulse.</summary>
+    private string _shownSig = "";
+
+    /// <summary>Who is on the property now, as one string, so the ticker can tell when it changed.</summary>
+    private static string OnPropertySig()
+    {
+        var registry = EmployeeRegistry.Instance;
+        if (registry == null) return "";
+        var sb = new System.Text.StringBuilder();
+        foreach (var e in registry.All)
+            if (e != null && e.Record != null && e.Record.role != EmployeeRole.TruckDriver && ShiftDutyService.IsOnProperty(e))
+                sb.Append(e.Record.employeeGuid).Append('|');
+        return sb.ToString();
+    }
+
+    private void EnsureTicker()
+    {
+        if (_list == null) return;
+        if (_ticker == null)
+            _ticker = _list.schedule.Execute(() =>
+            {
+                if (!IsOpen) return;
+                // someone came through the gate or went home: rebuild (no entrance animation)
+                if (OnPropertySig() != _shownSig) { RebuildList(); return; }
+                foreach (var l in _live) RefreshLive(l, _mheSlots);
+                UpdateSummaryText(_live.Count, _filter != null ? _filter.value : SortNameAZ);
+            }).Every(1000);
+        if (_pulse == null)
+            _pulse = _list.schedule.Execute(() =>
+            {
+                if (!IsOpen) return;
+                float a = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.realtimeSinceStartup * 4f));
+                foreach (var l in _live) if (l.Working) l.Dot.style.opacity = a;
+            }).Every(50);
+    }
+
+    /// <summary>On opening: cards slide in one after another, then their bars fill.</summary>
+    private void PlayEntrance()
+    {
+        if (_list == null) return;
+        int i = 0;
+        foreach (var child in _list.Children())
+        {
+            if (!child.ClassListContains("er-card")) continue;
+            var card = child;
+            int delay = Mathf.Min(i++, 10) * 55;
+            card.style.opacity = 0f;
+            card.style.translate = new Translate(-24f, 0f, 0f);
+            card.schedule.Execute(() =>
+            {
+                card.experimental.animation.Start(0f, 1f, 280, (e, t) =>
+                {
+                    float k = 1f - (1f - t) * (1f - t) * (1f - t);
+                    e.style.opacity = k;
+                    e.style.translate = new Translate((1f - k) * -24f, 0f, 0f);
+                }).OnCompleted(() => { card.style.opacity = StyleKeyword.Null; card.style.translate = StyleKeyword.Null; });
+                card.Query(className: "er-bar-fill").ForEach(fill =>
+                {
+                    if (!(fill.userData is float target)) return;
+                    fill.style.width = Length.Percent(0f);
+                    fill.experimental.animation.Start(0f, 1f, 650, (f, t) =>
+                    {
+                        float k = 1f - (1f - t) * (1f - t) * (1f - t);
+                        f.style.width = Length.Percent(target * k);
+                    });
+                });
+            }).ExecuteLater(delay);
+        }
     }
 
     private VisualElement StatRow(string label, float value, string colorClass, string fillClass)
@@ -418,11 +582,16 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         fill.AddToClassList("er-bar-fill");
         fill.AddToClassList(fillClass);
         fill.style.width = Length.Percent(pct);
+        fill.userData = pct;   // PlayEntrance fills the bar up to this
         bg.Add(fill);
+
+        // A worrying number glows: fatigue high or morale / safety low.
+        bool alarm = (fillClass == "er-fatigue-fill" && pct >= 80f) || (fillClass == "er-morale-fill" && pct < 25f) || (fillClass == "er-safety-fill" && pct < 25f);
+        if (alarm) valLbl.AddToClassList("er-stat-alarm");
 
         row.Add(nameLbl);
         row.Add(bg);
-        row.Add(valLbl);   // % chip sits to the right of the bar (matches the mockup)
+        row.Add(valLbl);
         return row;
     }
 

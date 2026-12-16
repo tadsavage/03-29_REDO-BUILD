@@ -38,11 +38,11 @@ public class TimeClock : MonoBehaviour
     private float _recheckAt;
 
     private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); _recheckAt = 0f; }
-    private void OnDisable() { s_all.Remove(this); _line.Clear(); }
+    private void OnDisable() { s_all.Remove(this); _line.Clear(); _punchT = -1f; }
 
     // ── placeholder look (a Blender model replaces it later): a grey box with a display and a blinking red light ──
     private readonly List<Renderer> _lights = new();
-    private static Material s_body, s_screen, s_lightOn, s_lightOff;
+    private static Material s_body, s_screen, s_lightOn, s_lightOff, s_lightOk;
 
     private void Awake()
     {
@@ -53,11 +53,12 @@ public class TimeClock : MonoBehaviour
     private void BuildBox(Transform parent)
     {
         EnsureMaterials();
-        // local +Z = out of the wall; y = height above the floor
-        Part(parent, "ClockBody", new Vector3(0f, 1.35f, 0.07f), new Vector3(0.30f, 0.40f, 0.14f), s_body);
-        Part(parent, "ClockScreen", new Vector3(0f, 1.43f, 0.142f), new Vector3(0.20f, 0.09f, 0.01f), s_screen);
-        Part(parent, "ClockSlot", new Vector3(0f, 1.27f, 0.142f), new Vector3(0.16f, 0.025f, 0.01f), s_screen);
-        _lights.Add(Part(parent, "ClockLight", new Vector3(0.10f, 1.51f, 0.15f), new Vector3(0.035f, 0.035f, 0.025f), s_lightOn));
+        // local +Z = out of the wall; y = height above the floor. Hung at hand height (keypad ~1.1 m) so the "Entering Code" clip's
+        // left hand lands on it (2026-12-15).
+        Part(parent, "ClockBody", new Vector3(0f, 1.18f, 0.07f), new Vector3(0.30f, 0.40f, 0.14f), s_body);
+        Part(parent, "ClockScreen", new Vector3(0f, 1.26f, 0.142f), new Vector3(0.20f, 0.09f, 0.01f), s_screen);
+        Part(parent, "ClockSlot", new Vector3(0f, 1.10f, 0.142f), new Vector3(0.16f, 0.025f, 0.01f), s_screen);
+        _lights.Add(Part(parent, "ClockLight", new Vector3(0.10f, 1.34f, 0.15f), new Vector3(0.035f, 0.035f, 0.025f), s_lightOn));
     }
 
     private static Renderer Part(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
@@ -84,6 +85,7 @@ public class TimeClock : MonoBehaviour
         s_screen = Make(lit, new Color(0.08f, 0.10f, 0.12f));
         s_lightOn = Make(unlit, new Color(1f, 0.08f, 0.05f));
         s_lightOff = Make(unlit, new Color(0.30f, 0.04f, 0.03f));
+        s_lightOk = Make(unlit, new Color(0.15f, 1f, 0.25f));
         static Material Make(Shader sh, Color c)
         {
             var m = new Material(sh);
@@ -95,9 +97,117 @@ public class TimeClock : MonoBehaviour
 
     private void Update()
     {
+        // Sounds and the green light run on real time like the 5 s punch, and stand still while the game is paused.
+        float dt = Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f;
+        _greenLeft = Mathf.Max(0f, _greenLeft - dt);
+        if (_punchT >= 0f)
+        {
+            _punchT += dt;
+            while (_nextKey < KeyTimes.Length && _punchT >= KeyTimes[_nextKey])
+            {
+                PlaySound(s_key, 0.55f, 0.94f + 0.12f * Random.value);   // a key press, each a hair different
+                _nextKey++;
+            }
+            if (_nextKey >= KeyTimes.Length) _punchT = -1f;
+        }
+
         if (_lights.Count == 0) return;
         bool on = Mathf.Repeat(Time.unscaledTime, 1.2f) < 0.35f;   // a short red blink every 1.2 s
-        foreach (var r in _lights) if (r != null) r.sharedMaterial = on ? s_lightOn : s_lightOff;
+        foreach (var r in _lights) if (r != null) r.sharedMaterial = _greenLeft > 0f ? s_lightOk : on ? s_lightOn : s_lightOff;
+    }
+
+    // ── punching in: the keypad clip, key beeps, then a stamp and a two-tone "accepted" beep (Mr Savage, 2026-12-15) ──
+    private static readonly float[] KeyTimes = { 0.75f, 1.05f, 1.3f, 1.6f, 2.0f };   // real seconds after the person reaches the clock
+    private float _punchT = -1f, _greenLeft;
+    private int _nextKey;
+    private AudioSource _audio;
+    private static AudioClip s_key, s_accept;
+
+    /// <summary>The person at the front starts punching in: plays the keypad clip on them and the key beeps.</summary>
+    public void BeginPunch(EmployeeIdentity e)
+    {
+        _punchT = 0f; _nextKey = 0;
+        var body = e != null ? e.GetComponent<EmployeeBodyLanguage>() : null;
+        // Long on purpose: the clip runs on game time (fast at 3x) and the punch on real time; Punched / walking off stops it.
+        if (body != null) body.PlayClip(MoodClipKind.PunchIn, 60f);
+    }
+
+    /// <summary>Done: the clock stamps the card, beeps twice and flashes green; the keypad clip fades out.</summary>
+    public void Punched(EmployeeIdentity e)
+    {
+        _punchT = -1f;
+        _greenLeft = 1.2f;
+        PlaySound(s_accept, 0.8f, 1f);
+        var body = e != null ? e.GetComponent<EmployeeBodyLanguage>() : null;
+        if (body != null) body.StopClip();
+    }
+
+    private void PlaySound(AudioClip clip, float volume, float pitch)
+    {
+        if (!Application.isPlaying) return;
+        EnsureSounds();
+        if (_audio == null)
+        {
+            var go = new GameObject("TimeClockAudio");
+            go.transform.SetParent(transform, false);
+            _audio = go.AddComponent<AudioSource>();
+            _audio.playOnAwake = false;
+            _audio.spatialBlend = 1f;                      // comes from the clock
+            _audio.rolloffMode = AudioRolloffMode.Linear;
+            _audio.minDistance = 8f;
+            _audio.maxDistance = 45f;
+            _audio.dopplerLevel = 0f;
+        }
+        var m = Active;
+        _audio.transform.position = m != null && m.visual != null ? m.visual.position + Vector3.up * 1.35f : transform.position;
+        _audio.pitch = pitch;
+        _audio.PlayOneShot(clip, volume);
+    }
+
+    private static void EnsureSounds()
+    {
+        if (s_key != null) return;
+        const int rate = 22050;
+        // key press: a soft plastic tick and a short 1.3 kHz keypad beep
+        s_key = Synth("TimeClockKey", 0.11f, rate, (t, rng) =>
+        {
+            float s = t < 0.006f ? (float)(rng.NextDouble() * 2 - 1) * 0.35f : 0f;
+            if (t > 0.008f && t < 0.085f)
+            {
+                float a = t - 0.008f, env = Mathf.Clamp01(a / 0.004f) * Mathf.Clamp01((0.077f - a) / 0.012f);
+                s += Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 1320f * a)) * 0.16f * env + Mathf.Sin(2f * Mathf.PI * 1320f * a) * 0.18f * env;
+            }
+            return s;
+        });
+        // accepted: a mechanical "ka-chunk" stamp, then beep-BEEP (rising)
+        s_accept = Synth("TimeClockAccept", 0.62f, rate, (t, rng) =>
+        {
+            float s = 0f;
+            if (t < 0.02f) s += (float)(rng.NextDouble() * 2 - 1) * 0.55f * Mathf.Exp(-t * 160f);                  // "ka"
+            s += Mathf.Sin(2f * Mathf.PI * 95f * t) * 0.55f * Mathf.Exp(-t * 30f);                                      // body thump
+            if (t > 0.07f && t < 0.10f) s += (float)(rng.NextDouble() * 2 - 1) * 0.5f * Mathf.Exp(-(t - 0.07f) * 120f); // "chunk"
+            if (t > 0.07f) s += Mathf.Sin(2f * Mathf.PI * 70f * (t - 0.07f)) * 0.5f * Mathf.Exp(-(t - 0.07f) * 25f);
+            s += Beep(t - 0.24f, 0.09f, 1175f) + Beep(t - 0.36f, 0.20f, 1568f);
+            return s;
+        });
+
+        static float Beep(float a, float len, float f)
+        {
+            if (a < 0f || a > len) return 0f;
+            float env = Mathf.Clamp01(a / 0.005f) * Mathf.Clamp01((len - a) / 0.02f);
+            return (Mathf.Sin(2f * Mathf.PI * f * a) * 0.28f + Mathf.Sin(2f * Mathf.PI * f * 2f * a) * 0.06f) * env;
+        }
+    }
+
+    private static AudioClip Synth(string name, float seconds, int rate, System.Func<float, System.Random, float> f)
+    {
+        int n = Mathf.CeilToInt(seconds * rate);
+        var data = new float[n];
+        var rng = new System.Random(1234);
+        for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f((float)i / rate, rng), -1f, 1f);
+        var clip = AudioClip.Create(name, n, 1, rate, false);
+        clip.SetData(data, 0);
+        return clip;
     }
 
     /// <summary>A mount is usable when its stand spot is walkable floor right there (not inside the room behind the wall).</summary>
@@ -155,6 +265,25 @@ public class TimeClock : MonoBehaviour
     private Mount Active => _active >= 0 && _active < mounts.Length ? mounts[_active] : null;
 
     public Vector3 FrontSpot => Active != null ? Active.stand.position : transform.position;
+
+    /// <summary>Where the person punching in stands: the stand spot, nudged so the punch-in clip's LEFT hand (it reaches ~0.44 m
+    /// forward and ~0.12 m to the left) lands on the clock.</summary>
+    public Vector3 PunchSpot
+    {
+        get
+        {
+            var m = Active;
+            if (m == null || m.visual == null) return FrontSpot;
+            Vector3 toward = m.visual.position - m.stand.position; toward.y = 0f;
+            float d = toward.magnitude;
+            if (d < 0.01f) return FrontSpot;
+            toward /= d;
+            Vector3 right = Vector3.Cross(Vector3.up, toward);
+            // wanted: the face of the clock (0.14 m out from the wall) 0.46 m in front of the hips
+            float step = Mathf.Clamp(d - 0.14f - 0.46f, -0.2f, 0.25f);
+            return m.stand.position + toward * step + right * 0.12f;
+        }
+    }
 
     /// <summary>Which way the person at the front faces: at the clock.</summary>
     public Quaternion FacingClock

@@ -44,14 +44,16 @@ public class EmployeePhotoBooth : MonoBehaviour
     // ambient, no ambient occlusion / outline passes (Portrait_Renderer has no renderer features), no post FX,
     // and a soft drop shadow of the person on a light gradient backdrop. The game's sun is switched off for the
     // shot, so the time of day no longer changes a portrait. Public statics so the look can be tuned live.
-    public static Color StudioAmbient   = new Color(0.30f, 0.31f, 0.34f);
-    public static float KeyIntensity    = 1.5f;
+    // Brighter front (Mr Savage, 2026-12-15): faces and chests read backlit against the light backdrop, so the ambient is up,
+    // the key is up and the fill now comes from the camera (it was low from the right).
+    public static Color StudioAmbient   = new Color(0.46f, 0.47f, 0.50f);
+    public static float KeyIntensity    = 2.0f;
     public static Color KeyColor        = new Color(1.00f, 0.97f, 0.92f);
     // The booth camera looks along world -X (screen right = +Z) at a person facing +X; these are world rotations.
     public static Vector3 KeyEuler      = new Vector3(32f, 315f, 0f);    // from the upper left of the camera
-    public static float FillIntensity   = 0.38f;
+    public static float FillIntensity   = 1.3f;
     public static Color FillColor       = new Color(0.86f, 0.90f, 1.00f);
-    public static Vector3 FillEuler     = new Vector3(10f, 245f, 0f);    // from the right, low
+    public static Vector3 FillEuler     = new Vector3(14f, 270f, 0f);    // from the camera, a little above
     public static float RimIntensity    = 0.45f;
     public static Vector3 RimEuler      = new Vector3(40f, 105f, 0f);    // from behind, edges the shoulders and hair
     // Backdrop by gender (Mr Savage, 2026-12-15): mostly white with a hint of colour and a hint of grey, just enough to tell

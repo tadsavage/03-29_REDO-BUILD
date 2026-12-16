@@ -75,3 +75,14 @@ named constant in the file named next to it, so a retune is a one-line edit.
   day. 8H / 10H toggle per person. FILL WEEK FROM SUNDAY copies Sunday to every day. Footer: warnings, the morale cost
   of confirming, DISCARD / CONFIRM.
 - Tab COVERAGE: people on duty per hour per role for the chosen day, and each person's weekly hours, overtime and pay.
+
+## Mood you can see and feel (2026-12-15, Mr Savage: "real effect on the player experience", lots of visuals)
+- **Work pace** (`WorkPace.For`): morale 0 -> x0.80, 50 -> x1.00, 100 -> x1.10; fatigue up to 50 costs nothing, 100 -> x0.75; clamped 0.60..1.15.
+  Used for walking speed (`AgentAnimation.Walk`), animation speed, and the selector's hand-work waits (pick, grab, place, returns).
+  Machines are NOT affected. HAL blocks always run at x1.00. Shown on the in-world employee banner: "Work pace 87% (tired, fed up)".
+- **Body language** (`EmployeeBodyLanguage`, added to every employee by `AgentAnimation.Start`): code-driven bone offsets after the Animator.
+  Tired (fatigue 55 -> 95) slumps and nods off, fed up (morale 42 -> 12) hunches and looks down, happy (morale 62 -> 88) stands tall and bobs in step.
+  Standing gestures every 14-40 real s (more often the stronger the mood): yawn / stretch, fist shake / head shake, fist pump, each with an emote
+  ("*yawn*", "#@%!", "Woo!"). Walking emotes: "Zzz", "Ugh.", "La la la~". Not while carrying, riding a machine or on break.
+- Next (not built): crowd reactions (cheer / clap on an on-time ship, boo when a shift is short or someone is sent home), break-room dancing,
+  Mixamo clips for these (Mr Savage is downloading), accident preview, fights.

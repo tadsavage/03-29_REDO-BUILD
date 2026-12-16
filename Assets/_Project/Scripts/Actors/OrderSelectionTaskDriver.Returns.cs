@@ -144,7 +144,7 @@ namespace GameCore.Actors
                 {
                     if (!pallet.RemoveLastCase(out string sku, out _)) break;
                     PutCaseBack(source, sku);
-                    yield return new WaitForSeconds(ReturnCaseSeconds);
+                    yield return new WaitForSeconds(WorkPace.Scale(ReturnCaseSeconds, _identity ??= GetComponent<EmployeeIdentity>()));
                 }
             }
             if (pallet != null) Destroy(pallet.gameObject);
@@ -257,7 +257,7 @@ namespace GameCore.Actors
                     Vector3 palletSide = Flat(pallet.transform.position - toAisle * (ParkOffset - PalletSideOff), y);
                     yield return WalkTo(palletSide);
                     yield return FaceDir(toAisle);
-                    yield return new WaitForSeconds(ReturnCaseSeconds);
+                    yield return new WaitForSeconds(WorkPace.Scale(ReturnCaseSeconds, _identity ??= GetComponent<EmployeeIdentity>()));
                     if (!pallet.RemoveLastCase(out string sku, out _)) break;
                     var skuData = _inventoryService.GetSkuData(sku);
                     if (skuData != null && skuData.Prefab != null) SpawnHeldCase(skuData.Prefab, skuData.CaseHeight);
@@ -385,7 +385,7 @@ namespace GameCore.Actors
                 {
                     if (!pallet.RemoveLastCase(out string sku, out _)) break;
                     PutCaseBack(source, sku);
-                    yield return new WaitForSeconds(ReturnCaseSeconds);
+                    yield return new WaitForSeconds(WorkPace.Scale(ReturnCaseSeconds, _identity ??= GetComponent<EmployeeIdentity>()));
                 }
             }
         }

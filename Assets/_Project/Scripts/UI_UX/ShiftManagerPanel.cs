@@ -854,7 +854,23 @@ public class ShiftManagerPanel : IUIPanel
         confirm.style.opacity = changed.Count > 0 ? 1f : 0.45f;
         confirm.style.marginRight = 8;
         buttons.Add(confirm);
-        buttons.Add(K.Ghost("DONE", () => { AudioManager.Play("UIClick"); RequestClose(null); }));
+        var done = K.Ghost("DONE", () => { AudioManager.Play("UIClick"); RequestClose(null); });
+        // All good (Mr Savage, 2026-12-15): everyone has a schedule, nothing is left unconfirmed and there is no red warning,
+        // so DONE turns green to say "you can leave now".
+        bool allGood = _drafts.Count > 0 && _drafts.All(d => d.plan.HasAny) && changed.Count == 0 && !warnings.Any(w => w.color == K.Bad);
+        if (allGood)
+        {
+            var green = K.Good;
+            var greenHi = Color.Lerp(K.Good, Color.white, 0.25f);
+            var ink = new Color(0.06f, 0.16f, 0.08f, 1f);
+            done.style.backgroundColor = green;
+            done.style.color = ink;
+            done.style.borderTopColor = done.style.borderBottomColor = done.style.borderLeftColor = done.style.borderRightColor = greenHi;
+            done.tooltip = "Everyone is scheduled and there is nothing to fix.";
+            done.RegisterCallback<PointerEnterEvent>(_ => { done.style.backgroundColor = greenHi; done.style.color = ink; });
+            done.RegisterCallback<PointerLeaveEvent>(_ => { done.style.backgroundColor = green; done.style.color = ink; });
+        }
+        buttons.Add(done);
         right.Add(buttons);
         _footer.Add(right);
     }

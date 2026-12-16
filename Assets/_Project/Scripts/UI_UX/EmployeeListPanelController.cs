@@ -4,122 +4,94 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
-using UnityEngine.InputSystem;
 
 /// <summary>
-/// Modal employee list + detail panel.
-/// Uses its own UIDocument (not shared with HUD) — following the SaveLoadWindow pattern.
+/// STAFF FILES (key 4): everyone the company employs or has employed, and a full profile of the one selected
+/// (Mr Savage, 2026-12-16: "the go-to place to research your staff"; the Roster, key 3, is the on-the-floor snapshot).
 ///
-/// Open via EmployeeListPanelController.Instance?.Open() — or press the 4 key in play mode.
-/// Wire in UIBootstrapper via [SerializeField] or FindObjectOfType.
-/// Implements IUIPanel for keybinding exclusivity via UIKeyBindingManager.
+/// Left: a directory with search, a status filter (All / On site / Off shift / Away / Former), a job filter and a sort.
+/// Right: the profile: who they are, where they are right now, their condition, their work record (hours, jobs, pallets,
+/// cases, the last 14 days), schedule, pay, personality, history, and the actions. Someone is always selected.
+///
+/// The window frame (overlay, modal, title bar, close button) still comes from EmployeeListPanel.uxml; everything inside is
+/// built in code. Work numbers come from <see cref="EmployeeCareer"/>.
 /// </summary>
 [RequireComponent(typeof(UIDocument))]
 public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 {
-    // ─── Singleton ────────────────────────────────────────────────────────────
     public static EmployeeListPanelController Instance { get; private set; }
 
-    // ─── Serialized ───────────────────────────────────────────────────────────
-    [SerializeField] private VisualTreeAsset _listItemTemplate;
+    [SerializeField] private VisualTreeAsset _listItemTemplate;   // no longer used (kept so the scene reference stays valid)
     [SerializeField] private RoleIconLibrary _roleIconLibrary;
 
     [Header("Behaviour")]
     [Tooltip("Toggle the employee list with the 4 key in play mode.")]
     [SerializeField] private bool _enableHotkey = true;
 
-    // ─── State ────────────────────────────────────────────────────────────────
+    // ── frame ─────────────────────────────────────────────────────────────────────────────────────────
     private UIDocument _doc;
-    private VisualElement _overlay;
-    private VisualElement _modal;
-    private Button _closeButton;
-    private ResizableWindow _resizer;   // edge grips + the title-bar resize button
-    private DraggableWindow _dragger;   // drag-by-title-bar + reset-on-X
-    private Button _scaleButton;
-    private Label _employeeCountLabel;
-    private ScrollView _scrollView;
-    private VisualElement _listContainer;
+    private VisualElement _overlay, _modal;
+    private Button _closeButton, _scaleButton;
+    private ResizableWindow _resizer;
+    private DraggableWindow _dragger;
+    private Label _titleLabel, _countLabel;
 
-    // Filter buttons
-    private Button _filterAll;
-    private Button _filterActive;
-    private Button _filterInjured;
-    private Button _filterFormer;
+    // ── body ──────────────────────────────────────────────────────────────────────────────────────────
+    private VisualElement _body, _listBox, _profileBox;
+    private ScrollView _listScroll, _profileScroll;
+    private TextField _search;
+    private DropdownField _roleFilter, _sort;
+    private readonly Dictionary<string, Button> _groupChips = new Dictionary<string, Button>();
+    private string _group = "all";
 
-    // Detail panel
-    private VisualElement _detailColumn;
-    private VisualElement _detailPlaceholder;
-    private Label _detailName;
-    private Label _detailId;
-    private Label _detailStatusBadge;
-    private VisualElement _detailJobIcon;
+    private sealed class Entry
+    {
+        public EmployeeRecord Record;
+        public EmployeeIdentity Identity;   // null for former employees
+        public bool Former;
+        public VisualElement Row, Dot;
+        public Label StatusLabel;
+    }
+    private readonly List<Entry> _entries = new List<Entry>();
+    private Entry _selected;
+    private string _selectedGuid;
 
-    // Stat bars
-    private VisualElement _detailFatigueFill, _detailSafetyFill, _detailMoraleFill, _detailSkillFill;
-    private Label _detailFatigueVal, _detailSafetyVal, _detailMoraleVal, _detailSkillVal, _detailSkillLevel;
+    // live bits of the open profile
+    private Label _liveLine, _liveBadge;
+    private IVisualElementScheduledItem _ticker;
+    private float _fireArmedUntil;
 
-    // Employment info
-    private Label _detailWage, _detailHireDate, _detailTotalPaid;
-
-    // Schedule
-    private VisualElement _scheduleWeek;
-    private Label _scheduleNotes;
-
-    // Injury
-    private VisualElement _injurySection;
-    private Label _injuryDescription;
-    private Label _injuryRecovery;
-
-    // Action buttons
-    private Button _actionFire, _actionSuspend, _actionLeave;
-    private Button _actionReactivate, _actionInjure, _actionRecover;
-
-    // Row tracking
-    private readonly List<VisualElement> _rows = new List<VisualElement>();
-    private EmployeeRecord _selectedRecord;
-    private string _activeFilter = "all";
-
-    // Camera cache for locate-button
-    private FreeLookCamera _camera;
-
-    // Subscription guard
     private bool _subscribed;
     private Coroutine _subscribeRetry;
 
-    // ─── Unity lifecycle ──────────────────────────────────────────────────────
+    private const string AllRoles = "All jobs";
+    private const string SortName = "Name", SortJob = "Job", SortNewest = "Newest hire", SortTenure = "Longest serving",
+                         SortMorale = "Morale (low first)", SortFatigue = "Fatigue (high first)", SortWork = "Most work done";
+
+    // ── palette ───────────────────────────────────────────────────────────────────────────────────────
+    static readonly Color Ink = new Color32(234, 244, 255, 255);
+    static readonly Color Soft = new Color32(176, 198, 216, 255);
+    static readonly Color Dim = new Color32(118, 142, 162, 255);
+    static readonly Color CardBg = new Color32(28, 38, 50, 255);
+    static readonly Color CardBg2 = new Color32(22, 30, 40, 255);
+    static readonly Color Rim = new Color32(92, 155, 196, 255);
+    static readonly Color GoodC = new Color32(110, 220, 130, 255);
+    static readonly Color BadC = new Color32(240, 110, 100, 255);
+    static readonly Color WarnC = new Color32(245, 190, 80, 255);
+    static readonly Color AwayC = new Color32(120, 170, 240, 255);
+    static readonly Color OffC = new Color32(130, 145, 160, 255);
+
+    // ─── Unity lifecycle ──────────────────────────────────────────────────────────────────────────────
     private void Awake()
     {
-        // Newcomer wins — see the matching note in HiringBoardUI.Awake. This is a plain scene object,
-        // so on a scene load the fresh instance owns the live UIDocument; the old guard destroyed it
-        // instead and left key 4 unregistered for the rest of the session.
-        // First instance wins; the panel is DontDestroyOnLoad and outlives scene loads. See the fuller
-        // note in HiringBoardUI.Awake — re-registration after a scene load is handled in Update.
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
-            return;
-        }
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-
-        // Register with UIKeyBindingManager for keybinding exclusivity (key 4)
-        if (UIKeyBindingManager.Instance != null)
-        {
-            Debug.Log("[EmployeeListPanelController.Awake] Registering with UIKeyBindingManager for key 4");
-            UIKeyBindingManager.Instance.RegisterUI(4, this);
-        }
-        else
-        {
-            Debug.LogWarning("[EmployeeListPanelController.Awake] UIKeyBindingManager.Instance is null!");
-        }
+        if (UIKeyBindingManager.Instance != null) UIKeyBindingManager.Instance.RegisterUI(4, this);
     }
 
     private void Start()
     {
-        if (UIKeyBindingManager.Instance != null)
-        {
-            Debug.Log("[EmployeeListPanelController.Start] Registering with UIKeyBindingManager for key 4");
-            UIKeyBindingManager.Instance.RegisterUI(4, this);
-        }
+        if (UIKeyBindingManager.Instance != null) UIKeyBindingManager.Instance.RegisterUI(4, this);
     }
 
     private void OnDisable()
@@ -131,30 +103,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     private void Update()
     {
         if (!_enableHotkey || UIModalGuard.IsCapturing) return;
-
-        // Debug all keys pressed this frame
-        if (Keyboard.current != null)
-        {
-            if (Keyboard.current.digit1Key.wasPressedThisFrame) Debug.Log("[EmployeeListPanelController.Update] digit1Key detected!");
-            if (Keyboard.current.digit2Key.wasPressedThisFrame) Debug.Log("[EmployeeListPanelController.Update] digit2Key detected!");
-            if (Keyboard.current.digit3Key.wasPressedThisFrame) Debug.Log("[EmployeeListPanelController.Update] digit3Key detected!");
-            if (Keyboard.current.digit4Key.wasPressedThisFrame) Debug.Log("[EmployeeListPanelController.Update] digit4Key detected!");
-        }
-
         if (KeyBindings.Pressed(GameAction.EmployeeList))
         {
-            Debug.Log("[EmployeeListPanelController] Digit4Key triggered, calling ToggleUI(4)");
-            // Route through UIKeyBindingManager for exclusivity
-            if (UIKeyBindingManager.Instance != null)
-            {
-                Debug.Log("[EmployeeListPanelController] UIKeyBindingManager.Instance found, calling ToggleUI(4)");
-                UIKeyBindingManager.Instance.ToggleUI(4, this);
-            }
-            else
-            {
-                Debug.LogWarning("[EmployeeListPanelController] UIKeyBindingManager.Instance is null, falling back to direct toggle");
-                Toggle();  // Fallback if manager not available
-            }
+            if (UIKeyBindingManager.Instance != null) UIKeyBindingManager.Instance.ToggleUI(4, this);
+            else Toggle();
         }
     }
 
@@ -165,119 +117,50 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         EmployeePhotoBooth.OnPortraitUpdated -= OnPortraitChanged;
         EmployeePhotoBooth.OnPortraitUpdated += OnPortraitChanged;
         _doc = GetComponent<UIDocument>();
-        if (_doc == null)
-        {
-            Debug.LogError("[EmployeeListPanel] No UIDocument found on GameObject.");
-            return;
-        }
-
-        var root = _doc.rootVisualElement;
+        var root = _doc != null ? _doc.rootVisualElement : null;
         if (root == null) return;
-
-        // Own document must draw above the HUD document (top bar + panels 5-9 built into it),
-        // matching HiringBoardUI/ToolsWindowController/EmployeeRosterUI. Without this the panel was
-        // left at its stale scene-serialized sortingOrder, well below UILayers.Hud.
         _doc.sortingOrder = UILayers.WindowAboveHud;
 
-        // Overlay / modal
         _overlay = root.Q<VisualElement>("employee-overlay");
         _modal = root.Q<VisualElement>("employee-modal");
-
-        // The overlay is full-screen in the UXML and goes pickable while open, which would swallow
-        // clicks on the bottom bar's buttons and the Build/Play tabs. Reserve the HUD's strip — see
-        // the note on workqueue-overlay in WorkQueuePanel.Build.
-        if (_overlay != null) _overlay.style.bottom = BuildMenuUI.BottomHudReservedHeight;
+        if (_overlay == null || _modal == null) return;
+        _overlay.style.bottom = BuildMenuUI.BottomHudReservedHeight;
         _closeButton = root.Q<Button>("close-button");
-        _employeeCountLabel = root.Q<Label>("employee-count");
+        _countLabel = root.Q<Label>("employee-count");
+        _titleLabel = root.Q<Label>(className: "title-label");
 
-        // Standard corner: resize on the left, close on the right — same chrome as ContractsPanel (6).
-        // onClose is null because the ClickEvent handler registered later already closes; wiring both
-        // would fire twice on a single click.
-        _resizer = new ResizableWindow(_modal, minW: 720f, minH: 420f, grip: 10f, titleInset: 62f);
+        // Size lives in StaffFiles.uss (#employee-modal): DraggableWindow.ResetToOriginal (the X) clears inline width/height.
+        var sheet = Resources.Load<StyleSheet>("UI/StaffFiles");
+        if (sheet != null && !_modal.styleSheets.Contains(sheet)) _modal.styleSheets.Add(sheet);
+
+        _resizer = new ResizableWindow(_modal, minW: 1100f, minH: 620f, grip: 10f, titleInset: 62f);
         (_scaleButton, _) = PanelTitleChrome.Adopt(_closeButton, _resizer, onClose: null);
-
-        // Drag the modal by its title bar (session-only position memory), same pattern as the
-        // Employee Roster (3) and Contracts (6) panels. Missing this was why the panel couldn't
-        // be moved at all — every other numbered panel wires a DraggableWindow, this one never did.
         var titleBar = root.Q<VisualElement>(className: "title-bar");
         _dragger = new DraggableWindow(_modal, titleBar, _closeButton);
-
-        // List
-        _scrollView = root.Q<ScrollView>("employee-scroll");
-        _listContainer = root.Q<VisualElement>("employee-list-container");
-
-        // Filters
-        _filterAll = root.Q<Button>("filter-all");
-        _filterActive = root.Q<Button>("filter-active");
-        _filterInjured = root.Q<Button>("filter-injured");
-        _filterFormer = root.Q<Button>("filter-former");
-
-        // Detail
-        _detailColumn = root.Q<VisualElement>("detail-column");
-        _detailPlaceholder = root.Q<VisualElement>("detail-placeholder");
-        _detailName = root.Q<Label>("detail-name");
-        _detailId = root.Q<Label>("detail-id");
-        _detailStatusBadge = root.Q<Label>("detail-status-badge");
-        _detailJobIcon = root.Q<VisualElement>("detail-job-icon");
-
-        _detailFatigueFill = root.Q<VisualElement>("detail-fatigue-fill");
-        _detailSafetyFill = root.Q<VisualElement>("detail-safety-fill");
-        _detailMoraleFill = root.Q<VisualElement>("detail-morale-fill");
-        _detailSkillFill = root.Q<VisualElement>("detail-skill-fill");
-
-        _detailFatigueVal = root.Q<Label>("detail-fatigue-val");
-        _detailSafetyVal = root.Q<Label>("detail-safety-val");
-        _detailMoraleVal = root.Q<Label>("detail-morale-val");
-        _detailSkillVal = root.Q<Label>("detail-skill-val");
-        _detailSkillLevel = root.Q<Label>("detail-skill-level");
-
-        _detailWage = root.Q<Label>("detail-wage");
-        _detailHireDate = root.Q<Label>("detail-hire-date");
-        _detailTotalPaid = root.Q<Label>("detail-total-paid");
-
-        _scheduleWeek = root.Q<VisualElement>("schedule-week");
-        _scheduleNotes = root.Q<Label>("schedule-notes");
-
-        BuildMoodSection();
-
-        _injurySection = root.Q<VisualElement>("injury-section");
-        _injuryDescription = root.Q<Label>("injury-description");
-        _injuryRecovery = root.Q<Label>("injury-recovery");
-
-        _actionFire = root.Q<Button>("action-fire");
-        _actionSuspend = root.Q<Button>("action-suspend");
-        _actionLeave = root.Q<Button>("action-leave");
-        _actionReactivate = root.Q<Button>("action-reactivate");
-        _actionInjure = root.Q<Button>("action-injure");
-        _actionRecover = root.Q<Button>("action-recover");
-
-        // ── Wire events ───────────────────────────────────────────────────────
         _closeButton?.RegisterCallback<ClickEvent>(_ => { _dragger?.ResetToOriginal(); Close(); });
 
-        _filterAll?.RegisterCallback<ClickEvent>(_ => SetFilter("all"));
-        _filterActive?.RegisterCallback<ClickEvent>(_ => SetFilter("active"));
-        _filterInjured?.RegisterCallback<ClickEvent>(_ => SetFilter("injured"));
-        _filterFormer?.RegisterCallback<ClickEvent>(_ => SetFilter("former"));
+        if (_titleLabel != null)
+        {
+            _titleLabel.text = "STAFF FILES";
+            ReadableFont.Apply(_titleLabel, bold: true, size: 24);
+            _titleLabel.style.letterSpacing = 1f;
+            _titleLabel.style.color = Ink;
+        }
+        if (_countLabel != null)
+        {
+            _countLabel.style.display = DisplayStyle.Flex;
+            ReadableFont.Apply(_countLabel, size: 14);
+            _countLabel.style.color = Dim;
+            _countLabel.style.marginLeft = 14f;
+        }
 
-        // Action buttons — delegate to EmployeeLifecycleService
-        _actionFire?.RegisterCallback<ClickEvent>(_ => FireSelected());
-        _actionSuspend?.RegisterCallback<ClickEvent>(_ => SuspendSelected());
-        _actionLeave?.RegisterCallback<ClickEvent>(_ => LeaveSelected());
-        _actionReactivate?.RegisterCallback<ClickEvent>(_ => ReactivateSelected());
-        _actionInjure?.RegisterCallback<ClickEvent>(_ => InjureSelected());
-        _actionRecover?.RegisterCallback<ClickEvent>(_ => RecoverSelected());
-
-        // Subscribe to registry events for live updates (lazy/retry)
+        BuildBody();
         TrySubscribeToRegistry();
-
         Close();
-
-        // Re-register with UIKeyBindingManager in case it was created after Awake
-        if (UIKeyBindingManager.Instance != null)
-            UIKeyBindingManager.Instance.RegisterUI(4, this);
+        if (UIKeyBindingManager.Instance != null) UIKeyBindingManager.Instance.RegisterUI(4, this);
     }
 
-    // ─── Open / Close ─────────────────────────────────────────────────────────
+    // ─── Open / Close ─────────────────────────────────────────────────────────────────────────────────
     public void Open()
     {
         if (_overlay == null) return;
@@ -286,8 +169,9 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _modal.pickingMode = PickingMode.Position;
         _resizer?.ResetToNormal();
         PanelTitleChrome.SyncScaleGlyph(_scaleButton, _resizer);
-        TrySubscribeToRegistry(); // ensure subscription alive on open
+        TrySubscribeToRegistry();
         RebuildList();
+        if (_ticker == null && _body != null) _ticker = _body.schedule.Execute(Tick).Every(1000);
     }
 
     public void Close()
@@ -298,648 +182,915 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _modal.pickingMode = PickingMode.Ignore;
     }
 
-    public void Toggle()
-    {
-        if (_overlay != null && _overlay.style.display == DisplayStyle.Flex)
-            Close();
-        else
-            Open();
-    }
-
-    /// <summary>IUIPanel implementation: true if this panel is currently visible.</summary>
+    public void Toggle() { if (IsOpen) Close(); else Open(); }
     public bool IsOpen => _overlay != null && _overlay.style.display == DisplayStyle.Flex;
-
-    // IUIPanel interface wrappers
     void IUIPanel.Show() => Open();
     void IUIPanel.Hide() => Close();
 
-    // ─── Registry subscription (lazy/retry) ──────────────────────────────────
+    // ─── Registry subscription ────────────────────────────────────────────────────────────────────────
     private void TrySubscribeToRegistry()
     {
         if (_subscribed) return;
-
         var registry = EmployeeRegistry.Instance;
         if (registry != null)
         {
-            registry.OnEmployeeAdded   += OnRegistryChanged;
+            registry.OnEmployeeAdded += OnRegistryChanged;
             registry.OnEmployeeRemoved += OnRegistryChanged;
             _subscribed = true;
-            if (_subscribeRetry != null)
-            {
-                StopCoroutine(_subscribeRetry);
-                _subscribeRetry = null;
-            }
+            if (_subscribeRetry != null) { StopCoroutine(_subscribeRetry); _subscribeRetry = null; }
             return;
         }
-
-        // Registry not spawned yet — start polling
-        if (_subscribeRetry == null)
-            _subscribeRetry = StartCoroutine(SubscribeRetryLoop());
+        if (_subscribeRetry == null && isActiveAndEnabled) _subscribeRetry = StartCoroutine(SubscribeRetryLoop());
     }
 
     private IEnumerator SubscribeRetryLoop()
     {
         var wait = new WaitForSeconds(0.25f);
-        while (!_subscribed)
-        {
-            yield return wait;
-            TrySubscribeToRegistry();
-        }
+        while (!_subscribed) { yield return wait; TrySubscribeToRegistry(); }
     }
 
     private void UnsubscribeFromRegistry()
     {
-        if (_subscribeRetry != null)
-        {
-            StopCoroutine(_subscribeRetry);
-            _subscribeRetry = null;
-        }
-
+        if (_subscribeRetry != null) { StopCoroutine(_subscribeRetry); _subscribeRetry = null; }
         if (!_subscribed) return;
-
         var registry = EmployeeRegistry.Instance;
         if (registry != null)
         {
-            registry.OnEmployeeAdded   -= OnRegistryChanged;
+            registry.OnEmployeeAdded -= OnRegistryChanged;
             registry.OnEmployeeRemoved -= OnRegistryChanged;
         }
         _subscribed = false;
     }
 
-    private void OnRegistryChanged(EmployeeIdentity _) => RebuildList();
+    private void OnRegistryChanged(EmployeeIdentity _) { if (IsOpen) RebuildList(); }
 
-    // ─── List building ────────────────────────────────────────────────────────
-    private void RebuildList()
+    // ─── Status ───────────────────────────────────────────────────────────────────────────────────────
+    private enum Group { OnSite, OffShift, Away, Former }
+
+    private static Group GroupOf(Entry e)
     {
-        if (_listContainer == null) return;
-
-        // Clear existing rows
-        _listContainer.Clear();
-        _rows.Clear();
-
-        var registry = EmployeeRegistry.Instance;
-        if (registry == null) return;
-
-        var all = registry.All;
-        int count = 0;
-
-        foreach (var identity in all)
-        {
-            if (identity?.Record == null) continue;
-            var record = identity.Record;
-
-            // Apply filter
-            if (!PassesFilter(record)) continue;
-
-            var row = BuildRow(record, identity);
-            _listContainer.Add(row);
-            _rows.Add(row);
-            count++;
-        }
-
-        if (_employeeCountLabel != null)
-            _employeeCountLabel.text = $"({count})";
-
-        // If selected record no longer in filtered list, clear selection
-        if (_selectedRecord != null && !_rows.Exists(r => r.userData == _selectedRecord))
-        {
-            SelectRecord(null);
-        }
+        var r = e.Record;
+        if (e.Former || r.status == EmploymentStatus.Terminated || r.status == EmploymentStatus.Resigned || r.status == EmploymentStatus.Deceased) return Group.Former;
+        if (r.isInjured || r.status == EmploymentStatus.Injured || r.status == EmploymentStatus.Suspended || r.status == EmploymentStatus.OnLeave) return Group.Away;
+        if (e.Identity == null || ShiftDutyService.IsHome(e.Identity)) return Group.OffShift;
+        return Group.OnSite;
     }
 
-    private VisualElement BuildRow(EmployeeRecord record, EmployeeIdentity identity)
+    /// <summary>Short status word + its colour, for the list and the badge.</summary>
+    private static (string word, Color color) StatusOf(Entry e)
     {
-        if (_listItemTemplate == null)
+        var r = e.Record;
+        switch (GroupOf(e))
         {
-            Debug.LogError("[EmployeeListPanel] List item template is not assigned.");
-            return new VisualElement();
+            case Group.Former:
+                return r.status == EmploymentStatus.Resigned ? ("Quit", OffC)
+                     : r.status == EmploymentStatus.Deceased ? ("Deceased", OffC)
+                     : ("Let go", BadC);
+            case Group.Away:
+                if (r.isInjured || r.status == EmploymentStatus.Injured) return ("Injured", BadC);
+                if (r.status == EmploymentStatus.Suspended) return ("Suspended", WarnC);
+                return ("On leave", AwayC);
+            case Group.OffShift:
+                return ("Off shift", OffC);
         }
+        if (ShiftDutyService.IsOffDuty(e.Identity)) return ("Coming / going", AwayC);
+        if (r.sentHomeUntilMinute > GameWeek.NowMinute) return ("Sent home", WarnC);
+        return ("On the floor", GoodC);
+    }
 
-        var row = _listItemTemplate.Instantiate();
-        row.userData = record;
-
-        // Status dot
-        var dot = row.Q<VisualElement>("status-dot");
-        ApplyStatusDot(dot, record);
-
-        // Name + ID
-        var nameLabel = row.Q<Label>("row-name");
-        var idLabel = row.Q<Label>("row-id");
-        if (nameLabel != null) nameLabel.text = record.employeeName;
-        if (idLabel != null) idLabel.text = record.employeeId;
-
-        // Mini bars (fatigue, safety, morale, skill)
-        var fatigueFill = row.Q<VisualElement>("row-fatigue-fill");
-        var safetyFill = row.Q<VisualElement>("row-safety-fill");
-        var moraleFill = row.Q<VisualElement>("row-morale-fill");
-        var skillFill = row.Q<VisualElement>("row-skill-fill");
-        if (fatigueFill != null) fatigueFill.style.width = Length.Percent(Mathf.Clamp(record.fatigue, 0f, 100f));
-        if (safetyFill != null) safetyFill.style.width = Length.Percent(Mathf.Clamp(record.safety, 0f, 100f));
-        if (moraleFill != null) moraleFill.style.width = Length.Percent(Mathf.Clamp(record.morale, 0f, 100f));
-        if (skillFill != null) skillFill.style.width = Length.Percent(Mathf.Clamp(record.skill, 0f, 100f));
-
-        // Shift label
-        var shiftLabel = row.Q<Label>("row-shift");
-        if (shiftLabel != null)
-            shiftLabel.text = record.shift.ToString().ToUpper();
-
-        // ── Role icon ─────────────────────────────────────────────────────────
-        var roleIcon = row.Q<VisualElement>("row-role-icon");
-        if (_roleIconLibrary != null && roleIcon != null)
+    /// <summary>One sentence: where they are and what they are doing right now.</summary>
+    private static string LiveLine(Entry e)
+    {
+        var r = e.Record;
+        switch (GroupOf(e))
         {
-            var sprite = _roleIconLibrary.GetIcon(record.role);
-            if (sprite != null)
-                roleIcon.style.backgroundImage = new StyleBackground(sprite);
+            case Group.Former:
+                var lastDay = LastEventDay(r);
+                return r.status == EmploymentStatus.Resigned
+                    ? $"Quit{(lastDay > 0 ? " on " + GameWeek.Label(lastDay) : "")}. Records kept on file."
+                    : $"No longer with the company{(lastDay > 0 ? " (since " + GameWeek.Label(lastDay) + ")" : "")}. Records kept on file.";
+            case Group.Away:
+                if (r.isInjured) return $"Recovering: {r.injuryDescription}. {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")} to go.";
+                if (r.status == EmploymentStatus.Suspended) return "Suspended: not coming in until you bring them back.";
+                return "On leave: not coming in until you bring them back.";
         }
-
-        // ── Locate button ─────────────────────────────────────────────────────
-        var locBtn = row.Q<Button>("row-location-btn");
-        if (locBtn != null)
+        string duty = e.Identity != null ? ShiftDutyService.Describe(e.Identity) : null;
+        if (!string.IsNullOrEmpty(duty)) return duty;
+        return "At work: " + (r.currentAssignment switch
         {
-            var capturedRecord = record;
-            var capturedIdentity = identity;
-            locBtn.clicked += () => FocusCameraOn(capturedIdentity, capturedRecord);
+            EmployeeAssignment.ReceiveInbound => "receiving inbound freight",
+            EmployeeAssignment.DriveDockstalker => "driving a dock stocker",
+            EmployeeAssignment.DriveReach => "driving a reach truck",
+            EmployeeAssignment.OrderSelection => "selecting orders",
+            EmployeeAssignment.Patrol => "on patrol, waiting for work",
+            _ => r.currentAssignment.ToString().ToLower(),
+        }) + ".";
+    }
+
+    private static int LastEventDay(EmployeeRecord r)
+    {
+        var c = r.career;
+        return c != null && c.history != null && c.history.Count > 0 ? c.history[c.history.Count - 1].day : 0;
+    }
+
+    // ─── Body: directory + profile ────────────────────────────────────────────────────────────────────
+    private void BuildBody()
+    {
+        if (_body != null) return;
+        var old = _modal.Q<VisualElement>(className: "main-content");
+        if (old != null) old.RemoveFromHierarchy();
+
+        _body = new VisualElement();
+        _body.AddToClassList("sf-body");
+        _modal.Add(_body);
+
+        // ── directory ──
+        _listBox = new VisualElement();
+        _listBox.AddToClassList("sf-list");
+        _body.Add(_listBox);
+
+        _search = new TextField();
+        _search.AddToClassList("sf-search");
+        _search.textEdition.placeholder = "Search by name or ID...";
+        _search.RegisterValueChangedCallback(_ => RebuildList());
+        _listBox.Add(_search);
+        var searchInput = _search.Q(className: "unity-base-text-field__input") ?? _search.Q(className: "unity-text-field__input");
+        if (searchInput != null) foreach (var t in searchInput.Query<TextElement>().ToList()) ReadableFont.Apply(t, size: 15);
+
+        var chips = new VisualElement();
+        chips.AddToClassList("sf-chips");
+        foreach (var (key, label) in new[] { ("all", "All"), ("onsite", "On site"), ("off", "Off shift"), ("away", "Away"), ("former", "Former") })
+        {
+            var k = key;
+            var b = new Button(() => { _group = k; RebuildList(); }) { text = label };
+            b.AddToClassList("sf-chip");
+            ReadableFont.Apply(b, size: 13);
+            _groupChips[key] = b;
+            chips.Add(b);
         }
+        _listBox.Add(chips);
 
-        // ── Task label ────────────────────────────────────────────────────────
-        var taskLabel = row.Q<Label>("row-task");
-        if (taskLabel != null)
-        {
-            // TODO: map to AI FSM state (Putting Up Pallet / Bringing Down Pallet / Staging a Pallet)
-            taskLabel.text = "ToBeImplemented";
-        }
+        var drops = new VisualElement();
+        drops.AddToClassList("sf-drops");
+        var roleChoices = new List<string> { AllRoles };
+        foreach (EmployeeRole role in Enum.GetValues(typeof(EmployeeRole))) roleChoices.Add(role.DisplayName());
+        _roleFilter = new DropdownField(roleChoices, 0);
+        _roleFilter.AddToClassList("sf-drop");
+        _roleFilter.RegisterValueChangedCallback(_ => RebuildList());
+        HudDropdownStyle.Apply(_roleFilter);
+        _sort = new DropdownField(new List<string> { SortName, SortJob, SortNewest, SortTenure, SortMorale, SortFatigue, SortWork }, 0);
+        _sort.AddToClassList("sf-drop");
+        _sort.RegisterValueChangedCallback(_ => RebuildList());
+        HudDropdownStyle.Apply(_sort);
+        drops.Add(_roleFilter);
+        drops.Add(_sort);
+        _listBox.Add(drops);
 
-        // ── Performance label ─────────────────────────────────────────────────
-        var perfLabel = row.Q<Label>("row-performance");
-        if (perfLabel != null)
-        {
-            var metric = record.role.PerformanceMetric();
-            perfLabel.text = metric switch
+        _listScroll = new ScrollView(ScrollViewMode.Vertical);
+        _listScroll.AddToClassList("sf-scroll");
+        _listScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        _listBox.Add(_listScroll);
+        NoGroupTransform(_listScroll);
+
+        // ── profile ──
+        _profileBox = new VisualElement();
+        _profileBox.AddToClassList("sf-profile");
+        _body.Add(_profileBox);
+        _profileScroll = new ScrollView(ScrollViewMode.Vertical);
+        _profileScroll.AddToClassList("sf-scroll");
+        _profileScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
+        _profileBox.Add(_profileScroll);
+        NoGroupTransform(_profileScroll);
+    }
+
+    /// <summary>A ScrollView's content gets UsageHints.GroupTransform by default, and under the maximize button's scale
+    /// transform (ResizableWindow.ApplyScale) that content stopped drawing at all: blank list and profile (2026-12-16,
+    /// found live). Plain rendering draws it fine at any scale; the lists here are short, so the cost is nothing.</summary>
+    private static void NoGroupTransform(ScrollView sv)
+    {
+        if (sv == null) return;
+        sv.contentContainer.usageHints = UsageHints.None;
+    }
+
+    // ─── Directory ────────────────────────────────────────────────────────────────────────────────────
+    private List<Entry> Everyone()
+    {
+        var list = new List<Entry>();
+        var seen = new HashSet<string>();
+        var registry = EmployeeRegistry.Instance;
+        if (registry != null)
+            foreach (var id in registry.All)
             {
-                EmployeePerformanceMetric.CasesPerHour   => "-- CPH",   // TODO: real CPH when work-tracking exists
-                EmployeePerformanceMetric.PalletsPerHour => "-- PPH",   // TODO: real PPH
-                _                                        => "Indirect"
-            };
+                if (id == null || id.Record == null || id.SystemManaged) continue;
+                list.Add(new Entry { Record = id.Record, Identity = id });
+                if (!string.IsNullOrEmpty(id.Record.employeeGuid)) seen.Add(id.Record.employeeGuid);
+            }
+        if (FormerEmployeeArchive.HasInstance)
+            foreach (var r in FormerEmployeeArchive.Instance.All)
+                if (r != null && (string.IsNullOrEmpty(r.employeeGuid) || seen.Add(r.employeeGuid)))
+                    list.Add(new Entry { Record = r, Former = true });
+        return list;
+    }
+
+    private void RebuildList()
+    {
+        if (_listScroll == null) return;
+        var all = Everyone();
+
+        // chip counts (before the other filters, so the chips read as "how many of each")
+        int onsite = 0, off = 0, away = 0, former = 0;
+        foreach (var e in all)
+            switch (GroupOf(e)) { case Group.OnSite: onsite++; break; case Group.OffShift: off++; break; case Group.Away: away++; break; default: former++; break; }
+        SetChip("all", $"All {all.Count}");
+        SetChip("onsite", $"On site {onsite}");
+        SetChip("off", $"Off shift {off}");
+        SetChip("away", $"Away {away}");
+        SetChip("former", $"Former {former}");
+        foreach (var kv in _groupChips) kv.Value.EnableInClassList("sf-chip-on", kv.Key == _group);
+        if (_countLabel != null) _countLabel.text = $"{all.Count - former} employed  ·  {former} former";
+
+        string q = _search != null ? (_search.value ?? "").Trim() : "";
+        string role = _roleFilter != null ? _roleFilter.value : AllRoles;
+        _entries.Clear();
+        foreach (var e in all)
+        {
+            var g = GroupOf(e);
+            if (_group == "onsite" && g != Group.OnSite) continue;
+            if (_group == "off" && g != Group.OffShift) continue;
+            if (_group == "away" && g != Group.Away) continue;
+            if (_group == "former" && g != Group.Former) continue;
+            if (role != AllRoles && e.Record.role.DisplayName() != role) continue;
+            if (q.Length > 0 && (e.Record.employeeName ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0
+                             && (e.Record.employeeId ?? "").IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            _entries.Add(e);
+        }
+        SortEntries();
+
+        _listScroll.Clear();
+        if (_entries.Count == 0)
+        {
+            var none = Txt(all.Count == 0 ? "Nobody on the payroll yet. Hire people on the Hiring Board (key 2)." : "Nobody matches these filters.", 14, Dim);
+            none.style.whiteSpace = WhiteSpace.Normal;
+            none.style.unityTextAlign = TextAnchor.MiddleCenter;
+            none.style.marginTop = 30f;
+            _listScroll.Add(none);
+        }
+        foreach (var e in _entries) _listScroll.Add(BuildRow(e));
+
+        // Someone is always selected (Mr Savage: an empty profile "looks really dumb").
+        Entry keep = _entries.Find(x => x.Record.employeeGuid == _selectedGuid && !string.IsNullOrEmpty(_selectedGuid));
+        Select(keep ?? (_entries.Count > 0 ? _entries[0] : null));
+    }
+
+    private void SetChip(string key, string text) { if (_groupChips.TryGetValue(key, out var b)) b.text = text; }
+
+    private void SortEntries()
+    {
+        string s = _sort != null ? _sort.value : SortName;
+        Comparison<Entry> byName = (a, b) => string.Compare(a.Record.employeeName, b.Record.employeeName, StringComparison.OrdinalIgnoreCase);
+        Comparison<Entry> cmp = s switch
+        {
+            SortJob => (a, b) => { int c = string.Compare(a.Record.role.DisplayName(), b.Record.role.DisplayName(), StringComparison.Ordinal); return c != 0 ? c : byName(a, b); },
+            SortNewest => (a, b) => b.Record.hireGameDay.CompareTo(a.Record.hireGameDay),
+            SortTenure => (a, b) => a.Record.hireGameDay.CompareTo(b.Record.hireGameDay),
+            SortMorale => (a, b) => a.Record.morale.CompareTo(b.Record.morale),
+            SortFatigue => (a, b) => b.Record.fatigue.CompareTo(a.Record.fatigue),
+            SortWork => (a, b) => (b.Record.career?.tasksDone ?? 0).CompareTo(a.Record.career?.tasksDone ?? 0),
+            _ => byName,
+        };
+        // former employees always sink below current ones; ties fall back to the name so the order never jumps
+        _entries.Sort((a, b) =>
+        {
+            int f = (GroupOf(a) == Group.Former).CompareTo(GroupOf(b) == Group.Former);
+            if (f != 0) return f;
+            int c = cmp(a, b);
+            return c != 0 ? c : byName(a, b);
+        });
+    }
+
+    private VisualElement BuildRow(Entry e)
+    {
+        var r = e.Record;
+        Color rc = RoleColors.For(r.role);
+        bool former = GroupOf(e) == Group.Former;
+
+        var row = new VisualElement();
+        row.AddToClassList("sf-row");
+        if (former) row.AddToClassList("sf-row-former");
+        row.style.borderLeftColor = rc;
+        row.userData = e;
+        row.RegisterCallback<ClickEvent>(_ => Select(e));
+
+        var pic = new VisualElement();
+        pic.AddToClassList("sf-row-pic");
+        pic.style.borderTopColor = pic.style.borderBottomColor = pic.style.borderLeftColor = pic.style.borderRightColor = rc;
+        var sprite = EmployeePhotoBooth.ResolveDisplaySprite(r);
+        if (sprite != null) pic.style.backgroundImage = new StyleBackground(sprite);
+        row.Add(pic);
+
+        var mid = new VisualElement();
+        mid.AddToClassList("sf-row-mid");
+        var name = Txt(r.employeeName, 15, Ink, bold: true);
+        mid.Add(name);
+        var job = Txt(r.role.DisplayName(), 12, RoleColors.Light(r.role));
+        mid.Add(job);
+        var stat = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 2f } };
+        var dot = new VisualElement();
+        dot.AddToClassList("sf-dot");
+        stat.Add(dot);
+        var statusLbl = Txt("", 12, Soft);
+        stat.Add(statusLbl);
+        mid.Add(stat);
+        row.Add(mid);
+
+        if (!former)
+        {
+            // tiny morale / fatigue pips at the right
+            var mini = new VisualElement();
+            mini.AddToClassList("sf-row-mini");
+            mini.Add(MiniBar(r.morale, new Color32(80, 200, 100, 255), "Morale"));
+            mini.Add(MiniBar(r.fatigue, new Color32(220, 60, 60, 255), "Fatigue"));
+            row.Add(mini);
         }
 
-        // Click to select
-        row.RegisterCallback<ClickEvent>(_ => SelectRecord(record));
-
-        // Highlight if selected
-        if (_selectedRecord == record)
-            row.AddToClassList("employee-row-selected");
-
+        e.Row = row; e.Dot = dot; e.StatusLabel = statusLbl;
+        RefreshRowStatus(e);
         return row;
     }
 
-    // ─── Selection ────────────────────────────────────────────────────────────
-    private void SelectRecord(EmployeeRecord record)
+    private static VisualElement MiniBar(float pct, Color c, string tip)
     {
-        _selectedRecord = record;
+        var bg = new VisualElement();
+        bg.AddToClassList("sf-mini-bg");
+        var fill = new VisualElement();
+        fill.AddToClassList("sf-mini-fill");
+        fill.style.backgroundColor = c;
+        fill.style.width = Length.Percent(Mathf.Clamp(pct, 0f, 100f));
+        bg.Add(fill);
+        RuntimeTooltip.Attach(bg, $"{tip} {pct:0}%");
+        return bg;
+    }
 
-        // Update row highlights
-        foreach (var row in _rows)
+    private static void RefreshRowStatus(Entry e)
+    {
+        var (word, col) = StatusOf(e);
+        if (e.StatusLabel != null) e.StatusLabel.text = word;
+        if (e.Dot != null) e.Dot.style.backgroundColor = col;
+    }
+
+    private void Tick()
+    {
+        if (!IsOpen) return;
+        foreach (var e in _entries) RefreshRowStatus(e);
+        if (_selected != null)
         {
-            bool isSelected = row.userData == record;
-            if (isSelected)
-                row.AddToClassList("employee-row-selected");
-            else
-                row.RemoveFromClassList("employee-row-selected");
+            if (_liveLine != null) _liveLine.text = LiveLine(_selected);
+            if (_liveBadge != null) { var (w, c) = StatusOf(_selected); _liveBadge.text = w.ToUpper(); Badge(_liveBadge, c); }
         }
+    }
 
-        if (record == null)
+    // ─── Profile ──────────────────────────────────────────────────────────────────────────────────────
+    private void Select(Entry e)
+    {
+        bool changed = _selected != e;
+        _selected = e;
+        _selectedGuid = e?.Record?.employeeGuid;
+        foreach (var x in _entries) x.Row?.EnableInClassList("sf-row-on", x == e);
+        BuildProfile(e);
+        if (changed && e != null)
         {
-            _detailColumn.style.display = DisplayStyle.None;
-            _detailPlaceholder.style.display = DisplayStyle.Flex;
+            _profileScroll.scrollOffset = Vector2.zero;
+            var content = _profileScroll.contentContainer;
+            content.style.opacity = 0f;
+            content.experimental.animation.Start(0f, 1f, 220, (el, t) =>
+            {
+                el.style.opacity = t;
+                el.style.translate = new Translate(0f, (1f - t) * 10f, 0f);
+            });
+        }
+    }
+
+    private void BuildProfile(Entry e)
+    {
+        _profileScroll.Clear();
+        _liveLine = null; _liveBadge = null;
+        if (e == null)
+        {
+            var empty = new VisualElement { style = { alignItems = Align.Center, marginTop = 140f } };
+            empty.Add(Txt("No one to show", 22, Soft, bold: true));
+            empty.Add(Txt("Change the filters on the left, or hire someone on the Hiring Board (key 2).", 14, Dim));
+            _profileScroll.Add(empty);
             return;
         }
 
-        _detailColumn.style.display = DisplayStyle.Flex;
-        _detailPlaceholder.style.display = DisplayStyle.None;
+        var r = e.Record;
+        var c = EmployeeCareer.Of(r);
+        Color rc = RoleColors.For(r.role);
+        var group = GroupOf(e);
 
-        RefreshDetailPanel(record);
+        // ── hero ──
+        var hero = new VisualElement();
+        hero.AddToClassList("sf-hero");
+        hero.style.borderTopColor = rc;
+        hero.style.backgroundColor = Color.Lerp(CardBg, rc, 0.10f);
+
+        var pic = new VisualElement();
+        pic.AddToClassList("sf-hero-pic");
+        pic.style.borderTopColor = pic.style.borderBottomColor = pic.style.borderLeftColor = pic.style.borderRightColor = rc;
+        var sprite = EmployeePhotoBooth.ResolveDisplaySprite(r);
+        if (sprite != null) pic.style.backgroundImage = new StyleBackground(sprite);
+        hero.Add(pic);
+
+        var info = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f } };
+        var topLine = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+        var nm = Txt(r.employeeName, 28, Ink, bold: true);
+        nm.style.flexShrink = 1f;
+        nm.style.whiteSpace = WhiteSpace.Normal;
+        topLine.Add(nm);
+        topLine.Add(new VisualElement { style = { flexGrow = 1f } });
+        var (word, wc) = StatusOf(e);
+        _liveBadge = Txt(word.ToUpper(), 12, Ink, bold: true);
+        Badge(_liveBadge, wc);
+        topLine.Add(_liveBadge);
+        info.Add(topLine);
+
+        var pills = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 4f, flexWrap = Wrap.Wrap } };
+        var rolePill = new VisualElement();
+        rolePill.AddToClassList("sf-pill");
+        rolePill.style.backgroundColor = new Color(rc.r, rc.g, rc.b, 0.25f);
+        rolePill.style.borderTopColor = rolePill.style.borderBottomColor = rolePill.style.borderLeftColor = rolePill.style.borderRightColor = rc;
+        if (_roleIconLibrary != null)
+        {
+            var icon = _roleIconLibrary.GetIcon(r.role);
+            if (icon != null)
+            {
+                var ic = new VisualElement();
+                ic.AddToClassList("sf-pill-icon");
+                ic.style.backgroundImage = new StyleBackground(icon);
+                rolePill.Add(ic);
+            }
+        }
+        rolePill.Add(Txt(r.role.DisplayName(), 13, RoleColors.Light(r.role), bold: true));
+        pills.Add(rolePill);
+        pills.Add(Pill($"ID {r.employeeId}", Soft));
+        pills.Add(Pill($"LVL {Mathf.Max(1, r.skillLevel)}", new Color32(244, 200, 70, 255)));
+        info.Add(pills);
+
+        _liveLine = Txt(LiveLine(e), 15, Ink);
+        _liveLine.style.whiteSpace = WhiteSpace.Normal;
+        _liveLine.style.marginTop = 10f;
+        info.Add(_liveLine);
+
+        info.Add(TenureLine(r, c, group));
+
+        if (group == Group.OnSite && e.Identity != null)
+        {
+            var find = new Button(() => { var id = e.Identity; Close(); EmployeeHighlighter.Instance.FocusAndHighlight(id); }) { text = "Find on the floor" };
+            find.AddToClassList("sf-btn");
+            find.style.alignSelf = Align.FlexStart;
+            find.style.marginTop = 10f;
+            ReadableFont.Apply(find, bold: true, size: 14);
+            info.Add(find);
+        }
+        hero.Add(info);
+        _profileScroll.Add(hero);
+
+        // ── two columns of sections ──
+        var cols = new VisualElement();
+        cols.AddToClassList("sf-cols");
+        var left = new VisualElement();
+        left.AddToClassList("sf-col");
+        var right = new VisualElement();
+        right.AddToClassList("sf-col");
+        cols.Add(left); cols.Add(right);
+        _profileScroll.Add(cols);
+
+        left.Add(ConditionSection(r, group));
+        left.Add(WorkSection(r, c));
+        left.Add(PersonalitySection(r));
+        right.Add(ScheduleSection(r, group));
+        right.Add(PaySection(r, c));
+        right.Add(HistorySection(r, c));
+
+        if (group != Group.Former) _profileScroll.Add(ActionsSection(e));
     }
 
-    // ─── Detail panel refresh ────────────────────────────────────────────────
-    private void RefreshDetailPanel(EmployeeRecord record)
+    private Label TenureLine(EmployeeRecord r, EmployeeCareer c, Group g)
     {
-        // Header
-        if (_detailName != null) _detailName.text = record.employeeName;
-        if (_detailId != null) _detailId.text = record.employeeId;
-
-        // Portrait
-        if (_detailJobIcon != null)
+        string text;
+        if (r.hireGameDay >= 1)
         {
-            Sprite customSprite = EmployeePhotoBooth.ResolveDisplaySprite(record);
-
-            if (customSprite != null)
-            {
-                _detailJobIcon.style.backgroundImage = new StyleBackground(customSprite);
-            }
-            else
-            {
-                string resourceKey = !string.IsNullOrEmpty(record.avatarResourceKey)
-                    ? $"EmployeeAssets/{record.avatarResourceKey}"
-                    : (record.gender == EmployeeGender.Female ? "EmployeeAssets/Female/avatar_01" : "EmployeeAssets/Male/avatar_01");
-
-                var tex = Resources.Load<Texture2D>(resourceKey);
-                if (tex != null)
-                {
-                    _detailJobIcon.style.backgroundImage = Background.FromTexture2D(tex);
-                }
-                else
-                {
-                    Debug.LogWarning($"[EmployeeListPanel] Portrait not found at Resources/{resourceKey} for employee {record.employeeName} (key='{record.avatarResourceKey}')");
-                    _detailJobIcon.style.backgroundImage = StyleKeyword.None;
-                    // Show a gender-tinted fallback color so blank is obvious
-                    _detailJobIcon.style.backgroundColor = record.gender == EmployeeGender.Female
-                        ? new Color(0.7f, 0.3f, 0.5f, 0.6f)
-                        : new Color(0.2f, 0.5f, 0.8f, 0.6f);
-                }
-            }
+            int days = Mathf.Max(1, GameWeek.Today - r.hireGameDay + 1);
+            text = $"Hired {GameWeek.Label(r.hireGameDay)}";
+            text += g == Group.Former ? $"  ·  worked {c.daysWorked} day{(c.daysWorked == 1 ? "" : "s")}" : $"  ·  {days} day{(days == 1 ? "" : "s")} with the company";
         }
-
-        // Status badge
-        if (_detailStatusBadge != null)
-        {
-            _detailStatusBadge.text = record.status == EmploymentStatus.Terminated
-                ? EmployeePhotoBooth.TerminatedPlaceholderLabel
-                : record.status.ToString().ToUpper();
-            _detailStatusBadge.RemoveFromClassList("status-active");
-            _detailStatusBadge.RemoveFromClassList("status-injured");
-            _detailStatusBadge.RemoveFromClassList("status-onleave");
-            _detailStatusBadge.RemoveFromClassList("status-suspended");
-            _detailStatusBadge.RemoveFromClassList("status-terminated");
-            _detailStatusBadge.RemoveFromClassList("status-resigned");
-            _detailStatusBadge.RemoveFromClassList("status-deceased");
-
-            string statusClass = record.status switch
-            {
-                EmploymentStatus.Active => "status-active",
-                EmploymentStatus.OnLeave => "status-onleave",
-                EmploymentStatus.Injured => "status-injured",
-                EmploymentStatus.Suspended => "status-suspended",
-                EmploymentStatus.Terminated => "status-terminated",
-                EmploymentStatus.Resigned => "status-resigned",
-                EmploymentStatus.Deceased => "status-deceased",
-                _ => "status-active"
-            };
-            _detailStatusBadge.AddToClassList(statusClass);
-        }
-
-        // Stat bars
-        SetBar(_detailFatigueFill, _detailFatigueVal, record.fatigue);
-        SetBar(_detailSafetyFill, _detailSafetyVal, record.safety);
-        SetBar(_detailMoraleFill, _detailMoraleVal, record.morale);
-        SetBar(_detailSkillFill, _detailSkillVal, record.skill);
-
-        if (_detailSkillLevel != null)
-            _detailSkillLevel.text = $"LVL {record.skillLevel}";
-
-        // Employment
-        if (_detailWage != null) _detailWage.text = $"${record.hourlyWage:F2}/hr";
-        if (_detailHireDate != null) _detailHireDate.text = record.hireDateIso;
-        if (_detailTotalPaid != null) _detailTotalPaid.text = $"${record.totalWagesPaid:F2}";
-
-        // Mood meter + traits
-        RefreshMoodSection(record);
-
-        // Schedule
-        RebuildScheduleOverview(record);
-
-        // Injury
-        if (record.isInjured)
-        {
-            if (_injurySection != null) _injurySection.style.display = DisplayStyle.Flex;
-            if (_injuryDescription != null) _injuryDescription.text = record.injuryDescription;
-            if (_injuryRecovery != null) _injuryRecovery.text = $"{record.injuryRecoveryDaysLeft} DAYS REMAINING";
-        }
-        else
-        {
-            if (_injurySection != null) _injurySection.style.display = DisplayStyle.None;
-        }
-
-        // Action button state
-        UpdateActionButtons(record);
+        else text = string.IsNullOrEmpty(r.hireDateIso) ? "Hire date not on file" : $"Hired {r.hireDateIso}";
+        var l = Txt(text, 13, Dim);
+        l.style.marginTop = 4f;
+        return l;
     }
 
-    /// <summary>The week from the Shift Manager plan (key 5): each day's start time, or OFF. Sun..Sat, today outlined.</summary>
-    private void RebuildScheduleOverview(EmployeeRecord record)
+    // ── sections ──
+    private VisualElement Section(string title, string subtitle = null)
     {
-        if (_scheduleWeek == null) return;
-        _scheduleWeek.Clear();
+        var s = new VisualElement();
+        s.AddToClassList("sf-section");
+        var h = Txt(title, 13, Rim, bold: true);
+        h.style.letterSpacing = 1.5f;
+        s.Add(h);
+        if (!string.IsNullOrEmpty(subtitle))
+        {
+            var sub = Txt(subtitle, 12, Dim);
+            sub.style.whiteSpace = WhiteSpace.Normal;
+            sub.style.marginBottom = 4f;
+            s.Add(sub);
+        }
+        return s;
+    }
 
+    private VisualElement ConditionSection(EmployeeRecord r, Group g)
+    {
+        var s = Section(g == Group.Former ? "CONDITION WHEN THEY LEFT" : "HOW THEY'RE DOING");
+        s.Add(StatBar("Fatigue", r.fatigue, new Color32(220, 60, 60, 255), r.fatigue >= 80f));
+        s.Add(StatBar("Safety", r.safety, new Color32(236, 201, 40, 255), r.safety < 25f));
+        s.Add(StatBar("Morale", r.morale, new Color32(80, 200, 100, 255), r.morale < 25f));
+        s.Add(StatBar("Skill", r.skill, new Color32(230, 238, 246, 255), false));
+
+        if (g != Group.Former)
+        {
+            var chips = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 6f } };
+            float pace = WorkPace.For(r);
+            var paceChip = Pill($"Work pace {Mathf.RoundToInt(pace * 100f)}%", pace < 0.95f ? WarnC : pace > 1.02f ? GoodC : Soft);
+            string why = WorkPace.Describe(r);
+            if (!string.IsNullOrEmpty(why)) RuntimeTooltip.Attach(paceChip, why);
+            chips.Add(paceChip);
+            if (r.fatigue >= 75f) chips.Add(Pill("Exhausted", BadC));
+            if (r.morale < 25f) chips.Add(Pill("Miserable", BadC));
+            else if (r.morale >= 75f) chips.Add(Pill("Happy", GoodC));
+            s.Add(chips);
+        }
+
+        if (r.isInjured)
+        {
+            var box = Txt($"Injury: {r.injuryDescription}. Back in {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")}.", 13, BadC, bold: true);
+            box.style.whiteSpace = WhiteSpace.Normal;
+            box.style.marginTop = 8f;
+            box.style.backgroundColor = new Color(0.86f, 0.24f, 0.24f, 0.15f);
+            box.style.paddingTop = box.style.paddingBottom = 6f; box.style.paddingLeft = box.style.paddingRight = 8f;
+            Round(box, 6f);
+            s.Add(box);
+        }
+        return s;
+    }
+
+    private VisualElement StatBar(string label, float value, Color col, bool alarm)
+    {
+        float pct = Mathf.Clamp(value, 0f, 100f);
+        var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6f } };
+        var l = Txt(label, 13, col, bold: true);
+        l.style.width = 64f;
+        row.Add(l);
+        var bg = new VisualElement();
+        bg.AddToClassList("sf-bar-bg");
+        var fill = new VisualElement();
+        fill.AddToClassList("sf-bar-fill");
+        fill.style.backgroundColor = col;
+        fill.style.width = Length.Percent(0f);
+        bg.Add(fill);
+        row.Add(bg);
+        var v = Txt($"{pct:0}%", 14, alarm ? BadC : Ink, bold: true);
+        v.style.width = 48f;
+        v.style.unityTextAlign = TextAnchor.MiddleRight;
+        row.Add(v);
+        fill.experimental.animation.Start(0f, 1f, 600, (f, t) => f.style.width = Length.Percent(pct * (1f - (1f - t) * (1f - t) * (1f - t))));
+        return row;
+    }
+
+    private VisualElement WorkSection(EmployeeRecord r, EmployeeCareer c)
+    {
+        var s = Section("WORK RECORD", "Counted since this record was started.");
+        float hours = c.MinutesIncludingToday(r) / 60f;
+
+        // the one number for their job
+        string headline, headlineLabel;
+        switch (r.role)
+        {
+            case EmployeeRole.OrderSelector:
+                headline = hours >= 0.5f ? $"{c.casesPicked / hours:0}" : "-";
+                headlineLabel = "cases picked per hour on the clock";
+                break;
+            case EmployeeRole.ReachTruckOperator:
+            case EmployeeRole.DockStockerOperator:
+            case EmployeeRole.Receiver:
+                headline = hours >= 0.5f ? $"{c.palletsMoved / hours:0.0}" : "-";
+                headlineLabel = "pallets per hour on the clock";
+                break;
+            default:
+                headline = hours >= 0.5f ? $"{c.tasksDone / hours:0.0}" : "-";
+                headlineLabel = "jobs per hour on the clock";
+                break;
+        }
+        var big = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexEnd, marginTop = 4f, marginBottom = 6f } };
+        var bigNum = Txt(headline, 34, Ink, bold: true);
+        bigNum.style.marginRight = 10f;
+        big.Add(bigNum);
+        var bigLbl = Txt(headlineLabel, 13, Soft);
+        bigLbl.style.marginBottom = 6f;
+        bigLbl.style.whiteSpace = WhiteSpace.Normal;
+        bigLbl.style.flexShrink = 1f;
+        big.Add(bigLbl);
+        s.Add(big);
+
+        var tiles = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+        tiles.Add(Tile($"{c.tasksDone}", "jobs done"));
+        tiles.Add(Tile($"{c.palletsMoved}", "pallets moved"));
+        tiles.Add(Tile($"{c.casesPicked}", "cases picked"));
+        tiles.Add(Tile($"{hours:0.#}", "hours worked"));
+        int weekMin = c.LastWeekMinutes(r);
+        tiles.Add(Tile($"{weekMin / 60f:0.#}", "hours, last 7 days"));
+        int weeks = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(1, r.hireGameDay >= 1 ? GameWeek.Today - r.hireGameDay + 1 : c.daysWorked) / 7f));
+        tiles.Add(Tile($"{hours / weeks:0.#}", "hours a week (avg)"));
+        tiles.Add(Tile($"{(c.careerOvertimeMinutes + r.overtimeMinutesToday) / 60f:0.#}", "overtime hours"));
+        tiles.Add(Tile($"{c.daysWorked}", "days worked"));
+        s.Add(tiles);
+
+        // last 14 days of hours
+        var chartTitle = Txt("Hours, last 14 days", 12, Dim);
+        chartTitle.style.marginTop = 8f;
+        s.Add(chartTitle);
+        var chart = new VisualElement();
+        chart.AddToClassList("sf-chart");
+        var days = new List<int>(c.recentMinutes);
+        days.Add(r.minutesWorkedToday);
+        while (days.Count < EmployeeCareer.RecentDays + 1) days.Insert(0, 0);
+        if (days.Count > EmployeeCareer.RecentDays + 1) days.RemoveRange(0, days.Count - (EmployeeCareer.RecentDays + 1));
+        int max = 600;
+        foreach (int m in days) max = Mathf.Max(max, m);
+        for (int i = 0; i < days.Count; i++)
+        {
+            bool today = i == days.Count - 1;
+            var col = new VisualElement { style = { flexGrow = 1f, flexBasis = 0, justifyContent = Justify.FlexEnd, alignItems = Align.Center, marginLeft = 1.5f, marginRight = 1.5f } };
+            var bar = new VisualElement();
+            bar.AddToClassList("sf-chart-bar");
+            float h = days[i] <= 0 ? 2f : Mathf.Max(4f, 56f * days[i] / max);
+            bar.style.height = 0f;
+            bar.style.backgroundColor = today ? (Color)new Color32(244, 200, 70, 255) : days[i] > 0 ? Rim : new Color(1f, 1f, 1f, 0.12f);
+            int idx = i;
+            bar.schedule.Execute(() => bar.experimental.animation.Start(0f, 1f, 350, (b, t) => b.style.height = h * t)).ExecuteLater(idx * 25);
+            RuntimeTooltip.Attach(col, today ? $"Today: {days[i] / 60f:0.#} h so far" : $"{days.Count - 1 - i} day{(days.Count - 1 - i == 1 ? "" : "s")} ago: {days[i] / 60f:0.#} h");
+            col.Add(bar);
+            chart.Add(col);
+        }
+        s.Add(chart);
+        return s;
+    }
+
+    private VisualElement Tile(string value, string label)
+    {
+        var t = new VisualElement();
+        t.AddToClassList("sf-tile");
+        t.Add(Txt(value, 19, Ink, bold: true));
+        var l = Txt(label, 11, Dim);
+        l.style.whiteSpace = WhiteSpace.Normal;
+        t.Add(l);
+        return t;
+    }
+
+    private VisualElement ScheduleSection(EmployeeRecord r, Group g)
+    {
+        var s = Section("SCHEDULE");
+        if (g == Group.Former)
+        {
+            s.Add(Txt("No longer on the schedule.", 13, Dim));
+            return s;
+        }
         int today = GameWeek.Today;
-        var plan = ShiftClock.PlanFor(record, today) ?? new ShiftPlan();
-        bool scheduled = ShiftClock.IsScheduled(record);
+        var plan = ShiftClock.PlanFor(r, today) ?? new ShiftPlan();
+        bool scheduled = ShiftClock.IsScheduled(r);
         int todayDow = GameWeek.DayOfWeek(today);
-
+        var week = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 6f } };
         for (int i = 0; i < 7; i++)
         {
-            var dayCell = new VisualElement();
-            dayCell.AddToClassList("schedule-day");
             int start = plan.StartOn(i);
-            if (start < 0) dayCell.AddToClassList("schedule-day-off");
-            if (i == todayDow) StaffUIKit.Box(dayCell, StaffUIKit.Warn, 1, 4);
-
-            var dayNameLabel = new Label(GameWeek.Short[i]);
-            dayNameLabel.AddToClassList("schedule-day-name");
-            dayCell.Add(dayNameLabel);
-
-            var shiftLabel = new Label(!scheduled ? "ALL" : start < 0 ? "OFF" : GameWeek.Clock(start));
-            shiftLabel.AddToClassList("schedule-day-shift");
-            shiftLabel.style.fontSize = 11;
-            if (start >= 0 && GameWeek.IsNightStart(start)) shiftLabel.style.color = StaffUIKit.NightText;
-            dayCell.Add(shiftLabel);
-
-            _scheduleWeek.Add(dayCell);
+            bool off = scheduled && start < 0;
+            bool night = !off && start >= 0 && GameWeek.IsNightStart(start);
+            var cell = new VisualElement();
+            cell.AddToClassList("sf-day");
+            if (off) cell.AddToClassList("sf-day-off");
+            if (night) cell.AddToClassList("sf-day-night");
+            if (i == todayDow) cell.AddToClassList("sf-day-today");
+            cell.Add(Txt(GameWeek.Short[i], 11, i == todayDow ? WarnC : Dim, bold: true));
+            cell.Add(Txt(!scheduled ? "ANY" : off ? "OFF" : GameWeek.Clock(start), 13, off ? Dim : Ink, bold: !off));
+            week.Add(cell);
         }
+        s.Add(week);
 
-        if (_scheduleNotes != null)
+        string note = !scheduled
+            ? "No schedule yet: works around the clock. Set one in the Shift Manager (key 5)."
+            : $"{(plan.tenHour ? "10" : "8")} h shifts, {plan.WeeklyPaidHours:0} h a week.";
+        if (scheduled && r.pendingEffectiveDay >= 0) note += $" New schedule from {GameWeek.Label(r.pendingEffectiveDay)}.";
+        var n = Txt(note, 13, Soft);
+        n.style.whiteSpace = WhiteSpace.Normal;
+        n.style.marginTop = 6f;
+        s.Add(n);
+        s.Add(Txt(r.shiftPreference switch
         {
-            string text;
-            if (!scheduled) text = "No schedule yet: works around the clock. Set one in the Shift Manager (key 5).";
-            else
-            {
-                text = $"{(plan.tenHour ? "10" : "8")} h shifts, {plan.WeeklyPaidHours:0} h a week. {ShiftClock.Describe(record, GameWeek.NowMinute)}.";
-                if (record.pendingEffectiveDay >= 0)
-                    text += $" New schedule from {GameWeek.Label(record.pendingEffectiveDay)}.";
-            }
-            _scheduleNotes.text = text;
-        }
+            ShiftPreference.Days => "Prefers day shifts.",
+            ShiftPreference.Nights => "Prefers night shifts.",
+            _ => "Happy on days or nights.",
+        }, 13, Dim));
+        return s;
     }
 
-    // ── Mood meter + traits (2026-12-10) ─────────────────────────────────────────────────────────────────
-    private VisualElement _moodSection, _moodNeg, _moodPos, _traitList;
-    private Label _moodWord, _moodHint, _prefLabel;
-
-    /// <summary>Code-built section placed right under STATS: the slow background mood as a centre-zero meter (left of
-    /// the line is bad, right is good), the three traits with what each does, and the shift preference.</summary>
-    private void BuildMoodSection()
+    private VisualElement PaySection(EmployeeRecord r, EmployeeCareer c)
     {
-        if (_moodSection != null || _detailMoraleFill == null) return;
-        VisualElement stats = _detailMoraleFill;
-        while (stats != null && !stats.ClassListContains("detail-section")) stats = stats.parent;
-        if (stats?.parent == null) return;
-
-        _moodSection = new VisualElement();
-        _moodSection.AddToClassList("detail-section");
-        var header = new Label("MOOD & TRAITS");
-        header.AddToClassList("section-header");
-        _moodSection.Add(header);
-
-        var track = new VisualElement();
-        track.style.height = 16;
-        track.style.flexDirection = FlexDirection.Row;
-        track.style.backgroundColor = new Color(0f, 0f, 0f, 0.35f);
-        StaffUIKit.Radius(track, 8);
-        track.style.overflow = Overflow.Hidden;
-        track.style.marginTop = 4;
-
-        var left = new VisualElement { style = { flexGrow = 1, flexBasis = 0, flexDirection = FlexDirection.RowReverse } };
-        _moodNeg = new VisualElement { style = { backgroundColor = StaffUIKit.Bad, height = Length.Percent(100) } };
-        left.Add(_moodNeg);
-        var mid = new VisualElement { style = { width = 2, backgroundColor = StaffUIKit.Title } };
-        var right = new VisualElement { style = { flexGrow = 1, flexBasis = 0, flexDirection = FlexDirection.Row } };
-        _moodPos = new VisualElement { style = { backgroundColor = StaffUIKit.Good, height = Length.Percent(100) } };
-        right.Add(_moodPos);
-        track.Add(left); track.Add(mid); track.Add(right);
-        _moodSection.Add(track);
-
-        var ends = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 2 } };
-        ends.Add(StaffUIKit.Text("unhappy", 10, StaffUIKit.Faint));
-        _moodWord = StaffUIKit.Text("", 13, StaffUIKit.Title, true);
-        _moodWord.style.flexGrow = 1;
-        _moodWord.style.unityTextAlign = TextAnchor.MiddleCenter;
-        ends.Add(_moodWord);
-        ends.Add(StaffUIKit.Text("happy", 10, StaffUIKit.Faint));
-        _moodSection.Add(ends);
-
-        _moodHint = StaffUIKit.Text("", 11, StaffUIKit.Subtle);
-        _moodHint.style.whiteSpace = WhiteSpace.Normal;
-        _moodHint.style.marginTop = 2;
-        _moodSection.Add(_moodHint);
-
-        _traitList = new VisualElement { style = { marginTop = 8 } };
-        _moodSection.Add(_traitList);
-
-        _prefLabel = StaffUIKit.Text("", 12, StaffUIKit.Subtle, true);
-        _prefLabel.style.marginTop = 6;
-        _moodSection.Add(_prefLabel);
-
-        stats.parent.Insert(stats.parent.IndexOf(stats) + 1, _moodSection);
+        var s = Section("PAY");
+        var tiles = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap, marginTop = 4f } };
+        tiles.Add(Tile($"${r.hourlyWage:0.00}", "an hour"));
+        var plan = ShiftClock.PlanFor(r, GameWeek.Today);
+        if (plan != null && plan.HasAny) tiles.Add(Tile($"${r.hourlyWage * plan.WeeklyPaidHours:#,0}", "a week (scheduled)"));
+        tiles.Add(Tile($"${r.totalWagesPaid:#,0}", "paid so far"));
+        s.Add(tiles);
+        return s;
     }
 
-    private void RefreshMoodSection(EmployeeRecord r)
+    private VisualElement PersonalitySection(EmployeeRecord r)
     {
-        if (_moodSection == null) BuildMoodSection();
-        if (_moodSection == null || r == null) return;
+        var s = Section("PERSONALITY");
         EmployeeTraits.EnsureRolled(r);
-
         float mood = Mathf.Clamp(r.moodBalance, -100f, 100f);
-        _moodNeg.style.width = Length.Percent(Mathf.Max(0f, -mood));
-        _moodPos.style.width = Length.Percent(Mathf.Max(0f, mood));
-        _moodWord.text = $"{EmployeeMorale.MoodWord(mood)} ({StaffUIKit.Signed(Mathf.Round(mood))})";
-        _moodWord.style.color = mood >= 25f ? StaffUIKit.Good : mood <= -25f ? StaffUIKit.Bad : StaffUIKit.Title;
-        _moodHint.text = $"The slow mood meter: good days nudge it right, bad days left. Morale drifts toward {EmployeeMorale.DriftTarget(r):0}.";
 
-        _traitList.Clear();
+        var track = new VisualElement { style = { height = 12f, flexDirection = FlexDirection.Row, backgroundColor = new Color(0f, 0f, 0f, 0.35f), marginTop = 6f, overflow = Overflow.Hidden } };
+        Round(track, 6f);
+        var lhs = new VisualElement { style = { flexGrow = 1f, flexBasis = 0, flexDirection = FlexDirection.RowReverse } };
+        lhs.Add(new VisualElement { style = { backgroundColor = BadC, height = Length.Percent(100), width = Length.Percent(Mathf.Max(0f, -mood)) } });
+        var rhs = new VisualElement { style = { flexGrow = 1f, flexBasis = 0, flexDirection = FlexDirection.Row } };
+        rhs.Add(new VisualElement { style = { backgroundColor = GoodC, height = Length.Percent(100), width = Length.Percent(Mathf.Max(0f, mood)) } });
+        track.Add(lhs);
+        track.Add(new VisualElement { style = { width = 2f, backgroundColor = Ink } });
+        track.Add(rhs);
+        s.Add(track);
+        var ends = new VisualElement { style = { flexDirection = FlexDirection.Row, marginTop = 2f } };
+        ends.Add(Txt("unhappy", 11, Dim));
+        var mw = Txt($"Overall mood: {EmployeeMorale.MoodWord(mood)}", 13, mood >= 25f ? GoodC : mood <= -25f ? BadC : Ink, bold: true);
+        mw.style.flexGrow = 1f;
+        mw.style.unityTextAlign = TextAnchor.MiddleCenter;
+        ends.Add(mw);
+        ends.Add(Txt("happy", 11, Dim));
+        s.Add(ends);
+
         for (int i = 0; i < (r.traits?.Count ?? 0); i++)
         {
             var t = r.traits[i];
-            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginBottom = 4 } };
-            var chip = StaffUIKit.Text(EmployeeTraits.Name(t), 12, t.good ? StaffUIKit.Good : StaffUIKit.Bad, true);
-            chip.style.backgroundColor = t.good ? new Color(0.12f, 0.30f, 0.17f, 1f) : new Color(0.36f, 0.13f, 0.12f, 1f);
-            StaffUIKit.Radius(chip, 9);
-            StaffUIKit.Pad(chip, 2, 8);
-            chip.style.flexShrink = 0;
-            chip.style.minWidth = 118;
-            chip.style.unityTextAlign = TextAnchor.MiddleCenter;
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill((t.good ? "+ " : "- ") + EmployeeTraits.Name(t), t.good ? GoodC : BadC);
+            chip.style.minWidth = 130f;
+            chip.style.flexShrink = 0f;
             row.Add(chip);
             string desc = EmployeeTraits.Description(t.pair, t.good);
             if (i == EmployeeTraits.WaveringSlot) desc += " (Changes with morale.)";
-            var d = StaffUIKit.Text(desc, 11, StaffUIKit.Subtle);
+            var d = Txt(desc, 12, Soft);
             d.style.whiteSpace = WhiteSpace.Normal;
-            d.style.flexShrink = 1;
-            d.style.marginLeft = 8;
+            d.style.flexShrink = 1f;
+            d.style.marginLeft = 8f;
             row.Add(d);
-            _traitList.Add(row);
+            s.Add(row);
         }
+        return s;
+    }
 
-        _prefLabel.text = r.shiftPreference switch
+    private VisualElement HistorySection(EmployeeRecord r, EmployeeCareer c)
+    {
+        var s = Section("HISTORY");
+        var list = new List<EmployeeCareer.CareerEvent>(c.history);
+        if (list.Count == 0 || !list[0].text.StartsWith("Hired"))
+            list.Insert(0, new EmployeeCareer.CareerEvent { day = Mathf.Max(0, r.hireGameDay), text = $"Hired as {r.role.DisplayName()}", kind = 1 });
+        for (int i = list.Count - 1; i >= 0; i--)
         {
-            ShiftPreference.Days => "Prefers DAY shifts (start before 17:00).",
-            ShiftPreference.Nights => "Prefers NIGHT shifts (start 17:00 or later).",
-            _ => "Happy on days or nights.",
-        };
+            var ev = list[i];
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 6f } };
+            var dot = new VisualElement();
+            dot.AddToClassList("sf-hist-dot");
+            dot.style.backgroundColor = ev.kind == 1 ? GoodC : ev.kind == 2 ? BadC : Rim;
+            row.Add(dot);
+            var col = new VisualElement { style = { flexShrink = 1f } };
+            col.Add(Txt(ev.day >= 1 ? GameWeek.Label(ev.day) : "Before records", 11, Dim, bold: true));
+            var t = Txt(ev.text, 13, Ink);
+            t.style.whiteSpace = WhiteSpace.Normal;
+            col.Add(t);
+            row.Add(col);
+            s.Add(row);
+        }
+        return s;
     }
 
-    private void UpdateActionButtons(EmployeeRecord record)
+    private VisualElement ActionsSection(Entry e)
     {
-        bool isActive = record.status == EmploymentStatus.Active;
-        bool isTerminated = record.status == EmploymentStatus.Terminated
-                         || record.status == EmploymentStatus.Resigned
-                         || record.status == EmploymentStatus.Deceased;
-        bool isInjured = record.isInjured;
-
-        SetButtonEnabled(_actionFire, isActive);
-        SetButtonEnabled(_actionSuspend, isActive);
-        SetButtonEnabled(_actionLeave, isActive);
-        SetButtonEnabled(_actionReactivate, !isActive && !isTerminated);
-        SetButtonEnabled(_actionInjure, isActive && !isInjured);
-        SetButtonEnabled(_actionRecover, isInjured);
-    }
-
-    private void SetButtonEnabled(Button btn, bool enabled)
-    {
-        if (btn == null) return;
-        btn.SetEnabled(enabled);
-        btn.style.opacity = enabled ? 1f : 0.35f;
-    }
-
-    // ─── Action handlers ──────────────────────────────────────────────────────
-    private void FireSelected()
-    {
-        if (_selectedRecord == null) return;
-
-        // Route through the shared termination service so firing here does the full process
-        // (archive + unregister + walk-off), identical to the roster and info card. Fall back
-        // to a record-only fire if the live scene object isn't found.
-        var identity = EmployeeRegistry.Instance?.GetByGuid(_selectedRecord.employeeGuid);
-        if (identity != null)
-            EmployeeTerminationService.Terminate(identity);
+        var r = e.Record;
+        var bar = new VisualElement();
+        bar.AddToClassList("sf-actions");
+        bool active = r.status == EmploymentStatus.Active && !r.isInjured;
+        if (active)
+        {
+            bar.Add(ActionBtn("Send on leave", () => SetStatus(r, EmploymentStatus.OnLeave), "sf-btn"));
+            bar.Add(ActionBtn("Suspend", () => SetStatus(r, EmploymentStatus.Suspended), "sf-btn"));
+        }
+        else if (r.isInjured)
+        {
+            bar.Add(ActionBtn("Mark as recovered", () => { EmployeeLifecycleService.Instance?.Recover(r.employeeGuid); RebuildList(); }, "sf-btn"));
+        }
         else
-            EmployeeLifecycleService.Instance?.Fire(_selectedRecord.employeeGuid);
-
-        RebuildList();
-    }
-
-    private void SuspendSelected()
-    {
-        if (_selectedRecord == null) return;
-        EmployeeLifecycleService.Instance?.SetStatus(_selectedRecord, EmploymentStatus.Suspended);
-        RebuildList();
-    }
-
-    private void LeaveSelected()
-    {
-        if (_selectedRecord == null) return;
-        EmployeeLifecycleService.Instance?.SetStatus(_selectedRecord, EmploymentStatus.OnLeave);
-        RebuildList();
-    }
-
-    private void ReactivateSelected()
-    {
-        if (_selectedRecord == null) return;
-        EmployeeLifecycleService.Instance?.SetStatus(_selectedRecord, EmploymentStatus.Active);
-        RebuildList();
-    }
-
-    private void InjureSelected()
-    {
-        if (_selectedRecord == null) return;
-        EmployeeLifecycleService.Instance?.Injure(_selectedRecord.employeeGuid, "Workplace incident", 5);
-        RebuildList();
-    }
-
-    private void RecoverSelected()
-    {
-        if (_selectedRecord == null) return;
-        EmployeeLifecycleService.Instance?.Recover(_selectedRecord.employeeGuid);
-        RebuildList();
-    }
-
-    // ─── Filters ──────────────────────────────────────────────────────────────
-    private void SetFilter(string filter)
-    {
-        _activeFilter = filter;
-
-        _filterAll?.RemoveFromClassList("filter-active");
-        _filterActive?.RemoveFromClassList("filter-active");
-        _filterInjured?.RemoveFromClassList("filter-active");
-        _filterFormer?.RemoveFromClassList("filter-active");
-
-        _filterAll?.AddToClassList("filter-inactive");
-        _filterActive?.AddToClassList("filter-inactive");
-        _filterInjured?.AddToClassList("filter-inactive");
-        _filterFormer?.AddToClassList("filter-inactive");
-
-        switch (filter)
         {
-            case "all":
-                _filterAll?.RemoveFromClassList("filter-inactive");
-                _filterAll?.AddToClassList("filter-active");
-                break;
-            case "active":
-                _filterActive?.RemoveFromClassList("filter-inactive");
-                _filterActive?.AddToClassList("filter-active");
-                break;
-            case "injured":
-                _filterInjured?.RemoveFromClassList("filter-inactive");
-                _filterInjured?.AddToClassList("filter-active");
-                break;
-            case "former":
-                _filterFormer?.RemoveFromClassList("filter-inactive");
-                _filterFormer?.AddToClassList("filter-active");
-                break;
+            bar.Add(ActionBtn("Bring back to work", () => SetStatus(r, EmploymentStatus.Active), "sf-btn sf-btn-good"));
         }
+        bar.Add(new VisualElement { style = { flexGrow = 1f } });
+        Button fire = null;
+        fire = ActionBtn("Let go", () =>
+        {
+            if (Time.unscaledTime > _fireArmedUntil)
+            {
+                _fireArmedUntil = Time.unscaledTime + 3f;
+                fire.text = "Click again to let go";
+                fire.schedule.Execute(() => { if (fire != null && Time.unscaledTime > _fireArmedUntil) fire.text = "Let go"; }).ExecuteLater(3100);
+                return;
+            }
+            _fireArmedUntil = 0f;
+            FireRecord(e);
+        }, "sf-btn sf-btn-danger");
+        bar.Add(fire);
+        return bar;
+    }
 
+    private Button ActionBtn(string text, Action onClick, string classes)
+    {
+        var b = new Button(onClick) { text = text };
+        foreach (var c in classes.Split(' ')) b.AddToClassList(c);
+        ReadableFont.Apply(b, bold: true, size: 14);
+        return b;
+    }
+
+    private void SetStatus(EmployeeRecord r, EmploymentStatus st)
+    {
+        EmployeeLifecycleService.Instance?.SetStatus(r, st);
         RebuildList();
     }
 
-    private bool PassesFilter(EmployeeRecord record)
+    private void FireRecord(Entry e)
     {
-        return _activeFilter switch
-        {
-            "all" => true,
-            "active" => record.status == EmploymentStatus.Active
-                     || record.status == EmploymentStatus.OnLeave
-                     || record.status == EmploymentStatus.Suspended,
-            "injured" => record.isInjured,
-            "former" => record.status == EmploymentStatus.Terminated
-                     || record.status == EmploymentStatus.Resigned
-                     || record.status == EmploymentStatus.Deceased,
-            _ => true
-        };
+        if (e?.Record == null) return;
+        if (e.Identity != null) EmployeeTerminationService.Terminate(e.Identity);
+        else EmployeeLifecycleService.Instance?.Fire(e.Record.employeeGuid);
+        RebuildList();
     }
 
-    // ─── Helpers ──────────────────────────────────────────────────────────────
-    private void FocusCameraOn(EmployeeIdentity identity, EmployeeRecord record)
+    // ── small builders ──
+    private static Label Txt(string text, int size, Color color, bool bold = false)
     {
-        if (identity == null) return;
-
-        // Use EmployeeHighlighter to show outline and make camera follow
-        EmployeeHighlighter.Instance.FocusAndHighlight(identity);
-
-        if (record != null)
-            SelectRecord(record);
+        var l = new Label(text);
+        ReadableFont.Apply(l, bold: bold, size: size);
+        l.style.color = color;
+        l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0f;
+        l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0f;
+        l.pickingMode = PickingMode.Ignore;
+        return l;
     }
 
-    private void SetBar(VisualElement bar, Label valueLabel, float pct)
+    private static Label Pill(string text, Color c)
     {
-        if (bar != null)
-            bar.style.width = Length.Percent(Mathf.Clamp(pct, 0f, 100f));
-        if (valueLabel != null)
-            valueLabel.text = $"{pct:F0}%";
+        var p = Txt(text, 12, c, bold: true);
+        p.AddToClassList("sf-pill");
+        // Txt zeroes padding/margins inline, which beats the USS: set the pill's own here.
+        p.style.paddingLeft = p.style.paddingRight = 10f;
+        p.style.paddingTop = p.style.paddingBottom = 3f;
+        p.style.marginRight = 6f;
+        p.style.marginBottom = 4f;
+        p.style.borderTopWidth = p.style.borderBottomWidth = p.style.borderLeftWidth = p.style.borderRightWidth = 1f;
+        Round(p, 11f);
+        p.style.unityTextAlign = TextAnchor.MiddleCenter;
+        p.style.backgroundColor = new Color(c.r, c.g, c.b, 0.14f);
+        p.style.borderTopColor = p.style.borderBottomColor = p.style.borderLeftColor = p.style.borderRightColor = new Color(c.r, c.g, c.b, 0.6f);
+        p.pickingMode = PickingMode.Position;   // for tooltips
+        return p;
     }
 
-    private void ApplyStatusDot(VisualElement dot, EmployeeRecord record)
+    private static void Badge(Label l, Color c)
     {
-        if (dot == null) return;
-        dot.RemoveFromClassList("status-dot-active");
-        dot.RemoveFromClassList("status-dot-injured");
-        dot.RemoveFromClassList("status-dot-onleave");
-        dot.RemoveFromClassList("status-dot-former");
-
-        string dotClass = record.isInjured ? "status-dot-injured"
-            : record.status == EmploymentStatus.OnLeave ? "status-dot-onleave"
-            : record.status == EmploymentStatus.Terminated || record.status == EmploymentStatus.Resigned || record.status == EmploymentStatus.Deceased ? "status-dot-former"
-            : "status-dot-active";
-
-        dot.AddToClassList(dotClass);
+        l.style.backgroundColor = new Color(c.r, c.g, c.b, 0.25f);
+        l.style.borderTopColor = l.style.borderBottomColor = l.style.borderLeftColor = l.style.borderRightColor = c;
+        l.style.borderTopWidth = l.style.borderBottomWidth = l.style.borderLeftWidth = l.style.borderRightWidth = 2f;
+        Round(l, 12f);
+        l.style.paddingLeft = l.style.paddingRight = 12f;
+        l.style.paddingTop = l.style.paddingBottom = 4f;
+        l.style.color = Color.Lerp(c, Color.white, 0.35f);
+        l.style.letterSpacing = 1f;
+        l.style.flexShrink = 0f;
     }
 
-    // ─── Editor debug ─────────────────────────────────────────────────────────
+    private static void Round(VisualElement e, float r)
+    {
+        e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = r;
+    }
+
 #if UNITY_EDITOR
     [ContextMenu("Open Employee List")]
     private void EditorOpen() => Open();

@@ -126,6 +126,7 @@ public class EmployeeInfoUI : MonoBehaviour
         _skillValue = _panel.Q<Label>("skill-value");
         _skillLevelLabel = _panel.Q<Label>("skill-level");
         _statusLabel = _panel.Q<Label>("employee-status");
+        BuildExtraLines();
 
         // Add scale button for resize/maximize
         if (_closeButton != null && _headerRow != null)
@@ -702,7 +703,81 @@ public class EmployeeInfoUI : MonoBehaviour
             _skillLevelLabel.text = $"LVL {_employeeData.skillLevel}";
 
         RefreshStatus();
+        RefreshRoleAndPace();
         RefreshActionsDropdown();
+        ApplyReadableFonts();   // the Actions dropdown is rebuilt above: its text gets the readable face too
+    }
+
+    // ── Role line (under the ID, above the picture) and work-pace line (bottom), 2026-12-16 ───────────────
+    private Label _roleLabel, _paceLabel;
+
+    private void BuildExtraLines()
+    {
+        if (_panel == null) return;
+        _roleLabel = _panel.Q<Label>("employee-role");
+        if (_roleLabel == null && _idLabel != null && _idLabel.parent != null)
+        {
+            _roleLabel = new Label { name = "employee-role" };
+            _roleLabel.style.color = new Color(0.86f, 0.90f, 0.95f);
+            _roleLabel.style.unityTextAlign = TextAnchor.UpperLeft;
+            _roleLabel.style.marginTop = 1f;
+            _roleLabel.pickingMode = PickingMode.Ignore;
+            _idLabel.parent.Insert(_idLabel.parent.IndexOf(_idLabel) + 1, _roleLabel);
+        }
+        _paceLabel = _panel.Q<Label>("employee-pace");
+        if (_paceLabel == null && _statusLabel != null && _statusLabel.parent != null)
+        {
+            _paceLabel = new Label { name = "employee-pace" };
+            _paceLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _paceLabel.style.whiteSpace = WhiteSpace.Normal;
+            _paceLabel.style.marginTop = 2f;
+            _paceLabel.pickingMode = PickingMode.Ignore;
+            _statusLabel.parent.Insert(_statusLabel.parent.IndexOf(_statusLabel) + 1, _paceLabel);
+        }
+        ApplyReadableFonts();
+    }
+
+    /// <summary>Work Sans on the whole card (Lilita One is hard to read): name bold, the rest semibold.</summary>
+    private void ApplyReadableFonts()
+    {
+        if (_panel == null) return;
+        ReadableFont.ApplyAll(_panel);
+        if (_closeButton != null) _closeButton.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(_nameLabel, bold: true, size: 19);
+        ReadableFont.Apply(_idLabel, size: 13);
+        ReadableFont.Apply(_roleLabel, size: 14);
+        // Header (Mr Savage, 2026-12-16): name, ID and role centred over the text column, the ID tucked right under the name.
+        foreach (var l in new[] { _nameLabel, _idLabel, _roleLabel })
+        {
+            if (l == null) continue;
+            l.style.unityTextAlign = TextAnchor.UpperCenter;
+            l.style.paddingTop = l.style.paddingBottom = 0f;
+            l.style.marginTop = l.style.marginBottom = 0f;
+        }
+        if (_idLabel != null) _idLabel.style.marginTop = 1f;
+        if (_roleLabel != null) _roleLabel.style.marginTop = 3f;
+        // 25% bigger (2026-12-16): the bar values, LVL, the task line and the work pace. Whole pixel sizes; the text is SDF, so any size is crisp.
+        foreach (var v in new[] { _fatigueValue, _safetyValue, _moraleValue, _skillValue })
+        {
+            if (v == null) continue;
+            ReadableFont.Apply(v, size: 15);
+            v.style.width = 52f;
+        }
+        ReadableFont.Apply(_skillLevelLabel, bold: true, size: 28);
+        ReadableFont.Apply(_statusLabel, size: 20);
+        ReadableFont.Apply(_paceLabel, size: 18);
+        HudDropdownStyle.Apply(_actionsDropdown);
+    }
+
+    private void RefreshRoleAndPace()
+    {
+        var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
+        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName();
+        if (_paceLabel == null) return;
+        string pace = record != null ? WorkPace.Describe(record) : null;
+        _paceLabel.text = pace ?? "";
+        _paceLabel.style.display = pace != null ? DisplayStyle.Flex : DisplayStyle.None;
+        if (pace != null) _paceLabel.style.color = WorkPace.For(record) < 1f ? EmployeeMorale.DownColor : EmployeeMorale.UpColor;
     }
 
     private void RefreshStatus()
