@@ -126,3 +126,9 @@ Picked by the user on 2026-12-15 with the four-phase order below.
 - Parking capacity rule above.
 - Fights are gated on Phase 3 systems, so they are not in Phase 1.
 - Sent-home employees lose that day's shift. Whether they also lose pay is open.
+
+### 12.4 Morale, fatigue and experience (added 2026-12-16)
+- Low morale lowers experience gain. In Phase 1 this is a multiplier on hourly skill gain, `StatMath.MoraleSkillMultiplier(morale, rates)`, tunable in `StatTuning`.
+- Longer term, employees earn experience, level up and unlock perks (faster reach-truck driving, better accuracy, fewer collisions). **Not designed yet, deliberately.** Only the hook above is built now.
+- Ideas drawn on the morale map, not yet in this spec: high fatigue feeding morale down, low morale making fatigue build faster, quitting, and accident-proneness from tired + low-morale employees (also in CLAUDE.md's Employee Simulation notes).
+- Visual map: `docs/superpowers/diagrams/morale-map.html`.

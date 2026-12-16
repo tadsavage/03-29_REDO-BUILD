@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Employee morale map</title>
+<style>
+:root{--bg:#14161a;--panel:#1d2026;--ink:#e8eaee;--mute:#8d94a1;--neg:#ff6b6b;--pos:#4ade80;--mix:#fbbf24;--core:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,sans-serif}
+header{padding:14px 18px 6px}h1{margin:0 0 4px;font-size:20px}header p{margin:0;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;padding:8px 18px;align-items:center;color:var(--mute);font-size:12.5px}
+.bar label{display:flex;gap:5px;align-items:center;color:var(--ink);cursor:pointer}
+.k{display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:4px}
+#wrap{position:relative;margin:0 12px 24px;overflow-x:auto}
+#stage{position:relative;min-width:980px;display:grid;grid-template-columns:1.15fr .8fr 1.15fr;gap:70px;padding:12px 8px}
+.col h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+.col{display:flex;flex-direction:column;gap:7px;position:relative;z-index:2}
+.node{background:var(--panel);border:1px solid #2b303a;border-left:4px solid var(--mute);border-radius:8px;padding:7px 10px}
+.node b{display:block;font-size:13.5px}.node small{color:var(--mute)}
+.node .tag{float:right;font-size:10.5px;padding:1px 6px;border-radius:9px;background:#2b303a;color:var(--mute);margin-left:6px}
+.p1{border-left-color:var(--core)}.p23{border-left-color:#a78bfa}.later{border-left-color:#6b7280;border-style:dashed}.prop{border-left-color:var(--mix);border-style:dashed}
+.core{padding:14px;text-align:center;border-left-width:1px;border-width:2px}
+#morale{border-color:var(--core)}#fatigue{border-color:#f59e0b;margin-top:60px}
+.core b{font-size:18px}
+svg{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.hide{display:none!important}.dim{opacity:.18}
+#note{margin:0 18px 20px;padding:12px 14px;background:var(--panel);border-radius:8px;color:var(--mute);font-size:13px}
+#note b{color:var(--ink)}
+</style></head><body>
+<header><h1>Employee morale map</h1><p>What pushes morale and fatigue, and what they touch. Tap a box to isolate its links.</p></header>
+<div class="bar">
+ <span><i class="k" style="border-color:var(--neg)"></i>lowers</span>
+ <span><i class="k" style="border-color:var(--pos)"></i>raises</span>
+ <span><i class="k" style="border-color:var(--mix)"></i>either way</span>
+ <label><input type="checkbox" data-f="p1" checked> Phase 1 (planned now)</label>
+ <label><input type="checkbox" data-f="p23" checked> Phases 2–3</label>
+ <label><input type="checkbox" data-f="later" checked> Later / deferred</label>
+ <label><input type="checkbox" data-f="prop" checked> Proposed, not in spec yet</label>
+</div>
+<div id="wrap"><div id="stage">
+ <svg id="svg"></svg>
+ <div class="col" id="left"><h2>What drives it</h2></div>
+ <div class="col" id="mid"><h2>The core</h2>
+  <div class="node core p1" id="morale" data-s="p1"><b>MORALE</b><small>0–100, drifts toward its target each game hour</small></div>
+  <div class="node core p1" id="fatigue" data-s="p1"><b>FATIGUE</b><small>0–100, ticks hourly from the game clock</small></div>
+ </div>
+ <div class="col" id="right"><h2>What it touches</h2></div>
+</div></div>
+<div id="note"><b>Reading it:</b> blue-edged boxes are in the Phase 1 plan. Purple are Phases 2–3. Grey dashed are deferred (rats, fights, parking, perks). Yellow dashed are ideas I added from your notes that are <b>not in the spec yet</b>: fatigue feeding morale, and morale slowing experience gain. Levelling and perks are shown as a stub only, not designed.</div>
+<script>
+const L=[ // id,label,detail,status,tag
+["overtime","Overtime","steady while on overtime","p1","P1"],
+["night","Night shift","22–06, biggest penalty","p1","P1"],
+["evening","Evening shift","14–22, half the Night penalty","p1","P1"],
+["pay","Pay fairness","wage vs role average","p1","P1"],
+["under","Understaffed shift","stress while a shift is empty","p1","P1"],
+["notice","Short-notice schedule change","timed, 24 h","p1","P1"],
+["breakroom","Break room rest","scheduled + unscheduled breaks","p23","P2"],
+["food","Pizza, donuts, free food","buy or give away","p23","P2"],
+["friend","Coworker friendship","","p23","P3"],
+["lead","Leadership level","","p23","P3"],
+["charisma","Boss charisma","bad lowers, good raises","p23","P3"],
+["promo","Promotion / demotion","","p23","P3"],
+["injury","Injury (own or witnessed)","","p23","P3"],
+["betty","Betty Page perk","removable, probably cut","p23","P3"],
+["parking","Not enough parking","car turns away, walks in, maybe late","later","Later"],
+["rats","Rats","deferred per CLAUDE.md","later","Later"]
+];
+const R=[
+["mood","Mood animation","angry ≤25, happy ≥75, tired ≥75 (exists)","p1","Exists"],
+["xp","Experience gain rate","low morale earns XP slower","prop","Idea"],
+["quit","Quitting","low morale for long enough","prop","Idea"],
+["accident","Accident proneness","tired + low morale","prop","Idea"],
+["unsched","Unscheduled break","fatigue ≈80 sends them to the break room","p23","P2"],
+["fights","Fights and brawls","low morale + provocation, supervisor can calm","later","Later"],
+["sent","Sent home for the day","lost shift → can understaff a shift","later","Later"],
+["xpchain","XP → levels → perks","faster, more accurate, safer. Not designed yet","later","Later"]
+];
+function mk(col,arr){const c=document.getElementById(col);arr.forEach(([id,t,d,s,tag])=>{const n=document.createElement('div');n.className='node '+s;n.id=id;n.dataset.s=s;n.innerHTML=`<span class="tag">${tag}</span><b>${t}</b><small>${d}</small>`;c.appendChild(n)})}
+mk('left',L);mk('right',R);
+// from,to,sign(-,+,±),dashed
+const E=[
+["overtime","morale","-"],["overtime","fatigue","-"],["night","morale","-"],["night","fatigue","-"],["evening","morale","-"],
+["pay","morale","±"],["under","morale","-"],["notice","morale","-"],
+["breakroom","fatigue","+"],["breakroom","morale","+"],["food","morale","+"],
+["friend","morale","+"],["lead","morale","+"],["charisma","morale","±"],["promo","morale","±"],["injury","morale","-"],["betty","morale","+"],
+["parking","morale","-",1],["rats","morale","-",1],
+["fatigue","morale","-",1],["morale","fatigue","-",1],
+["morale","mood","±"],["fatigue","mood","-"],
+["morale","xp","+",1],["morale","quit","-",1],
+["morale","accident","-",1],["fatigue","accident","-",1],["fatigue","unsched","-"],
+["morale","fights","-",1],["fights","injury","-",1],["fights","sent","-",1],["sent","under","-",1],
+["xp","xpchain","+",1],["accident","injury","-",1]
+];
+const col={'-':'#ff6b6b','+':'#4ade80','±':'#fbbf24'};
+const svg=document.getElementById('svg'),stage=document.getElementById('stage');
+let focus=null;
+function center(el,side){const a=el.getBoundingClientRect(),s=stage.getBoundingClientRect();
+ return {x:(side==='r'?a.right:side==='l'?a.left:a.left+a.width/2)-s.left,y:a.top+a.height/2-s.top}}
+function draw(){
+ svg.innerHTML='<defs>'+Object.entries(col).map(([k,c])=>`<marker id="a${k.charCodeAt(0)}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="${c}"/></marker>`).join('')+'</defs>';
+ const sr=stage.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${sr.width} ${sr.height}`);
+ E.forEach(([f,t,sg,dash])=>{
+  const a=document.getElementById(f),b=document.getElementById(t);
+  if(a.classList.contains('hide')||b.classList.contains('hide'))return;
+  const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect(),s=stage.getBoundingClientRect();
+  let x1,y1,x2,y2;
+  const ay=ar.top+ar.height/2-s.top,by=br.top+br.height/2-s.top;
+  if(ar.right<=br.left+5){x1=ar.right-s.left;x2=br.left-s.left}
+  else if(ar.left>=br.right-5){x1=ar.left-s.left;x2=br.right-s.left}
+  else{x1=ar.left+ar.width/2-s.left;x2=br.left+br.width/2-s.left}
+  y1=ay;y2=by;
+  let d;
+  if(ar.left<br.right&&ar.right>br.left&&!a.classList.contains('core')){ // same column, non-core: bracket on the right
+   const xr=ar.right-s.left;y1=ar.top+ar.height/2-s.top;y2=br.top+br.height/2-s.top;
+   d=`M${xr} ${y1} C${xr+40} ${y1} ${xr+40} ${y2} ${xr} ${y2}`;
+  } else if(ar.left<br.right&&ar.right>br.left){ // same column (morale<->fatigue)
+   const off=(f==='morale'?-1:1)*34;y1=(f==='morale'?ar.bottom:ar.top)-s.top;y2=(f==='morale'?br.top:br.bottom)-s.top;
+   d=`M${x1+off} ${y1} C${x1+off+30} ${(y1+y2)/2} ${x2+off+30} ${(y1+y2)/2} ${x2+off} ${y2}`;
+  } else {const mx=(x1+x2)/2;d=`M${x1} ${y1} C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}`}
+  const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  p.setAttribute('d',d);p.setAttribute('fill','none');p.setAttribute('stroke',col[sg]);p.setAttribute('stroke-width',focus&&(f===focus||t===focus)?3:1.8);
+  p.setAttribute('marker-end',`url(#a${sg.charCodeAt(0)})`);
+  if(dash)p.setAttribute('stroke-dasharray','5 4');
+  p.setAttribute('opacity',focus?((f===focus||t===focus)?1:.08):.7);
+  svg.appendChild(p)});
+}
+function filt(){document.querySelectorAll('.bar input').forEach(i=>{document.querySelectorAll('.node[data-s="'+i.dataset.f+'"]').forEach(n=>n.classList.toggle('hide',!i.checked&&!n.classList.contains('core')))});draw()}
+document.querySelectorAll('.bar input').forEach(i=>i.onchange=filt);
+document.querySelectorAll('.node').forEach(n=>n.onclick=()=>{focus=focus===n.id?null:n.id;
+ document.querySelectorAll('.node').forEach(m=>{const rel=!focus||m.id===focus||E.some(([f,t])=>(f===focus&&t===m.id)||(t===focus&&f===m.id));m.classList.toggle('dim',!rel)});draw()});
+addEventListener('resize',draw);new ResizeObserver(draw).observe(stage);
+requestAnimationFrame(()=>requestAnimationFrame(draw));
+</script></body></html>
