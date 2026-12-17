@@ -185,7 +185,7 @@ Transform:
   m_GameObject: {fileID: 2961326830025625760}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 4.25, y: 0, z: -15}
+  m_LocalPosition: {x: 4.25, y: 0, z: -9.12}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -247,7 +247,7 @@ Transform:
   m_GameObject: {fileID: 3991354702331063982}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
-  m_LocalPosition: {x: 3.28, y: 0, z: -1.94}
+  m_LocalPosition: {x: 1.9, y: 0, z: -0.21}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -278,7 +278,7 @@ Transform:
   m_GameObject: {fileID: 4316037377834012099}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
-  m_LocalPosition: {x: 4.25, y: 0, z: 17.66}
+  m_LocalPosition: {x: 4.25, y: 0, z: 27.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -375,8 +375,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7850714573105165690}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.44, y: 0, z: -0.13}
+  m_LocalRotation: {x: -0, y: 1, z: -0, w: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -0.24}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -462,6 +462,14 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: fcafcfe6b096bea47aac4055d315fc57, type: 2}
+    - target: {fileID: -2248184719257035961, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 1.22
+      objectReference: {fileID: 0}
+    - target: {fileID: -2248184719257035961, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 5.93
+      objectReference: {fileID: 0}
     - target: {fileID: -1420494694425534506, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -609,8 +617,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.330215, y: 1.1, z: 2.7283278}
-  m_Center: {x: -1.9278276, y: 0.55012923, z: 0.03841114}
+  m_Size: {x: 4.330215, y: 1.1, z: 2.017311}
+  m_Center: {x: -1.9278276, y: 0.55012923, z: 0.39391947}
 --- !u!208 &7066210639510509349
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -786,7 +794,7 @@ MonoBehaviour:
   armPivot: {fileID: 8723825276894926700}
   rot_down: 0
   rot_up: -85
-  arm_speed: 80
+  arm_speed: 100
 --- !u!65 &9139964489012795426
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -806,8 +814,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 4.330215, y: 1.1, z: 3.182929}
-  m_Center: {x: -1.9278276, y: 0.55012923, z: -0.2210483}
+  m_Size: {x: 4.330215, y: 1.1, z: 2.8678916}
+  m_Center: {x: -1.9278276, y: 0.55012923, z: 0.5224961}
 --- !u!208 &993106752956227596
 NavMeshObstacle:
   m_ObjectHideFlags: 0

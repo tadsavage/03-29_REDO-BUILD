@@ -2127,8 +2127,40 @@ private DockSlot        _dock;
     }
 
     // ── Forward movement (straight or Bézier) ─────────────────────────────────────
+    // Trucks give way to employee cars (2026-12-17): a car on the road ahead = wait behind it, never drive through it.
+    // Capped so two things waiting on each other cannot freeze the yard for ever.
+    private const float CarStopAhead = 11f, CarStopSide = 3.0f, CarWaitCap = 40f;
+    private float _carBlockedFor;
+
+    private bool CarAhead()
+    {
+        Vector3 f = transform.forward; f.y = 0f;
+        if (f.sqrMagnitude < 0.01f) return false;
+        f.Normalize();
+        Vector3 r = new Vector3(f.z, 0f, -f.x);
+        var cars = EmployeeCar.All;
+        for (int i = 0; i < cars.Count; i++)
+        {
+            var c = cars[i];
+            if (c == null || c.State == EmployeeCar.Mode.Parked) continue;
+            Vector3 d = c.transform.position - transform.position; d.y = 0f;
+            float fwd = Vector3.Dot(d, f);
+            if (fwd < 0.5f || fwd > CarStopAhead) continue;
+            if (Mathf.Abs(Vector3.Dot(d, r)) < CarStopSide) return true;
+        }
+        return false;
+    }
+
+    private bool WaitForCar()
+    {
+        if (!CarAhead()) { _carBlockedFor = 0f; return false; }
+        _carBlockedFor += Time.deltaTime;
+        return _carBlockedFor < CarWaitCap;
+    }
+
     private bool DriveToward(Vector3 target)
     {
+        if (WaitForCar()) return false;
         if (_useBezier)
         {
             _bzT += (driveSpeed / Mathf.Max(_bzArcLen, 0.1f)) * Time.deltaTime;

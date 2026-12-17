@@ -143,11 +143,25 @@ public class EmployeeTerminationWalk : MonoBehaviour
         if (this == null || car == null) yield break;
         yield return new WaitForSeconds(0.6f);   // car door, a beat
 
-        Vector3 door = car.DoorPoint();
+        // Out on the DRIVER'S side (the car's left, facing forward), about a metre from the body: Mr Savage's green X.
+        Vector3 door = car.DriverSidePoint(0.7f);
         door.y = GetGroundHeight(door);
         transform.position = door;
         if (_rb != null) _rb.position = door;
         HideBody(false);
+
+        // The guard walks out to his own spot a couple of metres further along (the blue X) and waves the whole time.
+        var guard = FindAnyObjectByType<GuardController>();
+        bool guardOut = false;
+        if (guard != null && guard.gameObject.activeInHierarchy)
+        {
+            float gt = 0f;
+            guard.CarWaiting = true;   // queued trucks do not take him before this car
+            while (!(guardOut = guard.WaveAt(transform, car.DriverSidePoint(2.0f), 90f)) && gt < 90f) { gt += Time.deltaTime; yield return null; }
+            guard.CarWaiting = false;
+            gt = 0f;
+            while (guardOut && !guard.IsWavingNow && gt < 90f) { gt += Time.deltaTime; yield return null; }   // let him get there
+        }
 
         Vector3 target = GuardSpot(car);
         float t = 0f;
@@ -164,6 +178,7 @@ public class EmployeeTerminationWalk : MonoBehaviour
 
         yield return new WaitForSeconds(0.3f);
         HideBody(true);   // back in, door slams, off they go
+        if (guardOut && guard != null) guard.EndWaveEarly();   // he stops waving and walks back to the shack
         yield return new WaitForSeconds(0.5f);
     }
 

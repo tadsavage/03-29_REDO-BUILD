@@ -98,14 +98,20 @@ public class EmployeeCarService : MonoBehaviour
     {
         if (!TryGetParkedCar(e, out var car) || s_instance == null) return false;
         if (!s_instance.TryYard(out var yard)) return false;
-        // stop beside the gate: nearest the guard on duty, else the guard shack, else the gate stop
-        Vector3? near = null;
-        var guard = FindAnyObjectByType<GuardController>();
-        if (guard != null && guard.gameObject.activeInHierarchy) near = guard.transform.position;
-        else if (s_instance._yard != null && s_instance._yard.GuardShackMain.HasValue) near = s_instance._yard.GuardShackMain.Value;
-        else near = yard.gateStop;
-        car.StartCoroutine(car.LeaveFrom(yard, EmployeeCar.Step.BackingOut, null, atGate == null ? null : () => atGate(car), near));
+        car.StartCoroutine(car.LeaveFrom(yard, EmployeeCar.Step.BackingOut, null, atGate == null ? null : () => atGate(car), GateStopNear(yard)));
         return true;
+    }
+
+    /// <summary>Where every car stops at the gate on the way out (Mr Savage's green X): the road point nearest the exit arm, backed up
+    /// <see cref="EmployeeCar.GateStopShortOfArm"/> by the car. Same for the going-home cars and the fired ones.</summary>
+    private static Vector3 GateStopNear(EmployeeCar.Yard yard)
+    {
+        var guard = FindAnyObjectByType<GuardController>();
+        if (yard.exitArm != null) return yard.exitArm.transform.position;
+        if (yard.arm != null) return yard.arm.transform.position;
+        if (guard != null && guard.gameObject.activeInHierarchy) return guard.transform.position;
+        if (s_instance._yard != null && s_instance._yard.GuardShackMain.HasValue) return s_instance._yard.GuardShackMain.Value;
+        return yard.gateStop;
     }
 
     /// <summary>The owner is in the car: it backs out and drives off.</summary>
@@ -113,7 +119,7 @@ public class EmployeeCarService : MonoBehaviour
     {
         if (!TryGetParkedCar(e, out var car) || s_instance == null) return;
         if (!s_instance.TryYard(out var yard)) { car.Vanish(); return; }
-        car.StartCoroutine(car.Leave(yard));
+        car.StartCoroutine(car.LeaveFrom(yard, EmployeeCar.Step.BackingOut, null, null, GateStopNear(yard)));
     }
 
     // ── save / load (2026-12-15) ─────────────────────────────────────────────────────────────────────
@@ -381,7 +387,7 @@ public class EmployeeCarService : MonoBehaviour
             gateStop = gate.Value, enterNoTurn = enter.Value,
             hasLeave = _yard.GateLeaveNoTurnPosition.HasValue, leaveNoTurn = _yard.GateLeaveNoTurnPosition ?? Vector3.zero,
             hasExit = _yard.ExitWaypointPosition.HasValue, exit = _yard.ExitWaypointPosition ?? Vector3.zero,
-            arm = _yard.GateArm,
+            arm = _yard.GateArm, exitArm = _yard.ExitArm,
         };
         return true;
     }

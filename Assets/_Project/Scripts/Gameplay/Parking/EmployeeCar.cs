@@ -34,6 +34,22 @@ public class EmployeeCar : MonoBehaviour
         public Vector3 gateStop, enterNoTurn, leaveNoTurn, exit;
         public bool hasLeave, hasExit;
         public Gate_Open_Close arm;
+        public Gate_Open_Close exitArm;   // the outbound arm: opened by the car itself (it has no collider to trip the arm's trigger)
+    }
+
+    /// <summary>The guard comes out, bends to look in the window, stands up and waves: the car waits for it (max 25 s), then the exit arm opens.</summary>
+    private IEnumerator GateCheckOut()
+    {
+        var guard = FindAnyObjectByType<GuardController>();
+        if (guard == null || !guard.gameObject.activeInHierarchy) yield break;
+        bool done = false;
+        float t = 0f;
+        // He stands about half a metre from the car's side nearest his door (the driver's side when leaving).
+        // He may be busy with a truck: the car waits in the queue (it has priority over trucks still waiting, not over the one he is on).
+        Vector3 spot = SideNearest(guard.DoorOutPoint, 0.8f);
+        guard.RequestCarCheck(transform, spot, () => done = true);
+        while (!done && t < 240f) { t += Time.deltaTime; yield return null; }
+        if (!done) guard.CancelCarCheck(transform);
     }
 
     private static readonly List<EmployeeCar> s_all = new();
@@ -148,7 +164,8 @@ public class EmployeeCar : MonoBehaviour
         if (from <= Step.AtGate)
         {
             Stage = Step.AtGate;
-            yield return Wait(2.2f);                       // the guard looks the car over
+            yield return Wait(0.6f);
+            yield return GateCheckOut();                   // the guard walks out, leans in to look, stands up and waves them in
             if (y.arm != null) y.arm.RaiseArm();
             yield return Wait(1.4f);
         }
@@ -282,22 +299,57 @@ public class EmployeeCar : MonoBehaviour
                 Vector3 dir = route[Mathf.Min(2, route.Count - 1)] - transform.position; dir.y = 0f;
                 if (dir.sqrMagnitude > 0.01f) yield return Spin(Quaternion.LookRotation(dir.normalized, Vector3.up).eulerAngles.y);
             }
+            if (atGate == null && route.Count >= 2) atGate = GateCheckOut;   // every car stops at the gate on the way out
             bool scene = atGate != null && route.Count >= 2;
             if (scene)
             {
                 // stop at the point of the way out nearest the guard (beside the gate), play the scene, then drive on
-                SplitAtNearest(route, stopNear ?? (y.hasLeave ? y.leaveNoTurn : route[route.Count - 1]), out var first, out var rest);
+                // The road out to the gate lies BEYOND leaveNoTurn (the second drive below), so a stop "near the gate arm" must be
+                // searched on the whole way out. On the lot part alone the nearest point was always the lot (2026-12-16).
+                var whole = new List<Vector3>(route);
+                if (y.hasLeave && y.hasExit) whole.Add(y.exit);
+                SplitAtNearest(whole, stopNear ?? (y.hasLeave ? y.leaveNoTurn : route[route.Count - 1]), out var first, out var rest);
+                BackUpCut(first, rest, GateStopShortOfArm);
                 if (first.Count >= 2) yield return Drive(first, true);
                 _speed = 0f;
                 yield return atGate();
+                if (y.exitArm != null) { y.exitArm.RaiseArm(); yield return Wait(1.3f); }   // wait for the arm to go up
                 if (rest.Count >= 2) yield return Drive(rest, !y.hasExit && !y.hasLeave);
             }
-            else if (route.Count >= 2) yield return Drive(route, !y.hasExit && !y.hasLeave);
+            else if (route.Count >= 2)
+            {
+                yield return Drive(route, !y.hasExit && !y.hasLeave);
+            }
         }
 
         if (y.hasLeave && y.hasExit && (transform.position - y.exit).sqrMagnitude > 1f)
             yield return Drive(new List<Vector3> { transform.position, y.exit }, false);
+        if (y.exitArm != null) y.exitArm.LowerArm();
         Vanish();
+    }
+
+    /// <summary>How far SHORT of the exit arm the car stops at the gate (metres along its road): Mr Savage's green X, 2026-12-16.</summary>
+    public static float GateStopShortOfArm = 6f;
+
+    /// <summary>Moves the cut between <paramref name="first"/> and <paramref name="rest"/> back along the road by <paramref name="meters"/>.</summary>
+    private static void BackUpCut(List<Vector3> first, List<Vector3> rest, float meters)
+    {
+        while (meters > 0.01f && first.Count >= 2)
+        {
+            Vector3 b = first[first.Count - 1], a = first[first.Count - 2];
+            float seg = (b - a).magnitude;
+            if (seg > meters)
+            {
+                Vector3 p = b - (b - a).normalized * meters;
+                first[first.Count - 1] = p;
+                rest.Insert(0, p);
+                return;
+            }
+            if (first.Count == 2) return;       // keep at least one segment to drive
+            meters -= seg;
+            first.RemoveAt(first.Count - 1);
+            rest.Insert(0, a);
+        }
     }
 
     /// <summary>Cuts a polyline at its point nearest <paramref name="near"/> (on any segment): the part up to it and the part after.</summary>
@@ -424,7 +476,7 @@ public class EmployeeCar : MonoBehaviour
     /// <summary>Another car or a truck in front, close, and in our lane: wait behind it.</summary>
     private bool VehicleAhead(Vector3 dir)
     {
-        float reach = 3.2f + _speed * 0.9f;
+        float reach = 6.5f + _speed * 0.9f;   // centre to centre: ~2 m of clear road behind the car in front (was 3.2: they overlapped)
         Vector3 me = transform.position;
         foreach (var c in s_all)
         {
@@ -483,15 +535,31 @@ public class EmployeeCar : MonoBehaviour
     // ── helpers ──────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Where the driver steps out / walks to: just beside the driver's door.</summary>
+    /// <summary>A point beside the DRIVER'S door (the car's left, facing forward), <paramref name="outFromBody"/> metres out from the body.
+    /// Exact, no NavMesh search: the fired employee's spot (1.0) and the guard's spots (0.45 to lean in, 3.0 to wave) at the gate.</summary>
+    public Vector3 SideNearest(Vector3 target, float outFromBody)
+    {
+        Vector3 l = DriverSidePoint(outFromBody);
+        Vector3 r = transform.position + transform.right * (CarWidth * 0.5f + outFromBody); r.y = transform.position.y;
+        return (l - target).sqrMagnitude <= (r - target).sqrMagnitude ? l : r;
+    }
+
+    public Vector3 DriverSidePoint(float outFromBody)
+    {
+        Vector3 p = transform.position - transform.right * (CarWidth * 0.5f + outFromBody);
+        p.y = transform.position.y;
+        return p;
+    }
+
     public Vector3 DoorPoint()
     {
         var filter = new NavMeshQueryFilter { agentTypeID = HumanAgent, areaMask = NavMesh.AllAreas };
         float side = CarWidth * 0.5f + 0.9f;
-        // The driver's side first, then the other side; a spot only counts if the walkable mesh really is there (not 2 m off).
+        // The driver's side first (the LEFT, facing forward), then the other side; a spot only counts if the walkable mesh really is there.
         Vector3[] tries =
         {
-            transform.position + transform.right * side,
             transform.position - transform.right * side,
+            transform.position + transform.right * side,
             transform.position - transform.forward * (side + 1.5f),
             transform.position + transform.forward * (side + 1.5f),
         };

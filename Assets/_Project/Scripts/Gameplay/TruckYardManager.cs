@@ -157,6 +157,18 @@ public class TruckYardManager : MonoBehaviour
     /// <summary>The inbound gate arm (externally controlled). Null if the shack has none.</summary>
     public Gate_Open_Close GateArm => _gateArm;
 
+    /// <summary>The OUTBOUND gate arm (Gate_Arm_Base2). It only reacts to NavMesh agents, never to employee cars (no collider), so
+    /// <see cref="EmployeeCar"/> raises and lowers it itself. Null if the shack has none.</summary>
+    public Gate_Open_Close ExitArm
+    {
+        get
+        {
+            if (_exitArm == null) { var t = transform.Find("Gate_Arm_Base2"); if (t != null) _exitArm = t.GetComponent<Gate_Open_Close>(); }
+            return _exitArm;
+        }
+    }
+    private Gate_Open_Close _exitArm;
+
     /// <summary>Trucks still waiting in the gate line.</summary>
     public int GateQueueCount => _gateQueue.Count;
 

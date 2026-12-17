@@ -38,6 +38,7 @@ public static class MoodClipLibraryBuilder
         { "Yelling", new[] { MoodClipKind.Angry } },
         { "Standing Arguing", new[] { MoodClipKind.Angry } },
         { "Taunt", new[] { MoodClipKind.Angry } },
+        { "Waving", new[] { MoodClipKind.Fight } },   // the gate guard's wave (by name, GuardController); never random moods
         { "Insult", new[] { MoodClipKind.Fight } },   // the rude gesture: only the fired-worker gate scene plays it (by name), never random moods
         { "Defeat", new[] { MoodClipKind.Sad } },
         { "Defeated", new[] { MoodClipKind.Sad } },
