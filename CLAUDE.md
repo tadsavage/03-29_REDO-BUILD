@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## 2026-12-17: Toaster made faster (slow laptop 19 FPS in a build) - compiled 0 errors, measured in Play, NOT yet tested on the laptop, NOT committed
+
+- Measured on this PC (RTX 3050 laptop, Game view 4K, FrameTimingManager, 200-frame A/B per setting): Toaster GPU 7.7 ms. Cavitoon cavity pass = ~35% of it (needs a depth+normals prepass + colour copy), render scale 0.75 saves ~35%, HDR / post / shadow distance ~0. CPU scripts are light (~2-3 ms), so the slow laptop is most likely GPU-bound.
+- Changes: `Toaster_URP` render scale 1 -> 0.75; `Toaster_Renderer` cavity samples 8 -> 4; `GraphicsPresetManager.ApplyPreset`: Toaster = VSync OFF + 60 FPS cap, Ultra/Good = VSync on (VSync snapped a ~34 ms frame to 20 FPS). Result: Toaster GPU 7.7 -> 4.6 ms (-41%, repeated twice). UI is not affected by render scale.
+- Next lever if still slow: cavity OFF on Toaster (GPU 3.4 ms with scale 0.75), at the cost of the outline look.
+
 ## 2026-12-16: fired employees drive off angry - compiled 0 errors, watched twice in Play, NOT committed
 
 - `EmployeeTerminationService.Terminate`: if the person is not at home and has a PARKED car, `ShiftDutyService.Forget` (shifts stop managing them) and `EmployeeTerminationWalk.BeginToCar`: red tint, Banging Fist clip + angry face, walk to the car (`DoorPoint`), hidden, then `EmployeeCarService.DepartWithGateScene`: the car backs out and stops on its way-out route at the point nearest the guard (`EmployeeCar.LeaveFrom(..., atGate, stopNear)`, `SplitAtNearest`), they get out, face the guard, Yelling + Taunt clips (by clip name, from the mood clip library), back in, the car drives off the property, the avatar is destroyed. No parked car = the old storm-off on foot.
