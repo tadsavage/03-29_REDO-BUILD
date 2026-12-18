@@ -106,7 +106,7 @@ public class EmployeeCarService : MonoBehaviour
     /// <see cref="EmployeeCar.GateStopShortOfArm"/> by the car. Same for the going-home cars and the fired ones.</summary>
     private static Vector3 GateStopNear(EmployeeCar.Yard yard)
     {
-        var guard = FindAnyObjectByType<GuardController>();
+        var guard = GuardController.ForCars;
         if (yard.exitArm != null) return yard.exitArm.transform.position;
         if (yard.arm != null) return yard.arm.transform.position;
         if (guard != null && guard.gameObject.activeInHierarchy) return guard.transform.position;

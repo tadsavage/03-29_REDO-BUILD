@@ -115,7 +115,14 @@ public class DayNightCycle : MonoBehaviour
     {
         // Read every frame so the sky stays smooth even at high TimeScale.
         Apply(CurrentHour());
+        // Night by the CLOCK, even while the lighting is held at midday (guards' flashlights, 2026-12-17).
+        float clockHour = _time != null ? _time.Hour + _time.Minute / 60f : 12f;
+        IsNight = DayStrength(clockHour) < 0.35f;
     }
+
+    /// <summary>True from dusk to dawn by the game clock (sunset / sunrise hours of this cycle), whether or not the lighting is
+    /// locked to midday. Read by the guards' flashlights.</summary>
+    public static bool IsNight { get; private set; }
 
     private float CurrentHour()
     {

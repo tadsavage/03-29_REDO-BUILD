@@ -112,7 +112,7 @@ namespace GameCore.Labor
             if (Time.unscaledTime < _nextScan) return;
             _nextScan = Time.unscaledTime + 0.5f;
 
-            if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+            if (_grid == null) _grid = SceneLookup.Grid;
             if (_grid == null) return;
 
             // A docked outbound truck waits indefinitely for the player to release orders to its
@@ -457,7 +457,7 @@ namespace GameCore.Labor
             {
                 _palletsFrame = Time.frameCount;
                 _stagedOrderIds.Clear();
-                foreach (var p in FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                     if (p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)) _stagedOrderIds.Add(p.OrderId);
             }
             return _stagedOrderIds;
@@ -646,7 +646,7 @@ namespace GameCore.Labor
         {
             fromFarEnd = false;
             var found = new List<(OutboundPalletBuilder pallet, int slotIndex, float y)>();
-            foreach (var pallet in FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (pallet == null || !pallet.IsOnFloor) continue;
                 var cell = _grid.WorldToCell(pallet.transform.position);
@@ -768,7 +768,7 @@ namespace GameCore.Labor
         private void SettlePalletsAbove(Vector2Int cell, Transform removed, float removedY)
         {
             var above = new List<Transform>();
-            foreach (var other in FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var other in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (other == null || other.transform == removed || !other.IsOnFloor) continue;
                 if (_grid.WorldToCell(other.transform.position) != cell) continue;

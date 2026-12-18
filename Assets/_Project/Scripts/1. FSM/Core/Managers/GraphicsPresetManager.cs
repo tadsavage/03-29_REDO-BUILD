@@ -196,6 +196,12 @@ public class GraphicsPresetManager : MonoBehaviour
         Shader.SetGlobalFloat(GlossScaleId, s.glossScale);
         if (s.dust) FXPool.DisabledKeys.Remove("dust"); else FXPool.DisabledKeys.Add("dust");
 
+        // Frame pacing. With VSync on, a frame that misses 60 Hz waits for the next refresh: 17-33 ms shows as 30 FPS,
+        // 33-50 ms as 20 FPS. On a slow laptop that rounding alone cost ~30% (Mr Savage saw 19 FPS, 2026-12-17).
+        // Toaster runs VSync off with NO frame cap (Mr Savage, 2026-12-17); the others keep VSync.
+        QualitySettings.vSyncCount = preset == Preset.Toaster ? 0 : 1;
+        Application.targetFrameRate = -1;
+
         // Camera AA (component cached; re-resolved only if lost).
         if (_camData == null)
         {

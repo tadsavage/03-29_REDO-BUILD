@@ -809,6 +809,7 @@ public class EmployeeInfoUI : MonoBehaviour
                 EmployeeAssignment.DriveReach       => "Operating RT",
                 EmployeeAssignment.Patrol           => "Patrolling",
                 EmployeeAssignment.OrderSelection   => "Selecting orders",
+                EmployeeAssignment.GuardShack       => "Working the guard shack",
                 _                                   => record.currentAssignment.ToString()
             };
         }

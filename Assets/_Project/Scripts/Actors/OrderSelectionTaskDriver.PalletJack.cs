@@ -1800,7 +1800,7 @@ namespace GameCore.Actors
             Vector3 at = location.transform.position;
             GameObject best = null;
             float bestD = 0.9f;
-            foreach (var pd in FindObjectsByType<PalletData>())
+            foreach (var pd in SceneRegistry<PalletData>.Active())
             {
                 if (pd == null || pd.GetComponent<OutboundPalletBuilder>() != null) continue;
                 Vector3 p = pd.transform.position;
@@ -2382,7 +2382,7 @@ namespace GameCore.Actors
         private static bool InDockApron(Vector3 p)
         {
             if (!DockApron.Any) return false;
-            if (s_chepGrid == null) s_chepGrid = FindAnyObjectByType<PlacementGrid>();   // reset on Play entry (ResetChepStatics)
+            if (s_chepGrid == null) s_chepGrid = SceneLookup.Grid;   // reset on Play entry (ResetChepStatics)
             return s_chepGrid != null && DockApron.ContainsCell(s_chepGrid.WorldToCell(p));
         }
 

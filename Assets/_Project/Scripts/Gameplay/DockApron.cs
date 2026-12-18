@@ -171,7 +171,7 @@ public class DockApron : MonoBehaviour
     private static PlacementGrid s_grid;
     private static PlacementGrid Grid()
     {
-        if (s_grid == null) s_grid = FindAnyObjectByType<PlacementGrid>();
+        if (s_grid == null) s_grid = SceneLookup.Grid;
         return s_grid;
     }
 

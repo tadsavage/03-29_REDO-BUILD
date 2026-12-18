@@ -25,6 +25,13 @@ public class PlacementStateMachine : MonoBehaviour
     // ---------------------------------------------------------
     private IPlacementState _currentState;
 
+    // Right-click cancel: a quick click cancels, a right-drag (camera orbit) does not.
+    private const float RmbClickMaxSeconds = 0.3f;
+    private const float RmbClickMaxMove = 6f;   // pixels
+    private float _rmbDownAt = -10f;
+    private Vector2 _rmbDownPos;
+    private bool _rmbDragged;
+
     private IdleState _idleState;
     private RaycastPlacementState _raycastState;
     private BuildState _buildState;
@@ -106,7 +113,7 @@ public class PlacementStateMachine : MonoBehaviour
         _preview = FindAnyObjectByType<PreviewController>();
         PlacementValidator validator = FindAnyObjectByType<PlacementValidator>();
         PlacementFinalizer finalizer = FindAnyObjectByType<PlacementFinalizer>();
-        PlacementGrid grid = FindAnyObjectByType<PlacementGrid>();
+        PlacementGrid grid = SceneLookup.Grid;
         _buildMenuUI = FindAnyObjectByType<BuildMenuUI>();
         _topBar = FindAnyObjectByType<TopBarUI>();
 
@@ -315,12 +322,29 @@ public class PlacementStateMachine : MonoBehaviour
         }
 
         // -----------------------------------------------------
-        // UNIVERSAL CANCEL (ESC or RMB)
+        // UNIVERSAL CANCEL (ESC or a quick RMB click)
         // -----------------------------------------------------
-if (_currentState != _idleState)
+        // Holding RMB and dragging turns the camera (FreeLookCamera), so the cancel must not fire on the press:
+        // only a short click (released quickly, mouse barely moved) cancels; a drag keeps the item (Mr Savage, 2026-12-17).
+        bool rmbClick = false;
+        var rmbMouse = Mouse.current;
+        if (rmbMouse != null)
         {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame ||
-                Mouse.current.rightButton.wasPressedThisFrame)
+            if (rmbMouse.rightButton.wasPressedThisFrame)
+            {
+                _rmbDownAt = Time.unscaledTime;
+                _rmbDownPos = rmbMouse.position.ReadValue();
+                _rmbDragged = false;
+            }
+            if (rmbMouse.rightButton.isPressed &&
+                (rmbMouse.position.ReadValue() - _rmbDownPos).sqrMagnitude > RmbClickMaxMove * RmbClickMaxMove)
+                _rmbDragged = true;
+            if (rmbMouse.rightButton.wasReleasedThisFrame)
+                rmbClick = !_rmbDragged && Time.unscaledTime - _rmbDownAt <= RmbClickMaxSeconds;
+        }
+        if (_currentState != _idleState)
+        {
+            if (Keyboard.current.escapeKey.wasPressedThisFrame || rmbClick)
             {
                 ReturnToPrevious();
             }

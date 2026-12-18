@@ -158,7 +158,7 @@ public class GameContext : MonoBehaviour
         timeDriver.Initialize(TimeService);
 
         // Create and initialize BuildService (FSM coordination)
-        var grid = FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
         var commandHistory = new CommandHistory();
         if (grid != null && commandHistory != null)
         {
@@ -191,7 +191,7 @@ public class GameContext : MonoBehaviour
     private void Start()
     {
         var placement = FindAnyObjectByType<PlacementSystem>();
-        var grid = FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
 
         LoadingScreenManager.Instance?.SetProgress(0.25f);
 

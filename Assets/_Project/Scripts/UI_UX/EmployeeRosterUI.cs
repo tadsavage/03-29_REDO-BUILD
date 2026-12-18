@@ -358,6 +358,14 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         avatar.style.borderTopColor = avatar.style.borderBottomColor = avatar.style.borderLeftColor = avatar.style.borderRightColor = roleCol;
         var sprite = LoadAvatar(r);
         if (sprite != null) avatar.style.backgroundImage = new StyleBackground(sprite);
+        var badge = RoleColors.Badge(r.role, 20f);   // guards wear a gold badge on the portrait corner (2026-12-17)
+        if (badge != null)
+        {
+            badge.style.position = Position.Absolute;
+            badge.style.right = -6; badge.style.bottom = -6;
+            avatar.Add(badge);
+            avatar.style.overflow = Overflow.Visible;
+        }
         top.Add(avatar);
 
         var who = new VisualElement();
@@ -720,6 +728,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             EmployeeAssignment.DriveDockstalker => "Patrolling", // Will show "Operating Dockstalker" if actually in one
             EmployeeAssignment.OrderSelection => "Order Selection",
             EmployeeAssignment.ReceiveInbound => "Receive Inbound",
+            EmployeeAssignment.GuardShack => "Working the guard shack",
             _ => "Patrolling"
         };
     }

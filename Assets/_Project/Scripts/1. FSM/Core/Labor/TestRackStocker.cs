@@ -22,7 +22,7 @@ namespace GameCore.Labor
         public static Result FillRacks(int palletsPerSku = 3)
         {
             var r = new Result();
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) { Debug.LogError("[TestRackStocker] No PlacementGrid in scene."); return r; }
             if (!ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null)
             { Debug.LogError("[TestRackStocker] InventoryService not available."); return r; }

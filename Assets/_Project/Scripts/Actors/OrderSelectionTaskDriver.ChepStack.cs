@@ -176,7 +176,7 @@ namespace GameCore.Actors
         private static bool FloorClear(Vector3 p)
         {
             if (MachineClearance.SolidAt(p, out _)) return false;
-            if (s_chepGrid == null) s_chepGrid = FindAnyObjectByType<PlacementGrid>();
+            if (s_chepGrid == null) s_chepGrid = SceneLookup.Grid;
             var grid = s_chepGrid;
             if (grid == null) return true;
             var list = grid.GetObjectsInCell(grid.WorldToCell(p));

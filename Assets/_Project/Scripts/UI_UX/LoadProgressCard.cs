@@ -101,7 +101,7 @@ public static class LoadProgressCard
             caseTotal += Mathf.Max(0, orderTotal - whole);
         }
 
-        foreach (var ob in Object.FindObjectsByType<OutboundPalletBuilder>())
+        foreach (var ob in SceneRegistry<OutboundPalletBuilder>.Active())
         {
             if (ob == null || string.IsNullOrEmpty(ob.OrderId) || !ids.Contains(ob.OrderId) || shippedIds.Contains(ob.OrderId)) continue;
             // Only a pallet set down in its lane counts: something a dockstocker could pick up and load right now.

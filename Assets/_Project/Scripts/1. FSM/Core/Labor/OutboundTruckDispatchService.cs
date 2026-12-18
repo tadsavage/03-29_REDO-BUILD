@@ -135,7 +135,7 @@ namespace GameCore.Labor
 
             int pallets = 0;
             if (appt.OrderIds != null && appt.OrderIds.Count > 0)
-                foreach (var pb in FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var pb in SceneRegistry<OutboundPalletBuilder>.Active())
                     if (pb != null && !string.IsNullOrEmpty(pb.OrderId) && appt.OrderIds.Contains(pb.OrderId)) pallets++;
             if (pallets == 0 && appt.OrderIds != null && ServiceLocator.TryGet<OrderService>(out var orders) && orders != null)
                 foreach (var o in orders.ActiveOrders)
@@ -223,7 +223,7 @@ namespace GameCore.Labor
         /// <summary>The STAGED trigger — see the class doc.</summary>
         private void ScanStagedPallets()
         {
-            if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+            if (_grid == null) _grid = SceneLookup.Grid;
             if (_grid == null) return;
             if (_truckYard == null) _truckYard = FindAnyObjectByType<TruckYardManager>();
             if (_truckYard == null) return;
@@ -235,7 +235,7 @@ namespace GameCore.Labor
             // clicked Assign in the Work Queue. A pallet with no known order/door falls back to its lane's door.
             ServiceLocator.TryGet<OrderService>(out var orderService);
             var doorsWithStaged = new HashSet<int>();
-            foreach (var pallet in FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (pallet == null || !pallet.IsOnFloor) continue;
                 var cell = _grid.WorldToCell(pallet.transform.position);

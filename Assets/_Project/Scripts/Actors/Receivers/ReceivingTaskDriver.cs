@@ -486,7 +486,7 @@ namespace GameCore.Actors
 
         private bool IsLaneCell(Vector3 worldPos)
         {
-            if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();   // once per receiver, not per frame
+            if (_grid == null) _grid = SceneLookup.Grid;   // once per receiver, not per frame
             return _grid != null && LaneNamingService.TryGetSlot(_grid.WorldToCell(worldPos), out _);
         }
 
@@ -495,7 +495,7 @@ namespace GameCore.Actors
         /// <summary>A pallet (Inventory object) occupies the grid cell under this point.</summary>
         private bool LaneCellHasPallet(Vector3 worldPos)
         {
-            if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+            if (_grid == null) _grid = SceneLookup.Grid;
             if (_grid == null) return true;   // unknown: treat as blocked
             var items = _grid.GetObjectsInCell(_grid.WorldToCell(worldPos));
             if (items == null) return false;

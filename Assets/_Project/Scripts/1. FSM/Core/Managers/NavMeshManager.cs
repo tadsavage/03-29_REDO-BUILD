@@ -64,7 +64,7 @@ public class NavMeshManager : MonoBehaviour
         // Seed the cache once from whatever's already placed (scene-authored tiles, or a
         // save already restored before this Awake ran) — every change after this point is
         // captured incrementally via the registry events instead of a re-scan.
-        _grid = Object.FindAnyObjectByType<PlacementGrid>();
+        _grid = SceneLookup.Grid;
         foreach (var placed in PlacedObjectRegistry.All)
         {
             TryAddFloorToCache(placed);
@@ -134,7 +134,7 @@ public class NavMeshManager : MonoBehaviour
         // The removed tile WAS this cell's cached top — re-derive from the grid's own stack
         // for just this one cell (rare event; placement/removal, not the routine stuck-rebake).
         _floorTopCache.Remove(key);
-        if (_grid == null) _grid = Object.FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return;
 
         var stack = _grid.GetObjectsInCell(key);
@@ -331,7 +331,7 @@ public class NavMeshManager : MonoBehaviour
         {
             if (link != null) markups.Add(new NavMeshBuildMarkup { root = link.transform, ignoreFromBuild = true });
         }
-        foreach (var op in Object.FindObjectsByType<OutboundPalletBuilder>())
+        foreach (var op in SceneRegistry<OutboundPalletBuilder>.Active())
         {
             if (op != null) markups.Add(new NavMeshBuildMarkup { root = op.transform, ignoreFromBuild = true });
         }
@@ -676,7 +676,7 @@ public class NavMeshManager : MonoBehaviour
     {
         b = default;
         if (!_limitBakeToGrid) return false;
-        if (_grid == null) _grid = Object.FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return false;
         float sx = _grid.Width * _grid.CellSize, sz = _grid.Height * _grid.CellSize;
         var min = new Vector3(_grid.Origin.x - _gridBakeMargin, _gridBakeMinY, _grid.Origin.z - _gridBakeMargin);

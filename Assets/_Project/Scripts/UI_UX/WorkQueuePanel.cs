@@ -291,7 +291,7 @@ public class WorkQueuePanel : IUIPanel
         // Per-pallet stages (Staged / Loading / Loaded) drive each pallet row's Status, so a stage change
         // alone must redraw the panel. Only counted per order + stage -- cheap, and only ever runs while visible.
         var stageCounts = new Dictionary<string, int>();
-        foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+        foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
         {
             if (p == null || string.IsNullOrEmpty(p.OrderId)) continue;
             string key = p.OrderId + ":" + p.Stage + (p.IsOnFloor ? "" : "*");
@@ -1531,7 +1531,7 @@ public class WorkQueuePanel : IUIPanel
     private static List<OutboundPalletBuilder> GetOrderPallets(OrderData order)
     {
         if (order == null) return new List<OutboundPalletBuilder>();
-        return Object.FindObjectsByType<OutboundPalletBuilder>()
+        return SceneRegistry<OutboundPalletBuilder>.Active()
             .Where(p => p != null && p.OrderId == order.OrderId && p.Stage != OutboundPalletBuilder.PalletStage.Shipped)
             .OrderBy(p => p.name, System.StringComparer.Ordinal)
             .ThenBy(p => p.transform.position.x).ThenBy(p => p.transform.position.z)

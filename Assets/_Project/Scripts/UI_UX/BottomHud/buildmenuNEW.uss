@@ -380,7 +380,7 @@
     border-color: rgb(92, 155, 196);
     padding: 6px;
     padding-right: 8px;
-    max-height: 320px;
+    max-height: 600px;      /* was 320 (~4 cards); 600 shows ~8 (Mr Savage, 2026-12-18). PositionSubmenuNow keeps it above the tray. */
     overflow: hidden;
 }
 

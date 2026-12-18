@@ -120,6 +120,12 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>The colour of this person's car as "#RRGGBB", rolled the first time they drive in and kept for good
     /// (EmployeeCarService.ColorFor). Empty = no car yet.</summary>
     public string carColorHex;
+    /// <summary>Which guard post a Security guard on "Work at Guard Shack" holds (GuardPost): 0 = in the shack (inbound gate),
+    /// 1 = out front on the outbound gate. Kept so a load puts each guard back where they were (2026-12-17).</summary>
+    public int guardPostSlot;
+    /// <summary>Security only (GuardStats, 2026-12-17): 1-10, 0 = not rolled yet (rolled on first read and kept).
+    /// Vigilance = faster gate checks, rarely dozes; Intimidation = fired workers' gate tantrums are shorter.</summary>
+    public int vigilance, intimidation;
     /// <summary>Buyer experience: one point per purchase order she places for the player. Buyer II from <see cref="BuyerService.LevelTwoAt"/> points.</summary>
     public int buyerXp;
 

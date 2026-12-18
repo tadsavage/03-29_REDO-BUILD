@@ -1277,6 +1277,12 @@ public class BuildMenuUI : MonoBehaviour
             }
         }
 
+        // Every list opens at its top (Mr Savage, 2026-12-18): the ScrollView kept the last offset, so a list reopened
+        // scrolled to wherever it was left and the first items were out of view. Reset now and once more after layout
+        // (the offset is clamped against the old content height until the new items are measured).
+        _submenuScroll.scrollOffset = Vector2.zero;
+        _submenuScroll.schedule.Execute(() => _submenuScroll.scrollOffset = Vector2.zero);
+
         _submenuContainer.RemoveFromClassList("buildmenu-submenu-closed");
         _submenuContainer.AddToClassList("buildmenu-submenu-open");
         _submenuOpen = true;

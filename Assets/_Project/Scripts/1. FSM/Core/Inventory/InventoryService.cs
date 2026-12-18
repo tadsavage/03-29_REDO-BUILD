@@ -680,7 +680,7 @@ namespace GameCore.Inventory
                 axis = new Vector3(laneGeo.DepthAxis.x, 0f, laneGeo.DepthAxis.z).normalized;
             const float MaxLateral = 0.6f;
 
-            foreach (var pallet in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (pallet == null || !pallet.IsOnFloor) continue;
 

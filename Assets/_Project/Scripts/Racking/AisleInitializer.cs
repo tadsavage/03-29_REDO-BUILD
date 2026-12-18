@@ -62,7 +62,7 @@ public class AisleInitializer : MonoBehaviour
     public bool TryCommitStackedRack(GameObject rackGO)
     {
         if (rackGO == null) return false;
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return false;
 
         var below = FindLiveRackBelow(rackGO);
@@ -131,7 +131,7 @@ public class AisleInitializer : MonoBehaviour
     public bool TryCommitSecondSide(GameObject rackGO)
     {
         if (rackGO == null) return false;
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return false;
 
         var newPO = rackGO.GetComponent<PlacedObject>();
@@ -432,7 +432,7 @@ public class AisleInitializer : MonoBehaviour
     /// </summary>
     private void CommitAndLabelAisle(List<RackCollection> collections, int aisleNumber, ChevronController chevron)
     {
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
 
         float chevronRotation = chevron != null ? chevron.CurrentRotation : 0f;
         bool firstCollectionEven = chevronRotation < 90f; // mirrors LocationNameGenerator's side rule
@@ -791,7 +791,7 @@ public class AisleInitializer : MonoBehaviour
     public bool TryCommitExtension(GameObject rackGO)
     {
         if (rackGO == null) return false;
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return false;
 
         var newPO = rackGO.GetComponent<PlacedObject>();

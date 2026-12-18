@@ -1008,6 +1008,46 @@ private DockSlot        _dock;
     /// Manager-driven gate-queue slot. <paramref name="isFront"/> = this truck holds the
     /// gate (slot 0) and will be inspected once it arrives. Ignored once past the gate.
     /// </summary>
+    // ── Pre-check in the gate line (2026-12-17) ────────────────────────────────────────────────────────
+    // The second guard (out front, GuardController.Post 1) checks in trucks waiting 2nd / 3rd in line when he has nothing else to
+    // do; a pre-checked truck goes straight through once it reaches the gate. Not saved: after a load the line is checked again.
+    private bool _stoppedInQueue, _awaitingPreCheck;
+
+    /// <summary>Checked in while waiting in line: no inspection at the gate.</summary>
+    public bool PreCleared { get; private set; }
+
+    /// <summary>The guard checking this truck in while it waits in line, or null.</summary>
+    public GuardController PreCheckBy { get; set; }
+
+    /// <summary>Waiting in the gate line (not at the front), stopped at its slot.</summary>
+    public bool StoppedInLine => _state == TruckState.Queuing && !_isFront && _stoppedInQueue;
+
+    /// <summary>The guard has finished the pre-check: if the truck already reached the gate and waited for him, it goes now.</summary>
+    public void MarkPreCleared()
+    {
+        PreCleared = true;
+        PreCheckBy = null;
+        if (_awaitingPreCheck && _state == TruckState.GuardCheck)
+        {
+            _awaitingPreCheck = false;
+            _gateArm?.RaiseArm();
+            GuardClearedToEnter();
+        }
+    }
+
+    /// <summary>The pre-check was cut short (the guard left his post): a truck waiting for it at the gate gets the normal check.</summary>
+    public void PreCheckAbandoned()
+    {
+        PreCheckBy = null;
+        if (_awaitingPreCheck && _state == TruckState.GuardCheck)
+        {
+            _awaitingPreCheck = false;
+            var guard = GuardController.Shack;
+            if (guard != null) guard.BeginInspection(this, GuardClearedToEnter);
+            else { _gateArm?.RaiseArm(); GuardClearedToEnter(); }
+        }
+    }
+
     public void SetQueueSlot(Vector3 slotPos, bool isFront)
     {
         if (_state != TruckState.Queuing) return;
@@ -1738,7 +1778,8 @@ private DockSlot        _dock;
             case TruckState.Queuing:
                 // Drive to our queue slot and idle. Only the front truck (slot 0)
                 // triggers the guard inspection once it reaches the gate.
-                if (DriveToward(_currentTarget) && _isFront) BeginGuardCheck();
+                _stoppedInQueue = DriveToward(_currentTarget);
+                if (_stoppedInQueue && _isFront) BeginGuardCheck();
                 break;
 
             case TruckState.GuardCheck:
@@ -2298,10 +2339,32 @@ private DockSlot        _dock;
             _inboundClockStartSimMinute = CheckInSimMinute;
             _inboundPenaltyTierApplied = 0;
         }
-        if (_guard != null)
-            _guard.BeginInspection(this, GuardClearedToEnter);
-        else
+        // The guard is a hired employee posted at the shack now (2026-12-17): read who is on duty at the moment the truck stops,
+        // not the guard handed over when the truck spawned. No guard posted = straight through, as before.
+        // Checked in while still waiting in line by the outbound guard (2026-12-17): the path is free, straight through.
+        if (PreCleared)
+        {
+            _gateArm?.RaiseArm();
             GuardClearedToEnter();
+            return;
+        }
+        // Being checked in right now by the outbound guard: if he is already at the truck, wait for him (MarkPreCleared lets us go);
+        // if he is still walking down the line to it, the shack guard checks it here instead and he goes back.
+        if (PreCheckBy != null && PreCheckBy.isActiveAndEnabled)
+        {
+            if (PreCheckBy.PreCheckStarted) { _awaitingPreCheck = true; return; }
+            PreCheckBy.CancelPreCheck();
+        }
+        PreCheckBy = null;
+
+        var guard = GuardController.Shack;
+        if (guard != null)
+            guard.BeginInspection(this, GuardClearedToEnter);
+        else
+        {
+            _gateArm?.RaiseArm();   // the arm is guard-controlled: with nobody posted it would stay down in front of the truck
+            GuardClearedToEnter();
+        }
     }
 
     // ── Back-in (2026-11-14) ─────────────────────────────────────────────────────────────────────

@@ -355,7 +355,8 @@ public class EmployeeSpawner : MonoBehaviour
             // RoleSpecificAssignment is the same map the Roster and Info card already use, so a hire
             // now starts in exactly the state that dropdown would have put them in.
             var roleAssignment = record.role.RoleSpecificAssignment();
-            if (roleAssignment.HasValue)
+            // A new guard patrols until the player sends them to the guard shack (Mr Savage, 2026-12-17).
+            if (roleAssignment.HasValue && roleAssignment.Value != EmployeeAssignment.GuardShack)
                 EmployeeAssignmentService.Assign(identity, roleAssignment.Value);
         }
 
@@ -448,7 +449,7 @@ public class EmployeeSpawner : MonoBehaviour
 
         // 2) Spawn a brand-new vehicle via the normal placement pipeline (sellable, registered,
         // grid-tracked) — MHE waypoint, else unoccupied Foundation, else the generic spawn point.
-        var grid = FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
         var placement = FindAnyObjectByType<PlacementSystem>();
         if (grid == null || placement == null)
         {

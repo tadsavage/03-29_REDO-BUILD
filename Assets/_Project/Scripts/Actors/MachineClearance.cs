@@ -118,7 +118,7 @@ namespace GameCore.Actors
 
         private static PlacementGrid Grid()
         {
-            if (s_grid == null) s_grid = Object.FindAnyObjectByType<PlacementGrid>();
+            if (s_grid == null) s_grid = SceneLookup.Grid;
             return s_grid;
         }
 
@@ -249,9 +249,9 @@ namespace GameCore.Actors
             s_floorPalletsAt = Time.unscaledTime;
             s_floorPallets.Clear();
             // Received stock carries PalletData; a staged outbound pallet may only carry OutboundPalletBuilder.
-            foreach (var pd in Object.FindObjectsByType<PalletData>())
+            foreach (var pd in SceneRegistry<PalletData>.Active())
                 if (pd != null && pd.isActiveAndEnabled) AddFloorPallet(pd.transform);
-            foreach (var ob in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var ob in SceneRegistry<OutboundPalletBuilder>.Active())
                 if (ob != null && ob.isActiveAndEnabled && ob.GetComponent<PalletData>() == null) AddFloorPallet(ob.transform);
         }
 

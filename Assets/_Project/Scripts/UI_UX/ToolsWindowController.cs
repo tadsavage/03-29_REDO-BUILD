@@ -152,7 +152,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
     {
         _ctx       = FindAnyObjectByType<GameContext>();
         _fsm       = FindAnyObjectByType<PlacementStateMachine>();
-        _grid      = FindAnyObjectByType<PlacementGrid>();
+        _grid      = SceneLookup.Grid;
         _truckYard = FindAnyObjectByType<TruckYardManager>();
 
         var root = _doc.rootVisualElement;
@@ -2042,11 +2042,11 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
     public void SpawnOutboundTruckDebug()
     {
         if (_truckYard == null) { Debug.LogError("[DevConsole] TruckYardManager not found."); return; }
-        var grid = _grid != null ? _grid : FindAnyObjectByType<PlacementGrid>();
+        var grid = _grid != null ? _grid : SceneLookup.Grid;
         if (grid == null) { Debug.LogError("[DevConsole] PlacementGrid not found."); return; }
 
         int? doorWithStaged = null;
-        foreach (var pallet in FindObjectsByType<OutboundPalletBuilder>())
+        foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
         {
             if (pallet == null || !pallet.IsOnFloor) continue;
             var cell = grid.WorldToCell(pallet.transform.position);

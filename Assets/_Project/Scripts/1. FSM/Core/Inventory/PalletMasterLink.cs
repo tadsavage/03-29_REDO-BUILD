@@ -56,6 +56,10 @@ namespace GameCore.Inventory
         /// physics overlap since every tracked pallet is guaranteed to be registered here.</summary>
         public static IEnumerable<PalletMasterLink> All => _registry.Values;
 
+        // Every link, id or not, for SceneRegistry (the stand-in for FindObjectsByType<PalletMasterLink>).
+        private void Awake() => SceneRegistry<PalletMasterLink>.Add(this);
+        private void OnDestroy() => SceneRegistry<PalletMasterLink>.Remove(this);
+
         private void OnEnable()
         {
             if (!string.IsNullOrEmpty(PalletId))

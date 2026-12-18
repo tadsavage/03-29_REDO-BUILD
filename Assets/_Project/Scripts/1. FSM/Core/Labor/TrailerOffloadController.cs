@@ -147,7 +147,7 @@ namespace GameCore.Labor
             _nextScan = Time.unscaledTime + 0.5f;
             if (Time.unscaledTime < _noRoomUntil) return; // lanes were full a moment ago — don't thrash the trailer
 
-            if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+            if (_grid == null) _grid = SceneLookup.Grid;
             if (_grid == null) return;
             if (!ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null) return;
             if (!ServiceLocator.TryGet<WorkQueueSystem>(out var queue) || queue == null) return;
@@ -1335,7 +1335,7 @@ namespace GameCore.Labor
         /// any staged outbound pallet, so the next drop landed at floor height inside it. Every pallet kind is scanned here.</summary>
         public static float PhysicalTopInCell(Vector2Int cell, GameObject selfGO)
         {
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) return 0f;
             Vector3 c = grid.CellToWorld(cell);
             float highestTop = 0f;
@@ -1349,9 +1349,9 @@ namespace GameCore.Labor
                 float top = MeasureTopY(go);
                 if (top > highestTop) highestTop = top;
             }
-            foreach (var l in Object.FindObjectsByType<PalletMasterLink>()) if (l != null) Check(l.gameObject);
-            foreach (var o in Object.FindObjectsByType<OutboundPalletBuilder>()) if (o != null) Check(o.gameObject);
-            foreach (var d in Object.FindObjectsByType<PalletData>()) if (d != null) Check(d.gameObject);
+            foreach (var l in SceneRegistry<PalletMasterLink>.Active()) if (l != null) Check(l.gameObject);
+            foreach (var o in SceneRegistry<OutboundPalletBuilder>.Active()) if (o != null) Check(o.gameObject);
+            foreach (var d in SceneRegistry<PalletData>.Active()) if (d != null) Check(d.gameObject);
             return highestTop;
         }
 

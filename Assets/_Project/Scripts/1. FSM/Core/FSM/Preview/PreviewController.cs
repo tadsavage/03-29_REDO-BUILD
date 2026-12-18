@@ -59,7 +59,7 @@ public class PreviewController : MonoBehaviour
     private void Awake()
     {
         Instance = this;
-        _grid = Object.FindAnyObjectByType<PlacementGrid>();
+        _grid = SceneLookup.Grid;
 
         _highlightMPB = new MaterialPropertyBlock();
         _restoreMPB = new MaterialPropertyBlock();

@@ -17,6 +17,10 @@ namespace GameCore.Inventory
     /// </summary>
     public class PalletData : MonoBehaviour
     {
+        // Listed in SceneRegistry so code can enumerate pallets without a ~5 ms whole-scene search.
+        private void Awake() => SceneRegistry<PalletData>.Add(this);
+        private void OnDestroy() => SceneRegistry<PalletData>.Remove(this);
+
         [SerializeField] private string _loadId;
         [SerializeField] private string _itemNumber; // SKU
         [SerializeField] private int _caseQuantity;

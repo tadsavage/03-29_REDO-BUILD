@@ -21,12 +21,14 @@ MonoBehaviour:
   prefab: {fileID: 4228208418379368931, guid: cd24acbdc6250874e8d92a811d4b967d, type: 3}
   icon: {fileID: 2800000, guid: d0cb8e3f4a5c3b54cbe65797b694a8f6, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
   ClearsGridAfterPlacement: 0
-  pathfindingClear: 0
-  navArea: 1
+  pathfindingClear: 1
+  navArea: 0
   allowedAgents: 5
   CanUseStairs: 0
   isStackable: 0

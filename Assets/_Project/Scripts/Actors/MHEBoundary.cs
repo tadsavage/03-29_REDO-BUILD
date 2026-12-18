@@ -51,7 +51,7 @@ public class MHEBoundary : MonoBehaviour
 
     private void Start()
     {
-        _grid = FindAnyObjectByType<PlacementGrid>();
+        _grid = SceneLookup.Grid;
         _lastInside = transform.position;
         // Only a spot with floor-level NavMesh under it counts: a dock stocker standing inside a trailer (a save loaded mid-offload) is 'inside' by
         // the apron rule but has no mesh there, so its agent dropped to the yard layer and was put back into the trailer again, for ever (2026-11-20).
@@ -60,7 +60,7 @@ public class MHEBoundary : MonoBehaviour
 
     private void Update()
     {
-        if (_grid == null) { _grid = FindAnyObjectByType<PlacementGrid>(); return; }
+        if (_grid == null) { _grid = SceneLookup.Grid; return; }
         if (Time.time < _nextCheck) return;
         _nextCheck = Time.time + CheckInterval;
 
@@ -111,7 +111,7 @@ public class MHEBoundary : MonoBehaviour
 
     private static PlacementGrid Grid()
     {
-        if (s_grid == null) s_grid = FindAnyObjectByType<PlacementGrid>();
+        if (s_grid == null) s_grid = SceneLookup.Grid;
         return s_grid;
     }
 

@@ -1835,33 +1835,51 @@ namespace GameCore.Inventory
             const float LaneSurface = 1.15f, Tolerance = 0.12f;
             // Every pallet standing in a lane, outbound freight AND received stock (block 1023, 2026-10-31: 700+ FLOATING incidents were
             // received "Pallet_x_Slot_Tier" pallets hanging 0.7-1.5 m up once whatever they stood on was picked away).
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             var all = new List<GameObject>();
             var seen = new HashSet<GameObject>();
-            foreach (var o in Object.FindObjectsByType<OutboundPalletBuilder>(FindObjectsInactive.Exclude)) if (o != null && seen.Add(o.gameObject)) all.Add(o.gameObject);
-            foreach (var l in Object.FindObjectsByType<PalletMasterLink>(FindObjectsInactive.Exclude)) if (l != null && seen.Add(l.gameObject)) all.Add(l.gameObject);
+            foreach (var o in SceneRegistry<OutboundPalletBuilder>.Active()) if (o != null && seen.Add(o.gameObject)) all.Add(o.gameObject);
+            foreach (var l in SceneRegistry<PalletMasterLink>.Active()) if (l != null && seen.Add(l.gameObject)) all.Add(l.gameObject);
             // Unrecorded pallets (a bare CHEP, a pallet whose record is gone) still hold up whatever stands on them. Without them as
             // supports the pallet above was "settled" down into them (block 1024 overlaps).
-            foreach (var d in Object.FindObjectsByType<PalletData>(FindObjectsInactive.Exclude)) if (d != null && seen.Add(d.gameObject)) all.Add(d.gameObject);
+            foreach (var d in SceneRegistry<PalletData>.Active()) if (d != null && seen.Add(d.gameObject)) all.Add(d.gameObject);
             if (all.Count == 0) return;
-            foreach (var p in all)
+
+            // Each pallet's bounds and "on a machine" flag are gathered ONCE. This used to re-collect every renderer of
+            // both pallets for every pair (~220 renderers a pallet, every pallet against every pallet): 80-100 ms every
+            // third game minute with 65 pallets (busy-shift profile, 2026-12-17). Same test, same order, same result.
+            int n = all.Count;
+            var bounds = new Bounds[n];
+            var hasBounds = new bool[n];
+            var onMachine = new bool[n];
+            for (int i = 0; i < n; i++)
             {
-                if (p == null || !OutboundPalletBuilder.IsOnFloorTransform(p.transform)) continue;
-                if (p.GetComponentInParent<MHEOperatorSlot>() != null || p.GetComponentInParent<TruckController>() != null) continue;
-                if (grid == null || !LaneNamingService.TryGetSlot(grid.WorldToCell(p.transform.position), out _)) continue;   // lane cells only: racks hold pallets high on purpose
-                var rs = p.GetComponentsInChildren<Renderer>();
+                var g = all[i];
+                if (g == null) continue;
+                onMachine[i] = g.GetComponentInParent<MHEOperatorSlot>() != null;
+                var rs = g.GetComponentsInChildren<Renderer>();
                 if (rs.Length == 0) continue;
-                var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                var bb = rs[0].bounds; foreach (var r in rs) bb.Encapsulate(r.bounds);
+                bounds[i] = bb; hasBounds[i] = true;
+            }
+
+            for (int i = 0; i < n; i++)
+            {
+                var p = all[i];
+                if (p == null || !hasBounds[i] || !OutboundPalletBuilder.IsOnFloorTransform(p.transform)) continue;
+                if (onMachine[i] || p.GetComponentInParent<TruckController>() != null) continue;
+                if (grid == null || !LaneNamingService.TryGetSlot(grid.WorldToCell(p.transform.position), out _)) continue;   // lane cells only: racks hold pallets high on purpose
+                var b = bounds[i];
                 if (b.min.y < LaneSurface + 0.3f || b.min.y > LaneSurface + 6f) continue;   // on the floor, or not a lane pallet at all
 
                 // Highest top of any other pallet overlapping this one in plan and sitting below it.
                 float support = LaneSurface;
-                foreach (var q in all)
+                for (int j = 0; j < n; j++)
                 {
-                    if (q == null || q == p || q.GetComponentInParent<MHEOperatorSlot>() != null) continue;
-                    var qr = q.GetComponentsInChildren<Renderer>();
-                    if (qr.Length == 0) continue;
-                    var qb = qr[0].bounds; foreach (var r in qr) qb.Encapsulate(r.bounds);
+                    if (j == i || !hasBounds[j] || onMachine[j]) continue;
+                    var q = all[j];
+                    if (q == null) continue;
+                    var qb = bounds[j];
                     if (qb.max.x < b.min.x + 0.2f || qb.min.x > b.max.x - 0.2f || qb.max.z < b.min.z + 0.2f || qb.min.z > b.max.z - 0.2f) continue;
                     if (qb.min.y >= b.min.y - 0.05f) continue;   // not beneath this pallet
                     // Its real top (a pallet whose cases haven't drawn yet still stands its product's height), never lower.
@@ -1872,6 +1890,7 @@ namespace GameCore.Inventory
                 if (drop > Tolerance)
                 {
                     p.transform.position += Vector3.down * drop;
+                    bounds[i].center += Vector3.down * drop;   // later pallets in this pass see where it landed, as before
                     Debug.LogWarning($"[OrderService] Settled a floating lane pallet down {drop:0.00} m (it had nothing under it).");
                 }
             }
@@ -2107,10 +2126,10 @@ namespace GameCore.Inventory
                      o.Status == OrderData.OrderStatus.Loading || o.Status == OrderData.OrderStatus.Loaded))
                     live[o.OrderId] = o;
             if (live.Count == 0) return;
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) return;
 
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (p == null || !p.IsOnFloor || p.Stage != OutboundPalletBuilder.PalletStage.Staged || string.IsNullOrEmpty(p.OrderId)) continue;
                 if (!live.TryGetValue(p.OrderId, out var order)) continue;
@@ -2136,7 +2155,7 @@ namespace GameCore.Inventory
                     int n = CancelLeftoverTasks(orphanId);
                     if (n > 0) Debug.LogWarning($"[OrderService] Cancelled {n} leftover task(s) of order {orphanId}, which is no longer active.");
                 }
-            foreach (var pallet in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (pallet == null || string.IsNullOrEmpty(pallet.OrderId) || activeIds.Contains(pallet.OrderId)) continue;
                 if (!pallet.IsOnFloor) continue;   // on forks / in a trailer
@@ -2418,10 +2437,10 @@ namespace GameCore.Inventory
             caseBuilt = 0;
             var result = new List<(OutboundPalletBuilder, string, int)>();
             if (order == null || !order.AllStagingLanes().Any()) return result;
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) return result;
 
-            foreach (var pallet in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (pallet == null || pallet.OrderId != order.OrderId || !pallet.IsOnFloor) continue;
                 if (!LaneNamingService.TryGetSlot(grid.WorldToCell(pallet.transform.position), out var slot)) continue;
@@ -2458,7 +2477,7 @@ namespace GameCore.Inventory
             if (_workQueue == null || pallet == null) return;
             pallet.ReturnId = System.Guid.NewGuid().ToString();
             string where = "";
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid != null && LaneNamingService.TryGetSlot(grid.WorldToCell(pallet.transform.position), out var slot))
                 where = $"{slot.DoorNumber}{slot.Lane}";
             var order = _orderHistory.FirstOrDefault(o => o.OrderId == pallet.OrderId) ?? _activeOrders.FirstOrDefault(o => o.OrderId == pallet.OrderId);
@@ -2478,7 +2497,7 @@ namespace GameCore.Inventory
 
         private bool ReturnLanePalletToStock(OutboundPalletBuilder outbound, string skuId, int cases)
         {
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (outbound == null || grid == null || _inventoryService == null) return false;
 
             var go = outbound.gameObject;
@@ -2704,12 +2723,12 @@ namespace GameCore.Inventory
                 if (_workQueue != null)
                 {
                     var lanes = new HashSet<string>(order.AllStagingLanes().Select(l => $"{l.door}{l.lane}"));
-                    var grid = Object.FindAnyObjectByType<PlacementGrid>();
+                    var grid = SceneLookup.Grid;
                     foreach (var task in _workQueue.Tasks.Where(t => t.Type == WorkTaskType.Load &&
                                  (t.Status == WorkTaskStatus.Available || t.Status == WorkTaskStatus.Open) &&
                                  lanes.Contains(t.FromLocation)).ToList())
                     {
-                        bool laneStillHasFreight = grid != null && Object.FindObjectsByType<OutboundPalletBuilder>()
+                        bool laneStillHasFreight = grid != null && SceneRegistry<OutboundPalletBuilder>.Active()
                             .Any(p => p != null && p.IsOnFloor &&
                                       LaneNamingService.TryGetSlot(grid.WorldToCell(p.transform.position), out var sl) &&
                                       $"{sl.DoorNumber}{sl.Lane}" == task.FromLocation);
@@ -2768,11 +2787,11 @@ namespace GameCore.Inventory
             // that landed outside the order's assigned lane (seen live 2026-09-23: an OG4104 pallet in
             // 1D with the order assigned to 1E) was never loaded — and the empty 1E pass reverted the
             // order to Staged, which re-released it, every half second.
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid != null)
             {
                 var ids = new HashSet<string>(orders.Select(o => o.OrderId));
-                foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 {
                     if (p == null || !p.IsOnFloor || !ids.Contains(p.OrderId)) continue;
                     // Any lane at ANY door: a loader drives over and fetches the pallet itself (TrailerLoadController's cross-door
@@ -3105,7 +3124,7 @@ namespace GameCore.Inventory
                 var o = _activeOrders.FirstOrDefault(x => x.OrderId == id);
                 if (o == null) continue;
                 if (IsPicking(o)) { picking++; continue; }
-                foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 {
                     if (p == null || p.OrderId != id) continue;
                     if (p.Lifecycle == PalletLifecycle.Shipped) aboard++; else inLane++;
@@ -3145,7 +3164,7 @@ namespace GameCore.Inventory
                 }
 
                 int aboard = 0;
-                foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                     if (p != null && p.OrderId == id && p.Lifecycle == PalletLifecycle.Shipped)
                         foreach (var (_, cases) in CasesOn(p)) aboard += cases;
 
@@ -3294,11 +3313,11 @@ namespace GameCore.Inventory
             if (order == null || !order.AllStagingLanes().Any())
                 return 0;
 
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) return 0;
 
             int count = 0;
-            foreach (var pallet in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var pallet in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 // Mid-carry / in a trailer. A save-restored pallet sits under PlacedObjectsContainer and IS in
                 // the lane: skipping every parented pallet let an order auto-ship (and bill) with 40 cases still
@@ -3372,7 +3391,7 @@ namespace GameCore.Inventory
         public bool AnyPalletInHand(OrderData order)
         {
             if (order == null) return false;
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 if (p != null && p.OrderId == order.OrderId && !p.IsOnFloor && p.Lifecycle != PalletLifecycle.Shipped) return true;
             return false;
         }
@@ -3535,7 +3554,7 @@ namespace GameCore.Inventory
         private int CasesNotAboard(OrderData o)
         {
             int aboard = 0;
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 if (p != null && p.OrderId == o.OrderId && p.Lifecycle == PalletLifecycle.Shipped)
                     foreach (var (_, cases) in CasesOn(p)) aboard += cases;
             return Mathf.Max(0, o.TotalUnits - o.CancelledCases - aboard);
@@ -3719,7 +3738,7 @@ namespace GameCore.Inventory
 
         private bool AnyPalletAboard(OrderData order)
         {
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 if (p != null && p.OrderId == order.OrderId && p.Lifecycle == PalletLifecycle.Shipped) return true;
             return false;
         }
@@ -3951,7 +3970,7 @@ namespace GameCore.Inventory
             // BILLING = SHIPPED PALLETS ONLY (Tad, 2026-10-17). A pallet of this order that is not in the trailer (still
             // staged, on the loader's forks, riding a selector) did not ship: its cases come off QuantityPicked so they are
             // not billed, and it stays tagged so ReclaimOrphanedFreight returns it to stock once the order is archived.
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (p == null || p.OrderId != orderId) continue;
                 if (p.Lifecycle == PalletLifecycle.Shipped)
@@ -4345,7 +4364,7 @@ namespace GameCore.Inventory
             if (ServiceLocator.TryGet<DockScheduleService>(out var healSched) && healSched != null) healSched.HealAppointments();
 
             var livePalletOrderIds = new HashSet<string>();
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>())
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                 if (p != null && !string.IsNullOrEmpty(p.OrderId))
                     livePalletOrderIds.Add(p.OrderId);
 
