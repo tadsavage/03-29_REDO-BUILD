@@ -282,6 +282,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             EmployeeAssignment.DriveDockstalker => "driving a dock stocker",
             EmployeeAssignment.DriveReach => "driving a reach truck",
             EmployeeAssignment.OrderSelection => "selecting orders",
+            EmployeeAssignment.GuardShack => "working the guard shack",
             EmployeeAssignment.Patrol => "on patrol, waiting for work",
             _ => r.currentAssignment.ToString().ToLower(),
         }) + ".";
@@ -599,6 +600,8 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         pic.style.borderTopColor = pic.style.borderBottomColor = pic.style.borderLeftColor = pic.style.borderRightColor = rc;
         var sprite = EmployeePhotoBooth.ResolveDisplaySprite(r);
         if (sprite != null) pic.style.backgroundImage = new StyleBackground(sprite);
+        var badge = RoleColors.Badge(r.role, 30f);   // guards: gold badge on the photo corner (2026-12-17)
+        if (badge != null) { badge.style.position = Position.Absolute; badge.style.right = -8; badge.style.bottom = -8; pic.Add(badge); pic.style.overflow = Overflow.Visible; }
         hero.Add(pic);
 
         var info = new VisualElement { style = { flexGrow = 1f, flexShrink = 1f } };
@@ -715,6 +718,11 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         s.Add(StatBar("Safety", r.safety, new Color32(236, 201, 40, 255), r.safety < 25f));
         s.Add(StatBar("Morale", r.morale, new Color32(80, 200, 100, 255), r.morale < 25f));
         s.Add(StatBar("Skill", r.skill, new Color32(230, 238, 246, 255), false));
+        if (r.role == EmployeeRole.Security)   // the two guard stats (GuardStats, 2026-12-17), 1-10 shown as 10-100
+        {
+            s.Add(StatBar("Vigilance", GuardStats.Vigilance(r) * 10f, RoleColors.BadgeGold, false));
+            s.Add(StatBar("Intimidation", GuardStats.Intimidation(r) * 10f, RoleColors.BadgeGold, false));
+        }
 
         if (g != Group.Former)
         {
@@ -748,7 +756,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         float pct = Mathf.Clamp(value, 0f, 100f);
         var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6f } };
         var l = Txt(label, 13, col, bold: true);
-        l.style.width = 64f;
+        l.style.width = 92f; l.style.flexShrink = 0f;   // wide enough for "Intimidation"
         row.Add(l);
         var bg = new VisualElement();
         bg.AddToClassList("sf-bar-bg");

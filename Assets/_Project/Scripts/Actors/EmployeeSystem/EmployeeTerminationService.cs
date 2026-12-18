@@ -47,6 +47,9 @@ public static class EmployeeTerminationService
         //      until a new hire re-occupies it.
         identity.AssignedSlot?.VacateOperator();
 
+        // 4.6) A guard working the guard shack leaves the post first (their nav / animation scripts come back on).
+        GuardPost.Release(identity);
+
         // 5) Storm-off walk → yard exit → despawn. Anchors come from the guard shack; fall back
         //    to a straight march if the yard manager isn't present. The fallback positions are
         //    zeroed to ground level (Y=0) rather than identity.transform.position.y: if

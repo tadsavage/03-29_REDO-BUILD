@@ -38,16 +38,31 @@ public class EmployeeCar : MonoBehaviour
     }
 
     /// <summary>The guard comes out, bends to look in the window, stands up and waves: the car waits for it (max 25 s), then the exit arm opens.</summary>
-    private IEnumerator GateCheckOut()
+    private IEnumerator GateCheckOut() => GateCheckOut(GuardController.CarMood.Leaving);
+
+    /// <summary>Driving IN: late if their scheduled shift began before now (the guard gives them a slow, suspicious once-over), else on
+    /// time (a salute). Unscheduled people count as on time.</summary>
+    private GuardController.CarMood ArrivalMood()
     {
-        var guard = FindAnyObjectByType<GuardController>();
+        var r = Owner != null ? Owner.Record : null;
+        if (r != null && GameCore.Services.ServiceLocator.TryGet(out GameCore.Economy.SimulationTimeService c) && c != null)
+        {
+            long now = c.TotalMinutesElapsed;
+            if (ShiftClock.ScheduledWindowAt(r, now, out long from, out _) && now > from + 2) return GuardController.CarMood.Late;
+        }
+        return GuardController.CarMood.OnTime;
+    }
+
+    private IEnumerator GateCheckOut(GuardController.CarMood mood)
+    {
+        var guard = GuardController.ForCars;
         if (guard == null || !guard.gameObject.activeInHierarchy) yield break;
         bool done = false;
         float t = 0f;
         // He stands about half a metre from the car's side nearest his door (the driver's side when leaving).
         // He may be busy with a truck: the car waits in the queue (it has priority over trucks still waiting, not over the one he is on).
         Vector3 spot = SideNearest(guard.DoorOutPoint, 0.8f);
-        guard.RequestCarCheck(transform, spot, () => done = true);
+        guard.RequestCarCheck(transform, spot, () => done = true, mood);
         while (!done && t < 240f) { t += Time.deltaTime; yield return null; }
         if (!done) guard.CancelCarCheck(transform);
     }
@@ -165,7 +180,7 @@ public class EmployeeCar : MonoBehaviour
         {
             Stage = Step.AtGate;
             yield return Wait(0.6f);
-            yield return GateCheckOut();                   // the guard walks out, leans in to look, stands up and waves them in
+            yield return GateCheckOut(ArrivalMood());      // the guard walks out, leans in to look, stands up and salutes / waves them in
             if (y.arm != null) y.arm.RaiseArm();
             yield return Wait(1.4f);
         }

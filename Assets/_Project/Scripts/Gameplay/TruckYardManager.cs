@@ -148,7 +148,7 @@ public class TruckYardManager : MonoBehaviour
     public Vector3? ExitWaypointPosition => _exitPoint != null ? (Vector3?)_exitPoint.position : null;
 
     /// <summary>The guard controller at the gate. May be null if no guard is present.</summary>
-    public GuardController Guard => _guard;
+    public GuardController Guard => GuardController.Shack;
 
     // ── Employee cars (EmployeeCarService) come in the same way trucks do ──────
     /// <summary>The yard spawn point trucks appear at (cars use it too).</summary>
@@ -171,6 +171,9 @@ public class TruckYardManager : MonoBehaviour
 
     /// <summary>Trucks still waiting in the gate line.</summary>
     public int GateQueueCount => _gateQueue.Count;
+
+    /// <summary>The gate line in order (index 0 = at the gate). Read by the outbound guard's pre-checks.</summary>
+    public IReadOnlyList<TruckController> GateQueue => _gateQueue;
 
     private readonly Dictionary<TruckController, System.Action> _clearedGateHandlers = new();
 
@@ -438,86 +441,46 @@ public class TruckYardManager : MonoBehaviour
                                   "lay yard or parking tiles there so trucks have a road.");
     }
 
+    /// <summary>Sets up the gate for the guard (2026-12-17). The shack no longer spawns a placeholder guard: the guard is a HIRED
+    /// Security employee the player posts with "Work at Guard Shack" (GuardPost). This only finds the inbound gate arm and hands it to
+    /// the guard's cue, and removes a placeholder left over from an older session (Domain Reload is off, so one can survive).</summary>
     public void SpawnGuard()
     {
-        if (guardPrefab == null)
+        foreach (var old in Object.FindObjectsByType<GuardController>())
         {
-            Debug.LogWarning("[TruckYardManager] Guard Prefab not assigned — gate guard disabled.");
-            return;
-        }
-        if (_guardAnchors == null)
-        {
-            Debug.LogWarning("[TruckYardManager] 'GuardAnchors' child not found on guard shack — gate guard disabled.");
-            return;
-        }
-
-        // Search for existing guard in the scene first
-        var existingGuards = Object.FindObjectsByType<GuardController>();
-        GuardController foundGuard = null;
-        
-        if (existingGuards.Length > 0)
-        {
-            foundGuard = existingGuards[0];
-            Debug.Log($"[TruckYardManager] Found existing guard '{foundGuard.name}' — ensuring initialized.");
-            
-            // Clean up any extra duplicates that might have leaked from previous bugs
-            for (int i = 1; i < existingGuards.Length; i++)
-            {
-                if (existingGuards[i] != null && existingGuards[i].gameObject != null)
-                    DestroyImmediate(existingGuards[i].gameObject);
-            }
-        }
-
-        var posted     = _guardAnchors.Find("Posted");
-        var exitPost   = _guardAnchors.Find("ExitPost");
-        var gateStop   = _guardAnchors.Find("GateStop");
-        var checkRear1 = _guardAnchors.Find("CheckRear1");
-        var checkRear2 = _guardAnchors.Find("CheckRear2");
-
-        if (posted == null || gateStop == null)
-        {
-            Debug.LogWarning("[TruckYardManager] Required guard anchors (Posted/GateStop) missing — guard disabled.");
-            return;
-        }
-
-        if (foundGuard == null)
-        {
-            var go = Instantiate(guardPrefab, posted.position, posted.rotation);
-            go.name = "Guard";
-            foundGuard = go.GetComponent<GuardController>() ?? go.AddComponent<GuardController>();
+            if (old == null || old.GetComponent<GuardPost>() != null) continue;   // a hired guard on the post: keep
+            Debug.Log($"[TruckYardManager] Removed the old placeholder guard '{old.name}' - guards are hired now.");
+            DestroyImmediate(old.gameObject);
         }
 
         // The inbound gate arm (Tad's spec, 2026-09): confirmed live that it was auto-raising the
         // instant a vehicle touched its trigger collider — well before the guard had actually checked
         // anyone in. Opt it out of that and hand control to GuardController, which raises it right as
-        // the guard gets back to the driver (see GuardState.WavingIn). Missing/renamed is non-fatal —
-        // the arm just falls back to its old trigger-based behavior, same as before this change.
+        // the guard gets back to the driver (see GuardState.WavingIn). With no guard posted the truck raises it
+        // itself (TruckController.BeginGuardCheck). Missing/renamed is non-fatal.
         _gateArm = transform.Find("Gate_Arm_Base1")?.GetComponent<Gate_Open_Close>();
         if (_gateArm != null)
             _gateArm.SetExternallyControlled(true);
         else
             Debug.LogWarning("[TruckYardManager] 'Gate_Arm_Base1' not found — gate arm keeps its old (premature) trigger-based behavior.");
-
-        _guard = foundGuard;
-        _guard.Init(posted, exitPost, gateStop, checkRear1, checkRear2, _gateArm);
-        StartCoroutine(ModularizeGuard(foundGuard.gameObject));
     }
 
-    /// <summary>The guard is created by this manager rather than the EmployeeSpawner, so it never got a modular avatar and kept the
-    /// legacy worker mesh. Give it one once its EmployeeIdentity/Record exist (a couple of frames after creation or load).</summary>
-    private System.Collections.IEnumerator ModularizeGuard(GameObject guard)
+    /// <summary>The guard anchors under GuardAnchors (Posted = his stand spot and facing inside the shack, ExitPost = just outside the
+    /// door, GateStop / CheckRear1 / CheckRear2 = the truck inspection walk). False if the shack has no Posted / GateStop.</summary>
+    public bool TryGuardAnchors(out Transform posted, out Transform exitPost, out Transform gateStop, out Transform checkRear1, out Transform checkRear2)
     {
-        for (int i = 0; i < 20; i++)
-        {
-            yield return null;
-            if (guard == null) yield break;
-            var identity = guard.GetComponent<EmployeeIdentity>();
-            var spawner = FindAnyObjectByType<EmployeeSpawner>();
-            if (identity == null || identity.Record == null || spawner == null) continue;
-            if (guard.transform.Find("ModularAvatar") == null) spawner.RefreshAvatarAppearance(identity);
-            yield break;
-        }
+        posted = exitPost = gateStop = checkRear1 = checkRear2 = null;
+        if (_guardAnchors == null) return false;
+        posted     = _guardAnchors.Find("Posted");
+        exitPost   = _guardAnchors.Find("ExitPost");
+        gateStop   = _guardAnchors.Find("GateStop");
+        checkRear1 = _guardAnchors.Find("CheckRear1");
+        checkRear2 = _guardAnchors.Find("CheckRear2");
+        return posted != null && gateStop != null;
     }
+
+    /// <summary>The old guard prefab's GuardController: its speeds, waits and footstep sound are copied onto a hired guard.</summary>
+    public GuardController GuardTemplate => guardPrefab != null ? guardPrefab.GetComponent<GuardController>() : null;
 
     // Numbering now lives in DockSlot.AssignDoorNumbers so it works with or without a guard shack
     // (see DockNumberingService) and never renumbers existing doors. Kept here so the guard shack's

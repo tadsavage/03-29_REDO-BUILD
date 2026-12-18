@@ -556,6 +556,8 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
             if (sprite != null) bandIcon.style.backgroundImage = new StyleBackground(sprite);
         }
         band.Add(bandIcon);
+        var badge = RoleColors.Badge(c.role, 22f);
+        if (badge != null) { badge.style.marginRight = 6; band.Add(badge); }
         var roleName = new Label(c.role.DisplayName().ToUpper());
         roleName.AddToClassList("hb-band-role");
         band.Add(roleName);
@@ -605,6 +607,15 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         exp.AddToClassList("hb-exp");
         expRow.Add(exp);
         info.Add(expRow);
+
+        // Security only (2026-12-17): the two guard stats, as pip rows in badge gold.
+        if (c.role == EmployeeRole.Security && c.record != null)
+        {
+            info.Add(GuardStatRow("VIGILANCE", GuardStats.Vigilance(c.record),
+                "How fast they check trucks and cars at the gate, and how rarely they nod off on the night shift."));
+            info.Add(GuardStatRow("INTIMIDATION", GuardStats.Intimidation(c.record),
+                "How long a fired worker dares to carry on at the gate. High enough and they skip the rude gesture."));
+        }
 
         var strChip = new Label("+  " + c.strength);
         strChip.AddToClassList("hb-chip");
@@ -675,6 +686,40 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
     }
 
     private static Color RoleColor(EmployeeRole role) => RoleColors.For(role);
+
+    /// <summary>One guard stat: a small label, ten pips (gold), and the word for it (Green / Steady / Sharp / Elite).</summary>
+    private VisualElement GuardStatRow(string label, int value, string tip)
+    {
+        var row = new VisualElement();
+        row.style.flexDirection = FlexDirection.Row;
+        row.style.alignItems = Align.Center;
+        row.style.marginBottom = 4;
+        var l = new Label(label);
+        l.style.fontSize = 10;
+        l.style.width = 78;
+        l.style.flexShrink = 0;
+        l.style.color = RoleColors.BadgeGold;
+        l.style.unityFontStyleAndWeight = FontStyle.Bold;
+        l.style.paddingLeft = l.style.paddingRight = 0;
+        l.style.marginLeft = l.style.marginRight = 0;
+        row.Add(l);
+        var pips = new VisualElement();
+        pips.AddToClassList("hb-pips");
+        for (int i = 0; i < 10; i++)
+        {
+            var pip = new VisualElement();
+            pip.AddToClassList("hb-pip");
+            if (i < value) pip.style.backgroundColor = RoleColors.BadgeGold;
+            pips.Add(pip);
+        }
+        row.Add(pips);
+        var word = new Label(GuardStats.Describe(value));
+        word.style.fontSize = 11;
+        word.style.color = new Color(1f, 1f, 1f, 0.75f);
+        row.Add(word);
+        AttachTooltip(row, tip);
+        return row;
+    }
 
     /// <summary>On opening, the cards drop in one after another (only on open, not on every rebuild).</summary>
     private void PlayEntrance()

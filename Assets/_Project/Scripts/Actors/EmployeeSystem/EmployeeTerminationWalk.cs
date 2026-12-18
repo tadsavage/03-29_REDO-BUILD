@@ -151,13 +151,13 @@ public class EmployeeTerminationWalk : MonoBehaviour
         HideBody(false);
 
         // The guard walks out to his own spot a couple of metres further along (the blue X) and waves the whole time.
-        var guard = FindAnyObjectByType<GuardController>();
+        var guard = GuardController.ForCars;
         bool guardOut = false;
         if (guard != null && guard.gameObject.activeInHierarchy)
         {
             float gt = 0f;
             guard.CarWaiting = true;   // queued trucks do not take him before this car
-            while (!(guardOut = guard.WaveAt(transform, car.DriverSidePoint(2.0f), 90f)) && gt < 90f) { gt += Time.deltaTime; yield return null; }
+            while (!(guardOut = guard.WaveAt(transform, car.DriverSidePoint(2.0f), 90f, standoff: true)) && gt < 90f) { gt += Time.deltaTime; yield return null; }
             guard.CarWaiting = false;
             gt = 0f;
             while (guardOut && !guard.IsWavingNow && gt < 90f) { gt += Time.deltaTime; yield return null; }   // let him get there
@@ -172,8 +172,13 @@ public class EmployeeTerminationWalk : MonoBehaviour
         Sprite gateFace = EmoteLibrary.Get("emote_angryGate");
         if (gateFace == null) gateFace = _angry;
         if (_bubble != null && gateFace != null) _bubble.SetPriority(gateFace);
-        yield return PlayAngryClip("Yelling", 3.5f);
-        yield return PlayAngryClip("Insult", 4.0f);   // Mr Savage's rude gesture clip (Fighting/Male_Regular_Body@Insult)
+        // The guard's Intimidation (GuardStats, 2026-12-17) decides how long they dare carry on; a scary enough guard and they skip the gesture.
+        var gRec = guardOut && guard != null ? guard.GetComponent<EmployeeIdentity>()?.Record : null;
+        float dare = gRec != null ? GuardStats.TantrumFactor(gRec) : 1f;
+        bool cowed = gRec != null && GuardStats.Intimidation(gRec) >= 8;
+        yield return PlayAngryClip("Yelling", 3.5f * dare);
+        if (!cowed) yield return PlayAngryClip("Insult", 4.0f * dare);   // Mr Savage's rude gesture clip (Fighting/Male_Regular_Body@Insult)
+        else SystemsLogWindow.LogGuard($"{gRec.employeeName} stares them down; they think better of the rude gesture.");
         if (_bubble != null) _bubble.ClearPriority();
 
         yield return new WaitForSeconds(0.3f);
@@ -185,7 +190,7 @@ public class EmployeeTerminationWalk : MonoBehaviour
     /// <summary>Who they yell at: the guard if one is on duty, else the guard shack, else the gate ahead of the car.</summary>
     private static Vector3 GuardSpot(EmployeeCar car)
     {
-        var guard = FindAnyObjectByType<GuardController>();
+        var guard = GuardController.ForCars;
         if (guard != null && guard.gameObject.activeInHierarchy) return guard.transform.position;
         var yard = FindAnyObjectByType<TruckYardManager>();
         if (yard != null && yard.GuardShackMain.HasValue) return yard.GuardShackMain.Value;
@@ -240,7 +245,7 @@ public class EmployeeTerminationWalk : MonoBehaviour
     /// child (SecurityGuard_Lightweight.prefab, GuardController), not tracked by EmployeeRegistry.</summary>
     private static bool HasActiveSecurityGuard()
     {
-        var guard = FindAnyObjectByType<GuardController>();
+        var guard = GuardController.ForCars;
         return guard != null && guard.gameObject.activeInHierarchy;
     }
 

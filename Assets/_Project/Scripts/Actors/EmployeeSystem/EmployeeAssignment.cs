@@ -11,6 +11,7 @@ public enum EmployeeAssignment
     DriveDockstalker,
     OrderSelection,
     ReceiveInbound,
+    GuardShack,        // 2026-12-17: a hired Security guard works the guard shack (GuardPost). Appended: values are saved as ints.
 }
 
 public static class EmployeeAssignmentExtensions
@@ -23,6 +24,7 @@ public static class EmployeeAssignmentExtensions
         EmployeeAssignment.DriveDockstalker => "Drive Dockstalker",
         EmployeeAssignment.OrderSelection   => "Order Selection",
         EmployeeAssignment.ReceiveInbound   => "Go Receive Inbound",
+        EmployeeAssignment.GuardShack       => "Work at Guard Shack",
         _                                   => assignment.ToString()
     };
 
@@ -38,6 +40,7 @@ public static class EmployeeAssignmentExtensions
         EmployeeRole.DockStockerOperator  => EmployeeAssignment.DriveDockstalker,
         EmployeeRole.OrderSelector       => EmployeeAssignment.OrderSelection,
         EmployeeRole.Receiver             => EmployeeAssignment.ReceiveInbound,
+        EmployeeRole.Security             => EmployeeAssignment.GuardShack,
         _                                 => null
     };
 }

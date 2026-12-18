@@ -355,7 +355,8 @@ public class EmployeeSpawner : MonoBehaviour
             // RoleSpecificAssignment is the same map the Roster and Info card already use, so a hire
             // now starts in exactly the state that dropdown would have put them in.
             var roleAssignment = record.role.RoleSpecificAssignment();
-            if (roleAssignment.HasValue)
+            // A new guard patrols until the player sends them to the guard shack (Mr Savage, 2026-12-17).
+            if (roleAssignment.HasValue && roleAssignment.Value != EmployeeAssignment.GuardShack)
                 EmployeeAssignmentService.Assign(identity, roleAssignment.Value);
         }
 

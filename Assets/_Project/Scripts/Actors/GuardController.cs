@@ -31,7 +31,51 @@ public class GuardController : MonoBehaviour
         LeavingShack,
         LookingIn,          // bent over, looking in a stopped car's window
         WalkingToSpot,      // straight, scripted walk (no NavMesh path: it looped round the bollards) from the door to a spot by a car
-        WalkingBack         // ... and back to the door
+        WalkingBack,        // ... and back to the door
+        Patrolling,         // 2026-12-17: a night round of the yard with the flashlight (GuardFlair starts it)
+        PatrolLooking       // stopped at a patrol point, sweeping the beam
+    }
+
+    /// <summary>Who is in the car he checks: someone going home, a worker arriving on time, or one arriving late (2026-12-17).</summary>
+    public enum CarMood { Leaving, OnTime, Late }
+
+    /// <summary>Vigilance (GuardStats): multiplies every wait and look at the gate. 1 = the old timings.</summary>
+    public float CheckTimeFactor = 1f;
+
+    private CarMood _carMood;
+    private bool _standoff;
+    private GuardFlair _flair;
+    private GuardFlair Flair { get { if (_flair == null) _flair = GetComponent<GuardFlair>(); return _flair; } }
+
+    private float LookTotal()
+    {
+        float hold = LookHoldSeconds * (_carMood == CarMood.Late ? 1.8f : 1f) * CheckTimeFactor;   // a late worker gets a long, slow once-over
+        return LookDownSeconds + hold + LookUpSeconds;
+    }
+
+    // ── Night patrol (2026-12-17) ───────────────────────────────────────────────────────────────────────
+    private readonly System.Collections.Generic.List<Vector3> _patrol = new();
+    private int _patrolIdx;
+
+    public bool IsPatrolling => _state == GuardState.Patrolling || _state == GuardState.PatrolLooking;
+
+    /// <summary>True when he is at his post with nothing to do: no truck, car, pre-check or patrol (GuardFlair's booth habits).</summary>
+    public bool IdleAtPost => isActiveAndEnabled && _state == GuardState.Posted && !_sliding && _onCleared == null && !_preCheck
+                              && _carReqs.Count == 0 && _pending.Count == 0 && !CarWaiting && _posted != null;
+
+    /// <summary>The spot inside the shack (or out front) he stands on when posted.</summary>
+    public Transform PostedAnchor => _posted;
+
+    /// <summary>Starts a round of <paramref name="points"/> (NavMesh points); he comes back to the post after the last one, or as soon
+    /// as a truck or car needs him. False if he is busy.</summary>
+    public bool BeginPatrol(System.Collections.Generic.List<Vector3> points)
+    {
+        if (!IdleAtPost || points == null || points.Count == 0) return false;
+        _patrol.Clear(); _patrol.AddRange(points);
+        _patrolIdx = 0;
+        SystemsLogWindow.LogGuard($"{DisplayName} takes the flashlight for a round of the yard.");
+        LeaveShackThen(() => { SetDestination(GuardState.Patrolling, _patrol[0]); _stateTimer = 45f; });
+        return true;
     }
 
     private bool _lookIn;
@@ -89,9 +133,11 @@ public class GuardController : MonoBehaviour
 
     /// <summary>A car has stopped at the gate: he walks straight out of the door to <paramref name="spot"/> (beside the driver's window),
     /// bends over to look in, stands up and waves, then <paramref name="done"/> fires (the car then goes on). False = he is busy.</summary>
-    public bool InspectCar(Transform car, Vector3 spot, System.Action done)
+    public bool InspectCar(Transform car, Vector3 spot, System.Action done, CarMood mood = CarMood.Leaving)
     {
         if (car == null || _state != GuardState.Posted) return false;
+        _carMood = mood;
+        _standoff = false;
         _lookIn = true;
         _doneCb = done;
         // he stands beside the car's door: face the car square on (straight across, from his spot to the car's centre line)
@@ -104,11 +150,15 @@ public class GuardController : MonoBehaviour
 
     /// <summary>The fired employee's scene: he walks out to <paramref name="spot"/>, faces <paramref name="face"/> and waves until
     /// <see cref="EndWaveEarly"/> (or <paramref name="seconds"/>). False = he is busy.</summary>
-    public bool WaveAt(Transform face, Vector3 spot, float seconds)
+    public bool WaveAt(Transform face, Vector3 spot, float seconds, bool standoff = false)
     {
         if (face == null || _state != GuardState.Posted) return false;
         _lookIn = false; _doneCb = null;
-        return WaveAtCar(face, seconds, spot);
+        _carMood = CarMood.Leaving;
+        _standoff = standoff;   // a fired worker: he squares up and points them off the property instead of waving
+        if (WaveAtCar(face, seconds, spot)) return true;
+        _standoff = false;
+        return false;
     }
 
     public bool IsWavingNow => _state == GuardState.WavingAtCar;
@@ -214,6 +264,211 @@ public class GuardController : MonoBehaviour
 
     public GuardState State => _state;
 
+    // ── Guards on duty (2026-12-17) ─────────────────────────────────────────────────────────────────────
+    // The guard is a HIRED Security employee now (GuardPost adds this component when the player picks "Work at Guard Shack"); the
+    // placeholder NPC the shack used to spawn is gone. Everything that wants "the guard" reads these instead of a scene search.
+    private static readonly System.Collections.Generic.List<GuardController> s_onDuty = new();
+
+    /// <summary>The guard working the shack (inbound gate, truck inspections), or null if nobody is posted.</summary>
+    public static GuardController Shack
+    {
+        get { foreach (var g in s_onDuty) if (g != null && g.isActiveAndEnabled && g.Post == 0) return g; return null; }
+    }
+
+    /// <summary>The second guard, out front on the outbound gate, or null.</summary>
+    public static GuardController Outbound
+    {
+        get { foreach (var g in s_onDuty) if (g != null && g.isActiveAndEnabled && g.Post == 1) return g; return null; }
+    }
+
+    /// <summary>Who checks cars leaving and faces a fired worker: the outbound guard if there is one, else the shack guard.</summary>
+    public static GuardController ForCars
+    {
+        get
+        {
+            var o = Outbound; var s = Shack;
+            if (o != null && (!o.IsPatrolling || s == null)) return o;   // out on a night round: the shack guard takes the cars
+            return s != null ? s : o;
+        }
+    }
+
+    /// <summary>0 = the shack (inbound), 1 = out front on the outbound gate.</summary>
+    public int Post { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_onDuty.Clear(); s_yard = null; }
+
+    private void OnEnable()  { if (!s_onDuty.Contains(this)) s_onDuty.Add(this); }
+    private void OnDisable() { s_onDuty.Remove(this); }
+
+    /// <summary>Copies the tuning (speeds, waits, footstep sound) from the old guard prefab's component, so a hired guard moves and
+    /// sounds exactly like the placeholder did.</summary>
+    public void CopySettingsFrom(GuardController template)
+    {
+        if (template == null) return;
+        walkSpeed = template.walkSpeed; turnSpeed = template.turnSpeed; arrivedThreshold = template.arrivedThreshold;
+        waitAtGateStop = template.waitAtGateStop; waitBeforeOpen = template.waitBeforeOpen;
+        waitAtCheckRear = template.waitAtCheckRear; waitWavingIn = template.waitWavingIn;
+        footstepClip = template.footstepClip; footstepVolume = template.footstepVolume;
+        SetupAgentAndAudio();
+    }
+
+    /// <summary>He leaves the post (fired, sent to patrol, replaced): anything waiting on him is let go so no truck or car is stuck at the
+    /// gate, and he is left standing on the NavMesh just outside the shack door.</summary>
+    public void Retire()
+    {
+        StopWaveAnim();
+        EndPreCheck(cleared: false);   // a truck he was checking in early gets the normal check at the gate
+        _bend = 0f; _lookIn = false; _faceDir = null; _waveTarget = null; _sliding = false;
+        _standoff = false; _carMood = CarMood.Leaving; _patrol.Clear();
+        if (_currentTruck != null) { _currentTruck.CloseTrailerDoors(); _currentTruck = null; }
+        var cleared = _onCleared; _onCleared = null;
+        var waiting = new System.Collections.Generic.List<System.Action>();
+        if (cleared != null) waiting.Add(cleared);
+        while (_pending.Count > 0) { var p = _pending.Dequeue(); if (p.cleared != null) waiting.Add(p.cleared); }
+        foreach (var r in _carReqs) if (r.done != null) waiting.Add(r.done);
+        _carReqs.Clear();
+        var done = _doneCb; _doneCb = null; if (done != null) waiting.Add(done);
+        if (waiting.Count > 0) _gateArm?.RaiseArm();
+        foreach (var w in waiting) { try { w(); } catch (System.Exception ex) { Debug.LogWarning($"[GuardController] {name}: a gate callback failed while leaving the post: {ex.Message}"); } }
+        transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        if (_footstepSource != null) _footstepSource.Stop();
+        _animator?.SetBool(IsWalking, false);
+        if (_inside && _hasDoorStep) transform.position = _doorStep;
+        _inside = false;
+        ClearStraight();
+        if (_agent != null)
+        {
+            _agent.enabled = true;
+            if (NavMesh.SamplePosition(transform.position, out var h, 3f, NavMesh.AllAreas)) _agent.Warp(h.position);
+            if (_agent.isOnNavMesh) _agent.isStopped = false;
+        }
+        _state = GuardState.Posted;
+    }
+
+    // ── Pre-checking trucks waiting in line (the outbound guard, Post 1; Mr Savage 2026-12-17) ─────────────────────────────────
+    // With nothing else to do he checks in the trucks 2nd and 3rd in the gate line: the very same walk round the truck the shack
+    // guard does at the gate (driver's door, along the trailer, the rear doors, back, wave), with the gate's anchors moved onto the
+    // waiting truck (temporary children, so they follow it if it moves up). The truck then drives straight through at the gate.
+    private bool _preCheck;
+    private TruckController _preTruck;
+    private Transform _savedGateStop, _savedRear1, _savedRear2;
+    private readonly System.Collections.Generic.List<GameObject> _preAnchors = new();
+    private float _preScanAt;
+    private static TruckYardManager s_yard;
+
+    /// <summary>True while he is checking in a truck that is still waiting in line.</summary>
+    public bool IsPreChecking => _preCheck;
+
+    private static TruckYardManager Yard()
+    {
+        if (s_yard == null) s_yard = FindAnyObjectByType<TruckYardManager>();
+        return s_yard;
+    }
+
+    /// <summary>Starts checking in <paramref name="truck"/> where it waits in line. False if he is busy or the gate has no anchors.</summary>
+    public bool BeginPreCheck(TruckController truck)
+    {
+        if (truck == null || _state != GuardState.Posted || _preCheck) return false;
+        if (_gateStop == null || _checkRear1 == null || _checkRear2 == null) return false;
+        var yard = Yard();
+        if (yard == null || !yard.GateStopPosition.HasValue || !yard.GateEnterNoTurnPosition.HasValue) return false;
+
+        // The gate's frame: where the truck stops for the check, facing the way it drives through.
+        Vector3 origin = yard.GateStopPosition.Value;
+        Vector3 fwd = yard.GateEnterNoTurnPosition.Value - origin; fwd.y = 0f;
+        if (fwd.sqrMagnitude < 0.01f) return false;
+        Quaternion gateFrame = Quaternion.LookRotation(fwd.normalized);
+        Vector3 tf = truck.transform.forward; tf.y = 0f;
+        Quaternion truckFrame = tf.sqrMagnitude > 0.01f ? Quaternion.LookRotation(tf.normalized) : gateFrame;
+
+        Transform Make(Transform src, string n)
+        {
+            Vector3 local = Quaternion.Inverse(gateFrame) * (src.position - origin);
+            var go = new GameObject("GuardPreCheck_" + n);
+            go.transform.SetParent(truck.transform, true);
+            go.transform.position = truck.transform.position + truckFrame * local;
+            go.transform.rotation = truckFrame * (Quaternion.Inverse(gateFrame) * src.rotation);
+            _preAnchors.Add(go);
+            return go.transform;
+        }
+
+        _savedGateStop = _gateStop; _savedRear1 = _checkRear1; _savedRear2 = _checkRear2;
+        _gateStop   = Make(_savedGateStop, "GateStop");
+        _checkRear1 = Make(_savedRear1, "CheckRear1");
+        _checkRear2 = Make(_savedRear2, "CheckRear2");
+        _preCheck = true;
+        _preTruck = truck;
+        truck.PreCheckBy = this;
+        _currentTruck = truck;
+        _onCleared = null;
+        SystemsLogWindow.LogGuard($"{DisplayName} walks down the line to check in {truck.name} early.");
+        LeaveShackThen(() => SetDestination(GuardState.MovingToGateStop, _gateStop.position));
+        return true;
+    }
+
+    private string DisplayName
+    {
+        get { var id = GetComponent<EmployeeIdentity>(); return id != null && id.Record != null ? id.Record.employeeName : name; }
+    }
+
+    /// <summary>True once he has reached the truck and begun the check (from then on the truck waits for him at the gate).</summary>
+    public bool PreCheckStarted => _preCheck && _state != GuardState.LeavingShack && _state != GuardState.MovingToGateStop;
+
+    /// <summary>The truck reached the gate before he got to it: the shack guard checks it there, and he goes back to his post.</summary>
+    public void CancelPreCheck()
+    {
+        if (!_preCheck) return;
+        EndPreCheck(cleared: false);
+        if (_state == GuardState.LeavingShack) _afterLeave = () => SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
+        else if (_posted != null) SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
+    }
+
+    /// <summary>Puts the gate's own anchors back after a pre-check.</summary>
+    private void EndPreCheck(bool cleared)
+    {
+        if (!_preCheck) return;
+        var t = _preTruck;
+        _preCheck = false; _preTruck = null;
+        if (_savedGateStop != null) _gateStop = _savedGateStop;
+        if (_savedRear1 != null) _checkRear1 = _savedRear1;
+        if (_savedRear2 != null) _checkRear2 = _savedRear2;
+        foreach (var go in _preAnchors) if (go != null) Destroy(go);
+        _preAnchors.Clear();
+        if (_currentTruck == t) _currentTruck = null;
+        if (t != null)
+        {
+            if (cleared) { t.MarkPreCleared(); SystemsLogWindow.LogGuard($"{t.name} is checked in early and will roll straight through the gate."); }
+            else t.PreCheckAbandoned();
+        }
+    }
+
+    /// <summary>Outbound guard, idle: check in the next truck waiting 2nd or 3rd in line.</summary>
+    private void TryPreCheckNext()
+    {
+        if (Post != 1 || _state != GuardState.Posted || _preCheck || CarWaiting || _carReqs.Count > 0 || _pending.Count > 0) return;
+        if (Time.time < _preScanAt) return;
+        _preScanAt = Time.time + 1f;
+        var yard = Yard();
+        if (yard == null) return;
+        var line = yard.GateQueue;
+        for (int i = 1; i < line.Count && i <= 2; i++)
+        {
+            var t = line[i];
+            if (t == null || t.PreCleared || t.PreCheckBy != null || !t.StoppedInLine) continue;
+            if (BeginPreCheck(t)) return;
+        }
+    }
+
+    /// <summary>The anchor he is walking to in this state (pre-check only: the anchors ride on a truck that may move up the line).</summary>
+    private Transform AnchorFor(GuardState s) => s switch
+    {
+        GuardState.MovingToGateStop or GuardState.MovingBackToGateStop => _gateStop,
+        GuardState.MovingToCheckRear1 or GuardState.MovingBackToCheckRear1 => _checkRear1,
+        GuardState.MovingToCheckRear2 => _checkRear2,
+        _ => null
+    };
+
     private void Awake()
     {
         _animator = GetComponentInChildren<Animator>();
@@ -221,7 +476,11 @@ public class GuardController : MonoBehaviour
         // would pile up frame after frame (a foot measured 1.6 m up).
         if (_animator != null) _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         _agent    = GetComponent<NavMeshAgent>();
+        SetupAgentAndAudio();
+    }
 
+    private void SetupAgentAndAudio()
+    {
         // Setup NavMeshAgent for script-controlled movement
         if (_agent != null)
         {
@@ -234,7 +493,7 @@ public class GuardController : MonoBehaviour
         // Setup audio for footsteps
         if (footstepClip != null)
         {
-            _footstepSource = gameObject.AddComponent<AudioSource>();
+            if (_footstepSource == null) _footstepSource = gameObject.AddComponent<AudioSource>();
             _footstepSource.clip = footstepClip;
             _footstepSource.loop = true;
             _footstepSource.volume = footstepVolume;
@@ -244,7 +503,7 @@ public class GuardController : MonoBehaviour
     }
 
     public void Init(Transform posted, Transform exitPost, Transform gateStop,
-                     Transform checkRear1, Transform checkRear2, Gate_Open_Close gateArm = null)
+                     Transform checkRear1, Transform checkRear2, Gate_Open_Close gateArm = null, bool walkInFromDoor = false)
     {
         _posted     = posted;
         _exitPost   = exitPost;
@@ -266,16 +525,24 @@ public class GuardController : MonoBehaviour
         }
         else if (posted != null) { _doorOut = posted.position; _doorStep = posted.position; _hasDoorStep = true; }
 
+        _state = GuardState.Posted;
         if (posted != null)
         {
             // start inside the shack, agent off (there is no mesh in there)
             if (_agent != null) _agent.enabled = false;
-            transform.position = posted.position;
-            transform.rotation = posted.rotation;
-            _inside = true;
+            if (walkInFromDoor && _hasDoorStep)
+            {
+                // A hired guard who has just walked to the door: the same short scripted walk in that he does after every job.
+                _inside = false;
+                _state = GuardState.EnteringShack;
+            }
+            else
+            {
+                transform.position = posted.position;
+                transform.rotation = posted.rotation;
+                _inside = true;
+            }
         }
-
-        _state = GuardState.Posted;
     }
 
     /// <summary>Runs <paramref name="next"/> now, or after he has walked out of the shack if he is inside it.</summary>
@@ -320,6 +587,14 @@ public class GuardController : MonoBehaviour
     /// old IsWaving animator bool when the clip is missing or will not play on this rig (2026-12-16).</summary>
     private void StartWaveAnim(float seconds)
     {
+        // GuardFlair's versions (2026-12-17): the standoff with a fired worker, a salute for a worker on time, a curt wave for a late one.
+        var fl = Flair;
+        if (fl != null && _state == GuardState.WavingAtCar)
+        {
+            if (_standoff && fl.BeginStandoff(_waveTarget, seconds)) { _clipWave = false; return; }
+            if (_carMood == CarMood.OnTime && fl.Salute(seconds)) { _clipWave = false; return; }
+            if (_carMood == CarMood.Late) fl.Grumble();
+        }
         AnimationClip clip = null;
         var lib = MoodClipLibrary.Instance;
         if (lib != null)
@@ -333,8 +608,16 @@ public class GuardController : MonoBehaviour
         if (!_clipWave) _animator?.SetBool(IsWaving, true);
     }
 
+    private void NoteLookIn()
+    {
+        var f = Flair;
+        if (f != null && _carMood == CarMood.Late) f.SuspiciousLook(_lookTotal);
+    }
+
     private void StopWaveAnim()
     {
+        var f = Flair;
+        if (f != null) f.EndGesture();
         if (_clipWave && _clipPlayer != null) _clipPlayer.Stop();
         _clipWave = false;
         _animator?.SetBool(IsWaving, false);
@@ -352,6 +635,8 @@ public class GuardController : MonoBehaviour
         StopWaveAnim();
         FinishWaveCallback();
         _waveTarget = null;
+        _standoff = false;
+        _carMood = CarMood.Leaving;
         if (_straightSpot.HasValue) { _state = GuardState.WalkingBack; return; }   // back the straight way he came
         if (_posted != null) SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
         else _state = GuardState.Posted;
@@ -378,16 +663,16 @@ public class GuardController : MonoBehaviour
     }
 
     private readonly System.Collections.Generic.Queue<(TruckController truck, System.Action cleared)> _pending = new();
-    private readonly System.Collections.Generic.List<(Transform car, Vector3 spot, System.Action done)> _carReqs = new();
+    private readonly System.Collections.Generic.List<(Transform car, Vector3 spot, System.Action done, CarMood mood)> _carReqs = new();
 
     /// <summary>A car is stopped at the gate and wants checking. He does it as soon as he is free, BEFORE any truck still waiting
     /// (but never in the middle of the truck he is on). The callback fires when the car may go.</summary>
-    public void RequestCarCheck(Transform car, Vector3 spot, System.Action done)
+    public void RequestCarCheck(Transform car, Vector3 spot, System.Action done, CarMood mood = CarMood.Leaving)
     {
         if (car == null) return;
         foreach (var r in _carReqs) if (r.car == car) return;
-        if (_carReqs.Count == 0 && InspectCar(car, spot, done)) return;
-        _carReqs.Add((car, spot, done));
+        if (_carReqs.Count == 0 && InspectCar(car, spot, done, mood)) return;
+        _carReqs.Add((car, spot, done, mood));
     }
 
     /// <summary>Set by something that is about to call <see cref="WaveAt"/> (the fired employee's scene) so queued trucks do not take him first.</summary>
@@ -407,6 +692,7 @@ public class GuardController : MonoBehaviour
         if (_carReqs.Count > 0 || _pending.Count > 0 || CarWaiting)
         {
             if (_state == GuardState.MovingBackToPosted) _state = GuardState.Posted;
+            else if (IsPatrolling) { _patrol.Clear(); _inside = false; _state = GuardState.Posted; }   // the round is cut short: straight to the job
             else if (_state == GuardState.WalkingBack && AtDoor) { RestoreAgentOutside(); _inside = false; _state = GuardState.Posted; }
             else if (_state == GuardState.EnteringShack) { ClearStraight(); _inside = true; _state = GuardState.Posted; }
             if (_state == GuardState.Posted)
@@ -414,7 +700,7 @@ public class GuardController : MonoBehaviour
                 if (_carReqs.Count > 0)
                 {
                     var r = _carReqs[0];
-                    if (InspectCar(r.car, r.spot, r.done)) _carReqs.RemoveAt(0);
+                    if (InspectCar(r.car, r.spot, r.done, r.mood)) _carReqs.RemoveAt(0);
                 }
                 else if (!CarWaiting && _pending.Count > 0)
                 {
@@ -423,6 +709,25 @@ public class GuardController : MonoBehaviour
                 }
             }
         }
+
+        // Outbound guard: the truck he was checking in early is gone (drove off, despawned) -> back to his post.
+        if (_preCheck && _preTruck == null)
+        {
+            EndPreCheck(cleared: false);
+            StopWaveAnim();
+            if (_posted != null) SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
+        }
+        // ...and the truck may move up the line while he walks round it: keep walking to where its anchor is NOW.
+        if (_preCheck && _agent != null && _agent.enabled && _agent.isOnNavMesh)
+        {
+            var a = AnchorFor(_state);
+            if (a != null)
+            {
+                Vector3 d = a.position - _agent.destination; d.y = 0f;
+                if (d.sqrMagnitude > 0.25f) { _agent.isStopped = false; _agent.SetDestination(a.position); }
+            }
+        }
+        TryPreCheckNext();
 
         switch (_state)
         {
@@ -435,7 +740,7 @@ public class GuardController : MonoBehaviour
                 if (HasArrived())
                 {
                     _state      = GuardState.WaitingAtGateStop;
-                    _stateTimer = waitAtGateStop;
+                    _stateTimer = waitAtGateStop * CheckTimeFactor;
                     StopMovement();
                 }
                 break;
@@ -481,7 +786,7 @@ public class GuardController : MonoBehaviour
                 if (Quaternion.Angle(transform.rotation, targetRot) < 0.5f)
                 {
                     _state      = GuardState.WaitingToOpenTrailer;
-                    _stateTimer = waitBeforeOpen;
+                    _stateTimer = waitBeforeOpen * CheckTimeFactor;
                 }
                 break;
 
@@ -493,7 +798,7 @@ public class GuardController : MonoBehaviour
                         _currentTruck.OpenTrailerDoors();
 
                     _state      = GuardState.InspectingTrailer;
-                    _stateTimer = waitAtCheckRear;
+                    _stateTimer = waitAtCheckRear * CheckTimeFactor;
                 }
                 break;
 
@@ -521,12 +826,13 @@ public class GuardController : MonoBehaviour
                     // through — not the instant the truck's collider touched the trigger (the old,
                     // confirmed-premature behavior). Fires before the wave itself, per "right before
                     // he waves to go in."
-                    _gateArm?.RaiseArm();
+                    if (!_preCheck) _gateArm?.RaiseArm();   // a truck checked in early is not at the arm yet
 
                     _state      = GuardState.WavingIn;
-                    _stateTimer = waitWavingIn;
+                    _stateTimer = waitWavingIn * CheckTimeFactor;
                     StopMovement();
                     StartWaveAnim(_stateTimer);
+                    { var f = Flair; if (f != null) f.Nod(); }   // a nod to the driver as he waves them in (2026-12-17)
                 }
                 break;
 
@@ -535,6 +841,7 @@ public class GuardController : MonoBehaviour
                 if (_stateTimer <= 0f)
                 {
                     StopWaveAnim();
+                    if (_preCheck) EndPreCheck(cleared: true);
                     _onCleared?.Invoke();
                     _onCleared = null;
                     SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
@@ -544,7 +851,7 @@ public class GuardController : MonoBehaviour
             case GuardState.MovingToWaveSpot:
                 if (HasArrived())
                 {
-                    if (_lookIn) { _state = GuardState.LookingIn; _lookTotal = LookDownSeconds + LookHoldSeconds + LookUpSeconds; _stateTimer = _lookTotal; StopMovement(); }
+                    if (_lookIn) { _state = GuardState.LookingIn; _lookTotal = LookTotal(); NoteLookIn(); _stateTimer = _lookTotal; StopMovement(); }
                     else BeginWaving();
                 }
                 break;
@@ -552,7 +859,7 @@ public class GuardController : MonoBehaviour
             case GuardState.WalkingToSpot:
                 if (_straightSpot.HasValue && !SlideToward(_straightSpot.Value)) break;
                 if (_abortWave) EndWaving();
-                else if (_lookIn) { _state = GuardState.LookingIn; _lookTotal = LookDownSeconds + LookHoldSeconds + LookUpSeconds; _stateTimer = _lookTotal; }
+                else if (_lookIn) { _state = GuardState.LookingIn; _lookTotal = LookTotal(); NoteLookIn(); _stateTimer = _lookTotal; }
                 else BeginWaving();
                 break;
 
@@ -632,6 +939,36 @@ public class GuardController : MonoBehaviour
                 _stateTimer -= Time.deltaTime;
                 if (_stateTimer <= 0f || _waveTarget == null) EndWaving();
                 break;
+
+            case GuardState.Patrolling:
+                if (_patrolIdx >= _patrol.Count) { SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position); break; }
+                _stateTimer -= Time.deltaTime;   // a leg that cannot finish (blocked path) ends after 45 s
+                if (HasArrived() || _stateTimer <= 0f)
+                {
+                    StopMovement();
+                    _state = GuardState.PatrolLooking;
+                    _stateTimer = 3.5f;
+                }
+                break;
+
+            case GuardState.PatrolLooking:
+            {
+                // turn slowly one way then the other while the beam sweeps
+                float a = Mathf.Sin(Time.time * 1.1f) * 50f * Time.deltaTime;
+                transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y + a, 0f);
+                _stateTimer -= Time.deltaTime;
+                if (_stateTimer <= 0f)
+                {
+                    _patrolIdx++;
+                    if (_patrolIdx < _patrol.Count) { SetDestination(GuardState.Patrolling, _patrol[_patrolIdx]); _stateTimer = 45f; }
+                    else
+                    {
+                        _patrol.Clear();
+                        SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);
+                    }
+                }
+                break;
+            }
 
             case GuardState.MovingBackToPosted:
                 if (HasArrived())

@@ -34,6 +34,8 @@ public static class EmployeeAssignmentService
         {
             RemoveOrderSelectionDriver(identity);
         }
+        if (assignment != EmployeeAssignment.GuardShack)
+            GuardPost.Release(identity);   // off the guard shack post (no-op if they were not on it)
 
         switch (assignment)
         {
@@ -51,6 +53,10 @@ public static class EmployeeAssignmentService
                 break;
             case EmployeeAssignment.ReceiveInbound:
                 AssignReceiving(identity);
+                break;
+            case EmployeeAssignment.GuardShack:
+                identity.AssignedSlot?.VacateOperator();
+                if (GuardPost.Take(identity)) SetAssignment(identity, EmployeeAssignment.GuardShack);
                 break;
         }
     }

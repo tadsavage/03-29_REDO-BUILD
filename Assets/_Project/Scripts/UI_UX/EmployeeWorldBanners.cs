@@ -410,6 +410,7 @@ public static class EmployeeTaskText
             EmployeeAssignment.Patrol => "Patrolling",
             EmployeeAssignment.ReceiveInbound or EmployeeAssignment.DriveDockstalker or EmployeeAssignment.DriveReach
                 or EmployeeAssignment.OrderSelection => "Waiting for work",
+            EmployeeAssignment.GuardShack => "Working the guard shack",
             _ => rec.currentAssignment.ToString()
         };
     }
