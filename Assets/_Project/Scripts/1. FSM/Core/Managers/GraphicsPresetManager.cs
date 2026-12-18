@@ -84,9 +84,6 @@ public class GraphicsPresetManager : MonoBehaviour
     [SerializeField] private float zoneRefDistance = 8f;
     [Tooltip("Higher = more blur allowed inside the zone edge (blurrier overall). Fine-tune if the zone looks too loose or too tight.")]
     [SerializeField] private float zoneTolerance = 0.0014f;
-    [Tooltip("Bokeh only: when focused close (a person, a machine) the aperture is multiplied by this, so foreground and background blur harder.")]
-    [Range(0.2f, 1f)] [SerializeField] private float closeAperture = 0.85f;
-
     // The game camera's Volume Layer Mask is 0 (it ignores scene volumes and sees only the URP asset's own profile), so the
     // focus-locked blur lives on a private global Volume on this layer, and the camera's mask is opened for that layer only.
     const int DofLayer = 29;

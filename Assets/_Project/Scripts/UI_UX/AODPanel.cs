@@ -810,9 +810,7 @@ public class AODPanel : IUIPanel
         // this runtime UI folder's assembly has no reference to — reflection sidesteps needing an
         // asmdef change just for this one button. Cheap enough to resolve on every click (a rescan
         // itself is already the expensive part) rather than caching the MethodInfo.
-        var importerType = System.AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(a => { try { return a.GetTypes(); } catch { return System.Type.EmptyTypes; } })
-            .FirstOrDefault(t => t.Name == "ModularAvatarImporter");
+        var importerType = FindEditorType("ModularAvatarImporter");
         var method = importerType?.GetMethod(methodName,
             System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
         if (method != null) method.Invoke(null, args);
@@ -1982,6 +1980,23 @@ public class AODPanel : IUIPanel
         return _paletteCache;
     }
 
+#if UNITY_EDITOR
+    /// <summary>Finds an Editor-only type by its short name. Searches only the editor assemblies Unity compiled for
+    /// this project (AppDomain.GetAssemblies can return unloaded assemblies, which is what UAC0005 warns about).</summary>
+    private static System.Type FindEditorType(string typeName)
+    {
+        foreach (var def in UnityEditor.Compilation.CompilationPipeline.GetAssemblies(UnityEditor.Compilation.AssembliesType.Editor))
+        {
+            System.Reflection.Assembly asm;
+            try { asm = System.Reflection.Assembly.Load(def.name); } catch { continue; }
+            System.Type[] types;
+            try { types = asm.GetTypes(); } catch { continue; }
+            foreach (var t in types) if (t.Name == typeName) return t;
+        }
+        return null;
+    }
+#endif
+
     /// <summary>Validates and finalizes a part via ModularAvatarFinalizer (an Editor-only assembly
     /// this runtime-UI assembly has no reference to — reached by reflection, same pattern as the
     /// "Rescan Folder" button above). A raw Part gets finalized into a new AvatarPartAsset+prefab
@@ -1992,9 +2007,7 @@ public class AODPanel : IUIPanel
     private void Submit(AvatarPartLibrary lib, IAvatarPart part)
     {
 #if UNITY_EDITOR
-        var finalizerType = System.AppDomain.CurrentDomain.GetAssemblies()
-            .SelectMany(a => { try { return a.GetTypes(); } catch { return System.Type.EmptyTypes; } })
-            .FirstOrDefault(t => t.Name == "ModularAvatarFinalizer");
+        var finalizerType = FindEditorType("ModularAvatarFinalizer");
         if (finalizerType == null)
         {
             ShowSubmitError("Could not find ModularAvatarFinalizer via reflection.");

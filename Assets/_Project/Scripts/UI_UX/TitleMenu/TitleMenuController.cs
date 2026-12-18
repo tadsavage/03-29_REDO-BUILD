@@ -1168,7 +1168,7 @@ namespace GameCore.TitleMenu
             // Drawer lets go of its thousands of renderers in ordinary frames instead of all at once while the scene
             // unloads (that crashed Unity natively, 2026-12-07/08). The loading screen hides the empty view.
 
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<Renderer>())
                 if (r.gameObject.scene == gameObject.scene) r.enabled = false;
             for (int i = 0; i < 3; i++) yield return null;
             if (TitlePipelineOverride.Instance != null)

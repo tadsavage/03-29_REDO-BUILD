@@ -108,7 +108,7 @@ public class ChevronTooltipUI : MonoBehaviour
         if (!_visible || _label == null || _label.panel == null) return;
         PositionAt(UnityEngine.InputSystem.Mouse.current != null
             ? UnityEngine.InputSystem.Mouse.current.position.ReadValue()
-            : (Vector2)Input.mousePosition);
+            : Vector2.zero);
     }
 
     private void PositionAt(Vector2 screenPos)

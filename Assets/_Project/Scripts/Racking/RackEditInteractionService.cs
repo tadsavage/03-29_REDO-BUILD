@@ -34,7 +34,8 @@ public class RackEditInteractionService : MonoBehaviour
         _instance = go.AddComponent<RackEditInteractionService>();
     }
 
-    private const bool DoubleClickOpensRackSetup = false;
+    // static readonly, not const: a const false makes the branch unreachable (CS0162). Still off (Tad, 2026-10-28).
+    private static readonly bool DoubleClickOpensRackSetup = false;
     private const float DoubleClickThreshold = 0.3f;
     private const int MaxHits = 16;
 

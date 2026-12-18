@@ -40,7 +40,6 @@ namespace GameCore.Inventory
         public static event System.Action<PalletMasterRecord, int> OnPalletPartialPicked;
         public static event System.Action<PalletMasterRecord> OnPalletDestroyed;
         public static event System.Action<PalletMasterRecord> OnSpoilageDetected;
-        public static event System.Action OnInventoryRestored;
 
         // Debug/diagnostic
         public IReadOnlyDictionary<string, PalletMasterRecord> AllPallets => _palletsByID;
