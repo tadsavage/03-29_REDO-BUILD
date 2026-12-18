@@ -4,7 +4,7 @@
 
 - Measured on this PC (RTX 3050 laptop, Game view 4K, FrameTimingManager, 200-frame A/B per setting): Toaster GPU 7.7 ms. Cavitoon cavity pass = ~35% of it (needs a depth+normals prepass + colour copy), render scale 0.75 saves ~35%, HDR / post / shadow distance ~0. CPU scripts are light (~2-3 ms), so the slow laptop is most likely GPU-bound.
 - Changes: `Toaster_URP` render scale 1 -> 0.75; `Toaster_Renderer` cavity samples 8 -> 4; `GraphicsPresetManager.ApplyPreset`: Toaster = VSync OFF + 60 FPS cap, Ultra/Good = VSync on (VSync snapped a ~34 ms frame to 20 FPS). Result: Toaster GPU 7.7 -> 4.6 ms (-41%, repeated twice). UI is not affected by render scale.
-- Next lever if still slow: cavity OFF on Toaster (GPU 3.4 ms with scale 0.75), at the cost of the outline look.
+- Later the same day (Mr Savage asked): cavity feature switched OFF on `Toaster_Renderer` (`m_Active: 0`). Measured earlier: GPU 3.4 ms with scale 0.75 (was 4.6 with 4 samples, 7.7 originally). Seen in Play: Toaster renders, no outline, 59 FPS at the 60 cap. Ultra/Good keep the cavity.
 
 ## 2026-12-16: fired employees drive off angry - compiled 0 errors, watched twice in Play, NOT committed
 
