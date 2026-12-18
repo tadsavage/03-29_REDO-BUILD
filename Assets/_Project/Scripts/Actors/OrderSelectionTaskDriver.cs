@@ -1063,7 +1063,7 @@ namespace GameCore.Actors
                 // Freight already in the trailer: the order is LOADING, not back to picking. Dropping it to PartiallyPicked
                 // made the dock schedule decide "nothing loaded" and close the appointment under a half-loaded trailer.
                 string id = _currentOrder.OrderId;
-                bool onTrailer = FindObjectsByType<OutboundPalletBuilder>().Any(p => p != null && p.OrderId == id && p.Lifecycle == PalletLifecycle.Shipped);
+                bool onTrailer = SceneRegistry<OutboundPalletBuilder>.Active().Any(p => p != null && p.OrderId == id && p.Lifecycle == PalletLifecycle.Shipped);
                 _currentOrder.Status = onTrailer ? OrderData.OrderStatus.Loading : OrderData.OrderStatus.PartiallyPicked;
             }
             _cubingCapHit = false;

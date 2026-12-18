@@ -106,7 +106,7 @@ public class PlacementStateMachine : MonoBehaviour
         _preview = FindAnyObjectByType<PreviewController>();
         PlacementValidator validator = FindAnyObjectByType<PlacementValidator>();
         PlacementFinalizer finalizer = FindAnyObjectByType<PlacementFinalizer>();
-        PlacementGrid grid = FindAnyObjectByType<PlacementGrid>();
+        PlacementGrid grid = SceneLookup.Grid;
         _buildMenuUI = FindAnyObjectByType<BuildMenuUI>();
         _topBar = FindAnyObjectByType<TopBarUI>();
 

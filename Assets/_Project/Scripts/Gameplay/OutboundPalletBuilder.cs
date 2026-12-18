@@ -17,6 +17,10 @@ using GameCore.Inventory;
 /// </summary>
 public class OutboundPalletBuilder : MonoBehaviour
 {
+    // Listed in SceneRegistry so code can enumerate outbound pallets without a ~5 ms whole-scene search.
+    private void Awake() => SceneRegistry<OutboundPalletBuilder>.Add(this);
+    private void OnDestroy() => SceneRegistry<OutboundPalletBuilder>.Remove(this);
+
     /// <summary>Pallets a trailer load is currently driving to pick up. Release must not destroy these mid-load.</summary>
     public static readonly System.Collections.Generic.HashSet<OutboundPalletBuilder> LoadClaimed = new();
     private static readonly Vector3 PalletDim = new Vector3(1.2192f, 0.165f, 1.016f);

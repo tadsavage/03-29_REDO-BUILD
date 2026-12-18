@@ -95,7 +95,7 @@ namespace GameCore.Diagnostics
             while (Time.realtimeSinceStartup - t0 < 120f)
             {
                 if (ServiceLocator.TryGet<MoneyService>(out _money) && ServiceLocator.TryGet<InventoryService>(out _) &&
-                    ServiceLocator.TryGet<ShipmentService>(out _) && Object.FindAnyObjectByType<PlacementGrid>() != null &&
+                    ServiceLocator.TryGet<ShipmentService>(out _) && SceneLookup.Grid != null &&
                     Object.FindAnyObjectByType<PlacementStateMachine>() != null && Object.FindAnyObjectByType<PlacementStateMachine>().History != null &&
                     Time.realtimeSinceStartup - t0 > 8f)
                     break;
@@ -115,7 +115,7 @@ namespace GameCore.Diagnostics
                 yield break;
             }
 
-            _grid = FindAnyObjectByType<PlacementGrid>();
+            _grid = SceneLookup.Grid;
             _validator = FindAnyObjectByType<PlacementValidator>();
             _finalizer = FindAnyObjectByType<PlacementFinalizer>();
             _fsm = FindAnyObjectByType<PlacementStateMachine>();

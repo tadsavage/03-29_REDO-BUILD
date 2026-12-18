@@ -154,7 +154,7 @@ namespace GameCore.Diagnostics
             foreach (var g in recs.GroupBy(r => r.SkuId)) lines.Add($"stock {g.Key} pallets={g.Count()} cases={g.Sum(r => r.Quantity)}");
             int linked = recs.Count(r => PalletMasterLink.Find(r.PalletId) != null);
             lines.Add($"recordsWithObject {linked}");
-            foreach (var g in Object.FindObjectsByType<OutboundPalletBuilder>()
+            foreach (var g in SceneRegistry<OutboundPalletBuilder>.Active()
                                     .Where(p => p != null && !string.IsNullOrEmpty(p.OrderId))
                                     .GroupBy(p => $"{p.OrderId.Substring(0, 6)} {p.Stage}"))
                 lines.Add($"outbound {g.Key} pallets={g.Count()} cases={g.Sum(p => p.TotalCases)}");
@@ -196,7 +196,7 @@ namespace GameCore.Diagnostics
             ServiceLocator.TryGet<MoneyService>(out var money);
             ServiceLocator.TryGet<ReputationService>(out var rep);
             ServiceLocator.TryGet<OrderArrivalService>(out var arrivals);
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             float nowReal = Time.realtimeSinceStartup;
             int issues = 0;
 
@@ -272,9 +272,9 @@ namespace GameCore.Diagnostics
             var live = new HashSet<string>(wq.Tasks.Where(t => t.Status != WorkTaskStatus.Cancelled && t.Status != WorkTaskStatus.Complete && !string.IsNullOrEmpty(t.PalletId)).Select(t => t.PalletId));
             var seen = new HashSet<GameObject>();
             var pals = new List<GameObject>();
-            foreach (var p in Object.FindObjectsByType<PalletMasterLink>()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
-            foreach (var p in Object.FindObjectsByType<OutboundPalletBuilder>()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
-            foreach (var p in Object.FindObjectsByType<PalletData>()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
+            foreach (var p in SceneRegistry<PalletMasterLink>.Active()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
+            foreach (var p in SceneRegistry<PalletData>.Active()) if (seen.Add(p.gameObject)) pals.Add(p.gameObject);
             pals.RemoveAll(g => g == null || Carried(g));
             var bb = new Bounds[pals.Count]; var hasB = new bool[pals.Count];
             for (int i = 0; i < pals.Count; i++)

@@ -37,7 +37,7 @@ namespace GameCore.Labor
         /// </summary>
         public static int SpawnStackedTestPallets(int batchSize = 10)
         {
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null) { Debug.LogError("[TestPalletSpawner] No PlacementGrid in scene."); return 0; }
             if (!ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null)
             { Debug.LogError("[TestPalletSpawner] InventoryService not available."); return 0; }
@@ -96,7 +96,7 @@ namespace GameCore.Labor
         {
             // 1. Destroy every live pallet GameObject (category "Inventory") + its cases (children).
             int destroyed = 0;
-            var grid = Object.FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             foreach (var po in PlacedObjectRegistry.GetSnapshot())
             {
                 if (po == null || po.data == null || po.data.category != "Inventory") continue;

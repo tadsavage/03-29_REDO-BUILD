@@ -448,7 +448,7 @@ public class EmployeeSpawner : MonoBehaviour
 
         // 2) Spawn a brand-new vehicle via the normal placement pipeline (sellable, registered,
         // grid-tracked) — MHE waypoint, else unoccupied Foundation, else the generic spawn point.
-        var grid = FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
         var placement = FindAnyObjectByType<PlacementSystem>();
         if (grid == null || placement == null)
         {

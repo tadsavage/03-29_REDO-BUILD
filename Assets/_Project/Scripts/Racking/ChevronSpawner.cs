@@ -75,7 +75,7 @@ public class ChevronSpawner : MonoBehaviour
     private void RefreshAll()
     {
         if (_detector == null) return;
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         if (_grid == null) return;
 
         var collections = _detector.GetUninitializedCollections();

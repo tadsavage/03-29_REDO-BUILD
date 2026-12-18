@@ -44,7 +44,7 @@ public static class MheParking
     {
         get
         {
-            if (s_grid == null) s_grid = Object.FindAnyObjectByType<PlacementGrid>();
+            if (s_grid == null) s_grid = SceneLookup.Grid;
             return s_grid;
         }
     }

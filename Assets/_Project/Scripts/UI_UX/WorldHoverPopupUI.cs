@@ -428,7 +428,7 @@ private void ShowBuilding(string name, int cost, int hourlyCost)
 
         // "In stock" is only honest for a pallet that is racked. One standing in a staging lane with no task at all
         // is stranded - say so, instead of a reassuring word that hides it.
-        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
         if (grid != null && LaneNamingService.TryGetSlot(grid.WorldToCell(palletGO.transform.position), out var laneSlot))
             return queue == null
                 ? "Unknown - work queue offline"
@@ -1790,7 +1790,7 @@ private void ShowLocation(LocationData location)
                 }
                 // Staged-in-lane cases of this trailer's orders are already picked, so they must not read as missing stock.
                 // Their cases live on outbound pallets, which the stock records (TotalOnHand) do not count.
-                foreach (var ob in Object.FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var ob in SceneRegistry<OutboundPalletBuilder>.Active())
                 {
                     if (ob == null || ob.Stage != OutboundPalletBuilder.PalletStage.Staged || string.IsNullOrEmpty(ob.OrderId) || !cardOrderIds.Contains(ob.OrderId)) continue;
                     if (ob.CaseCountsBySku.Count > 0)
@@ -1825,7 +1825,7 @@ private void ShowLocation(LocationData location)
                 // EXACT pallet status, no guessing. A case-picked pallet mixes SKUs, so how many pallets an order will end up as is
                 // only knowable once everything is picked; until then show what exists and what is still to pick, as plain facts.
                 int staged = 0, onForks = 0;
-                foreach (var ob in Object.FindObjectsByType<OutboundPalletBuilder>())
+                foreach (var ob in SceneRegistry<OutboundPalletBuilder>.Active())
                 {
                     if (ob == null || string.IsNullOrEmpty(ob.OrderId) || !cardOrderIds.Contains(ob.OrderId)) continue;
                     if (truck.LoadContainer != null && ob.transform.IsChildOf(truck.LoadContainer)) continue;   // already aboard
@@ -1894,7 +1894,7 @@ private void ShowLocation(LocationData location)
                     if (exact)
                     {
                         int building = 0;
-                        foreach (var ob in Object.FindObjectsByType<OutboundPalletBuilder>())
+                        foreach (var ob in SceneRegistry<OutboundPalletBuilder>.Active())
                             if (ob != null && !string.IsNullOrEmpty(ob.OrderId) && cardOrderIds.Contains(ob.OrderId) && ob.Stage == OutboundPalletBuilder.PalletStage.Staged
                                 && !ob.IsOnFloor && !(truck.LoadContainer != null && ob.transform.IsChildOf(truck.LoadContainer))) building++;
                         int assignedSel = selects.Count(t => t.Status == WorkTaskStatus.Assigned);

@@ -1442,7 +1442,7 @@ namespace GameCore.Diagnostics
         {
             try
             {
-                var grid = FindAnyObjectByType<PlacementGrid>();
+                var grid = SceneLookup.Grid;
                 ServiceLocator.TryGet<WorkQueueSystem>(out var wq);
                 var sb = new System.Text.StringBuilder();
                 foreach (var (door, lane) in o.AllStagingLanes())
@@ -1451,7 +1451,7 @@ namespace GameCore.Diagnostics
                     foreach (var s in LaneNamingService.GetLane(door, lane))
                     {
                         var parts = new List<string>();
-                        foreach (var p in FindObjectsByType<OutboundPalletBuilder>())
+                        foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                             if (p != null && p.IsOnFloor && grid != null && grid.WorldToCell(p.transform.position) == s.Cell)
                                 parts.Add($"{(p.OrderId == o.OrderId ? "own" : "OTHER " + p.OrderId)}/{p.Stage}/y{p.transform.position.y:0.0}");
                         if (ServiceLocator.TryGet<InventoryService>(out var inv) && inv != null)

@@ -41,7 +41,7 @@ public class RackingSystemManager : MonoBehaviour
         _chevronSpawner.SetSprite(_chevronSprite);
         _chevronSpawner.SetMaterial(_chevronMaterial);
 
-        var grid = FindAnyObjectByType<PlacementGrid>();
+        var grid = SceneLookup.Grid;
         if (grid == null)
             Debug.LogError("RackingSystemManager: no PlacementGrid found in scene — rack collection detection will not work.");
         _collectionDetector.SetGrid(grid);

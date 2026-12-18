@@ -22,7 +22,7 @@ public static class YardRoadService
     {
         get
         {
-            if (s_grid == null) s_grid = Object.FindFirstObjectByType<PlacementGrid>();
+            if (s_grid == null) s_grid = SceneLookup.Grid;
             return s_grid;
         }
     }

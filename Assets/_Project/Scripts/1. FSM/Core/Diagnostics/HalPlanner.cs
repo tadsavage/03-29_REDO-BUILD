@@ -220,7 +220,7 @@ namespace GameCore.Diagnostics
 
         static bool Ready()
         {
-            _grid = UnityEngine.Object.FindAnyObjectByType<PlacementGrid>();
+            _grid = SceneLookup.Grid;
             _validator = UnityEngine.Object.FindAnyObjectByType<PlacementValidator>();
             _finalizer = UnityEngine.Object.FindAnyObjectByType<PlacementFinalizer>();
             _fsm = UnityEngine.Object.FindAnyObjectByType<PlacementStateMachine>();

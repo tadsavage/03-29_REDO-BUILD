@@ -717,10 +717,10 @@ namespace GameCore.Actors
             if (Time.time < _nextLanePutawaySweepAt) return;
             _nextLanePutawaySweepAt = Time.time + 5f;
 
-            var grid = FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null || _inventoryService == null || _workQueue == null) return;
 
-            foreach (var link in FindObjectsByType<PalletMasterLink>())
+            foreach (var link in SceneRegistry<PalletMasterLink>.Active())
             {
                 if (link == null || string.IsNullOrEmpty(link.PalletId)) continue;
                 if (link.GetComponentInParent<MHEOperatorSlot>() != null || link.GetComponentInParent<TruckController>() != null) continue;

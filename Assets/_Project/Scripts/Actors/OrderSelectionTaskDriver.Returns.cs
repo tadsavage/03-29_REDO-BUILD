@@ -24,7 +24,7 @@ namespace GameCore.Actors
         private void StartReturnRun()
         {
             var task = _currentTask;
-            var pallet = FindObjectsByType<OutboundPalletBuilder>().FirstOrDefault(p => p != null && p.ReturnId == task.PalletId);
+            var pallet = SceneRegistry<OutboundPalletBuilder>.Active().FirstOrDefault(p => p != null && p.ReturnId == task.PalletId);
             if (pallet == null || pallet.TotalCases == 0)
             {
                 if (pallet != null) Destroy(pallet.gameObject);
@@ -208,7 +208,7 @@ namespace GameCore.Actors
         private bool TryLanePose(Vector3 palletPos, out int door, out string lane, out Vector3 forward, out Vector3 mouth)
         {
             door = 0; lane = null; forward = Vector3.forward; mouth = palletPos;
-            var grid = FindAnyObjectByType<PlacementGrid>();
+            var grid = SceneLookup.Grid;
             if (grid == null || !LaneNamingService.TryGetSlot(grid.WorldToCell(palletPos), out var slot)) return false;
             if (!LaneNamingService.TryGetLaneGeometry(slot.DoorNumber, slot.Lane, out var geo)) return false;
             door = slot.DoorNumber; lane = slot.Lane;

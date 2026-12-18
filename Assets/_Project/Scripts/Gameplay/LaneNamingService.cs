@@ -346,7 +346,7 @@ public class LaneNamingService : MonoBehaviour
         }
         if (tiles.Count == 0) return;
 
-        if (_grid == null) _grid = FindAnyObjectByType<PlacementGrid>();
+        if (_grid == null) _grid = SceneLookup.Grid;
         float cell = _grid != null ? _grid.CellSize : 1.33f;
 
         // 1. Resolve each tile's owner door NUMBER, in strict priority order:

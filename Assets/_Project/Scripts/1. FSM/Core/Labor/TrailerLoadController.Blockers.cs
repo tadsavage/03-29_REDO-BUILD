@@ -95,7 +95,7 @@ namespace GameCore.Labor
 
             if (trucks.Count > 0)
             {
-                var outbound = FindObjectsByType<OutboundPalletBuilder>().Where(p => p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)).ToList();
+                var outbound = SceneRegistry<OutboundPalletBuilder>.Active().Where(p => p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)).ToList();
 
                 foreach (var truck in trucks)
                 {
@@ -233,7 +233,7 @@ namespace GameCore.Labor
                 if (ds == null || inv == null || queue == null) { ok = false; failWhy = "equipment gone"; break; }
                 if (battery != null && battery.NeedsCharge) { ok = false; failWhy = "battery low"; break; }
 
-                var outbound = FindObjectsByType<OutboundPalletBuilder>().Where(p => p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)).ToList();
+                var outbound = SceneRegistry<OutboundPalletBuilder>.Active().Where(p => p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)).ToList();
                 var blockers = PlanBlockers(inv, queue, outbound, info.Door, info.Lane, info.OrderIds, out failWhy);
                 if (blockers.Count == 0) break;   // the trailer's own pallet is first: done
 
