@@ -198,8 +198,9 @@ public class GraphicsPresetManager : MonoBehaviour
 
         // Frame pacing. With VSync on, a frame that misses 60 Hz waits for the next refresh: 17-33 ms shows as 30 FPS,
         // 33-50 ms as 20 FPS. On a slow laptop that rounding alone cost ~30% (Mr Savage saw 19 FPS, 2026-12-17).
-        // Toaster runs VSync off with a 60 FPS cap (keeps a fast machine cool); the others keep VSync.
-        if (preset == Preset.Toaster) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = 60; }
+        // Toaster runs VSync off, capped at the monitor's refresh rate (60 if unknown) so a fast machine does not run hot;
+        // the others keep VSync.
+        if (preset == Preset.Toaster) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = MonitorRefreshRate(); }
         else { QualitySettings.vSyncCount = 1; Application.targetFrameRate = -1; }
 
         // Camera AA (component cached; re-resolved only if lost).
@@ -213,6 +214,13 @@ public class GraphicsPresetManager : MonoBehaviour
         DioramaStage.ApplyPreset(preset);
         ShaderWarmup.Run($"preset {preset}");
         if (notify) UIToast.Show($"Profile is {Labels[i]}", 2.5f);
+    }
+
+    /// <summary>The monitor's refresh rate in whole Hz (59.94 -> 60); 60 when the system does not report one.</summary>
+    static int MonitorRefreshRate()
+    {
+        int hz = Mathf.RoundToInt((float)Screen.currentResolution.refreshRateRatio.value);
+        return hz >= 30 ? hz : 60;
     }
 
     void EnsureDofVolume()
