@@ -67,15 +67,20 @@ public class PlacementValidator : MonoBehaviour
         // (raised dock slab vs. yard at y=0). Checking them here rejected every dock-door placement
         // with a real apron the moment ObjDataSO.bufferOffsets started reserving ground past the door.
 
+        // Flat paving only needs level GROUND: the objects standing on a reserved cell (a booth's height) don't count.
+        bool paving = data.canOverlapBufferCells;
+
         Vector2Int firstCell = root + offsets[0];
-        float baseHeight = doorReplacingWalls
+        float baseHeight = paving ? _grid.GetGroundHeight(firstCell)
+            : doorReplacingWalls
             ? _grid.GetStackHeightIgnoringWalls(firstCell, ignore)
             : _grid.GetStackHeight(firstCell, ignore);
 
         for (int i = 1; i < coreCount; i++)
         {
             Vector2Int cell = root + offsets[i];
-            float h = doorReplacingWalls
+            float h = paving ? _grid.GetGroundHeight(cell)
+                : doorReplacingWalls
                 ? _grid.GetStackHeightIgnoringWalls(cell, ignore)
                 : _grid.GetStackHeight(cell, ignore);
 
@@ -197,6 +202,25 @@ public class PlacementValidator : MonoBehaviour
     // =========================================================
     //  INTERNAL: VALIDATE ONE CELL ONLY
     // =========================================================
+    /// <summary>True when any visible mesh of <paramref name="obj"/> actually stands (above the paving, ~5 cm) inside the grid cell's
+    /// square. Used by flat paving to tell a reserved-but-empty footprint cell from a cell the object really occupies.</summary>
+    private bool MeshStandsInCell(GameObject obj, Vector2Int cell)
+    {
+        if (obj == null) return false;
+        Vector3 c = _grid.GetCellCenter(cell);
+        float half = _grid.CellSize * 0.5f;
+        foreach (var r in obj.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer) continue;
+            var b = r.bounds;
+            if (b.max.y < 0.05f) continue;                               // flat decal / paint
+            if (b.min.y > 0.4f) continue;                                // floats above the ground (a raised gate arm): paving fits under it
+            if (b.min.x < c.x + half && b.max.x > c.x - half && b.min.z < c.z + half && b.max.z > c.z - half)
+                return true;
+        }
+        return false;
+    }
+
     private bool IsSingleCellValid(Vector2Int cell, ObjDataSO data, GameObject ignore)
     {
         if (data.yardGroundOnly && !IsYardGroundCell(cell, data, ignore))
@@ -244,6 +268,14 @@ public class PlacementValidator : MonoBehaviour
             // Allowed to overlap with Ground or Floor.
             if (entryIsGround || entry.data.isFloor)
                 continue;
+
+            // Flat paving (asphalt / curbs) may sit on another object's RESERVED cells (a gate road, a truck lane):
+            // a buffer cell, or a footprint cell where none of that object's meshes actually stand.
+            if (data.canOverlapBufferCells && (entry.isBuffer || !MeshStandsInCell(entry.instance, cell)))
+                continue;
+
+            // Barriers (stairwells, fences, cones) and flavor props may stand on flat paving (asphalt / curbs).
+            if (entry.data.canOverlapBufferCells && (data.category == "Barrier" || data.category == "Flavor")) continue;
 
             // SPECIAL CASE: Floors are allowed to overlap with anything (they shuffle to the bottom)
             if (data.isFloor)

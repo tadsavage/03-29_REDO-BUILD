@@ -703,6 +703,19 @@ Vector2Int newRoot = hitCell - _selectionDelta;
             return hitBD;
         }
 
+        // Flat paving (asphalt / curbs) lies under whatever stands on it: pick that up, not the paving.
+        if (hitBD.Data.canOverlapBufferCells)
+        {
+            var above = _grid.GetTopObject(hitCell);
+            if (above != null && above != hitBD.gameObject)
+            {
+                var aboveBd = above.GetComponentInParent<BuildingData>();
+                if (aboveBd != null && aboveBd.Data != null
+                    && (aboveBd.Data.category == "Barrier" || aboveBd.Data.category == "Flavor"))
+                    return aboveBd;
+            }
+        }
+
         return hitBD;
     }
 

@@ -177,6 +177,8 @@ public static class ParkingSetup
         // category "Parking" alone fell through to "standard blocking object" and carved a hole the size of the whole piece), and
         // MachineClearance does not treat it as solid. Curbs too: a 15 cm curb is stepped over by people; vehicles drive scripted routes.
         so.pathfindingClear = true; so.navArea = 0;
+        // Blank asphalt and curbs are paving: they may go on a guard shack's gate road / a truck lane (reserved buffer cells).
+        so.canOverlapBufferCells = p.kind != Kind.Stalls;
 
         // prefab
         var go = (GameObject)PrefabUtility.InstantiatePrefab(templatePrefab);

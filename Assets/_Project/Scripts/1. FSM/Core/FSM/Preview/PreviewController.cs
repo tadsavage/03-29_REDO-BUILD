@@ -258,6 +258,15 @@ public class PreviewController : MonoBehaviour
             
             float visualHeight = PlacementFinalizer.GetFloorTopY(_grid, cell);
 
+            // Flat paving (asphalt / curbs) lies on the ground, not on whatever object stands on a cell it overlaps
+            // (a guard shack's reserved gate road): the ghost was ~1-2 m up there.
+            if (data.canOverlapBufferCells)
+            {
+                pos.y = Mathf.Max(targetY, visualHeight);
+                if (data.worldYOffset != 0) pos.y += data.worldYOffset;
+                return pos;
+            }
+
             // The ghost should snap to the HIGHEST surface available in that cell.
             // If there's a foundation (visualHeight) and a rack (stackHeight),
             // it must sit on the rack.
@@ -359,7 +368,9 @@ public class PreviewController : MonoBehaviour
         ghost.SetActive(true);
 
         // Foundations are always at y=0. Everything else (Floors, Objects) sits on the stack.
-        float stackY = IsGround(_currentData) ? 0f : _grid.GetStackHeight(cell);
+        float stackY = IsGround(_currentData) ? 0f
+            : _currentData.canOverlapBufferCells ? PlacementFinalizer.GetFloorTopY(_grid, cell)   // flat paving: on the ground
+            : _grid.GetStackHeight(cell);
 
         Vector3 pos = _grid.GetCellCenter(cell);
         pos.y += stackY;

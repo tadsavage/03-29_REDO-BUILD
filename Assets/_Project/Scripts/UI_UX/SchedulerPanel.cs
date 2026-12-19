@@ -223,7 +223,8 @@ public class SchedulerPanel : IUIPanel
     private const float TimelineDayLaneWidth = 1800f;   // lane width of one day at zoom 1
     private const float TimelineDayGap = 28f;
     private const float TimelineDayHeaderHeight = 64f;   // the day title, top of the frozen header
-    private const float TimelineHeaderTotal = 128f;      // title + badge band + hour ticker
+    private const float TimelineHeaderTotal = 142f;      // title + badge band + hour ticker + crew band
+    private const float TimelineCrewBandHeight = 14f;    // who is on shift per half hour (DockStaffing), under the hour ticker
     private const float TimelineMinScale = 0.75f;  // zoom out to 75%
     private const float TimelineMaxScale = 1.5f;   // zoom in to 150%
     private const float TimelineZoomStep = 1.12f;       // per wheel notch
@@ -2697,6 +2698,9 @@ public class SchedulerPanel : IUIPanel
             // the callback, which runs immediately when the player has turned the prompt off.
             // No existing appointment to consult — booking a stranded group creates a fresh one, which
             // by definition hasn't been penalized yet.
+            // Nobody on shift to load it? Say so first (DockStaffing), then the off-slot price, then book.
+            int groupSpan = DockScheduleService.SpanForPallets(schedule.PalletsFor(group.OrderIds, null));
+            ConfirmUnderstaffedIfNeeded(group.Kind, _scheduleDay, block, groupSpan, () =>
             ConfirmOffSlotIfNeeded(schedule, group.ContractId, group.CustomerName, block, null, () =>
             {
                 if (!schedule.TryBookGroupAtDoor(_scheduleDay, block, doorNumber, group, out var booked, out string bookWhy))
@@ -2708,7 +2712,7 @@ public class SchedulerPanel : IUIPanel
                 AnnounceSlotResult(schedule, booked, block, doorNumber);
                 _selectedUnscheduledKey = null;
                 Rebuild();
-            }, group.OrderIds);
+            }, group.OrderIds));
             return;
         }
 
@@ -2720,6 +2724,7 @@ public class SchedulerPanel : IUIPanel
         var moving = schedule.FindById(apptId);
         if (moving == null) return;
 
+        ConfirmUnderstaffedIfNeeded(moving.Kind, _scheduleDay, block, moving.SpanBlocks, () =>
         ConfirmOffSlotIfNeeded(schedule, moving.ContractId, moving.CustomerName, block, moving, () =>
         {
             if (!schedule.TryMoveToDoor(apptId, _scheduleDay, block, doorNumber, out string why))
@@ -2731,7 +2736,7 @@ public class SchedulerPanel : IUIPanel
             AnnounceSlotResult(schedule, schedule.FindById(apptId), block, doorNumber);
             _selectedAppointmentId = null;
             Rebuild();
-        });
+        }));
     }
 
     /// <summary>
@@ -4098,8 +4103,122 @@ private static void ApplyLilitaFont(VisualElement el)
         evt.StopPropagation();
     }
 
+    /// <summary>The crew strip under the hour ticker (Tad, 2026-12-19): per half hour, a top bar for DELIVERIES (receivers + dock
+    /// stockers) and a bottom bar for PICKUPS (selectors / reach trucks + dock stockers), green = crewed, amber = one person in a
+    /// role, red = nobody to do it. Hover says who. Counts come from <see cref="DockStaffing"/>, the same answer the Buyer and HAL use.</summary>
+    private VisualElement BuildCrewBand(int today, int day)
+    {
+        var band = new VisualElement();
+        band.style.flexDirection = FlexDirection.Row;
+        band.style.height = TimelineCrewBandHeight;
+        band.style.flexShrink = 0;
+        band.style.backgroundColor = new StyleColor(new Color(ColBg.r, ColBg.g, ColBg.b, 1f));
+        int nowBlock = Schedule()?.CurrentBlock ?? 0;
+
+        for (int block = 0; block < DockScheduleService.BlocksPerDay; block++)
+        {
+            bool past = day < today || (day == today && block < nowBlock);
+            var crew = DockStaffing.ForBlock(day, block);
+            var inLevel = DockStaffing.LevelFor(DockStaffing.Job.Inbound, crew);
+            var outLevel = DockStaffing.LevelFor(DockStaffing.Job.Outbound, crew);
+
+            var col = new VisualElement();
+            col.style.flexBasis = 0; col.style.flexGrow = 1;
+            col.style.paddingLeft = 1; col.style.paddingRight = 1;
+            col.style.paddingTop = 2; col.style.paddingBottom = 2;
+            col.style.justifyContent = Justify.SpaceBetween;
+            col.pickingMode = PickingMode.Position;
+
+            VisualElement Bar(DockStaffing.Level level)
+            {
+                var c = DockStaffing.LevelColor(level);
+                var bar = new VisualElement();
+                bar.style.height = 4;
+                bar.style.borderTopLeftRadius = bar.style.borderTopRightRadius =
+                    bar.style.borderBottomLeftRadius = bar.style.borderBottomRightRadius = 2;
+                bar.style.backgroundColor = new StyleColor(new Color(c.r, c.g, c.b, past ? 0.22f : 0.72f));
+                bar.pickingMode = PickingMode.Ignore;
+                return bar;
+            }
+            col.Add(Bar(inLevel));
+            col.Add(Bar(outLevel));
+
+            int b = block;
+            string tip = $"CREW ON SHIFT  {DockScheduleService.BlockLabel(b)} - {DockScheduleService.BlockLabel(Mathf.Min(b + 1, DockScheduleService.BlocksPerDay - 1))}, {GameWeek.Label(day)}\n" +
+                         $"Deliveries (top bar): {DockStaffing.LevelWord(inLevel)} - {DockStaffing.Describe(DockStaffing.Job.Inbound, crew)}\n" +
+                         $"Pickups (bottom bar): {DockStaffing.LevelWord(outLevel)} - {DockStaffing.Describe(DockStaffing.Job.Outbound, crew)}\n" +
+                         "Green = crewed, amber = one person in a job, red = nobody to do it. Change shifts in the Shift Manager.";
+            RuntimeTooltip.Attach(col, tip);
+            band.Add(col);
+        }
+        return band;
+    }
+
+    /// <summary>Faint violet wash over the grid where a delivery or a pickup would find nobody to do it (stronger where neither
+    /// could be done). Run-length merged so a dead night shift is one element, not sixteen.</summary>
+    private static void AddUnstaffedShading(VisualElement overlay, int today, int day, int nowBlock)
+    {
+        int runStart = -1, runSeverity = 0;
+        void Flush(int endExclusive)
+        {
+            if (runStart < 0 || runSeverity == 0) return;
+            var wash = new VisualElement();
+            wash.style.position = Position.Absolute;
+            wash.style.top = 0; wash.style.bottom = 0;
+            wash.style.left = Length.Percent(runStart * 100f / DockScheduleService.BlocksPerDay);
+            wash.style.width = Length.Percent((endExclusive - runStart) * 100f / DockScheduleService.BlocksPerDay);
+            // Slate violet, NOT red: red already means "time that is gone" on this grid.
+            wash.style.backgroundColor = new StyleColor(new Color(0.42f, 0.36f, 0.78f, runSeverity == 2 ? 0.12f : 0.06f));
+            wash.pickingMode = PickingMode.Ignore;
+            overlay.Add(wash);
+        }
+        for (int block = 0; block <= DockScheduleService.BlocksPerDay; block++)
+        {
+            int sev = 0;
+            if (block < DockScheduleService.BlocksPerDay && !(day < today || (day == today && block < nowBlock)))
+            {
+                var crew = DockStaffing.ForBlock(day, block);
+                if (DockStaffing.LevelFor(DockStaffing.Job.Inbound, crew) == DockStaffing.Level.Unstaffed) sev++;
+                if (DockStaffing.LevelFor(DockStaffing.Job.Outbound, crew) == DockStaffing.Level.Unstaffed) sev++;
+            }
+            if (block == DockScheduleService.BlocksPerDay || sev != runSeverity)
+            {
+                Flush(block);
+                runStart = block; runSeverity = sev;
+            }
+        }
+    }
+
+    /// <summary>Opens the Shift Manager through the key manager, found by TYPE: its registry slot is not the number on its key.</summary>
+    private static void OpenShiftManager()
+    {
+        var keys = UIKeyBindingManager.Instance;
+        var top = Object.FindAnyObjectByType<TopBarUI>();
+        if (keys == null || top == null || top.ShiftManagerPanel == null) return;
+        var f = typeof(UIKeyBindingManager).GetField("_uiPanels", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        if (f?.GetValue(keys) is System.Collections.IDictionary panels)
+            foreach (System.Collections.DictionaryEntry e in panels)
+                if (ReferenceEquals(e.Value, top.ShiftManagerPanel)) { if (!top.ShiftManagerPanel.IsOpen) keys.ToggleUI((int)e.Key); return; }
+    }
+
+    /// <summary>The cheeky "are you sure?" when a delivery / pickup is dropped on a slot where nobody is on shift to work it.
+    /// Runs <paramref name="onConfirmed"/> straight away when the slot is crewed.</summary>
+    private void ConfirmUnderstaffedIfNeeded(AppointmentKind kind, int day, int block, int span, System.Action onConfirmed)
+    {
+        var job = DockStaffing.JobFor(kind);
+        if (DockStaffing.Worst(job, day, block, span, out var crew) != DockStaffing.Level.Unstaffed) { onConfirmed(); return; }
+
+        AudioManager.Play("InvalidPlace");
+        string when = $"{DockScheduleService.BlockLabel(block)} on {GameWeek.Label(day)}";
+        ConfirmationModal.ShowChoice(
+            DockStaffing.Roast(job, crew, when, day * 97 + block * 13 + (int)Time.realtimeSinceStartup),
+            "Book anyway", onConfirmed,
+            "Cancel", null,
+            "Open Shift Manager", OpenShiftManager);
+    }
+
     /// <summary>One day's frozen header: its title, a band the "now" badge rides in, and the 24-hour
-    /// ticker. Lives in the header layer, which pans on x only (see ApplyTimelineView). Same width as the
+    /// ticker, then the crew band. Lives in the header layer, which pans on x only (see ApplyTimelineView). Same width as the
     /// day's body so the two stay lined up under any pan or zoom.</summary>
 private VisualElement BuildDayHeader(int today, int day)
 {
@@ -4131,7 +4250,7 @@ private VisualElement BuildDayHeader(int today, int day)
 
     var ticker = new VisualElement();
     ticker.style.flexDirection = FlexDirection.Row;
-    ticker.style.height = TimelineHeaderTotal - TimelineDayHeaderHeight - (NewSchedulerBadgeHeight + 4f);
+    ticker.style.height = TimelineHeaderTotal - TimelineDayHeaderHeight - (NewSchedulerBadgeHeight + 4f) - TimelineCrewBandHeight;
     ticker.style.flexShrink = 0;
     ticker.style.backgroundColor = new StyleColor(ColStat);
     ticker.style.borderTopWidth = 2; ticker.style.borderTopColor = new StyleColor(ColBorder);
@@ -4173,6 +4292,7 @@ private VisualElement BuildDayHeader(int today, int day)
         ticker.Add(cell);
     }
     root.Add(ticker);
+    root.Add(BuildCrewBand(today, day));
 
     // The "now" badge only exists for today: a day already over (or yet to come) has no "now" to point at.
     // SyncNewSchedulerSweep moves it (and the line in today's body) by the same % of the day.
@@ -4241,6 +4361,7 @@ private VisualElement BuildDayBody(DockScheduleService schedule, OrderArrivalSer
         line.style.backgroundColor = new StyleColor(new Color(ColBlueEdge.r, ColBlueEdge.g, ColBlueEdge.b, 0.28f));
         laneOverlay.Add(line);
     }
+    AddUnstaffedShading(laneOverlay, today, day, schedule != null ? schedule.CurrentBlock : 0);
 
     foreach (int doorNumber in doors)
         gridWrap.Add(BuildNewSchedulerDoorRow(schedule, arrivals, doorNumber, today, day));
@@ -4490,6 +4611,9 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
             var holdGroupForSpan = schedule.UnscheduledGroups().FirstOrDefault(g => g.Key == _selectedUnscheduledKey);
             if (holdGroupForSpan != null) holdSpan = DockScheduleService.SpanForPallets(schedule.PalletsFor(holdGroupForSpan.OrderIds, null));
         }
+        // What the tile in hand needs on the dock (deliveries: receivers + dock stockers; pickups: pickers + dock stockers).
+        AppointmentKind? holdKind = movingAppt != null ? movingAppt.Kind
+            : booking ? schedule.UnscheduledGroups().FirstOrDefault(g => g.Key == _selectedUnscheduledKey)?.Kind : null;
 
         for (int block = 0; block < DockScheduleService.BlocksPerDay; block++)
         {
@@ -4534,6 +4658,21 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
             cell.style.width = Length.Percent(100f * (appt != null ? appt.SpanBlocks : 1) / DockScheduleService.BlocksPerDay);
             lane.Add(cell);
             if (appt != null && isHeldChip) _heldCell = cell;
+
+            // Empty slot, tile in hand, nobody on shift to work it: a red "no crew" bar across the slot top (the foot can be scrolled out of view; DockStaffing).
+            if (appt == null && holdKind.HasValue && verdict != DockScheduleService.MoveVerdict.Blocked
+                && DockStaffing.Worst(DockStaffing.JobFor(holdKind.Value), day, block, holdSpan, out _) == DockStaffing.Level.Unstaffed)
+            {
+                // A plain bar: the words ran into each other across 30-minute slots. The crew strip's tooltip says who is missing.
+                var stripe = new VisualElement();
+                var red = DockStaffing.LevelColor(DockStaffing.Level.Unstaffed);
+                stripe.style.position = Position.Absolute;
+                stripe.style.left = 1; stripe.style.right = 1; stripe.style.top = 1;
+                stripe.style.height = 6;
+                stripe.style.backgroundColor = new StyleColor(new Color(red.r, red.g, red.b, 0.95f));
+                stripe.pickingMode = PickingMode.Ignore;
+                cell.Add(stripe);
+            }
 
             // A slot another trailer occupies (or that has already passed) is a flat refusal: lay the red
             // "no" tint over the chip itself, click-through so the chip stays selectable.

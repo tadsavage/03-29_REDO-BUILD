@@ -592,7 +592,7 @@ public override bool IsPlacementState => true;
                         if (!_grid.CanStack(cell, _currentData))
                             valid = false;
                     }
-                    else
+                    else if (!_currentData.canOverlapBufferCells)   // flat paving: IsValidPlacement already judged what really stands there
                     {
                         if (_grid.IsOccupied(cell))
                             valid = false;
