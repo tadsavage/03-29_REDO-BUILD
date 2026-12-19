@@ -2700,7 +2700,7 @@ public class SchedulerPanel : IUIPanel
             // by definition hasn't been penalized yet.
             // Nobody on shift to load it? Say so first (DockStaffing), then the off-slot price, then book.
             int groupSpan = DockScheduleService.SpanForPallets(schedule.PalletsFor(group.OrderIds, null));
-            ConfirmUnderstaffedIfNeeded(group.Kind, _scheduleDay, block, groupSpan, () =>
+            ConfirmUnderstaffedIfNeeded(group.Kind, _scheduleDay, block, groupSpan, null, () =>
             ConfirmOffSlotIfNeeded(schedule, group.ContractId, group.CustomerName, block, null, () =>
             {
                 if (!schedule.TryBookGroupAtDoor(_scheduleDay, block, doorNumber, group, out var booked, out string bookWhy))
@@ -2724,7 +2724,7 @@ public class SchedulerPanel : IUIPanel
         var moving = schedule.FindById(apptId);
         if (moving == null) return;
 
-        ConfirmUnderstaffedIfNeeded(moving.Kind, _scheduleDay, block, moving.SpanBlocks, () =>
+        ConfirmUnderstaffedIfNeeded(moving.Kind, _scheduleDay, block, moving.SpanBlocks, moving.Id, () =>
         ConfirmOffSlotIfNeeded(schedule, moving.ContractId, moving.CustomerName, block, moving, () =>
         {
             if (!schedule.TryMoveToDoor(apptId, _scheduleDay, block, doorNumber, out string why))
@@ -4118,9 +4118,10 @@ private static void ApplyLilitaFont(VisualElement el)
         for (int block = 0; block < DockScheduleService.BlocksPerDay; block++)
         {
             bool past = day < today || (day == today && block < nowBlock);
-            var crew = DockStaffing.ForBlock(day, block);
-            var inLevel = DockStaffing.LevelFor(DockStaffing.Job.Inbound, crew);
-            var outLevel = DockStaffing.LevelFor(DockStaffing.Job.Outbound, crew);
+            var slot = DockStaffing.SlotAt(day, block);
+            var crew = slot.Crew;
+            var inLevel = DockStaffing.LevelFor(DockStaffing.Job.Inbound, slot);
+            var outLevel = DockStaffing.LevelFor(DockStaffing.Job.Outbound, slot);
 
             var col = new VisualElement();
             col.style.flexBasis = 0; col.style.flexGrow = 1;
@@ -4145,9 +4146,12 @@ private static void ApplyLilitaFont(VisualElement el)
 
             int b = block;
             string tip = $"CREW ON SHIFT  {DockScheduleService.BlockLabel(b)} - {DockScheduleService.BlockLabel(Mathf.Min(b + 1, DockScheduleService.BlocksPerDay - 1))}, {GameWeek.Label(day)}\n" +
+                         $"Booked: {DockStaffing.Booked(slot)}\n" +
                          $"Deliveries (top bar): {DockStaffing.LevelWord(inLevel)} - {DockStaffing.Describe(DockStaffing.Job.Inbound, crew)}\n" +
                          $"Pickups (bottom bar): {DockStaffing.LevelWord(outLevel)} - {DockStaffing.Describe(DockStaffing.Job.Outbound, crew)}\n" +
-                         "Green = crewed, amber = one person in a job, red = nobody to do it. Change shifts in the Shift Manager.";
+                         "Each trailer needs one person per job at the door (dock stockers work every trailer).\n" +
+                         "Green = room to spare, yellow = full, orange = more trailers than people, red = nobody to do it.\n" +
+                         "Change shifts in the Shift Manager.";
             RuntimeTooltip.Attach(col, tip);
             band.Add(col);
         }
@@ -4177,9 +4181,9 @@ private static void ApplyLilitaFont(VisualElement el)
             int sev = 0;
             if (block < DockScheduleService.BlocksPerDay && !(day < today || (day == today && block < nowBlock)))
             {
-                var crew = DockStaffing.ForBlock(day, block);
-                if (DockStaffing.LevelFor(DockStaffing.Job.Inbound, crew) == DockStaffing.Level.Unstaffed) sev++;
-                if (DockStaffing.LevelFor(DockStaffing.Job.Outbound, crew) == DockStaffing.Level.Unstaffed) sev++;
+                var crewOnly = new DockStaffing.Slot { Crew = DockStaffing.ForBlock(day, block) };
+                if (DockStaffing.LevelFor(DockStaffing.Job.Inbound, crewOnly) == DockStaffing.Level.Unstaffed) sev++;
+                if (DockStaffing.LevelFor(DockStaffing.Job.Outbound, crewOnly) == DockStaffing.Level.Unstaffed) sev++;
             }
             if (block == DockScheduleService.BlocksPerDay || sev != runSeverity)
             {
@@ -4201,17 +4205,21 @@ private static void ApplyLilitaFont(VisualElement el)
                 if (ReferenceEquals(e.Value, top.ShiftManagerPanel)) { if (!top.ShiftManagerPanel.IsOpen) keys.ToggleUI((int)e.Key); return; }
     }
 
-    /// <summary>The cheeky "are you sure?" when a delivery / pickup is dropped on a slot where nobody is on shift to work it.
-    /// Runs <paramref name="onConfirmed"/> straight away when the slot is crewed.</summary>
-    private void ConfirmUnderstaffedIfNeeded(AppointmentKind kind, int day, int block, int span, System.Action onConfirmed)
+    /// <summary>The cheeky "are you sure?" when a delivery / pickup is dropped on a slot where nobody is on shift to work it, or
+    /// where it would leave the crew STRETCHED (more trailers than people, counting the ones already booked; DockStaffing).
+    /// Runs <paramref name="onConfirmed"/> straight away when the slot has crew for it. <paramref name="ignoreId"/> = the
+    /// appointment being moved (not counted against its own new slot).</summary>
+    private void ConfirmUnderstaffedIfNeeded(AppointmentKind kind, int day, int block, int span, string ignoreId, System.Action onConfirmed)
     {
         var job = DockStaffing.JobFor(kind);
-        if (DockStaffing.Worst(job, day, block, span, out var crew) != DockStaffing.Level.Unstaffed) { onConfirmed(); return; }
+        var level = DockStaffing.Worst(job, day, block, span, ignoreId, 1, out var slot);
+        if (!DockStaffing.IsOverbooked(level)) { onConfirmed(); return; }
 
         AudioManager.Play("InvalidPlace");
         string when = $"{DockScheduleService.BlockLabel(block)} on {GameWeek.Label(day)}";
+        int seed = day * 97 + block * 13 + (int)Time.realtimeSinceStartup;
         ConfirmationModal.ShowChoice(
-            DockStaffing.Roast(job, crew, when, day * 97 + block * 13 + (int)Time.realtimeSinceStartup),
+            level == DockStaffing.Level.Unstaffed ? DockStaffing.Roast(job, slot.Crew, when, seed) : DockStaffing.RoastBusy(job, slot, when, seed),
             "Book anyway", onConfirmed,
             "Cancel", null,
             "Open Shift Manager", OpenShiftManager);
@@ -4659,13 +4667,16 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
             lane.Add(cell);
             if (appt != null && isHeldChip) _heldCell = cell;
 
-            // Empty slot, tile in hand, nobody on shift to work it: a red "no crew" bar across the slot top (the foot can be scrolled out of view; DockStaffing).
-            if (appt == null && holdKind.HasValue && verdict != DockScheduleService.MoveVerdict.Blocked
-                && DockStaffing.Worst(DockStaffing.JobFor(holdKind.Value), day, block, holdSpan, out _) == DockStaffing.Level.Unstaffed)
+            // Empty slot, tile in hand, and dropping it here would find nobody to work it (red) or more trailers than crew (orange,
+            // counting the ones already booked): a bar across the slot top (the foot can be scrolled out of view; DockStaffing).
+            var holdLevel = appt == null && holdKind.HasValue && verdict != DockScheduleService.MoveVerdict.Blocked
+                ? DockStaffing.Worst(DockStaffing.JobFor(holdKind.Value), day, block, holdSpan, movingAppt?.Id, 1, out _)
+                : DockStaffing.Level.Staffed;
+            if (DockStaffing.IsOverbooked(holdLevel))
             {
                 // A plain bar: the words ran into each other across 30-minute slots. The crew strip's tooltip says who is missing.
                 var stripe = new VisualElement();
-                var red = DockStaffing.LevelColor(DockStaffing.Level.Unstaffed);
+                var red = DockStaffing.LevelColor(holdLevel);
                 stripe.style.position = Position.Absolute;
                 stripe.style.left = 1; stripe.style.right = 1; stripe.style.top = 1;
                 stripe.style.height = 6;

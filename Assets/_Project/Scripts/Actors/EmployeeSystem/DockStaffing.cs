@@ -8,14 +8,16 @@ using UnityEngine;
 /// read (Tad, 2026-12-19). Counts the crew whose shift (Shift Manager, key 5) covers a dock block:
 ///  - INBOUND (a delivery): Receivers check it in, Dock Stockers offload it.
 ///  - OUTBOUND (a pickup, recurring or bulk): Order Selectors / Reach Truck operators pick it, Dock Stockers load it.
-/// A job is UNSTAFFED when one of its roles has nobody on shift, THIN when a role has exactly one person, otherwise STAFFED.
+/// A job is UNSTAFFED when one of its roles has nobody on shift. Otherwise the trailers already booked in that half hour are weighed
+/// against the crew (see LevelFor): room to spare, FULL, STRETCHED (more trailers than people), SWAMPED (over two each).
 /// Someone with no schedule yet works around the clock (<see cref="ShiftClock.ShouldBeWorking"/>), so they count everywhere.
 /// While shifts are switched off (HAL 9000 playing) everyone on the payroll counts.
 /// </summary>
 public static class DockStaffing
 {
     public enum Job { Inbound, Outbound }
-    public enum Level { Unstaffed, Thin, Staffed }
+    /// <summary>Worst first (code compares with &lt;).</summary>
+    public enum Level { Unstaffed, Swamped, Stretched, Full, Staffed }
 
     public struct Crew
     {
@@ -77,27 +79,65 @@ public static class DockStaffing
         }
     }
 
-    // ── judging ───────────────────────────────────────────────────────────────────────────────────
+    // ── booked trailers ───────────────────────────────────────────────────────────────────────────
 
-    public static Level LevelFor(Job job, Crew c)
+    /// <summary>One half hour: the crew on shift and the trailers already booked in it (Tad, 2026-12-19: "the crew strip should
+    /// count trailers already booked too").</summary>
+    public struct Slot
     {
-        int a = job == Job.Inbound ? c.Receivers : c.Pickers;
-        int b = c.DockStockers;
-        if (a == 0 || b == 0) return Level.Unstaffed;
-        if (a == 1 || b == 1) return Level.Thin;
+        public Crew Crew;
+        public int Inbound, Outbound;
+        public int Total => Inbound + Outbound;
+    }
+
+    /// <summary>The crew and the booked trailers at a dock block. <paramref name="ignoreId"/> leaves one appointment out (the one
+    /// being moved, so it is not counted against its own new slot).</summary>
+    public static Slot SlotAt(int day, int block, string ignoreId = null)
+    {
+        var s = new Slot { Crew = ForBlock(day, block) };
+        if (GameCore.Services.ServiceLocator.TryGet(out DockScheduleService dock) && dock != null)
+            foreach (var a in dock.GetBlock(day, block))
+            {
+                if (a == null || (ignoreId != null && a.Id == ignoreId)) continue;
+                if (a.Kind == AppointmentKind.Inbound) s.Inbound++; else s.Outbound++;
+            }
+        return s;
+    }
+
+    // ── judging ───────────────────────────────────────────────────────────────────────────────────
+    // Each trailer needs one person of each role its job uses, for as long as it is at the door:
+    //  - a delivery: a Receiver, and a Dock Stocker to offload it;
+    //  - a pickup: a Selector or Reach Truck driver, and a Dock Stocker to load it.
+    // Dock Stockers are shared, so they are weighed against EVERY trailer in the half hour. The load is trailers per person in the
+    // scarcest role: up to 1 = fine, over 1 = STRETCHED, over 2 = SWAMPED.
+
+    public static Level LevelFor(Job job, Slot s, int extra = 0)
+    {
+        var c = s.Crew;
+        int people = job == Job.Inbound ? c.Receivers : c.Pickers;
+        if (people == 0 || c.DockStockers == 0) return Level.Unstaffed;
+        int jobTrailers = (job == Job.Inbound ? s.Inbound : s.Outbound) + extra;
+        float load = Mathf.Max(jobTrailers / (float)people, (s.Total + extra) / (float)c.DockStockers);
+        if (load > 2f) return Level.Swamped;
+        if (load > 1f) return Level.Stretched;
+        if (load >= 1f) return Level.Full;
         return Level.Staffed;
     }
 
-    /// <summary>The worst block of an appointment of <paramref name="span"/> blocks starting at <paramref name="block"/>.</summary>
-    public static Level Worst(Job job, int day, int block, int span, out Crew worstCrew)
+    /// <summary>Too many trailers for the crew, or nobody at all: what the warning popup, the Buyer and HAL avoid.</summary>
+    public static bool IsOverbooked(Level l) => l <= Level.Stretched;
+
+    /// <summary>The worst block of an appointment of <paramref name="span"/> blocks starting at <paramref name="block"/>, with
+    /// <paramref name="extra"/> more trailers of this job (1 = "if I book this one too").</summary>
+    public static Level Worst(Job job, int day, int block, int span, string ignoreId, int extra, out Slot worstSlot)
     {
-        worstCrew = ForBlock(day, block);
-        var worst = LevelFor(job, worstCrew);
+        worstSlot = SlotAt(day, block, ignoreId);
+        var worst = LevelFor(job, worstSlot, extra);
         for (int i = 1; i < Mathf.Max(1, span) && block + i < DockScheduleService.BlocksPerDay; i++)
         {
-            var c = ForBlock(day, block + i);
-            var l = LevelFor(job, c);
-            if (l < worst) { worst = l; worstCrew = c; }
+            var s = SlotAt(day, block + i, ignoreId);
+            var l = LevelFor(job, s, extra);
+            if (l < worst) { worst = l; worstSlot = s; }
         }
         return worst;
     }
@@ -115,19 +155,34 @@ public static class DockStaffing
                 case EmployeeRole.OrderSelector: c.Selectors++; break;
                 case EmployeeRole.ReachTruckOperator: c.ReachTrucks++; break;
             }
-        return LevelFor(job, c) != Level.Unstaffed;
+        return LevelFor(job, new Slot { Crew = c }) != Level.Unstaffed;
     }
 
     /// <summary>The automatic bookers' rule (the Buyer, HAL 9000): may a <paramref name="kind"/> appointment go in this slot?
-    /// No when a role it needs has nobody on shift for any of its blocks - unless nobody in that role is hired at all, in which case
-    /// waiting would wait for ever, so it books and says so in <paramref name="why"/>.</summary>
-    public static bool AutoBookAllowed(AppointmentKind kind, int day, int block, int span, out string why)
+    /// Never where a role it needs has nobody on shift (unless nobody in that role is hired at all: waiting would wait for ever, so it
+    /// books and says so in <paramref name="why"/>). A slot where this trailer would leave the crew STRETCHED (more trailers than
+    /// people) is refused unless <paramref name="allowStretched"/>: the bookers look for a slot with crew to spare first, and take a
+    /// stretched one only when there is none (<paramref name="busy"/> then says so).</summary>
+    public static bool AutoBookAllowed(AppointmentKind kind, int day, int block, int span, string ignoreId, bool allowStretched,
+                                       out string why, out bool busy)
     {
         var job = JobFor(kind);
-        if (Worst(job, day, block, span, out var crew) != Level.Unstaffed) { why = null; return true; }
-        if (!AnyoneHiredFor(job)) { why = $"nobody is hired to {(job == Job.Inbound ? "unload a delivery" : "pick and load a pickup")} at all"; return true; }
-        why = $"{DockScheduleService.BlockLabel(block)} on day {day}: {Describe(job, crew)}";
-        return false;
+        var level = Worst(job, day, block, span, ignoreId, 1, out var slot);
+        busy = level == Level.Stretched || level == Level.Swamped;
+        string where = $"{DockScheduleService.BlockLabel(block)} on day {day}";
+        if (level == Level.Unstaffed)
+        {
+            if (!AnyoneHiredFor(job)) { why = $"nobody is hired to {(job == Job.Inbound ? "unload a delivery" : "pick and load a pickup")} at all"; return true; }
+            why = $"{where}: {Describe(job, slot.Crew)}";
+            return false;
+        }
+        if (busy)
+        {
+            why = $"{where}: {Describe(job, slot.Crew)}, {Booked(slot)} already";
+            return allowStretched;
+        }
+        why = null;
+        return true;
     }
 
     // ── words ─────────────────────────────────────────────────────────────────────────────────────
@@ -149,21 +204,54 @@ public static class DockStaffing
         return parts.Count == 0 ? null : string.Join(" and ", parts);
     }
 
+    /// <summary>"3 deliveries + 1 pickup booked" / "nothing booked".</summary>
+    public static string Booked(Slot s)
+    {
+        if (s.Total == 0) return "nothing booked";
+        var parts = new List<string>();
+        if (s.Inbound > 0) parts.Add(N(s.Inbound, "delivery", "deliveries"));
+        if (s.Outbound > 0) parts.Add(N(s.Outbound, "pickup", "pickups"));
+        return string.Join(" + ", parts) + " booked";
+    }
+
     public static string LevelWord(Level l) => l switch
     {
         Level.Unstaffed => "NOBODY TO DO IT",
-        Level.Thin => "skeleton crew",
-        _ => "crewed up",
+        Level.Swamped => "SWAMPED",
+        Level.Stretched => "stretched",
+        Level.Full => "full - no room for another",
+        _ => "room to spare",
     };
 
     public static Color LevelColor(Level l) => l switch
     {
         Level.Unstaffed => new Color(0.93f, 0.30f, 0.27f),
-        Level.Thin => new Color(0.98f, 0.72f, 0.22f),
+        Level.Swamped => new Color(0.95f, 0.42f, 0.22f),
+        Level.Stretched => new Color(0.98f, 0.62f, 0.20f),
+        Level.Full => new Color(0.96f, 0.84f, 0.30f),
         _ => new Color(0.30f, 0.80f, 0.45f),
     };
 
-    /// <summary>The cheeky booking warning (Scheduler popup). <paramref name="what"/> is "this delivery" / "this pickup".</summary>
+    /// <summary>The cheeky booking warning (Scheduler popup) for a slot whose crew would be STRETCHED by one more trailer.</summary>
+    public static string RoastBusy(Job job, Slot slot, string when, int seed)
+    {
+        var c = slot.Crew;
+        string crewWords = job == Job.Inbound
+            ? $"{N(c.Receivers, "receiver", "receivers")} and {N(c.DockStockers, "dock stocker", "dock stockers")}"
+            : $"{N(c.Pickers, "selector", "selectors")} and {N(c.DockStockers, "dock stocker", "dock stockers")}";
+        string booked = Booked(slot).Replace(" booked", "");
+        string[] openers = { "Easy, tiger.", "Whoa there.", "Hmm. Counting heads...", "Boss, a word.", "Pump the brakes." };
+        string[] middles =
+        {
+            $"At {when} you already have {booked} for {crewWords}. One more and somebody is crying in the break room.",
+            $"{when}: {booked} already, and only {crewWords} on shift. This one waits in line at the door - and you pay for the wait.",
+            $"{crewWords} at {when}, juggling {booked}. Add another and they'll need a third arm. Each.",
+        };
+        var rng = new System.Random(seed);
+        return $"{openers[rng.Next(openers.Length)]} {middles[rng.Next(middles.Length)]}\n\nBook it anyway? (Or pick a quieter slot, or add crew in the Shift Manager.)";
+    }
+
+    /// <summary>The cheeky booking warning (Scheduler popup) for a slot nobody can work.</summary>
     public static string Roast(Job job, Crew crew, string when, int seed)
     {
         string missing = Missing(job, crew) ?? "nobody";

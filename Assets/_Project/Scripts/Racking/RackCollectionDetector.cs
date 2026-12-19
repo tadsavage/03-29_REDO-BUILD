@@ -80,10 +80,10 @@ public class RackCollectionDetector : MonoBehaviour
         if (_aisleInitializer != null && _aisleInitializer.TryCommitSecondSide(rackGO))
             return;
 
-        // Placed IN LINE with a finalized aisle (continuing its row)? Then it's an extension of
-        // that aisle — commit it live and continue/renumber the bays, no ghost / chevron / setup UI.
-        if (_aisleInitializer != null && _aisleInitializer.TryCommitExtension(rackGO))
-            return;
+        // Racks placed IN LINE with a finalized aisle no longer join it silently (Mr Savage,
+        // 2026-12-17): they go orange with chevrons like any new row, and typing the existing
+        // aisle's number in their setup dialog joins them to it (AisleInitializer.CanJoinAisle /
+        // JoinCollectionsToAisle). TryCommitExtension is kept but no longer called.
 
         // Keep the rack as an orange-transparent planning placeholder until its aisle is set up.
         ApplyGhost(rackGO);

@@ -699,12 +699,16 @@ namespace GameCore.Diagnostics
             foreach (var appt in schedule.ParkedAppointments.ToList())
             {
                 bool done = false;
+                // DockStaffing: pass 0 wants a slot with crew to spare (booked trailers weighed against the crew on shift), pass 1
+                // accepts a stretched crew; a slot with nobody on shift to work it is never taken.
+                for (int pass = 0; pass < 2 && !done; pass++)
                 foreach (var (d, b) in Slots(time, Mathf.Max(appt.Day, time.Day) + 2))
                 {
                     if (d < appt.Day || !schedule.HasRoom(d, b, appt.SpanBlocks)) continue;
-                    if (!DockStaffing.AutoBookAllowed(appt.Kind, d, b, appt.SpanBlocks, out string staffWhy)) { NoteStaffSkip(appt.Id, appt.CustomerName, staffWhy); continue; }
+                    if (!DockStaffing.AutoBookAllowed(appt.Kind, d, b, appt.SpanBlocks, appt.Id, pass == 1, out string staffWhy, out bool busy))
+                    { if (pass == 0) NoteStaffSkip(appt.Id, appt.CustomerName, staffWhy, busy); continue; }
                     foreach (int door in doors)
-                        if (schedule.TryMoveToDoor(appt.Id, d, b, door, out _)) { done = true; _booked++; Act($"placed parked {appt.Kind} {appt.CustomerName} day {d} block {b} door {door}"); break; }
+                        if (schedule.TryMoveToDoor(appt.Id, d, b, door, out _)) { done = true; _booked++; Act($"placed parked {appt.Kind} {appt.CustomerName} day {d} block {b} door {door}{(busy ? $" (crew stretched: {staffWhy})" : "")}"); break; }
                     if (done) break;
                 }
             }
@@ -737,12 +741,13 @@ namespace GameCore.Diagnostics
                 int earliestStart = Mathf.Max(nowHours + Mathf.Max(0, S.outboundLeadHours), Mathf.CeilToInt(readyHour + turnHours));
                 int earliestDay = earliestStart / 24 + 1;
                 bool done = false;
+                for (int pass = 0; pass < 2 && !done; pass++)   // DockStaffing: crew to spare first, a stretched crew only if none
                 foreach (var (d, b) in Slots(time, Mathf.Max(g.EarliestDueDay, earliestDay)))
                 {
                     if ((d - 1) * 24 * 60 + b * DockScheduleService.BlockMinutes < earliestStart * 60) continue;
                     if (!schedule.HasRoom(d, b, DockScheduleService.SpanForPallets(schedule.PalletsFor(g.OrderIds, null)))) continue;
-                    if (!DockStaffing.AutoBookAllowed(g.Kind, d, b, DockScheduleService.SpanForPallets(schedule.PalletsFor(g.OrderIds, null)), out string outStaffWhy))
-                    { NoteStaffSkip(g.Key, g.CustomerName, outStaffWhy); continue; }
+                    if (!DockStaffing.AutoBookAllowed(g.Kind, d, b, DockScheduleService.SpanForPallets(schedule.PalletsFor(g.OrderIds, null)), null, pass == 1, out string outStaffWhy, out bool outBusy))
+                    { if (pass == 0) NoteStaffSkip(g.Key, g.CustomerName, outStaffWhy, outBusy); continue; }
                     // DOOR RESERVE (Tad, 2026-10-27): never let case-pick outbound trailers take every door at once; one door stays free for inbound.
                     // Only when all the product is already in hand and there is time to pick it all may a trailer overlap another.
                     if (kind.StartsWith("case-pick") && doors.Count > 0)
@@ -759,19 +764,21 @@ namespace GameCore.Diagnostics
                     }
                     // Least-booked door that day first (block 29: everything landed on door 1 and one stuck trailer blocked the rest).
                     foreach (int door in doors.OrderBy(dr => schedule.Appointments.Count(a => a != null && a.Day == d && a.DoorNumber == dr && a.Kind != AppointmentKind.Inbound)).ThenBy(dr => dr))
-                        if (schedule.TryBookGroupAtDoor(d, b, door, g, out _, out _)) { done = true; _booked++; Act($"booked {g.CustomerName} day {d} block {b} door {door} ({kind}: stock ready hour {readyHour} + {turnHours:F1}h of work)"); break; }
+                        if (schedule.TryBookGroupAtDoor(d, b, door, g, out _, out _)) { done = true; _booked++; Act($"booked {g.CustomerName} day {d} block {b} door {door} ({kind}: stock ready hour {readyHour} + {turnHours:F1}h of work){(outBusy ? $" - crew stretched: {outStaffWhy}" : "")}"); break; }
                     if (done) break;
                 }
             }
         }
 
-        // Never book a slot with nobody on shift to work it (Tad, 2026-12-19; DockStaffing). Logged once per appointment so
-        // a skipped slot does not flood the action list on every decision tick (once per appointment).
+        // Never book a slot with nobody on shift to work it, and prefer one whose crew is not already busy with the trailers booked
+        // there (Tad, 2026-12-19; DockStaffing). Logged once per appointment so a skipped slot does not flood the action list on
+        // every decision tick.
         readonly HashSet<string> _staffSkipLogged = new();
-        void NoteStaffSkip(string key, string who, string why)
+        void NoteStaffSkip(string key, string who, string why, bool busy)
         {
             if (string.IsNullOrEmpty(why) || !_staffSkipLogged.Add(key)) return;
-            Act($"skipped a dock slot for {who}: nobody on shift to work it ({why})");
+            Act(busy ? $"skipped a dock slot for {who}: the crew there already has its hands full ({why})"
+                     : $"skipped a dock slot for {who}: nobody on shift to work it ({why})");
         }
 
         // A group whose every order has product picked and is already late or due: it may take a trailer for what it has.

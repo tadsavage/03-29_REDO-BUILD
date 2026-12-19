@@ -30,7 +30,11 @@ public static class AisleRenameService
     /// <paramref name="newDesignations"/>. Returns the number of slot addresses actually changed.</summary>
     public static int Rename(int oldAisle, int newAisle, string[] newDesignations)
     {
-        int changedCount = 0;
+        // Collect every old -> new move first and apply them in ONE batch (RackAddressMigration).
+        // Moving slot by slot broke a Pick/Reserve change inside one aisle: level 1 "1" -> "A" wrote
+        // onto the key level 2 still held ("A" -> "B"), so level 2 then carried level 1's records.
+        var renames = new System.Collections.Generic.Dictionary<string, string>();
+        var slotByOld = new System.Collections.Generic.Dictionary<string, LocationData>();
 
         foreach (var po in PlacedObjectRegistry.GetSnapshot())
         {
@@ -52,77 +56,24 @@ public static class AisleRenameService
                 string newAddress = $"{newAisle:D2}-{po.rackBay:D2}-{newLevelChar}{positionDigit}";
 
                 tmp.text = newAddress;
+                var location = tmp.transform.parent != null ? tmp.transform.parent.Find(oldAddress) : null;
+                if (location != null) location.name = newAddress;
                 if (newAddress == oldAddress) continue;
                 if (!tmp.gameObject.activeInHierarchy) continue; // hidden face carries no real state
 
-                var locData = tmp.transform.parent != null
-                    ? tmp.transform.parent.GetComponentInChildren<LocationData>(true)
-                    : null;
-
-                // Mirrors SlotRegistry's own live rule (TryParseAddress: IsPick = levelChar == "0")
-                // so the identity we assign here matches exactly what the next Recompute would
-                // derive from this same label text.
-                bool isPickNow = newLevelChar == "0";
-                MigrateSlotState(oldAddress, newAddress, locData, isPickNow);
-
-                changedCount++;
+                renames[oldAddress] = newAddress;
+                if (LocationRegistry.TryGet(oldAddress, out var slot) && slot != null)
+                    slotByOld[oldAddress] = slot;
             }
 
             po.rackAisle = newAisle;
             po.rackLevelChar = newLevelChar;
         }
 
-        // Force both registries to rebuild NOW instead of waiting on their 1s heartbeat, so
-        // PutawayLogic/OrderPickPath/SlotAssignmentPanel see the new addresses immediately.
-        LocationRegistry.ForceRecompute();
-        SlotRegistry.ForceRecompute();
-
-        return changedCount;
-    }
-
-    private static void MigrateSlotState(string oldAddress, string newAddress, LocationData locData, bool isPickNow)
-    {
-        bool wasPick = locData != null && locData.Type == LocationType.Pick;
-        string palletId = locData != null ? locData.PalletId : null;
-
-        // LocationData identity — rename its GameObject/Type immediately rather than waiting on the
-        // next heartbeat. Every other field (contents, status) is untouched by Initialize().
-        locData?.Initialize(newAddress, isPickNow ? LocationType.Pick : LocationType.Reserve);
-
-        // LocationStatusRegistry — the actual source of truth PutawayLogic queries.
-        LocationStatus status = LocationStatusRegistry.Get(oldAddress);
-        LocationStatusRegistry.Release(oldAddress);
-        if (status != LocationStatus.Available)
-            LocationStatusRegistry.Set(newAddress, status);
-
-        // SlotAssignmentService — only a Pick slot ever carries a SKU assignment. A slot that stops
-        // being Pick simply drops it (the SKU just needs a new pick slot, flagged by the existing
-        // "no pick slot assigned" warning elsewhere). A slot that stays Pick keeps its assignment,
-        // just under the new address.
-        if (wasPick)
-        {
-            string sku = SlotAssignmentService.GetSku(oldAddress);
-            SlotAssignmentService.Clear(oldAddress);
-            if (!string.IsNullOrEmpty(sku) && isPickNow)
-                SlotAssignmentService.Assign(newAddress, sku);
-        }
-
-        // The physical pallet's own human-readable location string, so it never drifts out of sync
-        // with the slot that's actually holding it.
-        if (!string.IsNullOrEmpty(palletId))
-        {
-            var link = PalletMasterLink.Find(palletId);
-            var pd = link != null ? link.GetComponent<PalletData>() : null;
-            if (pd != null) pd.SetLocation(pd.CurrentLocation, newAddress);
-        }
-
-        // Any Work Queue task still pointing at the old address (a Putaway destination, a Replenish
-        // source/destination, a PalletPick source) — rewritten in place so a job already in flight
-        // doesn't silently target an address that no longer exists.
-        if (ServiceLocator.TryGet<WorkQueueSystem>(out var wq) && wq != null)
-        {
-            foreach (var task in wq.Tasks)
-                task.RenameLocationReferences(oldAddress, newAddress);
-        }
+        // Status, pick faces, the pallets' own location names and Work Queue tasks move together; a
+        // slot that stops being Pick drops its SKU (flagged by the "no pick slot assigned" warnings).
+        // Also forces LocationRegistry / SlotRegistry to rebuild now.
+        RackAddressMigration.ApplyBatch(renames, slotByOld);
+        return renames.Count;
     }
 }
