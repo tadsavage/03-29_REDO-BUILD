@@ -209,6 +209,7 @@ public class PlacementValidator : MonoBehaviour
             if (!r.enabled || r is ParticleSystemRenderer) continue;
             var b = r.bounds;
             if (b.max.y < 0.05f) continue;                               // flat decal / paint
+            if (b.min.y > 0.4f) continue;                                // floats above the ground (a raised gate arm): paving fits under it
             if (b.min.x < c.x + half && b.max.x > c.x - half && b.min.z < c.z + half && b.max.z > c.z - half)
                 return true;
         }
