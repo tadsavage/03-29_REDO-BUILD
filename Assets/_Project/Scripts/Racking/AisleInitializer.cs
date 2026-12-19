@@ -363,6 +363,23 @@ public class AisleInitializer : MonoBehaviour
             return;
         }
 
+        // An aisle number already in use = JOIN that aisle (RackSetupUI only lets it through when
+        // the new racks line up with it, see CanJoinAisle). The aisle's own Pick/Reserve scheme and
+        // travel direction win; the dialog's level choices are ignored.
+        if (AisleRegistry.IsUsed(setupData.aisleNumber))
+        {
+            if (!JoinCollectionsToAisle(collectionsToInitialize, setupData.aisleNumber))
+            {
+                UIToast.Show($"These racks don't line up with aisle {setupData.aisleNumber:D2}.");
+                return;
+            }
+            foreach (var collection in collectionsToInitialize) collection.Initialize();
+            _chevronSpawner.DeleteAllChevrons(collectionsToInitialize.ToArray());
+            _selectedChevron = null;
+            UIToast.Show($"New racks joined aisle {setupData.aisleNumber:D2}.");
+            return;
+        }
+
         // Register aisle + its level designations BEFORE committing, so the ground/stacked commits
         // can look up the Pick/Reserve scheme to compute level chars (and so later side/stack
         // additions to this aisle use the same scheme).
@@ -407,8 +424,12 @@ public class AisleInitializer : MonoBehaviour
         int updated = AisleRenameService.Rename(
             editData.previousAisleNumber, editData.newAisleNumber, editData.levelDesignations);
 
+        if (editData.reverseDirection)
+            ReverseAisleDirection(editData.newAisleNumber);
+
         Debug.Log($"Aisle {editData.previousAisleNumber:D2} renamed/reconfigured to " +
-                  $"{editData.newAisleNumber:D2} — {updated} slot(s) updated.");
+                  $"{editData.newAisleNumber:D2} — {updated} slot(s) updated" +
+                  (editData.reverseDirection ? ", direction reversed." : "."));
         UIToast.Show($"Aisle {editData.newAisleNumber:D2} updated successfully!");
     }
 
@@ -901,7 +922,7 @@ public class AisleInitializer : MonoBehaviour
     /// paired bay number (N / N±1) and the pick path stays intact. Every level of every column is
     /// relabelled bottom-up. Used when a rack is prepended below bay 01/02.
     /// </summary>
-    private void RenumberAisle(int aisle)
+    private void RenumberAisle(int aisle, Vector3? travelOverride = null)
     {
         var racks = GetAisleRacks(aisle);
         var ground = new List<PlacedObject>();
@@ -909,7 +930,9 @@ public class AisleInitializer : MonoBehaviour
         if (ground.Count == 0) return;
 
         var designations = AisleRegistry.GetDesignations(aisle);
-        Vector3 travelDir = AisleTravelDir(ground);
+        Vector3 travelDir = travelOverride ?? AisleTravelDir(ground);
+        travelDir.y = 0f;
+        travelDir = travelDir.sqrMagnitude > 0.0001f ? travelDir.normalized : AisleTravelDir(ground);
 
         // Every slot's address BEFORE the relabel, with the slot object that holds its contents. Stock records, pick faces
         // and tasks are keyed by address, so they are moved to the new names after the relabel (RackAddressMigration).
@@ -998,6 +1021,177 @@ public class AisleInitializer : MonoBehaviour
             ConfigureFaces(s.gameObject, RackFacing(s));
             below = s.gameObject;
         }
+    }
+
+    // ============================================================================================
+    // JOIN an existing aisle from the setup dialog (Mr Savage, 2026-12-17). New racks butting onto a
+    // finished aisle go orange with chevrons as usual; typing that aisle's number in their setup
+    // dialog makes them part of it instead of being refused as "already in use". The aisle keeps
+    // its own travel direction and Pick/Reserve scheme; the whole aisle is renumbered by physical
+    // position (RenumberAisle), and the slot records follow through RackAddressMigration.
+    // ============================================================================================
+
+    /// <summary>True when every collection behind <paramref name="chevron"/> lines up with a row of
+    /// live aisle <paramref name="aisle"/> (same run axis, same row line, within 5 cells of it, no
+    /// racking in between). That is what lets the setup dialog accept a number already in use.</summary>
+    public bool CanJoinAisle(ChevronController chevron, int aisle)
+    {
+        if (chevron == null || chevron.Collection == null) return false;
+        if (_grid == null) _grid = SceneLookup.Grid;
+        if (_grid == null) return false;
+        foreach (var col in DetermineCollectionsToInitialize(chevron))
+            if (FindJoinAnchor(col, aisle) == null) return false;
+        return true;
+    }
+
+    /// <summary>The finished aisle the collections behind <paramref name="chevron"/> continue (see
+    /// CanJoinAisle), or -1 when they continue none. Used to pre-fill the setup dialog and to name
+    /// the right aisle when the player types another number (Mr Savage typed 01 for a row that
+    /// continued aisle 99, which sat back-to-back with aisle 01).</summary>
+    public int FindJoinableAisle(ChevronController chevron)
+    {
+        if (chevron == null || chevron.Collection == null) return -1;
+        var seen = new HashSet<int>();
+        foreach (var po in PlacedObjectRegistry.All)
+        {
+            if (po == null || !po.isRackLive || po.rackAisle < 0 || po.rackLevelIndex != 0) continue;
+            if (po.data == null || po.data.category != "Racking") continue;
+            if (!seen.Add(po.rackAisle)) continue;
+            if (CanJoinAisle(chevron, po.rackAisle)) return po.rackAisle;
+        }
+        return -1;
+    }
+
+    /// <summary>The live ground rack of <paramref name="aisle"/> nearest to the collection along
+    /// its row, or null when the collection does not continue any row of that aisle.</summary>
+    private PlacedObject FindJoinAnchor(RackCollection col, int aisle)
+    {
+        float cell = _grid.CellSize;
+        PlacedObject best = null; float bestAlong = float.MaxValue;
+        var aisleGround = new List<PlacedObject>();
+        foreach (var po in GetAisleRacks(aisle)) if (po.rackLevelIndex == 0) aisleGround.Add(po);
+        if (aisleGround.Count == 0) return null;
+
+        foreach (var rack in GetGroundRacks(col))
+        {
+            Vector3 p = rack.transform.position;
+            Vector3 runAxis = rack.transform.right; runAxis.y = 0f;
+            runAxis = runAxis.sqrMagnitude > 0.0001f ? runAxis.normalized : Vector3.right;
+            Vector3 lat = rack.transform.forward; lat.y = 0f;
+            lat = lat.sqrMagnitude > 0.0001f ? lat.normalized : Vector3.forward;
+
+            foreach (var po in aisleGround)
+            {
+                var go = po.gameObject;
+                if (!RackGridUtil.SameAxis(rack, go)) continue;
+                Vector3 d = go.transform.position - p; d.y = 0f;
+                if (Mathf.Abs(Vector3.Dot(d, lat)) > 0.6f * cell) continue;   // same row line
+                float along = Mathf.Abs(Vector3.Dot(d, runAxis));
+                if (along > 5f * cell) continue;
+                if (IsForeignRackingBetween(p, go.transform.position, aisle, col)) continue;
+                if (along < bestAlong) { bestAlong = along; best = po; }
+            }
+        }
+        return best;
+    }
+
+    /// <summary>Like IsRackingBetween, but racking that belongs to the aisle being joined or to the
+    /// joining collection does not count. A full bay spans 2 cells, so the cell "between" two
+    /// neighbouring roots can be the end bay's own second cell, holding the racks STACKED on it
+    /// (other instances): the plain check called that a blocker (Mr Savage, 2026-12-17: a 3-high row
+    /// placed right after bay 15 could not join aisle 01).</summary>
+    private bool IsForeignRackingBetween(Vector3 a, Vector3 b, int aisle, RackCollection col)
+    {
+        Vector2Int ca = _grid.WorldToCell(a);
+        Vector2Int cb = _grid.WorldToCell(b);
+        int steps = Mathf.Max(Mathf.Abs(cb.x - ca.x), Mathf.Abs(cb.y - ca.y));
+        for (int s = 1; s < steps; s++)
+        {
+            float t = (float)s / steps;
+            var c = new Vector2Int(
+                Mathf.RoundToInt(Mathf.Lerp(ca.x, cb.x, t)),
+                Mathf.RoundToInt(Mathf.Lerp(ca.y, cb.y, t)));
+            var objs = _grid.GetObjectsInCell(c);
+            if (objs == null) continue;
+            foreach (var e in objs)
+            {
+                if (e.instance == null || e.data == null || e.data.category != "Racking") continue;
+                if (col != null && col.Racks.Contains(e.instance)) continue;
+                var po = e.instance.GetComponent<PlacedObject>();
+                if (po != null && po.isRackLive && po.rackAisle == aisle) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>Commits the collections behind <paramref name="chevron"/> into the existing aisle
+    /// <paramref name="aisle"/>: each row takes the facing of the aisle row it continues, the whole
+    /// aisle is renumbered along the aisle's own travel direction, then stacked racks are committed
+    /// as levels. Returns false (nothing changed) if a row no longer lines up.</summary>
+    private bool JoinCollectionsToAisle(List<RackCollection> collections, int aisle)
+    {
+        var anchors = new List<PlacedObject>();
+        foreach (var col in collections)
+        {
+            var a = FindJoinAnchor(col, aisle);
+            if (a == null) return false;
+            anchors.Add(a);
+        }
+
+        // The aisle's travel direction BEFORE any new rack joins (read from the labelled racks).
+        var existingGround = new List<PlacedObject>();
+        foreach (var po in GetAisleRacks(aisle)) if (po.rackLevelIndex == 0) existingGround.Add(po);
+        Vector3 travelDir = AisleTravelDir(existingGround);
+
+        var liveMat = ResolveLiveMaterial();
+        string lc0 = LocationNameGenerator.LevelChar(0, AisleRegistry.GetDesignations(aisle));
+        int joined = 0;
+        for (int i = 0; i < collections.Count; i++)
+        {
+            Vector3 facing = RackFacing(anchors[i]);
+            facing.y = 0f;
+            foreach (var rack in GetGroundRacks(collections[i]))
+            {
+                var ghost = rack.GetComponent<RackGhost>();
+                if (ghost != null) ghost.RestoreReal();
+                if (liveMat != null) ApplyLiveMaterial(rack, liveMat);
+                var po = rack.GetComponent<PlacedObject>();
+                if (po == null) continue;
+                po.isRackLive = true;
+                po.rackAisle = aisle;
+                po.rackBay = 0; // placeholder: RenumberAisle gives every rack its real bay
+                po.rackLevelIndex = 0;
+                po.rackLevelChar = lc0;
+                po.rackAisleFacing = facing.sqrMagnitude > 0.0001f ? facing.normalized : facing;
+                po.rackTravelDir = travelDir;
+                joined++;
+            }
+        }
+
+        RenumberAisle(aisle, travelDir);
+
+        foreach (var col in collections)
+            foreach (var upper in GetUpperRacksAscending(col))
+                TryCommitStackedRack(upper);
+
+        Debug.Log($"[AisleInitializer] {joined} new bay(s) joined aisle {aisle:D2}; the aisle was renumbered by position.");
+        return true;
+    }
+
+    /// <summary>Reverses an aisle's travel direction: bay 01 moves to the other end, every slot is
+    /// renamed (positions flip too) and slot status, stock, pick faces and tasks follow
+    /// (RackAddressMigration). Each side keeps its odd/even parity.</summary>
+    public void ReverseAisleDirection(int aisle)
+    {
+        if (_grid == null) _grid = SceneLookup.Grid;
+        if (_grid == null) return;
+        var ground = new List<PlacedObject>();
+        foreach (var po in GetAisleRacks(aisle)) if (po.rackLevelIndex == 0) ground.Add(po);
+        if (ground.Count == 0) return;
+        Vector3 travelDir = AisleTravelDir(ground);
+        RenumberAisle(aisle, -travelDir);
+        Debug.Log($"[AisleInitializer] Aisle {aisle:D2} travel direction reversed; every slot renamed.");
     }
 
     /// <summary>Bay-ascending travel direction for the aisle, from an already-labelled rack.</summary>

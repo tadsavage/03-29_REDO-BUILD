@@ -27,6 +27,8 @@ public class RackSetupUI : MonoBehaviour
     private Button _submitButton;
     private Button _cancelButton;
     private Button _closeButton;
+    private VisualElement _reverseRow;
+    private Toggle _reverseToggle;
 
     public event Action<RackSetupData> OnSubmit;
     public event Action OnCancel;
@@ -103,7 +105,28 @@ public class RackSetupUI : MonoBehaviour
         _cancelButton = root.Q<Button>("CancelButton");
         _closeButton = root.Q<Button>("CloseButton");
 
+        BuildReverseRow(root);
         ApplyBlueprintBackground(root);
+    }
+
+    /// <summary>EDIT mode only: a "Reverse direction" checkbox under the level rows. Ticking it
+    /// flips the aisle's travel direction on submit (AisleInitializer.ReverseAisleDirection):
+    /// bay 01 moves to the other end and every slot is renamed, with its records following.</summary>
+    private void BuildReverseRow(VisualElement root)
+    {
+        var levels = root.Q<VisualElement>("LevelsSection");
+        if (levels == null) return;
+        _reverseRow = new VisualElement { name = "ReverseRow" };
+        _reverseRow.AddToClassList("rsu-level-row");
+        _reverseRow.tooltip = "Flip the aisle's direction: bay 01 moves to the other end and every slot is renamed. Stock, pick faces and tasks follow.";
+        var label = new Label("Reverse:");
+        label.AddToClassList("rsu-level-label");
+        _reverseRow.Add(label);
+        _reverseToggle = new Toggle { name = "ReverseToggle", value = false };
+        _reverseToggle.style.scale = new Scale(new Vector3(1.5f, 1.5f, 1f));
+        _reverseRow.Add(_reverseToggle);
+        levels.Add(_reverseRow);
+        _reverseRow.style.display = DisplayStyle.None;
     }
 
     /// <summary>
@@ -168,9 +191,18 @@ public class RackSetupUI : MonoBehaviour
         // Duplicate aisle number → toast per spec. In edit mode, keeping the SAME number is fine
         // (that's just a level-scheme change) — only a number that belongs to a DIFFERENT aisle
         // is rejected.
-        if (aisleNum != _editingAisle && AisleRegistry.IsUsed(aisleNum))
+        // A brand-new row may take an EXISTING aisle number when it lines up with that aisle's row:
+        // it then JOINS that aisle (AisleInitializer.CanJoinAisle / JoinCollectionsToAisle).
+        bool joinsExisting = !isEdit && AisleRegistry.IsUsed(aisleNum)
+            && _aisleInitializer != null && _aisleInitializer.CanJoinAisle(_selectedChevron, aisleNum);
+        if (aisleNum != _editingAisle && AisleRegistry.IsUsed(aisleNum) && !joinsExisting)
         {
-            UIToast.Show("Aisle number already in use!");
+            int fits = !isEdit && _aisleInitializer != null ? _aisleInitializer.FindJoinableAisle(_selectedChevron) : -1;
+            UIToast.Show(isEdit
+                ? "Aisle number already in use!"
+                : fits >= 0
+                    ? $"These racks line up with aisle {fits:D2}, not {aisleNum:D2}. Enter {fits:D2} to add them to it."
+                    : $"Aisle {aisleNum:D2} is already in use, and these racks don't line up with it.", 4f);
             return;
         }
 
@@ -192,7 +224,8 @@ public class RackSetupUI : MonoBehaviour
             {
                 previousAisleNumber = _editingAisle,
                 newAisleNumber = aisleNum,
-                levelDesignations = levelDesignations
+                levelDesignations = levelDesignations,
+                reverseDirection = _reverseToggle != null && _reverseToggle.value
             };
             _editingAisle = -1;
             OnEditSubmit?.Invoke(editData);
@@ -242,6 +275,7 @@ public class RackSetupUI : MonoBehaviour
         TryInitialize();
 
         _editingAisle = -1; // a chevron-driven open is always a brand-new aisle, never an edit
+        SetReverseRow(false);
 
         // Reset dropdowns to "Pick" every time the modal opens — otherwise a previous
         // aisle's Reserve choice would linger for the next one.
@@ -252,6 +286,21 @@ public class RackSetupUI : MonoBehaviour
         }
         if (_aisleInput != null)
             _aisleInput.SetValueWithoutNotify(string.Empty);
+
+        // New racks that continue a finished aisle's row: pre-fill that aisle (and its Pick/Reserve
+        // levels, which a join keeps), so Submit adds them to it. The player can still type another
+        // number to make a separate aisle.
+        if (_aisleInitializer == null) _aisleInitializer = FindAnyObjectByType<AisleInitializer>();
+        int joinable = _aisleInitializer != null ? _aisleInitializer.FindJoinableAisle(_selectedChevron) : -1;
+        if (joinable >= 0)
+        {
+            if (_aisleInput != null) _aisleInput.SetValueWithoutNotify(joinable.ToString("D2"));
+            string[] designations = AisleRegistry.GetDesignations(joinable);
+            for (int i = 0; i < REACHABLE_LEVELS; i++)
+                if (_levelDropdowns[i] != null && designations != null && i < designations.Length)
+                    _levelDropdowns[i].value = designations[i];
+            UIToast.Show($"These racks continue aisle {joinable:D2}. Submit to add them to it.", 4f);
+        }
 
         Show();
 
@@ -272,6 +321,7 @@ public class RackSetupUI : MonoBehaviour
 
         _editingAisle = aisleNumber;
         _selectedChevron = null; // edit mode never has a chevron behind it
+        SetReverseRow(true);
 
         string[] designations = AisleRegistry.GetDesignations(aisleNumber);
         for (int i = 0; i < REACHABLE_LEVELS; i++)
@@ -288,6 +338,12 @@ public class RackSetupUI : MonoBehaviour
 
         if (_aisleInput != null)
             _aisleInput.Focus();
+    }
+
+    private void SetReverseRow(bool visible)
+    {
+        if (_reverseToggle != null) _reverseToggle.SetValueWithoutNotify(false);
+        if (_reverseRow != null) _reverseRow.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
     }
 
     private void Show()
@@ -324,4 +380,5 @@ public class RackEditData
     public int previousAisleNumber;
     public int newAisleNumber;
     public string[] levelDesignations; // length 6: reachable from UI, upper 4 always "Reserve"
+    public bool reverseDirection;      // flip the aisle's travel direction (bay 01 to the other end)
 }
