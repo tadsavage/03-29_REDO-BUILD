@@ -327,6 +327,26 @@ public class DeleteState : PlacementStateBase
                 {
                     // Non-floor objects (racks, walls) are directly deletable
                     targetBd = bd;
+
+                    // Flat paving (asphalt / curbs) lies under whatever stands on it: when something else
+                    // is in this cell, delete THAT, not the paving beneath it.
+                    if (bd.Data.canOverlapBufferCells)
+                    {
+                        var above = _grid.GetObjectsInCell(cell);
+                        if (above != null)
+                        {
+                            for (int i = above.Count - 1; i >= 0; i--)
+                            {
+                                var e = above[i];
+                                if (e.instance == null || !e.instance.activeSelf || e.data == null) continue;
+                                if (e.data.canOverlapBufferCells || e.data.isFloor || e.data.ignorePlacementRules || e.data.ClearsGridAfterPlacement) continue;
+                                // Only what may stand on paving (a guard shack's reserved strip must not catch the click)
+                                if (e.data.category != "Barrier" && e.data.category != "Flavor") continue;
+                                var other = e.instance.GetComponent<BuildingData>();
+                                if (other != null && other.GetComponent<EmployeeIdentity>() == null) { targetBd = other; break; }
+                            }
+                        }
+                    }
                 }
             }
         }

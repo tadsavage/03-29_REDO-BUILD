@@ -67,15 +67,20 @@ public class PlacementValidator : MonoBehaviour
         // (raised dock slab vs. yard at y=0). Checking them here rejected every dock-door placement
         // with a real apron the moment ObjDataSO.bufferOffsets started reserving ground past the door.
 
+        // Flat paving only needs level GROUND: the objects standing on a reserved cell (a booth's height) don't count.
+        bool paving = data.canOverlapBufferCells;
+
         Vector2Int firstCell = root + offsets[0];
-        float baseHeight = doorReplacingWalls
+        float baseHeight = paving ? _grid.GetGroundHeight(firstCell)
+            : doorReplacingWalls
             ? _grid.GetStackHeightIgnoringWalls(firstCell, ignore)
             : _grid.GetStackHeight(firstCell, ignore);
 
         for (int i = 1; i < coreCount; i++)
         {
             Vector2Int cell = root + offsets[i];
-            float h = doorReplacingWalls
+            float h = paving ? _grid.GetGroundHeight(cell)
+                : doorReplacingWalls
                 ? _grid.GetStackHeightIgnoringWalls(cell, ignore)
                 : _grid.GetStackHeight(cell, ignore);
 
@@ -268,6 +273,9 @@ public class PlacementValidator : MonoBehaviour
             // a buffer cell, or a footprint cell where none of that object's meshes actually stand.
             if (data.canOverlapBufferCells && (entry.isBuffer || !MeshStandsInCell(entry.instance, cell)))
                 continue;
+
+            // Barriers (stairwells, fences, cones) and flavor props may stand on flat paving (asphalt / curbs).
+            if (entry.data.canOverlapBufferCells && (data.category == "Barrier" || data.category == "Flavor")) continue;
 
             // SPECIAL CASE: Floors are allowed to overlap with anything (they shuffle to the bottom)
             if (data.isFloor)
