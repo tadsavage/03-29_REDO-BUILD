@@ -111,6 +111,11 @@ public class ObjDataSO : ScriptableObject
              "dock slab bleeding onto plain yard ground). Rotates together with customShapeOffsets.")]
     public Vector2Int[] bufferOffsets;
 
+    [Tooltip("Flat ground paving (blank asphalt, curbs) may be placed on other objects' RESERVED cells -- a guard shack's " +
+             "gate road, a dock door's truck lane -- since paving a road is what those cells are for. The solid footprint " +
+             "of those objects still blocks it.")]
+    public bool canOverlapBufferCells;
+
     /// <summary>How many of the leading entries in GetFootprintOffsets() are the "real" footprint
     /// (the object's own mesh/collider area, which PlacementValidator requires a level surface under)
     /// as opposed to bufferOffsets appended after them. See bufferOffsets above.</summary>

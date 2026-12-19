@@ -197,6 +197,24 @@ public class PlacementValidator : MonoBehaviour
     // =========================================================
     //  INTERNAL: VALIDATE ONE CELL ONLY
     // =========================================================
+    /// <summary>True when any visible mesh of <paramref name="obj"/> actually stands (above the paving, ~5 cm) inside the grid cell's
+    /// square. Used by flat paving to tell a reserved-but-empty footprint cell from a cell the object really occupies.</summary>
+    private bool MeshStandsInCell(GameObject obj, Vector2Int cell)
+    {
+        if (obj == null) return false;
+        Vector3 c = _grid.GetCellCenter(cell);
+        float half = _grid.CellSize * 0.5f;
+        foreach (var r in obj.GetComponentsInChildren<Renderer>())
+        {
+            if (!r.enabled || r is ParticleSystemRenderer) continue;
+            var b = r.bounds;
+            if (b.max.y < 0.05f) continue;                               // flat decal / paint
+            if (b.min.x < c.x + half && b.max.x > c.x - half && b.min.z < c.z + half && b.max.z > c.z - half)
+                return true;
+        }
+        return false;
+    }
+
     private bool IsSingleCellValid(Vector2Int cell, ObjDataSO data, GameObject ignore)
     {
         if (data.yardGroundOnly && !IsYardGroundCell(cell, data, ignore))
@@ -243,6 +261,11 @@ public class PlacementValidator : MonoBehaviour
             // 2. Placing something else:
             // Allowed to overlap with Ground or Floor.
             if (entryIsGround || entry.data.isFloor)
+                continue;
+
+            // Flat paving (asphalt / curbs) may sit on another object's RESERVED cells (a gate road, a truck lane):
+            // a buffer cell, or a footprint cell where none of that object's meshes actually stand.
+            if (data.canOverlapBufferCells && (entry.isBuffer || !MeshStandsInCell(entry.instance, cell)))
                 continue;
 
             // SPECIAL CASE: Floors are allowed to overlap with anything (they shuffle to the bottom)
