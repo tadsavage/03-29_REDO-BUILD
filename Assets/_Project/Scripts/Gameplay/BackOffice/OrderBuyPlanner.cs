@@ -279,6 +279,11 @@ namespace GameCore.Inventory
 
             int leadBlocks = 2 * 60 / DockScheduleService.BlockMinutes;   // two hours: the truck is sent two hours ahead of its slot
             int startDay = dock.CurrentDay, startBlock = dock.CurrentBlock + leadBlocks;
+            // Never book a delivery when nobody is on shift to unload it (Tad, 2026-12-19): an unstaffed slot is skipped for the next
+            // one with a receiver AND a dock stocker on (DockStaffing, the same answer the Scheduler's crew strip shows).
+            int skipped = 0;
+            string firstSkip = null;
+            var buyerColor = new Color(1f, 0.45f, 0.78f);
             for (int d = startDay; d <= startDay + 4; d++)
             {
                 int first = d == startDay ? startBlock : 0;
@@ -286,14 +291,29 @@ namespace GameCore.Inventory
                 {
                     if (!DockScheduleService.FitsDay(b, appt.SpanBlocks)) break;
                     if (dock.DoorBusy(d, b, appt.SpanBlocks, door, appt.Id)) continue;
+                    if (!DockStaffing.AutoBookAllowed(appt.Kind, d, b, appt.SpanBlocks, out string staffWhy))
+                    {
+                        skipped++;
+                        firstSkip ??= staffWhy;
+                        continue;
+                    }
                     if (dock.TryMoveToDoor(appt.Id, d, b, door, out _))
                     {
                         po.Booking = $"Door {door}, day {d} at {DockScheduleService.BlockLabel(b)}";
+                        if (skipped > 0)
+                            SystemsLogWindow.Log($"Buyer skipped {skipped} slot(s) for PO {po.PoNumber} with nobody on shift to unload it (first: {firstSkip}) and booked {po.Booking} instead.", buyerColor);
+                        else if (!string.IsNullOrEmpty(staffWhy))
+                            SystemsLogWindow.Log($"Buyer booked PO {po.PoNumber} at {po.Booking}, but {staffWhy}. Hire a Receiver and a Dock Stocker (Hiring Board).", buyerColor);
                         return true;
                     }
                 }
             }
-            po.BookingFailure = $"Door {door} has no free slot in the next few days.";
+            if (skipped > 0)
+            {
+                po.BookingFailure = $"Nobody is on shift to unload it at door {door} in the next few days ({firstSkip}). Check the Shift Manager.";
+                SystemsLogWindow.Log($"Buyer skipped {skipped} slot(s) for PO {po.PoNumber}: nobody on shift to unload it. Left in the unscheduled pool.", buyerColor);
+            }
+            else po.BookingFailure = $"Door {door} has no free slot in the next few days.";
             return false;
         }
     }
