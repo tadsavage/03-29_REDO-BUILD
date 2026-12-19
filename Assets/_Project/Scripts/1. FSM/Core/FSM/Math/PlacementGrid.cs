@@ -162,14 +162,20 @@ public class PlacementGrid : MonoBehaviour
         if (list == null || list.Count == 0)
             return null;
 
-        // Return the topmost NON-foundation NON-floor object that isn't a clearer
+        // Return the topmost NON-foundation NON-floor object that isn't a clearer.
+        // Flat paving (asphalt / curbs) lies under everything: it is only returned when nothing else is here.
+        GameObject paving = null;
         for (int i = list.Count - 1; i >= 0; i--)
         {
             if (!IsGround(list[i].data) && !list[i].data.isFloor && !list[i].data.ignorePlacementRules && !list[i].data.ClearsGridAfterPlacement)
+            {
+                if (list[i].data.canOverlapBufferCells) { if (paving == null) paving = list[i].instance; continue; }
+                if (paving != null && list[i].data.category != "Barrier" && list[i].data.category != "Flavor") continue;   // e.g. a shack's reserved strip: keep the paving
                 return list[i].instance;
+            }
         }
 
-        return null;
+        return paving;
     }
 
     private bool IsGround(ObjDataSO data)
@@ -189,6 +195,7 @@ public class PlacementGrid : MonoBehaviour
         if (list == null) return;
 
         float currentY = 0f;
+        float surfaceY = 0f;     // height of the ground + floors only: flat paving sits on this, never on the objects above it
         bool groundHeightAdded = false;
 
         foreach (var entry in list)
@@ -267,8 +274,12 @@ public class PlacementGrid : MonoBehaviour
             // Set position - Only the Root cell of a building should drive its transform position
             // Floor tiles have center-pivot meshes; offset by half height so the
             // tile's bottom aligns with the top of the surface below (currentY).
+            // Flat paving (asphalt / curbs) on a reserved cell of another object (a guard shack's gate road) sits on the
+            // ground, not on top of that object's height (it was lifted 2 m onto the booth's objHeight).
+            bool isPaving = entry.data != null && entry.data.canOverlapBufferCells;
             float yPos = isGround ? 0f
                        : entry.data.isFloor ? currentY + entry.data.objHeight * 0.5f
+                       : isPaving ? surfaceY
                        : currentY;
 
             var bd = entry.instance.GetComponent<BuildingData>();
@@ -333,12 +344,18 @@ public class PlacementGrid : MonoBehaviour
                 if (!groundHeightAdded)
                 {
                     currentY += entry.data.objHeight;
+                    surfaceY += entry.data.objHeight;
                     groundHeightAdded = true;
                 }
+            }
+            else if (isPaving)
+            {
+                // flat paving adds nothing to the stack above it
             }
             else if (!isWallOrDoor)
             {
                 currentY += entry.data.objHeight;
+                if (entry.data.isFloor) surfaceY += entry.data.objHeight;
             }
         }
 
