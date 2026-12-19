@@ -161,3 +161,6 @@ reach truck has nowhere to put the item for picking and a case-pick order finds 
 picked 0 cases and were fined; blocks 75-76 had assignments and shipped.
 **Code:** `PlaytestBot.EnsurePickFaces` (every `Decide` tick, after `ReleaseOrders`); `HalBuilder` no longer assigns pick slots at build.
 **Check after a block:** `slotAssignments` in `bot_block_N.json` (in `%USERPROFILE%/AppData/LocalLow/SavageDev/Warehouse/Saves`) must not be empty.
+
+## Never book a dock slot nobody can work (Tad, 2026-12-19)
+`BookDock` (both the inbound placement and the outbound booking loop) skips any slot where `DockStaffing.AutoBookAllowed` says a needed role has nobody on shift, and moves on to the next slot; one action line per appointment: "skipped a dock slot for X: nobody on shift to work it (...)". While HAL plays, shifts are off, so this only bites when a role is missing from the crew at slot time; if a role is not hired at all it books anyway (no deadlock). This IS a bot decision change: blocks before/after are not strictly comparable.

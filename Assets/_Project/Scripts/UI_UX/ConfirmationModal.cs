@@ -30,9 +30,11 @@ public class ConfirmationModal : MonoBehaviour
     private Toggle _dontShowAgainToggle;
     private VisualElement _yesNoRow;
     private Button _okButton;
+    private Button _yesButton, _noButton, _extraButton;
     private string _dontShowAgainKey;
     private Action _onYes;
     private Action _onNo;
+    private Action _onExtra;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -92,6 +94,7 @@ public class ConfirmationModal : MonoBehaviour
         if (IsOpen)
             Debug.LogWarning($"[ConfirmationModal] Show() called while already open — replacing the pending prompt ('{_instance._message.text}') with '{message}'.");
 
+        _instance.ResetChoiceButtons();
         _instance._onYes = onYes;
         _instance._onNo = onNo;
         _instance._message.text = message;
@@ -102,6 +105,29 @@ public class ConfirmationModal : MonoBehaviour
         _instance._okButton.style.display = DisplayStyle.None;
         _instance._modal.style.display = DisplayStyle.Flex;
         UIInputGuard.RaiseToFront(_instance._modal);   // every window shares one panel: a later-added container (the TopBar's Shift Manager) drew OVER the prompt
+    }
+
+    /// <summary>Yes / No prompt with its own button words plus an optional third button (e.g. "Open Shift Manager") that closes
+    /// the prompt and runs <paramref name="onExtra"/> instead of either answer. Used by the Scheduler's understaffed-booking warning.</summary>
+    public static void ShowChoice(string message, string yesText, Action onYes, string noText, Action onNo = null,
+                                  string extraText = null, Action onExtra = null)
+    {
+        Show(message, onYes, onNo);
+        if (_instance == null || _instance._modal == null || _instance._yesButton == null) return;
+        _instance._yesButton.text = string.IsNullOrEmpty(yesText) ? "Yes" : yesText;
+        _instance._noButton.text = string.IsNullOrEmpty(noText) ? "No" : noText;
+        bool extra = !string.IsNullOrEmpty(extraText) && onExtra != null;
+        _instance._onExtra = extra ? onExtra : null;
+        _instance._extraButton.text = extra ? extraText : "";
+        _instance._extraButton.style.display = extra ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
+    private void ResetChoiceButtons()
+    {
+        if (_yesButton != null) _yesButton.text = "Yes";
+        if (_noButton != null) _noButton.text = "No";
+        if (_extraButton != null) _extraButton.style.display = DisplayStyle.None;
+        _onExtra = null;
     }
 
     /// <summary>Shows an information-only notice: the message and a single OK button, no choice.
@@ -115,6 +141,7 @@ public class ConfirmationModal : MonoBehaviour
         if (IsOpen)
             Debug.LogWarning($"[ConfirmationModal] ShowNotice() called while already open — replacing the pending prompt ('{_instance._message.text}') with '{message}'.");
 
+        _instance.ResetChoiceButtons();
         _instance._onYes = onOk;
         _instance._onNo = null;
         _instance._message.text = message;
@@ -227,6 +254,20 @@ public class ConfirmationModal : MonoBehaviour
         yes.style.flexGrow = 1; yes.style.marginLeft = 6;
         StyleButton(yes, ColOrange, ColOrangeEdge);
         buttons.Add(yes);
+        _yesButton = yes;
+        _noButton = no;
+
+        // Optional third choice (ShowChoice): sits under the Yes/No row, closes the prompt and runs its own action.
+        _extraButton = new Button(() =>
+        {
+            var callback = _onExtra;
+            Hide();
+            callback?.Invoke();
+        }) { text = "" };
+        _extraButton.style.marginTop = 10;
+        _extraButton.style.display = DisplayStyle.None;
+        StyleButton(_extraButton, ColBlueFill, ColBlueEdge);
+        panel.Add(_extraButton);
     }
 
     private static void Hide()
@@ -235,6 +276,7 @@ public class ConfirmationModal : MonoBehaviour
         _instance._modal.style.display = DisplayStyle.None;
         _instance._onYes = null;
         _instance._onNo = null;
+        _instance._onExtra = null;
     }
 
     // In a build the game starts in MainMenu, so Bootstrap runs there, where no UIDocument with

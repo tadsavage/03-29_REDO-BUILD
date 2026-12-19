@@ -703,6 +703,7 @@ namespace GameCore.Diagnostics
                 foreach (var (d, b) in Slots(time, Mathf.Max(appt.Day, time.Day) + 2))
                 {
                     if (d < appt.Day || !schedule.HasRoom(d, b, appt.SpanBlocks)) continue;
+                    if (!DockStaffing.AutoBookAllowed(appt.Kind, d, b, appt.SpanBlocks, out string staffWhy)) { NoteStaffSkip(appt.Id, appt.CustomerName, staffWhy); continue; }
                     foreach (int door in doors)
                         if (schedule.TryMoveToDoor(appt.Id, d, b, door, out _)) { done = true; _booked++; Act($"placed parked {appt.Kind} {appt.CustomerName} day {d} block {b} door {door}"); break; }
                     if (done) break;
@@ -741,6 +742,8 @@ namespace GameCore.Diagnostics
                 {
                     if ((d - 1) * 24 * 60 + b * DockScheduleService.BlockMinutes < earliestStart * 60) continue;
                     if (!schedule.HasRoom(d, b, DockScheduleService.SpanForPallets(schedule.PalletsFor(g.OrderIds, null)))) continue;
+                    if (!DockStaffing.AutoBookAllowed(g.Kind, d, b, DockScheduleService.SpanForPallets(schedule.PalletsFor(g.OrderIds, null)), out string outStaffWhy))
+                    { NoteStaffSkip(g.Key, g.CustomerName, outStaffWhy); continue; }
                     // DOOR RESERVE (Tad, 2026-10-27): never let case-pick outbound trailers take every door at once; one door stays free for inbound.
                     // Only when all the product is already in hand and there is time to pick it all may a trailer overlap another.
                     if (kind.StartsWith("case-pick") && doors.Count > 0)
@@ -761,6 +764,15 @@ namespace GameCore.Diagnostics
                     if (done) break;
                 }
             }
+        }
+
+        // Never book a slot with nobody on shift to work it (Tad, 2026-12-19; DockStaffing). Logged once per appointment so
+        // a skipped slot does not flood the action list on every decision tick (once per appointment).
+        readonly HashSet<string> _staffSkipLogged = new();
+        void NoteStaffSkip(string key, string who, string why)
+        {
+            if (string.IsNullOrEmpty(why) || !_staffSkipLogged.Add(key)) return;
+            Act($"skipped a dock slot for {who}: nobody on shift to work it ({why})");
         }
 
         // A group whose every order has product picked and is already late or due: it may take a trailer for what it has.
