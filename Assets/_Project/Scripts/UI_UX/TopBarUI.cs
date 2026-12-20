@@ -457,7 +457,7 @@ public class TopBarUI : MonoBehaviour
     /// <summary>True while any UI document has a text field focused (Space must type a space there, not pause).</summary>
     private static bool IsTyping()
     {
-        foreach (var doc in UIDocument.FindObjectsByType<UIDocument>(FindObjectsSortMode.None))
+        foreach (var doc in UIDocument.FindObjectsByType<UIDocument>())
         {
             var f = doc.rootVisualElement?.panel?.focusController?.focusedElement;
             if (f is TextField || f is TextElement te && te.parent is TextField) return true;
@@ -561,9 +561,8 @@ public class TopBarUI : MonoBehaviour
     private int _lastMoney = -1;
     private int _lastRevenueThisHour = -1, _lastExpensesThisHour = -1;
     private int _lastRevenueLastHour = -1, _lastExpensesLastHour = -1;
-    private int _lastRevenueToday = -1, _lastExpensesToday = -1;
-    private int _lastRevenueYesterday = -1, _lastExpensesYesterday = -1;
-    private int _lastRevenueWeek = -1, _lastExpensesWeek = -1;
+    private int _lastExpensesToday = -1;
+    private int _lastExpensesYesterday = -1;
     private int _lastMinute = -1, _lastHour = -1, _lastDay = -1;
     private int _lastReputationScore = -1;
     private TopBarDeltaFx _deltaFx;   // green/red change pop-ups on the capital, expense and reputation boxes

@@ -187,7 +187,7 @@ public class EmployeeCarService : MonoBehaviour
         if (prefab == null) return 0;
 
         var owners = new Dictionary<string, EmployeeIdentity>();
-        foreach (var e in FindObjectsByType<EmployeeIdentity>(FindObjectsSortMode.None))
+        foreach (var e in FindObjectsByType<EmployeeIdentity>())
             if (e != null && e.Record != null && !string.IsNullOrEmpty(e.Record.employeeGuid)) owners[e.Record.employeeGuid] = e;
 
         if (s_instance != null) { s_instance._yard = null; s_instance._yardSearchAt = 0f; }   // the load rebuilt the yard: look again now
@@ -372,7 +372,7 @@ public class EmployeeCarService : MonoBehaviour
         if (_yard == null && Time.unscaledTime >= _yardSearchAt)
         {
             _yardSearchAt = Time.unscaledTime + 5f;
-            _yard = FindFirstObjectByType<TruckYardManager>();
+            _yard = FindAnyObjectByType<TruckYardManager>();
         }
         if (_yard == null) return false;
 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// Manages camera focus on a pick slot, allowing the player to inspect it and surrounding items
@@ -36,17 +37,22 @@ public class PickSlotCameraFocus : MonoBehaviour
     {
         if (!_isActive) return;
 
+        var mouse = Mouse.current;
+        var kb = Keyboard.current;
+
         // Only allow Y-axis rotation
-        if (Input.GetMouseButton(1)) // Right mouse drag for rotation
+        if (mouse != null && mouse.rightButton.isPressed) // Right mouse drag for rotation
         {
-            float deltaX = Input.GetAxis("Mouse X");
+            // Mouse.delta is in pixels; x0.1 matches the old Input Manager "Mouse X" axis.
+            float deltaX = mouse.delta.x.ReadValue() * 0.1f;
             // Unscaled: this is direct mouse-drag camera control, which must stay responsive at any
             // game speed and keep working while the game is paused.
             _camera.transform.RotateAround(_camera.transform.position, Vector3.up, deltaX * 100f * Time.unscaledDeltaTime);
         }
 
         // Spacebar or any button click returns to normal view
-        if (Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Escape))
+        if ((kb != null && (kb.spaceKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+            || (mouse != null && mouse.leftButton.wasPressedThisFrame))
         {
             ExitFocusView();
         }

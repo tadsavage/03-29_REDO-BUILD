@@ -1255,7 +1255,7 @@ public class ItemCreatorPanel : IUIPanel
         b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 2;
         b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = new StyleColor(ColSectionEdge);
         b.style.backgroundColor = new StyleColor(ColSectionBg);
-        b.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+        b.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
         b.style.fontSize = 9;
         b.style.color = new StyleColor(ColSubtleText);
     }

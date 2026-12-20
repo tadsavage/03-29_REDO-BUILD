@@ -306,7 +306,7 @@ public class EmployeeWorldBanners : MonoBehaviour
         var icon = new VisualElement { name = "banner-job-icon" };
         icon.style.width = 48f; icon.style.height = 48f; icon.style.flexShrink = 0f; icon.style.marginRight = 10f;
         icon.style.backgroundColor = ColInk; Border(icon, 2f, ColBorder, 8f);
-        icon.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+        icon.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
         if (_infoUI == null) _infoUI = FindAnyObjectByType<EmployeeInfoUI>();
         var sprite = _infoUI != null ? _infoUI.GetRoleIcon(rec.role) : null;
         if (sprite != null) icon.style.backgroundImage = new StyleBackground(sprite);

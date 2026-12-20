@@ -66,7 +66,6 @@ public class ShiftManagerPanel : IUIPanel
     private Tab _tab = Tab.Schedule;
     private int _day;            // selected day of the week, 0 = Sun
     private bool _visible;
-    private VisualElement _nowLine;
     private IVisualElementScheduledItem _ticker;
 
     // drag state
@@ -296,7 +295,6 @@ public class ShiftManagerPanel : IUIPanel
         BuildTabs();
         BuildDayBar();
         _body.Clear();
-        _nowLine = null;
         if (_tab == Tab.Schedule) BuildSchedule();
         else BuildCoverage();
         BuildFooter();

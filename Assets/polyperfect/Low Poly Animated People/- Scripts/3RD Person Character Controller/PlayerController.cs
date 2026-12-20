@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Polyperfect.People
 {
@@ -10,7 +11,7 @@ namespace Polyperfect.People
         public float walkSpeed, runSpeed, rotateSpeed, jumpForce, walkAnimationSpeed, runAnimatonSpeed;
 
         public Animator animator;
-        public new Rigidbody rigidbody;
+        public Rigidbody rigidbody;
 
         Vector3 offset;
 
@@ -27,20 +28,31 @@ namespace Polyperfect.People
             distToGround = GetComponent<Collider>().bounds.extents.y;
         }
 
+        // -1 / 0 / +1 from a pair of keys (same result as the old GetAxisRaw).
+        static float KeyAxis(Keyboard kb, Key pos1, Key pos2, Key neg1, Key neg2)
+        {
+            if (kb == null) return 0f;
+            float v = 0f;
+            if (kb[pos1].isPressed || kb[pos2].isPressed) v += 1f;
+            if (kb[neg1].isPressed || kb[neg2].isPressed) v -= 1f;
+            return v;
+        }
+
         // Update is called once per frame
         void Update()
         {
             isGrounded = Grounded();
+            var kb = Keyboard.current;
 
             //Allow the player to move left and right
-            float horizontalMove = Input.GetAxisRaw("Horizontal");
+            float horizontalMove = KeyAxis(kb, Key.D, Key.RightArrow, Key.A, Key.LeftArrow);
             //Allow the player to move forward and back
-            float vertical = Input.GetAxisRaw("Vertical");
+            float vertical = KeyAxis(kb, Key.W, Key.UpArrow, Key.S, Key.DownArrow);
 
             float speed = walkSpeed;
             float animSpeed = walkAnimationSpeed;
 
-            if (Input.GetKey(KeyCode.LeftShift))
+            if (kb != null && kb.leftShiftKey.isPressed)
             {
                 vertical *= 2f;
                 speed = runSpeed;
@@ -52,12 +64,14 @@ namespace Polyperfect.People
             translation *= speed;
             translation = rigidbody.position + translation;
 
-            if (Input.GetKeyDown(KeyCode.Space) && isGrounded)
+            if (kb != null && kb.spaceKey.wasPressedThisFrame && isGrounded)
             {
                 rigidbody.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
             }
 
-            float horizontal = Input.GetAxis("Mouse X") * Time.deltaTime;
+            // Mouse.delta is pixels; x0.1 matches the old Input Manager "Mouse X" axis.
+            float mouseX = Mouse.current != null ? Mouse.current.delta.x.ReadValue() * 0.1f : 0f;
+            float horizontal = mouseX * Time.deltaTime;
             Quaternion rotation = transform.rotation * Quaternion.Euler(0, horizontal * rotateSpeed, 0);
 
             animator.SetFloat("Vertical", vertical, 0.1f, Time.deltaTime);

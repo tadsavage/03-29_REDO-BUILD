@@ -4,6 +4,10 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
+// UAC0005 (AppDomain.GetAssemblies may return unloaded assemblies): vendor/stamped code that only does a
+// name lookup in the editor, so the warning is accepted here. Re-stamping this file drops this line.
+#pragma warning disable UAC0005
+
 namespace AnkleBreaker.MCPForUnity.Installer.Editor.Hub
 {
     // Stamped from clickme-inspector/Template/Host by `clickme.py host`. Edit the template, not

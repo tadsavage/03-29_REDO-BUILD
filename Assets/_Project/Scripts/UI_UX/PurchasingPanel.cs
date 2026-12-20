@@ -3375,7 +3375,7 @@ public class PurchasingPanel : IUIPanel
         if (sprite != null)
         {
             image.style.backgroundImage = new StyleBackground(sprite);
-            image.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            image.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
         }
         container.Add(image);
 

@@ -113,7 +113,7 @@ public static class DailyObjectivesHud
     {
         if (!Application.isPlaying) return false;
         if (!ServiceLocator.TryGet<SimulationTimeService>(out _) || !ServiceLocator.TryGet<MoneyService>(out _) || !ServiceLocator.TryGet<OrderService>(out _)) return false;
-        if (_ctx == null && Time.unscaledTime >= _nextCtxFind) { _ctx = UnityEngine.Object.FindFirstObjectByType<GameContext>(); _nextCtxFind = Time.unscaledTime + 3f; }
+        if (_ctx == null && Time.unscaledTime >= _nextCtxFind) { _ctx = UnityEngine.Object.FindAnyObjectByType<GameContext>(); _nextCtxFind = Time.unscaledTime + 3f; }
         return _ctx != null;
     }
 

@@ -602,12 +602,9 @@ namespace GameCore.Actors
             Debug.Log($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) stopped at {MaxPalletsPerOrder} cubed-out pallet(s) — {caseCount} case(s), {_currentOrder.TotalUnitsPicked}/{_currentOrder.TotalUnits} units picked. Selector's capacity is full; delivering to staging.");
 
             MarkPartialUnlessLoading(_currentOrder);
-            _cubingCapHit = true;
             FinishOrder();
         }
 
-        /// <summary>Set when this trip stopped because the pallets were full, not because the order was done.</summary>
-        private bool _cubingCapHit;
 
         /// <summary>Shared tail for both a fully-picked order and the cubing-cap cutoff: deliver the
         /// pallet(s) to this order's assigned door's outbound staging lane — walking to the deepest
@@ -867,7 +864,6 @@ namespace GameCore.Actors
             foreach (var p in _pallets) if (p != null) Destroy(p.gameObject);
             _pallets.Clear();
             ClearJoinState();
-            _cubingCapHit = false;
             _currentTask = null;
             _currentOrder = null;
             _planRetryAfter = Time.time + PlanRetryDelay;
@@ -955,7 +951,8 @@ namespace GameCore.Actors
             _nav.Patrol();
         }
 
-        private const bool JoinSameCustomerPlans = false;
+        // static readonly, not const: a const false makes the branch below unreachable (CS0162). Still off.
+        private static readonly bool JoinSameCustomerPlans = false;
 
         /// <summary>SAME-CUSTOMER JOIN: called once the jack's current planned pallet is built. If the jack has room, claims
         /// the next Available planned OrderSelect task for the same customer (queue priority order) and starts another
@@ -1043,7 +1040,6 @@ namespace GameCore.Actors
             if (_currentOrder != null && _currentOrder.ReturnsMode)
             {
                 _orderService.CompleteReturnedOrder(_currentOrder, task);
-                _cubingCapHit = false;
                 _currentTask = null;
                 _currentOrder = null;
                 _pallets.Clear();
@@ -1066,7 +1062,6 @@ namespace GameCore.Actors
                 bool onTrailer = SceneRegistry<OutboundPalletBuilder>.Active().Any(p => p != null && p.OrderId == id && p.Lifecycle == PalletLifecycle.Shipped);
                 _currentOrder.Status = onTrailer ? OrderData.OrderStatus.Loading : OrderData.OrderStatus.PartiallyPicked;
             }
-            _cubingCapHit = false;
 
             _currentTask = null;
             _currentOrder = null;
@@ -1275,7 +1270,6 @@ namespace GameCore.Actors
             Debug.Log($"[OrderSelectionTaskDriver] '{name}': nothing left to help with on order {_currentOrder?.OrderNumber} - other selectors have it.");
             foreach (var p in _pallets) if (p != null) Destroy(p.gameObject);
             _pallets.Clear();
-            _cubingCapHit = false;
             FinishOrderCleanup(_currentTask);
         }
 

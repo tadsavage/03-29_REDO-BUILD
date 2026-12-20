@@ -108,7 +108,6 @@ namespace GameCore.Utilities.Editor
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
                 new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
 
-            PlayerSettings.enableInternalProfiler = false;
             PlayerSettings.gcIncremental = true;
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
