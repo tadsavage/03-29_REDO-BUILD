@@ -538,7 +538,7 @@ public class GuardFlair : MonoBehaviour
         if (!NavMesh.SamplePosition(start, out var sh, 4f, _filter)) return pts;
         Vector3 from = sh.position;
 
-        var stalls = FindObjectsByType<ParkingStall>(FindObjectsSortMode.None);   // once per patrol, not per frame
+        var stalls = FindObjectsByType<ParkingStall>();   // once per patrol, not per frame
         ParkingStall near = null, far = null; float dn = float.MaxValue, df = 0f;
         foreach (var s in stalls)
         {

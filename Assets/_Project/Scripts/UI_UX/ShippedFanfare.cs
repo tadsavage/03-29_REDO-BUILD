@@ -74,7 +74,7 @@ public static class ShippedFanfare
             float pop = t < 0.1f ? Mathf.Sin(t / 0.1f * Mathf.PI * 0.5f) : 1f;
             float overshoot = t < 0.1f ? 1f + 0.3f * Mathf.Sin(t / 0.1f * Mathf.PI) : 1f;
             float s = Mathf.Lerp(0.4f, 1f, pop) * overshoot;
-            e.transform.scale = new Vector3(s, s, 1f);
+            e.style.scale = new Scale(new Vector3(s, s, 1f));
             e.style.opacity = t < 0.85f ? Mathf.Min(1f, t * 10f) : 1f - Mathf.InverseLerp(0.85f, 1f, t);
         });
 
@@ -123,7 +123,7 @@ public static class ShippedFanfare
             float pop = t < 0.1f ? Mathf.Sin(t / 0.1f * Mathf.PI * 0.5f) : 1f;
             float overshoot = t < 0.1f ? 1f + 0.2f * Mathf.Sin(t / 0.1f * Mathf.PI) : 1f;
             float sc = Mathf.Lerp(0.5f, 1f, pop) * overshoot;
-            e.transform.scale = new Vector3(sc, sc, 1f);
+            e.style.scale = new Scale(new Vector3(sc, sc, 1f));
             dim.style.opacity = t < 0.9f ? Mathf.Min(1f, t * 12f) : 1f - Mathf.InverseLerp(0.9f, 1f, t);
         });
         ConfettiFx.Play(_root, _confettiStrip);
@@ -177,7 +177,7 @@ public static class ShippedFanfare
             float pop = t < 0.1f ? Mathf.Sin(t / 0.1f * Mathf.PI * 0.5f) : 1f;
             float overshoot = t < 0.1f ? 1f + 0.3f * Mathf.Sin(t / 0.1f * Mathf.PI) : 1f;
             float sc = Mathf.Lerp(0.4f, 1f, pop) * overshoot;
-            e.transform.scale = new Vector3(sc, sc, 1f);
+            e.style.scale = new Scale(new Vector3(sc, sc, 1f));
             e.style.opacity = t < 0.8f ? Mathf.Min(1f, t * 10f) : 1f - Mathf.InverseLerp(0.8f, 1f, t);
         });
         label.schedule.Execute(() => { label.RemoveFromHierarchy(); PlayNextEvent(); }).ExecuteLater(durationMs + 40);
@@ -258,7 +258,7 @@ public static class ShippedFanfare
             float pop = t < 0.12f ? Mathf.Sin(t / 0.12f * Mathf.PI * 0.5f) : 1f;
             float overshoot = t < 0.12f ? 1f + 0.25f * Mathf.Sin(t / 0.12f * Mathf.PI) : 1f;
             float s = Mathf.Lerp(0.5f, 1f, pop) * overshoot;
-            e.transform.scale = new Vector3(s, s, 1f);
+            e.style.scale = new Scale(new Vector3(s, s, 1f));
             e.style.opacity = t < 0.8f ? Mathf.Min(1f, t * 10f) : 1f - Mathf.InverseLerp(0.8f, 1f, t);
         });
 

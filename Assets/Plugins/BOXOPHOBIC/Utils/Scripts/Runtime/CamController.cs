@@ -72,13 +72,6 @@ namespace Boxophobic.Utility
             var look = lookAction.ReadValue<Vector2>();
             mouseX = look.x * 0.1f;
             mouseY = look.y * 0.1f;
-#else
-            bool shifting = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (shifting) currentSpeed *= accelerationMultiplier;
-            horizontal = Input.GetAxis("Horizontal");
-            vertical = Input.GetAxis("Vertical");
-            mouseX = Input.GetAxis("Mouse X");
-            mouseY = Input.GetAxis("Mouse Y");
 #endif
             transform.Translate(horizontal * currentSpeed * Time.deltaTime, 0f, vertical * currentSpeed * Time.deltaTime);
             yaw += sensitivity * mouseX;

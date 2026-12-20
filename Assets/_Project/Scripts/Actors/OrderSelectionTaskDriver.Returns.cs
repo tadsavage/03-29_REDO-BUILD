@@ -357,7 +357,6 @@ namespace GameCore.Actors
             _currentTask = null;
             _currentOrder = null;
             _pallets.Clear();
-            _cubingCapHit = false;
             _midPickReturnStarted = false;
             _taskInProgress = false;
             _nav.SetTaskBusy(false);

@@ -3,6 +3,10 @@ using System.Linq;
 using System.Reflection;
 using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
+// UAC0005 (AppDomain.GetAssemblies may return unloaded assemblies): this file is vendor code and only does
+// a name lookup in the editor, so the warning is accepted here rather than edited out of the plugin.
+#pragma warning disable UAC0005
+
 namespace AnkleBreaker.MCPForUnity.Installer.Editor
 {
     /// <summary>

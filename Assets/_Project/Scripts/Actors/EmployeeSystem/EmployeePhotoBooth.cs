@@ -120,7 +120,7 @@ public class EmployeePhotoBooth : MonoBehaviour
         if (Time.realtimeSinceStartup - s_sceneLightsAt > 10f)
         {
             s_sceneLights.Clear();
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if (l.type == LightType.Directional && Array.IndexOf(_studioLights, l) < 0) s_sceneLights.Add(l);
             s_sceneLightsAt = Time.realtimeSinceStartup;
         }

@@ -83,7 +83,7 @@ public static class PlayerScoreHud
         if (bot != null && bot.Running) return;
         if (!Application.isPlaying) return;
         if (!ServiceLocator.TryGet<SimulationTimeService>(out _) || !ServiceLocator.TryGet<MoneyService>(out _)) { _autoReadyAt = -1f; return; }
-        if (UnityEngine.Object.FindFirstObjectByType<GameContext>() == null) { _autoReadyAt = -1f; return; }
+        if (UnityEngine.Object.FindAnyObjectByType<GameContext>() == null) { _autoReadyAt = -1f; return; }
         if (_autoReadyAt < 0f) _autoReadyAt = Time.unscaledTime + 5f;   // let a save finish loading first
         if (Time.unscaledTime < _autoReadyAt) return;
         _autoReadyAt = -1f;

@@ -98,7 +98,7 @@ public static class MoneyFlightFx
                 e.style.left = x;
                 e.style.top = y;
                 e.style.opacity = alpha;
-                e.transform.scale = new Vector3(scale, scale, 1f);
+                e.style.scale = new Scale(new Vector3(scale, scale, 1f));
             });
 
             // No completion callback on experimental.animation — one scheduled tick at the end both
@@ -115,13 +115,13 @@ public static class MoneyFlightFx
     /// caused by the arrival. Restores the original scale rather than assuming it was identity.</summary>
     private static void Pulse(VisualElement target)
     {
-        Vector3 baseScale = target.transform.scale;
+        Vector3 baseScale = target.resolvedStyle.scale.value;
         target.experimental.animation.Start(0f, 1f, PulseDurationMs, (e, t) =>
         {
             float bump = Mathf.Sin(t * Mathf.PI); // 0 → 1 → 0
             float s = Mathf.Lerp(1f, PulseScale, bump);
-            e.transform.scale = new Vector3(baseScale.x * s, baseScale.y * s, 1f);
+            e.style.scale = new Scale(new Vector3(baseScale.x * s, baseScale.y * s, 1f));
         });
-        target.schedule.Execute(() => target.transform.scale = baseScale).ExecuteLater(PulseDurationMs + 16);
+        target.schedule.Execute(() => target.style.scale = new Scale(baseScale)).ExecuteLater(PulseDurationMs + 16);
     }
 }
