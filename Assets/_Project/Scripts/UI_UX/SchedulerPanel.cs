@@ -4130,7 +4130,6 @@ private static void ApplyLilitaFont(VisualElement el)
         {
             bool past = day < today || (day == today && block < nowBlock);
             var slot = DockStaffing.SlotAt(day, block);
-            var crew = slot.Crew;
             var inLevel = DockStaffing.LevelFor(DockStaffing.Job.Inbound, slot);
             var outLevel = DockStaffing.LevelFor(DockStaffing.Job.Outbound, slot);
 
@@ -4155,15 +4154,9 @@ private static void ApplyLilitaFont(VisualElement el)
             col.Add(Bar(inLevel));
             col.Add(Bar(outLevel));
 
-            int b = block;
-            string tip = $"CREW ON SHIFT  {DockScheduleService.BlockLabel(b)} - {DockScheduleService.BlockLabel(Mathf.Min(b + 1, DockScheduleService.BlocksPerDay - 1))}, {GameWeek.Label(day)}\n" +
-                         $"Booked: {DockStaffing.Booked(slot)}\n" +
-                         $"Deliveries (top bar): {DockStaffing.LevelWord(inLevel)} - {DockStaffing.Describe(DockStaffing.Job.Inbound, crew)}\n" +
-                         $"Pickups (bottom bar): {DockStaffing.LevelWord(outLevel)} - {DockStaffing.Describe(DockStaffing.Job.Outbound, crew)}\n" +
-                         "Each trailer needs one person per job at the door (dock stockers work every trailer).\n" +
-                         "Green = room to spare, yellow = full, orange = more trailers than people, red = nobody to do it.\n" +
-                         "Change shifts in the Shift Manager.";
-            RuntimeTooltip.Attach(col, tip);
+            // Graphical hover card (Tad, 2026-12-19): role icons with counts, booked trailers, a status badge and a capacity meter.
+            int b = block, dd = day;
+            RuntimeTooltip.AttachRich(col, () => CrewOnShiftCard.Build(dd, b), CrewOnShiftCard.Width, ignoreGlobalToggle: true);
             band.Add(col);
         }
         return band;

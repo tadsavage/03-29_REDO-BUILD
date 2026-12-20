@@ -18,7 +18,8 @@ using UnityEngine.UIElements;
 /// </summary>
 public static class RuntimeTooltip
 {
-    private static readonly Color ColBg     = new Color(0.07f, 0.10f, 0.14f, 0.97f);
+    // Fully opaque (2026-12-19): at 0.97 the Scheduler's grid lines and day title showed clearly through the crew card.
+    private static readonly Color ColBg     = new Color(0.07f, 0.10f, 0.14f, 1f);
     private static readonly Color ColBorder = new Color(0x5C / 255f, 0x9B / 255f, 0xC4 / 255f, 1f);
     private static readonly Color ColText   = new Color(0xCF / 255f, 0xE2 / 255f, 0xF0 / 255f, 1f);
 

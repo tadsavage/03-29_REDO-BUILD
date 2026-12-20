@@ -22,6 +22,8 @@ public static class DockStaffing
     public struct Crew
     {
         public int Receivers, DockStockers, Selectors, ReachTrucks;
+        /// <summary>Not dock roles: shown on the Scheduler's crew card only.</summary>
+        public int Buyers, Security;
         public int Pickers => Selectors + ReachTrucks;
     }
 
@@ -33,7 +35,7 @@ public static class DockStaffing
     private static float s_cacheTime = -10f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_cache.Clear(); s_cacheTime = -10f; }
+    private static void ResetStatics() { s_cache.Clear(); s_cacheTime = -10f; s_caseWork.Clear(); s_caseWorkTime = -10f; }
 
     /// <summary>Absolute game minute in the middle of a dock block (day D starts at (D - 1) * 1440).</summary>
     public static long MinuteOf(int day, int block) =>
@@ -56,6 +58,8 @@ public static class DockStaffing
                 case EmployeeRole.DockStockerOperator: c.DockStockers++; break;
                 case EmployeeRole.OrderSelector: c.Selectors++; break;
                 case EmployeeRole.ReachTruckOperator: c.ReachTrucks++; break;
+                case EmployeeRole.Buyer: c.Buyers++; break;
+                case EmployeeRole.Security: c.Security++; break;
             }
         }
         s_cache[minute] = c;
@@ -87,7 +91,48 @@ public static class DockStaffing
     {
         public Crew Crew;
         public int Inbound, Outbound;
+        /// <summary>Pickups that still have case-pick (selector) work on them. A pre-booked recurring hold with no orders yet
+        /// counts (recurring orders are case picks); a bulk trailer (full pallets only) does not.</summary>
+        public int CaseOutbound;
         public int Total => Inbound + Outbound;
+    }
+
+    /// <summary>The crew a half hour SHOULD have for the trailers booked in it (Tad, 2026-12-19), each rounded up:
+    /// a dock stocker per trailer, a reach truck per 2 trailers, 1.5 order selectors per pickup with case-pick work,
+    /// a receiver per 2 deliveries.</summary>
+    public struct Ideal
+    {
+        public int DockStockers, ReachTrucks, Selectors, Receivers;
+    }
+
+    public static Ideal IdealFor(Slot s) => new Ideal
+    {
+        DockStockers = s.Total,
+        ReachTrucks = Mathf.CeilToInt(s.Total / 2f),
+        Selectors = Mathf.CeilToInt(s.CaseOutbound * 1.5f - 0.0001f),
+        Receivers = Mathf.CeilToInt(s.Inbound / 2f),
+    };
+
+    // Case work per appointment, cached like the crew (the strip asks for every half hour of every day shown).
+    private static readonly Dictionary<string, bool> s_caseWork = new();
+    private static float s_caseWorkTime = -10f;
+
+    static bool HasCaseWork(DockAppointment a)
+    {
+        if (a.Kind == AppointmentKind.Bulk || a.Kind == AppointmentKind.Wholesale) return false;
+        if (a.OrderIds == null || a.OrderIds.Count == 0) return true;
+        if (Time.realtimeSinceStartup - s_caseWorkTime > 2f) { s_caseWork.Clear(); s_caseWorkTime = Time.realtimeSinceStartup; }
+        if (a.Id != null && s_caseWork.TryGetValue(a.Id, out bool known)) return known;
+        bool any = false;
+        if (GameCore.Services.ServiceLocator.TryGet(out OrderService orders) && orders != null)
+            foreach (var id in a.OrderIds)
+            {
+                OrderData o = null;
+                foreach (var x in orders.ActiveOrders) if (x != null && x.OrderId == id) { o = x; break; }
+                if (o != null && OrderPickEstimate.For(o).looseCases > 0) { any = true; break; }
+            }
+        if (a.Id != null) s_caseWork[a.Id] = any;
+        return any;
     }
 
     /// <summary>The crew and the booked trailers at a dock block. <paramref name="ignoreId"/> leaves one appointment out (the one
@@ -99,7 +144,8 @@ public static class DockStaffing
             foreach (var a in dock.GetBlock(day, block))
             {
                 if (a == null || (ignoreId != null && a.Id == ignoreId)) continue;
-                if (a.Kind == AppointmentKind.Inbound) s.Inbound++; else s.Outbound++;
+                if (a.Kind == AppointmentKind.Inbound) s.Inbound++;
+                else { s.Outbound++; if (HasCaseWork(a)) s.CaseOutbound++; }
             }
         return s;
     }
