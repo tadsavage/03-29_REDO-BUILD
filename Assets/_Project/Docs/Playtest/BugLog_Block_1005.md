@@ -35,3 +35,20 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 15:52 | **START-STATE ERROR** | Failed to capture screen shot.
 - day 1 15:52 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
 - day 1 15:52 | **START-STATE GHOST-SLOT** | RECORD 8840ff06 193587 x8 cell=(-1, -1) lane= - no object
+- day 1 15:52 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 15:52 | **START-STATE GHOST-SLOT** | RECORD 8840ff06 193587 x8 cell=(-1, -1) lane= - no object
+- day 1 16:07 | **ERROR** | Assertion failed
+  ```
+  UnityEngine.UIElements.UIElementsRuntimeUtilityNative:RepaintPanels (bool)
+  ```
+- day 1 16:07 | **REPEATING** | x25 and counting: Assertion failed
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 16:07 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
