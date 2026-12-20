@@ -110,7 +110,17 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         }
     }
 
-    private void OnPortraitChanged(EmployeeRecord _) { if (IsOpen) RebuildList(); }
+    // Portraits arrive one per frame after a refresh (HiringService.QueuePortrait), so fill in just that
+    // card's frame; rebuilding the whole list per portrait replayed the card entrance 24 times (2026-12-19).
+    private readonly Dictionary<EmployeeRecord, VisualElement> _portraitByRecord = new Dictionary<EmployeeRecord, VisualElement>();
+
+    private void OnPortraitChanged(EmployeeRecord rec)
+    {
+        if (!IsOpen || rec == null) return;
+        if (!_portraitByRecord.TryGetValue(rec, out var frame) || frame == null || frame.panel == null) return;
+        var sprite = LoadAvatar(rec.avatarResourceKey);
+        if (sprite != null) frame.style.backgroundImage = new StyleBackground(sprite);
+    }
 
     private void OnEnable()
     {
@@ -426,6 +436,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         if (_list == null) return;
         HideTooltip(); // a hovered chip may be about to be destroyed
         _list.Clear();
+        _portraitByRecord.Clear();
 
         var service = HiringService.Instance;
         if (service == null)
@@ -580,6 +591,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         var portraitSprite = LoadAvatar(c.record?.avatarResourceKey);
         if (portraitSprite != null)
             portrait.style.backgroundImage = new StyleBackground(portraitSprite);
+        if (c.record != null) _portraitByRecord[c.record] = portrait;
         body.Add(portrait);
 
         var info = new VisualElement();

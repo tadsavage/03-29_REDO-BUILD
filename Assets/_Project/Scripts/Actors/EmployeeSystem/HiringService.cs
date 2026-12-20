@@ -128,6 +128,8 @@ public class HiringService : MonoBehaviour
         SubscribeToTime();
     }
 
+    private void OnDisable() { _portraitRoutine = null; }   // a disabled object's coroutine is gone; QueuePortrait starts a new one
+
     private void OnDestroy()
     {
         if (_subscribed && _time != null)
@@ -179,9 +181,8 @@ public class HiringService : MonoBehaviour
 
             var candidate = HiringCandidateGenerator.Generate(role);
 
-            // Generate custom studio portrait for the candidate immediately
-            if (EmployeePhotoBooth.Instance != null)
-                EmployeePhotoBooth.Instance.GeneratePortraitForRecord(candidate.record);
+            // Studio portrait: shot a frame or so later (QueuePortrait), not inside this call
+            QueuePortrait(candidate.record);
 
             _roster.Add(candidate);
             added = true;
@@ -225,8 +226,7 @@ public class HiringService : MonoBehaviour
         for (int i = 0; i < needed; i++)
         {
             var newCandidate = HiringCandidateGenerator.Generate(targetRole);
-            if (EmployeePhotoBooth.Instance != null)
-                EmployeePhotoBooth.Instance.GeneratePortraitForRecord(newCandidate.record);
+            QueuePortrait(newCandidate.record);
 
             // If adding would exceed cap, evict the lowest-wage non-critical candidate first.
             if (_roster.Count >= _cap)
@@ -277,8 +277,7 @@ public class HiringService : MonoBehaviour
         for (int i = 0; i < osCount; i++)
         {
             var candidate = HiringCandidateGenerator.Generate(EmployeeRole.OrderSelector);
-            if (EmployeePhotoBooth.Instance != null)
-                EmployeePhotoBooth.Instance.GeneratePortraitForRecord(candidate.record);
+            QueuePortrait(candidate.record);
             _roster.Add(candidate);
         }
 
@@ -287,8 +286,7 @@ public class HiringService : MonoBehaviour
         {
             var role = _rolePoolConfig.startingSkilledRoles[UnityEngine.Random.Range(0, _rolePoolConfig.startingSkilledRoles.Length)];
             var candidate = HiringCandidateGenerator.Generate(role);
-            if (EmployeePhotoBooth.Instance != null)
-                EmployeePhotoBooth.Instance.GeneratePortraitForRecord(candidate.record);
+            QueuePortrait(candidate.record);
             _roster.Add(candidate);
         }
 
@@ -315,6 +313,41 @@ public class HiringService : MonoBehaviour
         _tier1Accum = 0f;
         _tier2Accum = 0f;
         BuildInitialRoster();
+    }
+
+    // ─── Portraits (2026-12-19) ───────────────────────────────────────────────
+    // Each studio portrait takes ~170-280 ms (instantiate + assemble an avatar, render twice, read back).
+    // Shooting a whole board's worth inside the Refresh click froze the game ~6.6 s for 24 applicants.
+    // Now the roster changes at once (cards show with an empty frame) and the portraits are shot one per
+    // frame; each finished one fires EmployeePhotoBooth.OnPortraitUpdated, which fills that card in.
+    private readonly List<EmployeeRecord> _portraitQueue = new List<EmployeeRecord>();
+    private Coroutine _portraitRoutine;
+
+    private void QueuePortrait(EmployeeRecord record)
+    {
+        if (record == null || _portraitQueue.Contains(record)) return;
+        _portraitQueue.Add(record);
+        if (_portraitRoutine == null && isActiveAndEnabled) _portraitRoutine = StartCoroutine(ShootQueuedPortraits());
+    }
+
+    private System.Collections.IEnumerator ShootQueuedPortraits()
+    {
+        yield return null;   // let the board show the new roster first
+        while (_portraitQueue.Count > 0)
+        {
+            var rec = _portraitQueue[0];
+            _portraitQueue.RemoveAt(0);
+            // Skip applicants gone from the board (refreshed away, evicted, walked off). A hired one gets
+            // its portrait from EmployeePhotoBooth.EnsurePortrait on hire.
+            bool onBoard = false;
+            foreach (var c in _roster) if (c.record == rec) { onBoard = true; break; }
+            if (onBoard && EmployeePhotoBooth.Instance != null)
+            {
+                EmployeePhotoBooth.Instance.GeneratePortraitForRecord(rec);
+                yield return null;
+            }
+        }
+        _portraitRoutine = null;
     }
 
     // ─── Hire ────────────────────────────────────────────────────────────────
