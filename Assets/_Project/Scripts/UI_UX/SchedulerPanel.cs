@@ -4216,7 +4216,7 @@ private static void ApplyLilitaFont(VisualElement el)
     private void ConfirmUnderstaffedIfNeeded(AppointmentKind kind, int day, int block, int span, string ignoreId, System.Action onConfirmed)
     {
         var job = DockStaffing.JobFor(kind);
-        var level = DockStaffing.Worst(job, day, block, span, ignoreId, 1, out var slot);
+        var level = DockStaffing.Worst(job, day, block, span, ignoreId, 1, out var slot, DockStaffing.KindHasCaseWork(kind));
         if (!DockStaffing.IsOverbooked(level)) { onConfirmed(); return; }
 
         AudioManager.Play("InvalidPlace");
@@ -4674,7 +4674,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
             // Empty slot, tile in hand, and dropping it here would find nobody to work it (red) or more trailers than crew (orange,
             // counting the ones already booked): a bar across the slot top (the foot can be scrolled out of view; DockStaffing).
             var holdLevel = appt == null && holdKind.HasValue && verdict != DockScheduleService.MoveVerdict.Blocked
-                ? DockStaffing.Worst(DockStaffing.JobFor(holdKind.Value), day, block, holdSpan, movingAppt?.Id, 1, out _)
+                ? DockStaffing.Worst(DockStaffing.JobFor(holdKind.Value), day, block, holdSpan, movingAppt?.Id, 1, out _, DockStaffing.KindHasCaseWork(holdKind.Value))
                 : DockStaffing.Level.Staffed;
             if (DockStaffing.IsOverbooked(holdLevel))
             {

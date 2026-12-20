@@ -8,8 +8,9 @@ using UnityEngine;
 /// read (Tad, 2026-12-19). Counts the crew whose shift (Shift Manager, key 5) covers a dock block:
 ///  - INBOUND (a delivery): Receivers check it in, Dock Stockers offload it.
 ///  - OUTBOUND (a pickup, recurring or bulk): Order Selectors / Reach Truck operators pick it, Dock Stockers load it.
-/// A job is UNSTAFFED when one of its roles has nobody on shift. Otherwise the trailers already booked in that half hour are weighed
-/// against the crew (see LevelFor): room to spare, FULL, STRETCHED (more trailers than people), SWAMPED (over two each).
+/// A job is UNSTAFFED when one of its roles has nobody on shift. Otherwise the crew is weighed against the IDEAL crew for the trailers
+/// already booked in that half hour (<see cref="IdealFor"/>, see LevelFor): room to spare, FULL, STRETCHED (short of the ideal),
+/// SWAMPED (under half of it).
 /// Someone with no schedule yet works around the clock (<see cref="ShiftClock.ShouldBeWorking"/>), so they count everywhere.
 /// While shifts are switched off (HAL 9000 playing) everyone on the payroll counts.
 /// </summary>
@@ -151,38 +152,50 @@ public static class DockStaffing
     }
 
     // ── judging ───────────────────────────────────────────────────────────────────────────────────
-    // Each trailer needs one person of each role its job uses, for as long as it is at the door:
-    //  - a delivery: a Receiver, and a Dock Stocker to offload it;
-    //  - a pickup: a Selector or Reach Truck driver, and a Dock Stocker to load it.
-    // Dock Stockers are shared, so they are weighed against EVERY trailer in the half hour. The load is trailers per person in the
-    // scarcest role: up to 1 = fine, over 1 = STRETCHED, over 2 = SWAMPED.
+    // The ideal-crew rule (Tad, 2026-12-19, IdealFor): a dock stocker per trailer, a reach truck per 2 trailers, 1.5 selectors per
+    // pickup with case-pick work, a receiver per 2 deliveries. A job is weighed on the roles it uses:
+    //  - a delivery: Receivers, Dock Stockers, Reach Trucks (putaway);
+    //  - a pickup: Dock Stockers, Reach Trucks, and Selectors when it has case-pick work.
+    // For each role the load is ideal / on shift; the scarcest role decides: up to 1 = fine (exactly 1 = FULL), over 1 = STRETCHED,
+    // over 2 = SWAMPED. A role with nobody on shift but some needed counts as half a person (1 needed = stretched, 2+ = swamped).
+    // UNSTAFFED is unchanged: nobody to check in / pick the job, or no dock stocker at all.
 
-    public static Level LevelFor(Job job, Slot s, int extra = 0)
+    public static Level LevelFor(Job job, Slot s, int extra = 0, bool extraCaseWork = true)
     {
         var c = s.Crew;
         int people = job == Job.Inbound ? c.Receivers : c.Pickers;
         if (people == 0 || c.DockStockers == 0) return Level.Unstaffed;
-        int jobTrailers = (job == Job.Inbound ? s.Inbound : s.Outbound) + extra;
-        float load = Mathf.Max(jobTrailers / (float)people, (s.Total + extra) / (float)c.DockStockers);
+        if (job == Job.Inbound) s.Inbound += extra;
+        else { s.Outbound += extra; if (extraCaseWork) s.CaseOutbound += extra; }
+        var ideal = IdealFor(s);
+        float load = Mathf.Max(Load(ideal.DockStockers, c.DockStockers), Load(ideal.ReachTrucks, c.ReachTrucks));
+        load = Mathf.Max(load, job == Job.Inbound ? Load(ideal.Receivers, c.Receivers) : Load(ideal.Selectors, c.Selectors));
         if (load > 2f) return Level.Swamped;
         if (load > 1f) return Level.Stretched;
         if (load >= 1f) return Level.Full;
         return Level.Staffed;
     }
 
+    static float Load(int needed, int onShift) => needed <= 0 ? 0f : needed / Mathf.Max(0.5f, onShift);
+
+    /// <summary>Does a <paramref name="kind"/> trailer bring case-pick (selector) work? Pickups do, bulk / wholesale full-pallet loads
+    /// do not.</summary>
+    public static bool KindHasCaseWork(AppointmentKind kind) =>
+        kind != AppointmentKind.Inbound && kind != AppointmentKind.Bulk && kind != AppointmentKind.Wholesale;
+
     /// <summary>Too many trailers for the crew, or nobody at all: what the warning popup, the Buyer and HAL avoid.</summary>
     public static bool IsOverbooked(Level l) => l <= Level.Stretched;
 
     /// <summary>The worst block of an appointment of <paramref name="span"/> blocks starting at <paramref name="block"/>, with
     /// <paramref name="extra"/> more trailers of this job (1 = "if I book this one too").</summary>
-    public static Level Worst(Job job, int day, int block, int span, string ignoreId, int extra, out Slot worstSlot)
+    public static Level Worst(Job job, int day, int block, int span, string ignoreId, int extra, out Slot worstSlot, bool extraCaseWork = true)
     {
         worstSlot = SlotAt(day, block, ignoreId);
-        var worst = LevelFor(job, worstSlot, extra);
+        var worst = LevelFor(job, worstSlot, extra, extraCaseWork);
         for (int i = 1; i < Mathf.Max(1, span) && block + i < DockScheduleService.BlocksPerDay; i++)
         {
             var s = SlotAt(day, block + i, ignoreId);
-            var l = LevelFor(job, s, extra);
+            var l = LevelFor(job, s, extra, extraCaseWork);
             if (l < worst) { worst = l; worstSlot = s; }
         }
         return worst;
@@ -206,14 +219,14 @@ public static class DockStaffing
 
     /// <summary>The automatic bookers' rule (the Buyer, HAL 9000): may a <paramref name="kind"/> appointment go in this slot?
     /// Never where a role it needs has nobody on shift (unless nobody in that role is hired at all: waiting would wait for ever, so it
-    /// books and says so in <paramref name="why"/>). A slot where this trailer would leave the crew STRETCHED (more trailers than
-    /// people) is refused unless <paramref name="allowStretched"/>: the bookers look for a slot with crew to spare first, and take a
+    /// books and says so in <paramref name="why"/>). A slot where this trailer would leave the crew STRETCHED (short of
+    /// the ideal crew) is refused unless <paramref name="allowStretched"/>: the bookers look for a slot with crew to spare first, and take a
     /// stretched one only when there is none (<paramref name="busy"/> then says so).</summary>
     public static bool AutoBookAllowed(AppointmentKind kind, int day, int block, int span, string ignoreId, bool allowStretched,
                                        out string why, out bool busy)
     {
         var job = JobFor(kind);
-        var level = Worst(job, day, block, span, ignoreId, 1, out var slot);
+        var level = Worst(job, day, block, span, ignoreId, 1, out var slot, KindHasCaseWork(kind));
         busy = level == Level.Stretched || level == Level.Swamped;
         string where = $"{DockScheduleService.BlockLabel(block)} on day {day}";
         if (level == Level.Unstaffed)

@@ -131,8 +131,10 @@ public class ShiftManagerPanel : IUIPanel
         // panel hotkey) must not stack or replace it, and the flag clears the moment it is answered.
         if (_discardPromptOpen && ConfirmationModal.IsOpen) return;
         _discardPromptOpen = true;
-        ConfirmationModal.Show("You have schedule changes you have not confirmed. Close and throw them away?",
-            () => { _discardPromptOpen = false; LeaveUnlessUnscheduled(onClosed); },
+        // Mr Savage, 2026-12-19: Yes confirms the changes and leaves, No goes back to the schedule to finish them
+        // (throwing changes away is the DISCARD button).
+        ConfirmationModal.Show("You haven't confirmed these changes yet. Should we confirm them now?",
+            () => { _discardPromptOpen = false; Confirm(); LeaveUnlessUnscheduled(onClosed); },
             () => { _discardPromptOpen = false; });
     }
 
