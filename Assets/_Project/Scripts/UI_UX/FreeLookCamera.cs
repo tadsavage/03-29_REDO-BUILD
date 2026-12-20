@@ -34,18 +34,8 @@ public class FreeLookCamera : MonoBehaviour
     private float rotateSpeed;
 
     [Header("Diorama Depth of Field (Ultra)")]
-    [Tooltip("Drives a lens-style (Bokeh) depth of field that keeps the floor under the screen centre sharp and softly blurs the near and far distance, for a miniature / diorama look. Ultra preset only; Good keeps the project default and Toaster turns depth of field off.")]
-    [SerializeField] private bool  dioramaDepthOfField = true;
-    [Tooltip("Telephoto focal length in mm. Longer flattens perspective and thins the sharp zone (70-95 is subtle, 110+ is strong).")]
-    [SerializeField] private float dofFocalLengthMm = 90f;
-    [Tooltip("F-stop. Lower = thinner sharp zone and stronger blur (1.2 is strong, 1.8-2.8 subtle).")]
-    [SerializeField] private float dofFStop = 1.6f;
-    [Tooltip("Ultra's tilt-shift strength (2026-10-22, Tad wanted strong DoF): replaces the focal length above. Blur grows with focal length squared.")]
-    [SerializeField] private float dofUltraFocalLengthMm = 90f;
     [Tooltip("Ultra's f-stop; replaces the f-stop above. URP's minimum is 1.0 (strongest).")]
     [SerializeField] private float dofUltraFStop = 1.6f;
-    [Tooltip("Aperture blades; 5-6 gives angular highlights that suit the low-poly look.")]
-    [SerializeField] private int   dofBladeCount = 6;
     [Tooltip("F-stop used while a clicked employee is in focus. Higher = a deeper sharp zone, so the whole person (head to feet) stays crisp while the surroundings still soften. 3-5 is good; set equal to the main f-stop for no change.")]
     [SerializeField] private float dofFStopFocused = 3.6f;
     [Tooltip("F-stop while a clicked pallet is in focus. Very high = the depth-of-field blur is effectively gone, so the pallet and everything around it is sharp.")]
@@ -195,7 +185,7 @@ public class FreeLookCamera : MonoBehaviour
     {
         // A scripted glide (log-link "go to door") owns the camera until it lands — ahead of the
         // modal guard, since it's usually kicked off from UI and must finish regardless.
-        if (_gliding) { DiagnoseDeadKeys("gliding"); ProcessGlide(); ApplyTransform(); return; }
+        if (_gliding) { ProcessGlide(); ApplyTransform(); return; }
 
         // IsTextFieldFocused alone only covers "the user clicked into a field". A modal can be up and
         // owning input without any field focused — WASD would still fly the camera behind the dialog.
@@ -203,10 +193,8 @@ public class FreeLookCamera : MonoBehaviour
         bool modalOpen   = UIModalGuard.IsCapturing;
         if (textFocused || modalOpen)
         {
-            DiagnoseDeadKeys(textFocused ? "text field focused" : "modal holds input: " + UIModalGuard.Describe());
             return;
         }
-        DiagnoseDeadKeys(null);
 
         bool overUI = IsPointerOverUI();
         bool fast   = Keyboard.current[Key.LeftShift].isPressed
@@ -222,46 +210,6 @@ public class FreeLookCamera : MonoBehaviour
         ProcessFollow();
         ProcessPalletFocusClick(overUI);
         ApplyTransform();
-    }
-
-    // ── Diagnostic (2026-12-13): "WASD / Q / E dead at startup, zoom and clicks still work" ─────────────────
-    // Cross-checks the legacy Input Manager (project runs "Both") against the Input System. If the legacy one
-    // sees a camera key held but Keyboard.current does not, keyboard events are not reaching the Input System
-    // (Editor Game-view focus). If neither is the case, the line says which guard blocked the camera.
-    // Warnings (not Debug.Log) because DebugLogSwitch mutes info. Max 12 lines, 5 s apart per reason.
-    private int _diagLines;
-    private float _diagLastTime = -999f;
-    private string _diagLastReason;
-
-    private void DiagnoseDeadKeys(string blockedBy)
-    {
-        if (_diagLines >= 12) return;
-#if ENABLE_LEGACY_INPUT_MANAGER
-        bool legacyHeld;
-        try
-        {
-            legacyHeld = Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.D)
-                      || Input.GetKey(KeyCode.Q) || Input.GetKey(KeyCode.E);
-        }
-        catch { return; }
-        if (!legacyHeld) return;
-
-        var kb = Keyboard.current;
-        bool isHeld = kb != null && (kb[Key.W].isPressed || kb[Key.A].isPressed || kb[Key.S].isPressed
-                                  || kb[Key.D].isPressed || kb[Key.Q].isPressed || kb[Key.E].isPressed);
-
-        string reason = null;
-        if (blockedBy != null) reason = "camera blocked by: " + blockedBy;
-        else if (!isHeld) reason = "keyboard NOT reaching the Input System (Keyboard.current " + (kb == null ? "is null" : "reports nothing") + ")";
-        if (reason == null) return;
-
-        if (reason == _diagLastReason && Time.realtimeSinceStartup - _diagLastTime < 5f) return;
-        _diagLastReason = reason;
-        _diagLastTime = Time.realtimeSinceStartup;
-        _diagLines++;
-        Debug.LogWarning($"[CameraKeys] A camera key is held but the camera did not move: {reason}. " +
-                         $"appFocused={Application.isFocused}, timeScale={Time.timeScale}, t={Time.realtimeSinceStartup:F0}s");
-#endif
     }
 
     // ── Click a pallet: focus on it and remove the depth-of-field blur ──────────────────────────────────

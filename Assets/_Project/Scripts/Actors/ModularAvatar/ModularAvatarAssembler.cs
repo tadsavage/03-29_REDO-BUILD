@@ -1014,7 +1014,8 @@ public static class ModularAvatarAssembler
     /// meshes (head and hair authored facing -Z, hands rolled 180). Avatar 2.0 exports every part from the one shared rig with
     /// the saved Unity_Avatar preset, so parts arrive already oriented and applying the old flips turns them BACKWARDS (found
     /// 2026-10-03: the black bob sat on the head reversed). Left in place but OFF; flip this only to load legacy assets.</summary>
-    private const bool ApplyLegacyOrientationFixes = false;
+    // static readonly, not const: a const false makes the legacy branches unreachable (CS0162). Still off.
+    private static readonly bool ApplyLegacyOrientationFixes = false;
 
     private static int CorrectionKind(IAvatarPart part)
     {

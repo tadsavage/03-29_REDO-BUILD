@@ -174,7 +174,7 @@ public static class UnhappyCustomerFx
             // point. Offsetting by the scaled size instead would drift it off the slot as it grew.
             e.style.left = centreX - EmojiSize * 0.5f;
             e.style.top = centreY - EmojiSize * 0.5f - EmojiRiseY * eased;
-            e.transform.scale = new Vector3(scale, scale, 1f);
+            e.style.scale = new Scale(new Vector3(scale, scale, 1f));
             e.style.opacity = Fade(t);
         });
 

@@ -134,7 +134,7 @@ namespace GameCore.Actors
             if (dir.sqrMagnitude < 0.01f) dir = machine.forward;
             dir.y = 0f; dir.Normalize();
             Transform best = null; float bestD = float.MaxValue;
-            foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+            foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>())
             {
                 if (o == null || !o.enabled || o.carving || o.transform.IsChildOf(machine)) continue;
                 var owner = o.GetComponentInParent<EquipmentBattery>();
@@ -180,7 +180,7 @@ namespace GameCore.Actors
             if (Time.unscaledTime - s_obstacleCacheAt > 1f)
             {
                 s_obstacleCacheAt = Time.unscaledTime;
-                s_obstacleCache = UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None);
+                s_obstacleCache = UnityEngine.Object.FindObjectsByType<NavMeshObstacle>();
             }
             foreach (var o in s_obstacleCache)
             {
@@ -601,7 +601,7 @@ namespace GameCore.Actors
         private static string NearCarvers(Vector3 at)
         {
             var counts = new Dictionary<string, int>();
-            foreach (var ob in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+            foreach (var ob in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>())
             {
                 if (ob == null || !ob.enabled || !ob.carving) continue;
                 Vector3 d = ob.transform.position - at; d.y = 0f;
@@ -647,14 +647,14 @@ namespace GameCore.Actors
                 sb.Append($"[vel {agent.velocity.magnitude:0.00}, want {agent.desiredVelocity.magnitude:0.00}, stopped {agent.isStopped}, prio {agent.avoidancePriority}, r {agent.radius:0.00}] near:");
                 Vector3 p = machine.position;
                 int n = 0;
-                foreach (var a in UnityEngine.Object.FindObjectsByType<NavMeshAgent>(FindObjectsSortMode.None))
+                foreach (var a in UnityEngine.Object.FindObjectsByType<NavMeshAgent>())
                 {
                     if (a == null || a == agent || n >= 6) continue;
                     float d = new Vector2(a.transform.position.x - p.x, a.transform.position.z - p.z).magnitude;
                     if (d > 4f) continue;
                     sb.Append($" agent {a.name}({(a.enabled ? "on" : "off")}) {d:0.0}m r{a.radius:0.00};"); n++;
                 }
-                foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None))
+                foreach (var o in UnityEngine.Object.FindObjectsByType<NavMeshObstacle>())
                 {
                     if (o == null || !o.enabled || n >= 10 || o.transform.IsChildOf(machine)) continue;
                     Vector3 c = o.transform.TransformPoint(o.center);

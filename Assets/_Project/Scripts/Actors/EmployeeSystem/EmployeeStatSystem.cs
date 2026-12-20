@@ -51,10 +51,6 @@ public class EmployeeStatSystem : MonoBehaviour
     [SerializeField]
     private float _skillPointsPerOvertimeDay = 0.3f;
 
-    /// <summary>Morale penalty per work day (can be positive for morale gain).</summary>
-    [SerializeField]
-    private float _moralePerWorkDay = -1f;
-
     /// <summary>Safety improvement per work day (skill-based).</summary>
     [SerializeField]
     private float _safetyPerWorkDay = 0.2f;

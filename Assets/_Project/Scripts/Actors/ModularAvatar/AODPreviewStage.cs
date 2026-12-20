@@ -39,8 +39,6 @@ public class AODPreviewStage : MonoBehaviour
     private Transform _stagePivot;
     private GameObject _currentInstance;
     private Transform _rotatePivot;
-    private float _yaw;
-    private float _pitch;
 
     // The stage lights are DIRECTIONAL, and a directional light has no position: "isolated by altitude" does nothing for it, so it
     // lights the whole game scene as well. They therefore stay OFF except while the stage is actually rendering (Tad, 2026-10-10:
@@ -250,8 +248,6 @@ public class AODPreviewStage : MonoBehaviour
         var pivotGO = new GameObject("RotatePivot");
         pivotGO.transform.SetParent(stage._stagePivot, false);
         stage._rotatePivot = pivotGO.transform;
-        stage._yaw = 0f;
-        stage._pitch = 0f;
 
         var instance = Object.Instantiate(prefab, stage._stagePivot);
         ModularAvatarAssembler.ApplyLatexMaterial(instance);   // latex-tagged parts preview in their real glossy latex material
@@ -344,8 +340,6 @@ public class AODPreviewStage : MonoBehaviour
         var pivotGO = new GameObject("RotatePivot");
         pivotGO.transform.SetParent(stage._stagePivot, false);
         stage._rotatePivot = pivotGO.transform;
-        stage._yaw = 0f;
-        stage._pitch = 0f;
 
         // Land the avatar at the stage's world position first (worldPositionStays:false — Build()
         // instantiates with no parent, at wherever the prefab's own identity transform put it,

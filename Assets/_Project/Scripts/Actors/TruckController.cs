@@ -133,7 +133,6 @@ public class TruckController : MonoBehaviour
     [SerializeField] private float cabSteerSlew    = 140f;
 
     [Header("Unload & exit")]
-    [SerializeField] private float unloadDuration = 7f;
     [Tooltip("If no dock stocker claims this docked truck within this many seconds, fall back to a bulk receive and depart so the dock doesn't wedge (e.g. no manned DS available).")]
     [SerializeField] private float offloadFallbackTimeout = 22.5f; // was 45 — halved per Tad's request
     [SerializeField] private float exitShrinkTime = 0.6f; // was 1.2 — halved per Tad's request

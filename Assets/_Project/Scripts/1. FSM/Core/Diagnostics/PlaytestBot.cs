@@ -108,7 +108,6 @@ namespace GameCore.Diagnostics
         long _nextDecision, _nextHealth;
         int _lastBulkDay = -1, _bulkSignedToday, _spendDay = -1, _spentToday, _rushToday;
         string _status = "idle";
-        bool _blockDoneAwaitingPlan;
 
         // ── block stats ──
         int _shipped, _shippedOnTime, _late, _palletsAtStart, _cashDipHours, _cashSamples, _purchases, _rushes, _signed, _booked, _released, _errors;
@@ -1647,7 +1646,7 @@ namespace GameCore.Diagnostics
         }
 
         // ── high score ──
-        float _highCache = -1f; string _highWho = ""; int _highCacheBlocks = -1; float _highCacheAt = -100f;
+        float _highCache = -1f; string _highWho = ""; float _highCacheAt = -100f;
 
         /// <summary>The best block score on record, who earned it ("HAL" or "YOU"), and which block. The block still running counts too
         /// once it passes every finished one. Read from the two scoreboards at most every few seconds.</summary>
@@ -2256,7 +2255,6 @@ namespace GameCore.Diagnostics
             string delta = prev != null ? $" ({total - prev.score:+0.0;-0.0;0.0} vs block {prev.block})" : "";
             Debug.LogWarning($"[PlaytestBot] BLOCK {_blockNo} DONE: score {total:F1}{delta}. Report: {Path.Combine(S.ReportDir, $"Block_{_blockNo:00}.md")}");
             _status = $"block {_blockNo} done: {total:F1}";
-            _blockDoneAwaitingPlan = true;
 
 #if UNITY_EDITOR
             // HAL blocks end Play by themselves (Tad kept forgetting to stop it, 2026-11-30). Everything is on disk by now.
