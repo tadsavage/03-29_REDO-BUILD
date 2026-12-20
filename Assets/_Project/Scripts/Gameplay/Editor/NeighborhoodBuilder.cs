@@ -212,7 +212,7 @@ public static class NeighborhoodBuilder
     static void ExcludeLayerFromNavMesh(int layer)
     {
         if (layer == 0) return;
-        foreach (var s in Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var s in Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Include))
         {
             int mask = s.layerMask.value & ~(1 << layer);
             if (mask == s.layerMask.value) continue;

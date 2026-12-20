@@ -98,7 +98,6 @@ public class OrderFlowWidget : MonoBehaviour
     private readonly Dictionary<string, Slot> _slots = new Dictionary<string, Slot>();
     private readonly HashSet<string> _flying = new HashSet<string>();
     private float _nextOfferAt, _nextPoAt, _nextTry, _nextPoll;
-    private bool _synced;
 
     // Start-of-session intro (Tad, 2026-11-08): on a new game or a load, once the loading screen is gone, every open offer (the visible
     // ones) and pending inbound PO flies in the way a freshly posted one does, instead of the row simply being there.
@@ -461,7 +460,6 @@ public class OrderFlowWidget : MonoBehaviour
         _order.RemoveAll(id => !ids.Contains(id) && !_flying.Contains(id));
         foreach (var o in available)
             if (!_order.Contains(o.ContractId)) _order.Add(o.ContractId);   // not announced (first sync / unlocked quietly): catalog order
-        _synced = true;
 
         SyncRow(available);
 
@@ -951,8 +949,8 @@ public class OrderFlowWidget : MonoBehaviour
             e.style.top = Mathf.Lerp(startY, endY, EaseOutCubic(t)) - hop;
             e.style.opacity = Mathf.Clamp01(t * 7f);
             float sc = Mathf.Lerp(1.35f, 1f, EaseOutCubic(t));
-            e.transform.scale = new Vector3(sc, sc, 1f);
-            e.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(9f, 0f, EaseOutCubic(t)));
+            e.style.scale = new Scale(new Vector3(sc, sc, 1f));
+            e.style.rotate = new Rotate(new Angle(Mathf.Lerp(9f, 0f, EaseOutCubic(t)), AngleUnit.Degree));
             slot.root.style.width = (TileW + TileGap) * EaseOutCubic(Mathf.Clamp01(t * 1.15f));
         });
 
@@ -1006,8 +1004,8 @@ public class OrderFlowWidget : MonoBehaviour
             e.style.top = y;
             e.style.opacity = Mathf.Clamp01(t * 7f) * (1f - uu);
             float sc = Mathf.Lerp(1.3f, 1f, EaseOutCubic(p)) * Mathf.Lerp(1f, 0.35f, uu);
-            e.transform.scale = new Vector3(sc, sc, 1f);
-            e.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-12f, 0f, EaseOutCubic(p)));
+            e.style.scale = new Scale(new Vector3(sc, sc, 1f));
+            e.style.rotate = new Rotate(new Angle(Mathf.Lerp(-12f, 0f, EaseOutCubic(p)), AngleUnit.Degree));
         });
 
         _fxLayer.schedule.Execute(() =>
@@ -1041,13 +1039,13 @@ public class OrderFlowWidget : MonoBehaviour
     /// <summary>Brief scale bump; restores the element's own scale rather than assuming identity.</summary>
     private static void Pulse(VisualElement e, float peak, int ms)
     {
-        Vector3 baseScale = e.transform.scale;
+        Vector3 baseScale = e.resolvedStyle.scale.value;
         e.experimental.animation.Start(0f, 1f, ms, (el, t) =>
         {
             float s = Mathf.Lerp(1f, peak, Mathf.Sin(t * Mathf.PI));
-            el.transform.scale = new Vector3(baseScale.x * s, baseScale.y * s, 1f);
+            el.style.scale = new Scale(new Vector3(baseScale.x * s, baseScale.y * s, 1f));
         });
-        e.schedule.Execute(() => e.transform.scale = baseScale).ExecuteLater(ms + 16);
+        e.schedule.Execute(() => e.style.scale = new Scale(baseScale)).ExecuteLater(ms + 16);
     }
 
     private static float EaseOutCubic(float t) { t = Mathf.Clamp01(t); return 1f - Mathf.Pow(1f - t, 3f); }

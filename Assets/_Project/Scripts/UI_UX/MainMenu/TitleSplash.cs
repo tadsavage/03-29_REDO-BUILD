@@ -296,7 +296,7 @@ public class TitleSplash : MonoBehaviour
         if (logoTex != null)
         {
             _logo.style.backgroundImage = new StyleBackground(logoTex);
-            _logo.style.unityBackgroundScaleMode = ScaleMode.ScaleToFit;
+            _logo.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
         }
         _stingLayer.Add(_logo);
 
@@ -1042,7 +1042,7 @@ public class TitleSplash : MonoBehaviour
         var e = new VisualElement { pickingMode = PickingMode.Ignore };
         e.style.backgroundImage = new StyleBackground(tex);
         e.style.unityBackgroundImageTintColor = tint;
-        e.style.unityBackgroundScaleMode = ScaleMode.StretchToFill;
+        e.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
         return e;
     }
 

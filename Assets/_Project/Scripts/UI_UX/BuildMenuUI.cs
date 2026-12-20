@@ -884,7 +884,7 @@ public class BuildMenuUI : MonoBehaviour
     {
         return UnityEngine.InputSystem.Mouse.current != null
             ? UnityEngine.InputSystem.Mouse.current.position.ReadValue()
-            : (Vector2)Input.mousePosition;
+            : Vector2.zero;
     }
 
     /// <summary>True while the Reports mode/panel is the one on screen — read by TopBarUI's Escape

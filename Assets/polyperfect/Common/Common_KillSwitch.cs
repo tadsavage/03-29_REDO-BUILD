@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace Polyperfect.Common
 {
@@ -20,7 +21,7 @@ namespace Polyperfect.Common
         // Update is called once per frame
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Alpha1))
+            if (Keyboard.current != null && Keyboard.current.digit1Key.wasPressedThisFrame)
                 anim.SetBool("isDead", true);
 
         }

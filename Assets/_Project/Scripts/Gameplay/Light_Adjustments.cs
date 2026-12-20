@@ -6,11 +6,9 @@ public class Light_Adjustments : MonoBehaviour
     // Serialized field for the Light component and light intensity and light color adjustments 
     [SerializeField] private Light _light;
     [SerializeField] private GameObject _lightBulb;
-    [SerializeField] private float _lightIntensityAdjustment = 1.0f; 
+     
     [SerializeField] private Color _lightColorAdjustment = Color.white;
-    [SerializeField] private float _lightRangeAdjustment = 10.0f;
-    [SerializeField] private float _lightSpotAngleAdjustment = 30.0f;
-
+        
     BoxCollider _boxCollider;
     [SerializeField] private Material _lightsOn;
     [SerializeField] private Material _lightsOff;

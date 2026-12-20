@@ -150,7 +150,7 @@ public class MHEOperatorSlot : MonoBehaviour
     /// script and calls <see cref="StepOn"/> to get back on.</summary>
     /// <summary>Dev builds: every time an operator is taken off a machine, say who, which machine and WHO ASKED (call stack). Warnings are
     /// visible even with Debug.Log muted. Added 2026-10-24 to find why reach truck / dock stocker operators keep getting off.</summary>
-    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("UNITY_INCLUDE_INSTRUMENTATION")]
     private void TraceDismount(string how, EmployeeIdentity who)
     {
         var lines = System.Environment.StackTrace.Split((char)10);

@@ -117,7 +117,6 @@ namespace GameCore.Actors
         private const float ParkMovedMeters    = 0.5f;  // a parked jack found this far from where it stopped has been hit: it drives back
         private const float ParkMovedDegrees   = 12f;
         private AisleLane _parkLane;                    // the aisle of the stop ComputeBayPark last worked out
-        private bool _hasParkLane;
         private Vector3 _parkPos;                       // where the jack stopped when the selector stepped off to pick
         private Quaternion _parkRot;
         private bool _parkPoseSet;
@@ -475,7 +474,7 @@ namespace GameCore.Actors
                 if (JackOutOfPower)
                 {
                     _flatBatteryStop = true;   // stay aboard: stage, park in a charging bay, step off
-                    if (!_currentOrder.IsFullyPicked) { MarkPartialUnlessLoading(_currentOrder); _cubingCapHit = true; }
+                    if (!_currentOrder.IsFullyPicked) { MarkPartialUnlessLoading(_currentOrder); }
                     completion = OrderData.OrderStatus.Staged;
                     break;
                 }
@@ -666,7 +665,6 @@ namespace GameCore.Actors
                     Debug.Log($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) — both pallets on the jack are full ({_currentOrder.TotalUnitsPicked}/{_currentOrder.TotalUnits}). Driving to staging.");
                     MarkPartialUnlessLoading(_currentOrder);
                     completion = OrderData.OrderStatus.Staged;
-                    _cubingCapHit = true;
                     break;
                 }
             }
@@ -721,7 +719,6 @@ namespace GameCore.Actors
             // PICK STOP (Tad, 2026-11-18): the jack pulls up beside the pick face, parallel to the aisle and facing the aisle's chevron
             // direction, its side MhePlanner.FaceGap (0.5 m) off the rack face, with the pallet being loaded level with the slot. The
             // selector works in that gap: take a case off the face, turn round, set it on the pallet.
-            _hasParkLane = false;
             Vector3 heading = PickHeading(toAisle, location);
             _aisleHeading = heading;   // straight down the aisle: what a queue stop squares up to (SquareUpInAisle)
             park = bayFlat + toAisle * ParkOffset - heading * ForkPalletZ[palletIndex];
@@ -864,7 +861,6 @@ namespace GameCore.Actors
                 // other selectors finished first): park the jack and finish. A helper leaves the order's status alone.
                 if (_orderService.OtherSelectorsOnOrder(order, task) == 0)
                     order.Status = TripEndStatus(order, completion, task);
-                if (!_ejectedFromJack && !_flatBatteryStop) _cubingCapHit = false;   // a flat-battery stop still owes the rest of the order a trip
                 if (_jack != null && !_ejectedFromJack)
                 {
                     yield return ParkJack();

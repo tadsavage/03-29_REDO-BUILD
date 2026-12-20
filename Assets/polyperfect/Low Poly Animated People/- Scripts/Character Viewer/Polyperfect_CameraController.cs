@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 
 namespace Polyperfect.People
 {
@@ -27,26 +28,29 @@ namespace Polyperfect.People
         // Update is called once per frame
         void Update()
         {
-            mousePos = Input.mousePosition;
+            var mouse = Mouse.current;
+            mousePos = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
 
-            if (Input.GetMouseButtonDown(0))
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
                 clickedPosition = mousePos;
             }
 
-            if (Input.GetMouseButtonDown(0))
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
             {
                 canControl = true;
             }
 
-            if (Input.GetMouseButtonUp(0))
+            if (mouse != null && mouse.leftButton.wasReleasedThisFrame)
             {
                 canControl = false;
             }
 
             if (!EventSystem.current.IsPointerOverGameObject())
             {
-                mainCam.fieldOfView += -Input.GetAxis("Mouse ScrollWheel") * zoomSpeed;
+                // One wheel notch is 120 scroll units; x0.1 per notch matches the old "Mouse ScrollWheel" axis.
+                float wheel = mouse != null ? mouse.scroll.y.ReadValue() / 120f * 0.1f : 0f;
+                mainCam.fieldOfView += -wheel * zoomSpeed;
                 mainCam.fieldOfView = Mathf.Clamp(mainCam.fieldOfView, ZoomDistanceMinMax.x, ZoomDistanceMinMax.y);
             }
 

@@ -976,27 +976,16 @@ public class SchedulerPanel : IUIPanel
     /// </summary>
 
 
-    /// <summary>Last applied horizontal offset. Reset to NaN on rebuild so the next poll always
-    /// re-applies — freshly built cells start at left 0 regardless of where the view is scrolled.</summary>
-    private float _lastHScroll = float.NaN;
-
     /// <summary>The Schedule tab's "Door 1 / Door 2 / …" column header — lives in the stationary
     /// strip above the grid and is slid sideways in step with the grid's horizontal scroll so it stays
     /// lined up over the right columns. Null on every other tab.</summary>
     private VisualElement _scheduleHeaderRow;
-    private float _lastScheduleHScroll = float.NaN;
 
     /// <summary>The Schedule tab's rail clock — kept live by SyncScheduleClock rather than only
     /// reflecting the moment of the last Rebuild(). Null on every other tab.</summary>
     private Label _scheduleClockLabel;
     private string _lastScheduleClockText;
 
-    /// <summary>What schedule.CurrentDay/CurrentBlock were as of the Schedule tab's last build —
-    /// watermarked in BuildSchedule, watched by SyncScheduleElapsed. int.MinValue means "never built
-    /// yet," so the first poll after opening the tab can't mistake itself for a block change and force
-    /// a redundant immediate rebuild.</summary>
-    private int _lastLiveScheduleDay = int.MinValue;
-    private int _lastLiveScheduleBlock = int.MinValue;
     // Which chips read as finished at the last check — see SyncScheduleElapsed/CompletedSignature.
     private string _lastCompletedSignature;
 
