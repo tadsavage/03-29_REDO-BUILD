@@ -288,6 +288,9 @@ public static class HalSummaryWindow
         _whoLabel.text = high >= 0f ? "by " + highWho : "";
         _sub.text = (bot.ObserveOnly ? $"YOUR BLOCK {bot.BlockNo - 1000}" : $"BLOCK {bot.BlockNo}")
                     + (bot.Running ? $"  DAY {Mathf.Min(bot.BlockDay, bot.S.daysPerBlock)}/{bot.S.daysPerBlock}" : "  DONE");
+        // Your own block: the details the top-bar score no longer shows (time left, HAL's best, your best).
+        if (bot.ObserveOnly && !string.IsNullOrEmpty(PlayerScoreHud.DetailsLine))
+            _sub.text += "\n" + PlayerScoreHud.DetailsLine.Replace("   |   ", "\n");
 
         bool summary = _tab == 0, iter = _tab == 2;
         if (_sizedForTab != _tab)

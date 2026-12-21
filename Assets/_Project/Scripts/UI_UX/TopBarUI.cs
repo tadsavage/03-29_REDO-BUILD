@@ -150,6 +150,11 @@ public class TopBarUI : MonoBehaviour
         // the game-speed control (Pause / 1× / 2× / 3×).
         WireSpeedControl(topBar);
 
+        // HUD phase 1 (2026-12-20): one money plate (capital + today's profit). The "Today | Yesterday" spend box goes;
+        // its breakdown is still in the capital and expense panels.
+        if (_spent.parent != null) _spent.parent.style.display = DisplayStyle.None;
+        ApplyDevSpeeds(BuildMenuUI.DevOverlayOn);
+
         _saveButton      = topBar.Q<Button>("SaveButton");
         _loadButton      = topBar.Q<Button>("LoadButton");
         _mainMenuButton  = topBar.Q<Button>("MainMenuButton");
@@ -208,6 +213,7 @@ public class TopBarUI : MonoBehaviour
     {
         // Update panels that need periodic refresh
         _newItemPanel?.Update();
+        if (_devSpeedsShown != BuildMenuUI.DevOverlayOn) ApplyDevSpeeds(BuildMenuUI.DevOverlayOn);
 
         // All routed through UIKeyBindingManager rather than toggled directly. Toggling a panel
         // straight left every other panel open — the manager is what closes the incumbent first, and
@@ -468,11 +474,26 @@ public class TopBarUI : MonoBehaviour
         return false;
     }
 
+    /// <summary>HUD phase 1 (2026-12-20): the player sees Pause / 1x / 2x / 3x; the test speeds (1/4, 1/2, 5x, 8x) show only with
+    /// the dev overlay (` key). A speed with no visible button (HAL runs at 5x) lights nothing.</summary>
+    private bool _devSpeedsShown = true;
+    private void ApplyDevSpeeds(bool show)
+    {
+        _devSpeedsShown = show;
+        var d = show ? DisplayStyle.Flex : DisplayStyle.None;
+        foreach (var b in new[] { _spdQuarter, _spdHalf, _spd5x, _spd8x }) if (b != null) b.style.display = d;
+        SetSpeedHighlight(Time.timeScale);
+    }
+
     private void SetSpeed(float scale)
     {
         Time.timeScale = scale;
         if (scale > 0f) _resumeSpeed = scale;
+        SetSpeedHighlight(scale);
+    }
 
+    private void SetSpeedHighlight(float scale)
+    {
         _spdPause?.RemoveFromClassList("topbar-speed-btn--active");
         _spdQuarter?.RemoveFromClassList("topbar-speed-btn--active");
         _spdHalf?.RemoveFromClassList("topbar-speed-btn--active");
@@ -490,6 +511,10 @@ public class TopBarUI : MonoBehaviour
                       : scale >= 3f ? _spd3x
                       : scale >= 2f ? _spd2x
                                     : _spd1x;
+        bool exact = scale <= 0f || Mathf.Approximately(scale, 0.25f) || Mathf.Approximately(scale, 0.5f) ||
+                     Mathf.Approximately(scale, 1f) || Mathf.Approximately(scale, 2f) || Mathf.Approximately(scale, 3f) ||
+                     Mathf.Approximately(scale, 5f) || Mathf.Approximately(scale, 8f);
+        if (!exact || (active != null && active.style.display == DisplayStyle.None)) active = null;
         active?.AddToClassList("topbar-speed-btn--active");
     }
 
@@ -567,6 +592,7 @@ public class TopBarUI : MonoBehaviour
     private int _lastExpensesYesterday = -1;
     private int _lastMinute = -1, _lastHour = -1, _lastDay = -1;
     private int _lastReputationScore = -1;
+    private int _lastProfitToday = int.MinValue;
     private TopBarDeltaFx _deltaFx;   // green/red change pop-ups on the capital, expense and reputation boxes
 
     private void Refresh()
@@ -579,7 +605,7 @@ public class TopBarUI : MonoBehaviour
             if (_lastMoney >= 0)
                 _deltaFx?.Notify(_money.parent, _moneyService.CurrentCapital - _lastMoney, money: true);
             _lastMoney = _moneyService.CurrentCapital;
-            _money.text = $"Capital: ${_lastMoney:N0}";
+            _money.text = $"${_lastMoney:N0}";
         }
 
         // Update hourly expense/revenue metrics
@@ -599,8 +625,16 @@ public class TopBarUI : MonoBehaviour
             _lastExpensesLastHour = _moneyService.ExpensesLastHour;
             _lastRevenueLastHour = _moneyService.RevenueLastHour;
 
-            string hourlyText = $"Hour Expenses: ${_lastExpensesThisHour:N0} | Last Hour: ${_lastExpensesLastHour:N0}";
-            _hourly.text = hourlyText;
+        }
+
+        // HUD phase 1 (2026-12-20): the old "Hour Expenses" box now reads today's profit (revenue - expenses so far today).
+        // Clicking it still opens the expense breakdown; the hour figures live in that panel.
+        int profitToday = _moneyService.RevenueToday - _moneyService.ExpensesToday;
+        if (profitToday != _lastProfitToday)
+        {
+            _lastProfitToday = profitToday;
+            _hourly.text = profitToday >= 0 ? $"Today: +${profitToday:N0}" : $"Today: -${-profitToday:N0}";
+            _hourly.style.color = profitToday >= 0 ? new Color(0.45f, 0.86f, 0.42f) : new Color(1f, 0.42f, 0.36f);
         }
 
         // Update daily expense metrics
@@ -624,8 +658,10 @@ public class TopBarUI : MonoBehaviour
             if (_lastReputationScore >= 0)
                 _deltaFx?.Notify(_reputation.parent, reputation.Score - _lastReputationScore, money: false);
             _lastReputationScore = reputation.Score;
-            _reputation.text = $"Rep: {ReputationService.BandLabel(reputation.Band)}({reputation.Score})";
-            _reputation.style.color = ReputationService.ColorFor(reputation.Score);
+            // A brand-new company read "Unknown(0)" in alarm red; it now reads "New" in plain white until it earns a score.
+            bool fresh = reputation.Score == 0;
+            _reputation.text = fresh ? "Rep: New" : $"Rep: {ReputationService.BandLabel(reputation.Band)} ({reputation.Score})";
+            _reputation.style.color = fresh ? new Color(0.93f, 0.96f, 0.98f) : ReputationService.ColorFor(reputation.Score);
             _reputationPanel?.RefreshIfVisible();
         }
 

@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD redesign proposal</title>
+<meta name="claude:search" content="A redesign proposal for a warehouse management game's heads-up display. It audits the current HUD, shows a clickable mock-up of the new layout with a department dock, alerts and a dock board, and maps every old button to its new home. Dark navy game styling with chunky icons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1a2a;--band:#13233a;--panel:#18304d;--rim:#3d8fd6;--ink:#eef4fb;--mute:#9db3cc;--yel:#ffc928;--grn:#43d17a;--red:#ff5d50;--org:#ff9a3c}
+:root[data-theme=light]{color-scheme:dark}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Lilita One","Work Sans",sans-serif;font-weight:400;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px)}h2{font-size:clamp(26px,3.4vw,38px)}h3{font-size:21px;color:var(--yel)}
+p{margin:0 0 1em;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background:var(--band)}
+.lead{font-size:18px;color:var(--mute);max-width:62ch}
+.scroll{overflow-x:auto;display:flex;gap:18px;white-space:nowrap;padding:12px max(5vw,16px);background:#0b1422;position:sticky;top:0;z-index:20;border-bottom:1px solid #22395a}
+.scroll a{flex:none;color:var(--mute);text-decoration:none;font-weight:600;font-size:15px}
+.scroll a:hover{color:var(--yel)}
+@media(max-width:900px){.scroll{position:static}}
+
+/* ---------- the mock ---------- */
+.mock{container-type:inline-size;position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;border:2px solid #2a4a73;box-shadow:0 30px 60px #0008;user-select:none;margin-top:18px}
+.mock svg.world{position:absolute;inset:0;width:100%;height:100%}
+.mock .tint{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#4fa6ff22 0 1px,transparent 1px 2.5cqw),repeating-linear-gradient(90deg,#4fa6ff22 0 1px,transparent 1px 2.5cqw),#0a3a7a55;opacity:0;transition:opacity .4s;pointer-events:none}
+.mock.build .tint{opacity:1}
+.pl{position:absolute;background:linear-gradient(#1d3858,#142a45);border:.18cqw solid #4a9be0;border-radius:1.1cqw;box-shadow:0 .5cqw 0 #0a1626,0 .8cqw 1.6cqw #0007;color:var(--ink);font-size:1.25cqw;line-height:1.3}
+.money{left:1.2cqw;top:1.2cqw;padding:.8cqw 1.4cqw;width:19cqw;cursor:pointer}
+.money b{display:block;font:2.9cqw "Lilita One";color:var(--grn);letter-spacing:.02em}
+.money .day{color:var(--grn);font-weight:600}
+.stars{color:var(--yel);font-size:1.4cqw;letter-spacing:.1em}.stars i{color:#5a6e88;font-style:normal}
+.obj{left:1.2cqw;top:12.6cqw;width:19cqw;padding:.7cqw 1.2cqw}
+.obj h4{margin:0 0 .3cqw;font:1.4cqw "Lilita One";color:var(--yel);display:flex;justify-content:space-between}
+.obj div{display:flex;gap:.6cqw;align-items:center}.obj .ok{color:var(--grn)}.obj .ok s{color:var(--mute)}
+.clock{left:50%;top:1.2cqw;transform:translateX(-50%);display:flex;align-items:center;gap:1cqw;padding:.6cqw 1cqw}
+.clock .t{font:2.6cqw "Lilita One";color:#fff}.clock .d{font-size:1.1cqw;color:var(--mute);line-height:1.1}
+.sun{width:2.6cqw;height:2.6cqw;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6b0,#ffc928 60%,#ff9a3c);box-shadow:0 0 1.2cqw #ffc92888}
+.shift{height:.6cqw;width:9cqw;background:#0a1626;border-radius:1cqw;overflow:hidden;margin-top:.3cqw}.shift i{display:block;height:100%;width:58%;background:linear-gradient(90deg,var(--yel),var(--org))}
+.spd{display:flex;gap:.4cqw;padding-left:1cqw;border-left:.15cqw solid #33557f}
+.btn{background:#0f223a;border:.15cqw solid #33557f;border-radius:.8cqw;width:3.4cqw;height:3.4cqw;display:grid;place-items:center;cursor:pointer;transition:transform .15s cubic-bezier(.3,1.8,.5,1),background .15s}
+.btn img{width:78%}
+.btn:hover{transform:translateY(-.25cqw) scale(1.08)}
+.btn:active{transform:scale(.9)}
+.btn.on{background:#2b6cb0;border-color:#8fd0ff;box-shadow:0 0 1cqw #4fa6ff88}
+.tr{right:1.2cqw;top:1.2cqw;display:flex;gap:.5cqw;padding:.6cqw;background:none;border:0;box-shadow:none}
+.tr .btn{width:4cqw;height:4cqw;background:linear-gradient(#1d3858,#142a45);border-color:#4a9be0;position:relative}
+.bell{font-size:2cqw}
+.badge{position:absolute;top:-.7cqw;right:-.7cqw;min-width:1.8cqw;height:1.8cqw;border-radius:1cqw;background:var(--red);color:#fff;font:700 1.05cqw/1.8cqw "Work Sans";text-align:center;padding:0 .4cqw;box-shadow:0 .2cqw 0 #8a1d14;animation:pop .5s cubic-bezier(.3,1.9,.5,1)}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.alerts{right:1.2cqw;top:6.6cqw;width:24cqw;display:flex;flex-direction:column;gap:.5cqw;position:absolute}
+.al{background:linear-gradient(#2a1d28,#21182a);border:.15cqw solid var(--red);border-left-width:.6cqw;border-radius:.8cqw;padding:.6cqw .9cqw;font-size:1.15cqw;line-height:1.25;cursor:pointer;animation:slide .5s both;transition:transform .15s}
+.al:hover{transform:translateX(-.4cqw)}
+.al.w{border-color:var(--org);background:linear-gradient(#2c2418,#241d16)}.al.i{border-color:var(--rim);background:linear-gradient(#1b2c44,#16243a)}
+.al b{display:block}.al span{color:var(--mute)}
+.al:nth-child(2){animation-delay:.12s}.al:nth-child(3){animation-delay:.24s}
+@keyframes slide{from{transform:translateX(110%);opacity:0}}
+.board{right:1.2cqw;top:22.5cqw;width:24cqw;padding:.8cqw 1cqw}
+.board h4,.feed h4{margin:0 0 .5cqw;font:1.4cqw "Lilita One";color:var(--yel);display:flex;justify-content:space-between}
+.board h4 span,.feed h4 span{font:500 1cqw "Work Sans";color:var(--mute)}
+.door{display:grid;grid-template-columns:4.4cqw 1fr;gap:.6cqw;align-items:center;padding:.4cqw 0;border-top:.1cqw solid #2a4a73}
+.door em{font:1.2cqw "Lilita One";font-style:normal;background:#0a1626;border-radius:.5cqw;text-align:center;padding:.2cqw}
+.door small{color:var(--mute);font-size:1.05cqw;display:block}
+.bar{height:.55cqw;background:#0a1626;border-radius:1cqw;overflow:hidden;margin-top:.2cqw}.bar i{display:block;height:100%;background:var(--grn)}
+.feed{left:1.2cqw;bottom:1.2cqw;width:25cqw;padding:.8cqw 1cqw}
+.fl{display:flex;gap:.6cqw;font-size:1.12cqw;line-height:1.3;padding:.2cqw 0}
+.fl time{color:var(--yel);font-weight:600;flex:none}
+.chip{flex:none;font-size:.9cqw;font-weight:700;border-radius:.4cqw;padding:0 .4cqw;height:1.5cqw;line-height:1.5cqw;color:#0b1422}
+.dock{left:50%;bottom:1.2cqw;transform:translateX(-50%);display:flex;gap:.6cqw;padding:.7cqw .9cqw;align-items:flex-end}
+.dp{width:6.4cqw;display:flex;flex-direction:column;align-items:center;cursor:pointer;position:relative;border-radius:.9cqw;padding:.3cqw 0;transition:transform .18s cubic-bezier(.3,1.8,.5,1),background .15s}
+.dp img{width:4.6cqw;filter:drop-shadow(0 .3cqw 0 #0006)}
+.dp span{font:600 1.05cqw "Work Sans";white-space:nowrap}
+.dp kbd{position:absolute;left:.3cqw;top:.2cqw;font:700 .85cqw "Work Sans";color:var(--mute)}
+.dp:hover{transform:translateY(-.7cqw) scale(1.07)}
+.dp:active{transform:scale(.92)}
+.dp.on{background:#2b6cb0;box-shadow:inset 0 0 0 .15cqw #8fd0ff,0 0 1.4cqw #4fa6ff77}
+.dp .badge{top:-.4cqw;right:.2cqw}
+.sep{width:.15cqw;align-self:stretch;background:#33557f;margin:0 .3cqw}
+.dp.bld{width:7.4cqw;background:linear-gradient(#ffd54a,#f2a51f);color:#3a2300;box-shadow:0 .35cqw 0 #9a5d00}
+.dp.bld.on{background:linear-gradient(#8fd0ff,#3d8fd6);color:#04203f;box-shadow:0 .35cqw 0 #164a80}
+.drawer{position:absolute;left:50%;bottom:10.6cqw;transform:translateX(-50%) perspective(60cqw) rotateX(0);transform-origin:bottom;display:flex;gap:.8cqw;padding:1cqw 1.2cqw;opacity:1;transition:transform .32s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+.drawer.shut{transform:translateX(-50%) perspective(60cqw) rotateX(-80deg);opacity:0;pointer-events:none}
+.drawer h5{position:absolute;top:-1.9cqw;left:1.2cqw;margin:0;font:1.4cqw "Lilita One";color:var(--yel);background:#142a45;padding:.1cqw 1cqw;border-radius:.6cqw .6cqw 0 0;border:.18cqw solid #4a9be0;border-bottom:0}
+.it{width:9.2cqw;background:#0f223a;border:.15cqw solid #33557f;border-radius:.9cqw;padding:.6cqw .4cqw;text-align:center;cursor:pointer;transition:transform .15s cubic-bezier(.3,1.8,.5,1),border-color .15s;position:relative}
+.it:hover{transform:translateY(-.4cqw);border-color:var(--yel)}
+.it img{width:4.4cqw;display:block;margin:0 auto .2cqw}
+.it b{display:block;font-size:1.1cqw;line-height:1.15}
+.it small{display:block;color:var(--mute);font-size:.95cqw;line-height:1.2;margin-top:.15cqw}
+.bt{left:50%;bottom:10.6cqw;transform:translateX(-50%);display:none;flex-direction:column;gap:.6cqw;padding:.9cqw 1.1cqw;width:64cqw}
+.mock.build .bt{display:flex}.mock.build .drawer{display:none}
+.cats{display:flex;gap:.4cqw;flex-wrap:wrap}
+.cat{font:600 1.05cqw "Work Sans";padding:.3cqw .9cqw;border-radius:2cqw;background:#0f223a;border:.15cqw solid #33557f;cursor:pointer}
+.cat.on{background:var(--yel);color:#3a2300;border-color:#fff2b0}
+.cards{display:flex;gap:.6cqw}
+.card{flex:1;height:6.2cqw;border-radius:.8cqw;background:#0f223a;border:.15cqw solid #33557f;display:grid;place-items:center;font-size:1cqw;color:var(--mute);text-align:center;padding:.3cqw}
+.card i{display:block;width:3.4cqw;height:2.6cqw;margin:0 auto .3cqw;border-radius:.3cqw;background:linear-gradient(135deg,#ff9a3c,#c2581b)}
+.tools{display:flex;gap:.4cqw;align-items:center}.tools .btn{width:3.2cqw;height:3.2cqw}
+.tools span{font-size:1.05cqw;color:var(--mute);margin-left:auto}
+.tag{position:absolute;font:600 1cqw "Work Sans";color:#0b1422;background:var(--yel);padding:.15cqw .6cqw;border-radius:.4cqw;pointer-events:none;box-shadow:0 .2cqw .6cqw #0006}
+.mock:not(.notes) .tag{display:none}
+.mbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.mbar button{font:600 15px "Work Sans";min-height:44px;padding:0 16px;border-radius:10px;border:2px solid #3d8fd6;background:#18304d;color:var(--ink);cursor:pointer}
+.mbar button[aria-pressed=true]{background:var(--yel);color:#3a2300;border-color:#fff2b0}
+.mbar button:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.mbar small{color:var(--mute)}
+
+/* ---------- document parts ---------- */
+.two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:start}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.shot{width:100%;border-radius:10px;border:2px solid #2a4a73;display:block}
+.cap{color:var(--mute);font-size:14px;margin-top:8px}
+ol.find{list-style:none;padding:0;margin:0;display:grid;gap:14px}
+ol.find li{background:var(--panel);border-radius:12px;padding:14px 16px;border-left:6px solid var(--red)}
+ol.find li.m{border-left-color:var(--org)}
+ol.find b{display:block;font-size:17px;margin-bottom:2px}
+ol.find span{color:#c9d7e8;font-size:15.5px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:18px}
+.rules div{background:var(--panel);border-radius:12px;padding:16px}
+.rules p{font-size:15.5px;color:#c9d7e8;margin:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;color:var(--yel);font:400 17px "Lilita One";padding:10px 10px;border-bottom:2px solid #33557f}
+td{padding:9px 10px;border-bottom:1px solid #24405f;vertical-align:top}
+td:first-child{color:#c9d7e8}
+td.n{color:var(--grn);font-weight:600}
+kbd{font:700 13px "Work Sans";background:#0b1422;border:1px solid #3d8fd6;border-radius:5px;padding:1px 6px;white-space:nowrap}
+.dept{display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.dept img{width:26px;height:26px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px;margin-top:18px}
+.op{background:var(--panel);border-radius:14px;padding:16px;border:2px solid transparent}
+.op.pick{border-color:var(--yel)}
+.op h3{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.op h3 em{font:700 13px "Work Sans";font-style:normal;color:#3a2300;background:var(--yel);padding:2px 8px;border-radius:6px}
+.wf{aspect-ratio:16/9;background:#0b1422;border-radius:8px;position:relative;margin-bottom:12px;overflow:hidden}
+.wf i{position:absolute;background:#3d8fd6;border-radius:3px;opacity:.85}
+.wf i.y{background:var(--yel)}.wf i.r{background:var(--red)}.wf i.g{background:#2a4a73}
+.op p{font-size:15.5px;color:#c9d7e8;margin:0 0 .5em}
+.op .pro{color:var(--grn)}.op .con{color:var(--org)}
+.fx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:14px;margin-top:18px}
+.fx div{background:var(--panel);border-radius:12px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.fx .demo{flex:none;width:46px;height:46px;border-radius:10px;background:#0f223a;border:2px solid #33557f;display:grid;place-items:center;font:20px "Lilita One";color:var(--yel)}
+.fx b{display:block}.fx span{font-size:15px;color:#c9d7e8}
+.d1{animation:bob 1.4s infinite cubic-bezier(.3,1.8,.5,1)}@keyframes bob{50%{transform:translateY(-5px) scale(1.06)}}
+.d2{animation:sq 1.2s infinite}@keyframes sq{0%,70%,100%{transform:scale(1)}80%{transform:scale(1.15,.82)}90%{transform:scale(.92,1.08)}}
+.d3::after{content:"3";position:absolute}.d3{position:relative;color:transparent!important}.d3::before{content:"";position:absolute;width:18px;height:18px;border-radius:9px;background:var(--red);animation:pp 1.6s infinite cubic-bezier(.3,1.9,.5,1)}@keyframes pp{0%,40%{transform:scale(0)}60%,100%{transform:scale(1)}}
+.d4{animation:spin 3s infinite linear}@keyframes spin{to{transform:rotate(360deg)}}
+.steps{display:grid;gap:12px;margin-top:18px;counter-reset:s}
+.steps div{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:start;background:var(--panel);border-radius:12px;padding:14px 16px}
+.steps div::before{counter-increment:s;content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--yel);color:#3a2300;font:22px/44px "Lilita One";text-align:center}
+.steps b{display:block;font-size:17px}.steps span{color:#c9d7e8;font-size:15.5px}
+.ask{background:linear-gradient(135deg,#ffd54a,#f2a51f);color:#2a1a00;border-radius:16px;padding:22px 24px;margin-top:26px}
+.ask h3{color:#2a1a00;font-size:26px}
+.ask p{margin:0 0 .5em}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<nav class="scroll" aria-label="Sections">
+  <a href="#mock">The new HUD</a><a href="#audit">What's wrong now</a><a href="#rules">Design rules</a><a href="#map">Where everything moves</a><a href="#options">Three layouts</a><a href="#fun">Motion and feel</a><a href="#plan">Build order</a>
+</nav>
+
+<section class="band" id="mock">
+<div class="wrap">
+  <h1>Everything you need, in a place you'd guess</h1>
+  <p class="lead">The world stays open in the middle. Money and time sit at the top, the doors and what's going wrong sit on the right, and every job in the warehouse has one big labelled button along the bottom. Click the buttons in the mock-up: it works.</p>
+
+  <div class="mock notes" id="m">
+    <svg class="world" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fae4a"/><stop offset="1" stop-color="#3e8a35"/></linearGradient>
+        <linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c2cc"/><stop offset="1" stop-color="#a3adb8"/></linearGradient>
+      </defs>
+      <rect width="1600" height="900" fill="url(#g)"/>
+      <rect x="0" y="0" width="1600" height="120" fill="#8fc4e8"/>
+      <g fill="#c9a88a" opacity=".7"><rect x="60" y="40" width="140" height="80"/><rect x="230" y="20" width="110" height="100" fill="#9fb6c9"/><rect x="1280" y="30" width="170" height="90" fill="#d7a3a3"/><rect x="1460" y="50" width="120" height="70"/></g>
+      <polygon points="180,170 1420,170 1560,860 40,860" fill="url(#f)"/>
+      <polygon points="180,170 1420,170 1430,210 170,210" fill="#7f8b98"/>
+      <g fill="#ff8a2a">
+        <rect x="330" y="270" width="26" height="430" rx="3"/><rect x="440" y="270" width="26" height="430" rx="3"/><rect x="550" y="270" width="26" height="430" rx="3"/><rect x="660" y="270" width="26" height="430" rx="3"/>
+      </g>
+      <g fill="#2f6fb0"><rect x="300" y="270" width="26" height="430" rx="3"/><rect x="470" y="270" width="26" height="430" rx="3"/><rect x="580" y="270" width="26" height="430" rx="3"/><rect x="690" y="270" width="26" height="430" rx="3"/></g>
+      <g fill="#c79b5d">
+        <rect x="302" y="290" width="22" height="22"/><rect x="302" y="360" width="22" height="22"/><rect x="472" y="320" width="22" height="22"/><rect x="582" y="430" width="22" height="22"/><rect x="692" y="300" width="22" height="22"/><rect x="332" y="520" width="22" height="22"/><rect x="552" y="600" width="22" height="22"/>
+      </g>
+      <g><rect x="900" y="300" width="380" height="300" fill="#ffd54a" opacity=".22"/><g stroke="#ffd54a" stroke-width="3" opacity=".7"><line x1="900" y1="380" x2="1280" y2="380"/><line x1="900" y1="460" x2="1280" y2="460"/><line x1="900" y1="540" x2="1280" y2="540"/></g>
+      <rect x="930" y="320" width="40" height="40" fill="#c79b5d"/><rect x="1000" y="400" width="40" height="40" fill="#c79b5d"/><rect x="1080" y="320" width="40" height="40" fill="#c79b5d"/></g>
+      <g><rect x="1040" y="610" width="34" height="56" rx="6" fill="#ffc928"/><rect x="1044" y="590" width="26" height="22" rx="3" fill="#333"/></g>
+      <g><circle cx="820" cy="420" r="10" fill="#2f6fb0"/><circle cx="860" cy="520" r="10" fill="#e35d8f"/><circle cx="760" cy="640" r="10" fill="#2f6fb0"/></g>
+      <g fill="#e8edf2" stroke="#8a96a3" stroke-width="3">
+        <rect x="880" y="770" width="150" height="90"/><rect x="1080" y="770" width="150" height="90"/><rect x="1280" y="770" width="150" height="90"/>
+      </g>
+      <g><rect x="895" y="790" width="120" height="70" fill="#fff"/><rect x="895" y="840" width="120" height="20" fill="#3b7dd8"/><rect x="1095" y="790" width="120" height="70" fill="#fff"/><rect x="1095" y="840" width="120" height="20" fill="#d84a3b"/></g>
+    </svg>
+    <div class="tint"></div>
+
+    <div class="pl money" title="Click for the money breakdown">
+      Capital<b id="cash">$438,695</b>
+      <span class="day">▲ $12,480 today</span><br>
+      <span class="stars">★★★<i>★★</i></span> <span style="color:var(--mute)">Reputation: Good</span>
+    </div>
+    <div class="pl obj">
+      <h4>Today's goals <span style="font:500 1.05cqw 'Work Sans';color:var(--mute)">2 / 4</span></h4>
+      <div class="ok">✔ <s>Ship 2 orders on time</s></div>
+      <div class="ok">✔ <s>Receive the Ambrose PO</s></div>
+      <div>○ Keep morale above 50</div>
+      <div>○ End the day in profit</div>
+    </div>
+
+    <div class="pl clock">
+      <div class="sun"></div>
+      <div><div class="t">08:42</div><div class="d">Day 3 · Tuesday</div></div>
+      <div><div class="d">Day shift · 6h 18m left</div><div class="shift"><i></i></div></div>
+      <div class="spd" id="spd">
+        <div class="btn" data-s="0" title="Pause (Space)"><img src="i/speed_pause.png" alt="Pause"></div>
+        <div class="btn on" data-s="1" title="Normal speed"><img src="i/speed_1x.png" alt="1x"></div>
+        <div class="btn" data-s="2" title="Fast"><img src="i/speed_2x.png" alt="2x"></div>
+        <div class="btn" data-s="3" title="Fastest"><img src="i/speed_3x.png" alt="3x"></div>
+      </div>
+    </div>
+
+    <div class="pl tr">
+      <div class="btn bell" title="Alerts">🔔<span class="badge">3</span></div>
+      <div class="btn" title="Menu (Esc)"><img src="i/top_menu.png" alt="Menu"></div>
+    </div>
+    <div class="alerts">
+      <div class="al"><b>OG3502 ships in 55 min</b><span>2 pallets still not picked · click to go there</span></div>
+      <div class="al w"><b>Truck waiting at the gate</b><span>PO 2544 · 38 min · no door free</span></div>
+      <div class="al i"><b>2 new hires have no shift</b><span>Open Staff › Shifts</span></div>
+    </div>
+
+    <div class="pl board">
+      <h4>Doors <span>next truck 09:30</span></h4>
+      <div class="door"><em>1</em><div>Loading OG3502 <small>Kroger · 9 of 13 pallets</small><div class="bar"><i style="width:69%"></i></div></div></div>
+      <div class="door"><em>2</em><div>Unloading PO 2541 <small>Ambrose Fine Foods · 4 left</small><div class="bar"><i style="width:80%;background:var(--rim)"></i></div></div></div>
+      <div class="door"><em>3</em><div style="color:var(--mute)">Free</div></div>
+    </div>
+
+    <div class="pl feed">
+      <h4>Floor <span>problems · money · trucks</span></h4>
+      <div class="fl"><time>08:40</time><span class="chip" style="background:var(--grn)">$</span>OG3498 shipped on time: +$4,210</div>
+      <div class="fl"><time>08:37</time><span class="chip" style="background:var(--org)">!</span>Reach truck 2 battery low</div>
+      <div class="fl"><time>08:31</time><span class="chip" style="background:var(--rim)">⛟</span>PO 2541 docked at door 2</div>
+    </div>
+
+    <div class="pl drawer" id="drw"><h5 id="dt">Sales</h5><div id="di" style="display:flex;gap:.8cqw"></div></div>
+
+    <div class="pl bt">
+      <div class="tools">
+        <div class="btn" title="Move"><img src="i/tool_move.png" alt="Move"></div>
+        <div class="btn" title="Sell"><img src="i/tool_delete.png" alt="Sell"></div>
+        <div class="btn" title="Undo"><img src="i/tool_undo.png" alt="Undo"></div>
+        <div class="btn" title="Redo"><img src="i/tool_redo.png" alt="Redo"></div>
+        <div class="btn" title="Walls up / down"><img src="i/tool_raise_walls.png" alt="Walls"></div>
+        <div class="btn" title="Roof"><img src="i/tool_roof.png" alt="Roof"></div>
+        <span>Build mode · Esc to leave · Right-click to cancel</span>
+      </div>
+      <div class="cats"><span class="cat on">Racking</span><span class="cat">Docks</span><span class="cat">Walls & doors</span><span class="cat">Floors</span><span class="cat">Equipment</span><span class="cat">Break room</span><span class="cat">Parking</span><span class="cat">Grounds</span><span class="cat">Lights</span></div>
+      <div class="cards"><div class="card"><div><i></i>Pallet rack 80"<br>$1,200</div></div><div class="card"><div><i></i>Rack end<br>$400</div></div><div class="card"><div><i></i>Pick-face rack<br>$950</div></div><div class="card"><div><i></i>Chevron<br>$60</div></div><div class="card"><div><i></i>Guard rail<br>$150</div></div><div class="card"><div><i></i>Column guard<br>$80</div></div></div>
+    </div>
+
+    <div class="pl dock" id="dock"></div>
+
+    <span class="tag" style="left:21.5cqw;top:2cqw">money + reputation</span>
+    <span class="tag" style="left:21.5cqw;top:14cqw">today's goals, folds to one line</span>
+    <span class="tag" style="left:50%;top:6.5cqw;transform:translateX(-50%)">clock, shift, 4 speeds</span>
+    <span class="tag" style="right:26cqw;top:7.5cqw">alerts: click to jump</span>
+    <span class="tag" style="right:26cqw;top:23.5cqw">every door, live</span>
+    <span class="tag" style="left:27cqw;bottom:6cqw">only what matters</span>
+  </div>
+  <div class="mbar">
+    <button id="bn" aria-pressed="true">Labels on</button>
+    <button id="bb" aria-pressed="false">Build mode</button>
+    <small>Mock-up drawn in the browser. Truck, order and staff names are sample data.</small>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="audit">
+<div class="wrap two">
+  <div>
+    <h2>What's on screen today</h2>
+    <p>I went through every piece of the HUD in the code and in Play. Everything works. The trouble is that it grew one feature at a time, so where a thing lives depends on when it was built, not on what the player is trying to do.</p>
+    <img class="shot" src="hud_now.jpg" alt="The current HUD: a top bar of seven boxes, a hidden left rail called Tool Bars, and a bottom tray with the systems log, dock timeline, FPS card and open orders.">
+    <p class="cap">The HUD now, with the ORDERS rail half slid out. At a glance you can't tell where hiring, purchasing or the work queue lives.</p>
+  </div>
+  <ol class="find">
+    <li><b>Every main job is hidden.</b><span>The Tool Bars rail slides away when the mouse leaves it. Purchasing, hiring and the Work Queue are each a hover, a tab click and a button click away, and nothing on screen tells a new player they exist.</span></li>
+    <li><b>The groups follow the code, not the job.</b><span>"New Item" sits under ORDERS. "Item Listing" is under both ORDERS and REPORTS. The Pallet Builder is under UTILITIES. Warehouse Material is under UI CONTROL. Dev tools sit next to the player's tabs.</span></li>
+    <li><b>The names don't match what they open.</b><span>"Outbound Orders" opens the customer contracts. "Inbound Orders" opens Purchasing. A player looking for "buy stock" won't find it.</span></li>
+    <li><b>The hotkeys are a scramble.</b><span>Staff is 2, 3, 4 and 6. Orders are 5, 7, 8, 9 and 0. The rebind table in KeyBindings.cs lists 5 as Shift Manager and 8 as New Item, but the buttons say the opposite; worth checking.</span></li>
+    <li><b>The top bar spends half its room on bookkeeping.</b><span>Hour expenses, last hour, today and yesterday take three of seven boxes. Doors, late orders and trucks, which a manager watches all day, aren't up there at all.</span></li>
+    <li class="m"><b>Reputation starts as a red alarm.</b><span>"Rep: Unknown(0)" in red on day 1 reads as a failure before the player has done anything.</span></li>
+    <li class="m"><b>Eight speed buttons.</b><span>Pause, ¼, ½, 1, 2, 3, 5 and 8. Players need pause and three speeds; the rest are test speeds.</span></li>
+    <li class="m"><b>Dev readouts in the player's view.</b><span>Cell (55, 10), FPS, the graphics profile and the "[PlaytestBot] stopped" line all sit in the bottom tray.</span></li>
+    <li class="m"><b>The log shouts about everything.</b><span>"Brian Sanchez is heading out to work the guard shack" gets the same big text as a late order. The one line that matters scrolls away.</span></li>
+  </ol>
+</div>
+</section>
+
+<section class="band" id="rules">
+<div class="wrap">
+  <h2>Five rules the new HUD follows</h2>
+  <div class="rules">
+    <div><h3>Follow the loop</h3><p>The buttons run in the order of the job: sell, buy, schedule the dock, store it, work it, staff it, check the numbers. The hotkeys are 1 to 7 in that same order.</p></div>
+    <div><h3>Nothing you use hourly is hidden</h3><p>Every department button is always on screen with its name under it. A red badge shows when something inside needs you, so you know without opening it.</p></div>
+    <div><h3>One click to any window</h3><p>A department button opens a small tray of labelled cards. One more click opens the window. Nothing is deeper than that.</p></div>
+    <div><h3>Problems come to you</h3><p>Late orders, waiting trucks and idle crews go to the alert stack under the bell. Clicking an alert moves the camera to it. The floor feed keeps only money, trucks and problems.</p></div>
+    <div><h3>Build is a mode, and it looks like one</h3><p>The big yellow BUILD button tints the world blueprint blue and swaps the bottom tray for the catalogue. Esc takes you back to running the warehouse.</p></div>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="map">
+<div class="wrap">
+  <h2>Where every current button goes</h2>
+  <p>Nothing is thrown away. Each window opens exactly as it does now; only the way in changes.</p>
+  <div class="scroll" style="position:static;background:none;padding:0;display:block;white-space:normal">
+  <table class="stack">
+    <thead><tr><th>Today</th><th>New home</th><th>Key</th></tr></thead>
+    <tbody id="mt"></tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band" id="options">
+<div class="wrap">
+  <h2>Three ways to lay it out</h2>
+  <p>All three follow the rules above. They differ in how much sits on screen at once.</p>
+  <div class="opts">
+    <div class="op pick">
+      <h3>A · Department dock <em>my pick</em></h3>
+      <div class="wf"><i style="left:2%;top:4%;width:20%;height:14%"></i><i style="left:40%;top:4%;width:20%;height:9%"></i><i class="r" style="right:2%;top:4%;width:22%;height:18%"></i><i style="right:2%;top:26%;width:22%;height:22%"></i><i class="y" style="left:28%;bottom:4%;width:44%;height:12%"></i><i class="g" style="left:34%;bottom:19%;width:32%;height:11%"></i><i style="left:2%;bottom:4%;width:22%;height:12%"></i></div>
+      <p>Eight big buttons along the bottom, a tray of cards above the one you click. This is the mock-up above.</p>
+      <p class="pro">Clean world view, every department named and badged, scales as features arrive.</p>
+      <p class="con">Sub-windows are one click deeper than if they were all on screen.</p>
+    </div>
+    <div class="op">
+      <h3>B · Full command strip</h3>
+      <div class="wf"><i style="left:2%;top:4%;width:96%;height:9%"></i><i class="y" style="left:2%;bottom:4%;width:96%;height:17%"></i><i class="r" style="right:2%;top:17%;width:22%;height:16%"></i></div>
+      <p>Every window gets its own button, about 20, in one long bar with dividers, like a classic strategy game.</p>
+      <p class="pro">Truly nothing hidden. Fastest for an expert.</p>
+      <p class="con">A wall of icons on day one, small buttons, and no room for what comes later.</p>
+    </div>
+    <div class="op">
+      <h3>C · Side ledger</h3>
+      <div class="wf"><i style="left:0;top:0;width:22%;height:100%"></i><i style="left:26%;top:4%;width:72%;height:9%"></i><i class="r" style="right:2%;top:17%;width:22%;height:16%"></i></div>
+      <p>A permanent left column with every department expanded as a list, like a management sim's sidebar.</p>
+      <p class="pro">Reads like a menu: easy to scan, room for labels and counts.</p>
+      <p class="con">Takes a fifth of the screen away from the warehouse for good.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="fun">
+<div class="wrap">
+  <h2>Motion and feel</h2>
+  <p>Every move is short (under half a second), springs a little past where it lands, and never blocks a click. All of it switches off with the game's reduced-motion setting.</p>
+  <div class="fx" id="fx"></div>
+</div>
+</section>
+
+<section class="band" id="plan">
+<div class="wrap">
+  <h2>Build order</h2>
+  <p>Each step is playable on its own, so you can stop me at any point and still have a working game. The old rail stays until step 1 has replaced every button on it.</p>
+  <div class="steps">
+    <div><div><b>New skeleton</b><span>Money plate, clock with four speeds, bell and menu at the top. The department dock with its card trays at the bottom. Hotkeys 1 to 7 and B, with the rebind table updated. The old Tool Bars rail and its seven tabs are removed.</span></div></div>
+    <div><div><b>Door board, alert stack and floor feed</b><span>The right-hand door board grows out of the mini dock timeline. Toasts become alerts you can click to jump to. The systems log becomes a filtered floor feed.</span></div></div>
+    <div><div><b>Build mode</b><span>The yellow button, the blueprint tint, the catalogue tray with category chips and bigger item cards, and the tool row.</span></div></div>
+    <div><div><b>Motion and sound pass</b><span>Springs, badges, the money counter, coin flights, the drawer flip, click and whoosh sounds.</span></div></div>
+    <div><div><b>Dev overlay</b><span>Cell, FPS, graphics profile, HAL, Balance, the console and the test speeds move behind the ` key.</span></div></div>
+  </div>
+  <div class="ask">
+    <h3>Your call, Mr Savage</h3>
+    <p>Which layout should I build: A, B or C? I'd go with A.</p>
+    <p>The windows themselves (Purchasing, Hiring Board and so on) keep their current look in this plan. Restyling them to match is a second project once the HUD feels right.</p>
+  </div>
+</div>
+</section>
+
+<script>
+{
+const D=[
+ {k:"1",n:"Sales",i:"bar_outbound_orders",b:2,items:[["bar_outbound_orders","Customer offers","2 new contracts"],["bar_item_listing","Open orders","5 due today"],["bar_report_financial","Customers","reputation per buyer"]]},
+ {k:"2",n:"Purchasing",i:"bar_inbound_orders",b:0,items:[["bar_inbound_orders","Buy stock","purchase orders"],["bar_order_scheduler","Incoming trucks","3 on the way"],["bar_employees","Vendors","25 suppliers"]]},
+ {k:"3",n:"Dock",i:"bar_order_scheduler",b:1,items:[["bar_order_scheduler","Appointments","book doors"],["bar_outbound_orders","Release orders","1 ready"],["bar_report_capacity","Staging lanes","lane setup"]]},
+ {k:"4",n:"Inventory",i:"bar_item_listing",b:0,items:[["bar_item_listing","Item listing","50 items"],["bar_new_item","New item & slots","pick faces"],["bar_report_capacity","Capacity","72% full"],["bar_pallet_builder","Pallet builder","stacking"]]},
+ {k:"5",n:"Work",i:"bar_work_queue",b:14,items:[["bar_work_queue","Work queue","14 tasks open"],["bar_roster","Who's doing what","live"]]},
+ {k:"6",n:"Staff",i:"bar_roster",b:2,items:[["bar_hiring_board","Hiring","6 applicants"],["bar_roster","On the floor","9 working"],["bar_employees","Staff files","everyone ever hired"],["bar_shifts","Shifts","2 unscheduled"]]},
+ {k:"7",n:"Reports",i:"bar_report_financial",b:0,items:[["bar_report_financial","Money","profit and costs"],["bar_report_operational","Operations","speed and accuracy"],["bar_report_capacity","Warehouse","space and stock"]]}
+];
+const M=[
+ ["Outbound Orders button (ORDERS tab, key 8)","Sales › Customer offers","1"],
+ ["Open Orders widget (bottom tray)","Sales badge + Sales › Open orders","1"],
+ ["Inbound Orders button (ORDERS tab, key 9)","Purchasing › Buy stock","2"],
+ ["Order Scheduler (ORDERS tab, key 0)","Dock › Appointments","3"],
+ ["Mini dock timeline (bottom tray)","Door board, always on the right","3"],
+ ["Release Orders (Scheduler tile)","Dock › Release orders","3"],
+ ["Item Listing (ORDERS and REPORTS tabs)","Inventory › Item listing","4"],
+ ["New Item (ORDERS tab, key 5)","Inventory › New item & slots","4"],
+ ["Warehouse Capacity (REPORTS tab)","Inventory › Capacity","4"],
+ ["Pallet Builder (UTILITIES tab)","Inventory › Pallet builder","4"],
+ ["Work Queue (ORDERS tab, key 7)","Work › Work queue","5"],
+ ["Hiring Board (STAFF tab, key 2)","Staff › Hiring","6"],
+ ["Roster (STAFF tab, key 3)","Staff › On the floor","6"],
+ ["Employees (STAFF tab, key 4)","Staff › Staff files","6"],
+ ["Shifts (STAFF tab, key 6)","Staff › Shifts","6"],
+ ["AOD (UTILITIES tab)","Staff › Wardrobe","6"],
+ ["Financial, Operational (REPORTS tab)","Reports › Money, Operations","7"],
+ ["BUILD tab and its tool row","Yellow BUILD button, build mode","B"],
+ ["Capital, Hour Expenses, Today / Yesterday boxes","Money plate: capital + today's profit; click for the breakdown","—"],
+ ["Rep: Unknown(0)","Star meter under the money","—"],
+ ["Day / time box, 8 speed buttons","Clock, shift bar, pause + 3 speeds","Space"],
+ ["MENU (ESC)","Menu button top right","Esc"],
+ ["Toasts","Alert stack under the bell","—"],
+ ["Systems Log","Floor feed, bottom left, filtered","—"],
+ ["Objectives (UI CONTROL tab)","Today's goals card, folds to one line","—"],
+ ["Warehouse Material (UI CONTROL tab)","Menu › Settings › Display","—"],
+ ["Item Creator (UTILITIES tab)","Dev overlay (or Inventory, if players create items)","`"],
+ ["Dev Console, Dev Settings, HAL 9000, Balance","Dev overlay","`"],
+ ["Cell, FPS, graphics profile, 5x and 8x speeds","Dev overlay","`"]
+];
+const FX=[
+ ["d1","↑","Springy buttons","Lift and grow a touch on hover, squash on click, settle with a small overshoot."],
+ ["d3","","Badges that pop","A new count springs in from nothing so your eye catches it without a sound."],
+ ["d2","$","Money that moves","The capital rolls like an odometer; shipped orders fly coins into the plate."],
+ ["","!","Alerts slide in","Each alert slides in from the right with a soft air-brake hiss; clicking flies the camera to the trouble."],
+ ["","▤","Clipboard trays","A department tray flips up from the dock like a clipboard page."],
+ ["","▦","Blueprint wipe","Entering build mode sweeps a blue grid across the world in a quarter second."],
+ ["d4","☀","Living clock","The sun icon arcs across the day and turns into a moon on the night shift."],
+ ["","★","Reputation sparkle","A star filling in gets a small burst of sparkles and a chime."]
+];
+const m=document.getElementById("m"),dock=document.getElementById("dock"),drw=document.getElementById("drw"),di=document.getElementById("di"),dt=document.getElementById("dt");
+let cur=0;
+dock.innerHTML=D.map((d,x)=>`<div class="dp${x===0?" on":""}" data-x="${x}" title="${d.n} (${d.k})"><kbd>${d.k}</kbd><img src="i/${d.i}.png" alt=""><span>${d.n}</span>${d.b?`<span class="badge">${d.b}</span>`:""}</div>`).join("")+`<div class="sep"></div><div class="dp bld" data-x="b" title="Build (B)"><kbd style="color:#7a4b00">B</kbd><img src="i/tab_build.png" alt=""><span>Build</span></div>`;
+function fill(x){const d=D[x];dt.textContent=d.n;di.innerHTML=d.items.map(t=>`<div class="it"><img src="i/${t[0]}.png" alt=""><b>${t[1]}</b><small>${t[2]}</small></div>`).join("");}
+function pick(x){
+  const bb=document.getElementById("bb");
+  if(x==="b"){const on=!m.classList.contains("build");m.classList.toggle("build",on);bb.setAttribute("aria-pressed",on);dock.querySelectorAll(".dp").forEach(e=>e.classList.toggle("on",on&&e.dataset.x==="b"));if(!on&&cur!==null)dock.querySelector(`[data-x="${cur}"]`)?.classList.add("on");return;}
+  m.classList.remove("build");bb.setAttribute("aria-pressed","false");
+  x=+x;
+  if(cur===x){cur=null;drw.classList.add("shut");dock.querySelectorAll(".dp").forEach(e=>e.classList.remove("on"));return;}
+  cur=x;dock.querySelectorAll(".dp").forEach(e=>e.classList.toggle("on",e.dataset.x==String(x)));
+  drw.classList.add("shut");setTimeout(()=>{fill(x);drw.classList.remove("shut")},cur===null?0:140);
+}
+fill(0);
+dock.addEventListener("click",e=>{const p=e.target.closest(".dp");if(p)pick(p.dataset.x)});
+document.getElementById("spd").addEventListener("click",e=>{const b=e.target.closest(".btn");if(!b)return;document.querySelectorAll("#spd .btn").forEach(x=>x.classList.toggle("on",x===b))});
+document.getElementById("bn").addEventListener("click",e=>{const on=!m.classList.contains("notes");m.classList.toggle("notes",on);e.currentTarget.setAttribute("aria-pressed",on);e.currentTarget.textContent=on?"Labels on":"Labels off"});
+document.getElementById("bb").addEventListener("click",()=>pick("b"));
+const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("mt").innerHTML=M.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td><kbd>${esc(r[2])}</kbd></td></tr>`).join("");
+document.getElementById("fx").innerHTML=FX.map(f=>`<div><span class="demo ${f[0]}">${f[1]}</span><div><b>${f[2]}</b><span>${f[3]}</span></div></div>`).join("");
+let cash=438695;const ce=document.getElementById("cash");
+setInterval(()=>{if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;cash+=Math.round(Math.random()*90-20);ce.textContent="$"+cash.toLocaleString("en-US")},1400);
+}
+</script>
+</body>
+</html>

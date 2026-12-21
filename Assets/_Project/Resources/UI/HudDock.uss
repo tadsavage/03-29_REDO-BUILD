@@ -1,0 +1,239 @@
+/* HUD phase 1 (2026-12-20): the department dock (GameCore.Hud.DepartmentDockLayout). Layout A of docs/HUD_Redesign. */
+
+.hud-dock {
+    position: relative;
+    align-items: center;
+    justify-content: flex-end;
+    flex-shrink: 0;
+}
+
+.hud-dock-row {
+    flex-direction: row;
+    align-items: flex-end;
+    padding: 8px 12px 10px 12px;
+    background-color: rgb(22, 42, 68);
+    border-width: 3px;
+    border-color: rgb(74, 155, 224);
+    border-radius: 18px;
+}
+
+.hud-dock-sep {
+    width: 3px;
+    align-self: stretch;
+    margin: 6px 8px;
+    background-color: rgb(51, 85, 127);
+    border-radius: 2px;
+}
+
+/* ---------- department buttons ---------- */
+.hud-dept {
+    width: 104px;
+    height: 104px;
+    margin: 0 3px;
+    padding-top: 6px;
+    align-items: center;
+    justify-content: flex-start;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+    transition-property: scale, translate, background-color, border-color;
+    transition-duration: 0.18s, 0.18s, 0.15s, 0.15s;
+    transition-timing-function: ease-out-back, ease-out-back, ease-out, ease-out;
+}
+.hud-dept:hover {
+    translate: 0 -8px;
+    scale: 1.07 1.07;
+    background-color: rgba(79, 166, 255, 0.15);
+}
+.hud-dept:active {
+    scale: 0.92 0.92;
+    translate: 0 0;
+}
+.hud-dept--on {
+    background-color: rgb(43, 108, 176);
+    border-color: rgb(143, 208, 255);
+}
+.hud-dept-icon {
+    width: 64px;
+    height: 64px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.hud-dept-label {
+    font-size: 16px;
+    color: rgb(238, 244, 251);
+    -unity-text-align: middle-center;
+    margin-top: 2px;
+    padding: 0;
+    white-space: nowrap;
+}
+.hud-dept-key {
+    position: absolute;
+    left: 7px;
+    top: 4px;
+    font-size: 13px;
+    color: rgb(157, 179, 204);
+    -unity-font-style: bold;
+    padding: 0;
+    margin: 0;
+}
+
+.hud-dept--build {
+    width: 116px;
+    background-color: rgb(255, 201, 40);
+    border-color: rgb(255, 242, 176);
+    border-bottom-width: 6px;
+    border-bottom-color: rgb(154, 93, 0);
+}
+.hud-dept--build .hud-dept-label { color: rgb(58, 35, 0); }
+.hud-dept--build .hud-dept-key { color: rgb(122, 75, 0); }
+.hud-dept--build:hover { background-color: rgb(255, 216, 90); }
+.hud-dept--build.hud-dept--on {
+    background-color: rgb(110, 190, 255);
+    border-color: rgb(220, 240, 255);
+    border-bottom-color: rgb(22, 74, 128);
+}
+.hud-dept--build.hud-dept--on .hud-dept-label { color: rgb(4, 32, 63); }
+
+.hud-dept--dev { background-color: rgba(120, 60, 160, 0.35); }
+
+/* ---------- badges ---------- */
+.hud-badge {
+    position: absolute;
+    top: -8px;
+    right: -6px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 7px;
+    border-radius: 14px;
+    background-color: rgb(255, 93, 80);
+    border-width: 2px;
+    border-color: rgb(255, 214, 208);
+    color: rgb(255, 255, 255);
+    font-size: 15px;
+    -unity-text-align: middle-center;
+    scale: 1 1;
+    transition-property: scale;
+    transition-duration: 0.35s;
+    transition-timing-function: ease-out-back;
+}
+.hud-badge--new { scale: 0.1 0.1; }
+
+/* ---------- the card tray above the dock ---------- */
+.hud-dock-tray {
+    position: absolute;
+    bottom: 100%;
+    margin-bottom: 14px;
+    align-self: center;
+    flex-direction: column;
+    padding: 30px 14px 14px 14px;
+    background-color: rgb(20, 40, 66);
+    border-width: 3px;
+    border-color: rgb(74, 155, 224);
+    border-radius: 16px;
+    opacity: 1;
+    scale: 1 1;
+    translate: 0 0;
+    transform-origin: center bottom;
+    transition-property: opacity, scale, translate;
+    transition-duration: 0.16s, 0.26s, 0.26s;
+    transition-timing-function: ease-out, ease-out-back, ease-out-back;
+}
+.hud-dock-tray--shut {
+    opacity: 0;
+    scale: 1 0.2;
+    translate: 0 30px;
+    visibility: hidden;
+}
+.hud-dock-tray-title {
+    position: absolute;
+    left: 16px;
+    top: 4px;
+    font-size: 18px;
+    color: rgb(255, 201, 40);
+    padding: 0;
+    margin: 0;
+}
+.hud-dock-cards {
+    flex-direction: row;
+}
+
+.hud-card {
+    width: 150px;
+    margin: 0 5px;
+    padding: 10px 6px 10px 6px;
+    align-items: center;
+    background-color: rgb(15, 34, 58);
+    border-width: 2px;
+    border-color: rgb(51, 85, 127);
+    border-radius: 14px;
+    transition-property: translate, border-color, background-color;
+    transition-duration: 0.16s, 0.12s, 0.12s;
+    transition-timing-function: ease-out-back, ease-out, ease-out;
+}
+.hud-card:hover {
+    translate: 0 -6px;
+    border-color: rgb(255, 201, 40);
+}
+.hud-card:active { translate: 0 0; }
+.hud-card--on {
+    background-color: rgb(43, 108, 176);
+    border-color: rgb(143, 208, 255);
+}
+.hud-card-icon {
+    width: 60px;
+    height: 60px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+.hud-card-title {
+    font-size: 16px;
+    color: rgb(238, 244, 251);
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding: 0;
+    margin-top: 4px;
+}
+.hud-card-sub {
+    font-size: 13px;
+    color: rgb(157, 179, 204);
+    -unity-text-align: middle-center;
+    white-space: normal;
+    padding: 0;
+    margin-top: 2px;
+}
+
+/* ---------- build bar host ---------- */
+.hud-dock-build-slot {
+    position: absolute;
+    bottom: 100%;
+    margin-bottom: 14px;
+    align-self: center;
+}
+
+/* The build bar (BottomBarBuildUI) keeps its own buttons; out of the old full-width bottom bar it is a floating strip
+   above the dock instead of an absolute 120 px band. */
+.hud-dock-build-slot .buildmenu-bottom-bar {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 8px 12px;
+    background-color: rgb(20, 40, 66);
+    border-width: 3px;
+    border-color: rgb(255, 201, 40);
+    border-radius: 16px;
+}
+.hud-dock-build-slot .buildmenu-category-row {
+    flex-shrink: 0;
+}
+.hud-dock-build-slot .buildmenu-utility-row {
+    margin-left: 14px;
+    width: 360px !important;   /* 4 tools a row (Delete / Lower / Raise / Roof, Move / Redo / Undo) instead of a tall 2-wide stack */
+    justify-content: flex-start;
+}

@@ -22,6 +22,7 @@ public class DevHudWindow : MonoBehaviour
 
     private UIDocument _doc;
     private VisualElement _panel;
+    private bool _shownForDev = true;   // the panel starts shown; Update hides it until the dev overlay is on
     private Label _fpsLabel;
     private Label _cellLabel;
     private Label _modeLabel;
@@ -621,6 +622,16 @@ public class DevHudWindow : MonoBehaviour
         // same self-heal shape as BuildMenuUI.IsPointerOverBuildMenu's own fix earlier this session.
         if (_reopenTab != null && _reopenTab.pickingMode != PickingMode.Position)
             _reopenTab.pickingMode = PickingMode.Position;
+
+        // HUD phase 1 (2026-12-20): FPS / graphics / cell is a dev readout, shown only with the dev overlay (` key).
+        bool devOn = BuildMenuUI.DevOverlayOn;
+        if (_panel != null && devOn != _shownForDev)
+        {
+            _shownForDev = devOn;
+            _panel.style.display = devOn ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_reopenTab != null) _reopenTab.style.display = DisplayStyle.None;
+        }
+        if (!devOn && _reopenTab != null && _reopenTab.style.display != DisplayStyle.None) _reopenTab.style.display = DisplayStyle.None;
 
         // Smoothed FPS
         float dt = Time.unscaledDeltaTime;

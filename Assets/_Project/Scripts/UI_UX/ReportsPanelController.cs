@@ -184,6 +184,9 @@ public class ReportsPanelController
         titleBar.Add(b);
     }
 
+    /// <summary>True while that report's window is on screen (HUD dock lights its card from this).</summary>
+    public bool IsOpen(Tab tab) => _windows.TryGetValue(tab, out var w) && w.Visible;
+
     public void Open(Tab tab)
     {
         if (!_windows.TryGetValue(tab, out var win)) return;

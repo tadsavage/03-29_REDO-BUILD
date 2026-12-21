@@ -11,34 +11,29 @@ using GameCore.Services;
 /// The score display for a block the PLAYER is playing (HAL 9000 in observe-only mode, started from the Dev Console's HAL tab with
 /// "I'LL PLAY (SCORE ME)").
 ///
-///  - While you play: a big live score at the top centre, just under the Day box. It turns gold while you are ahead of HAL's best block.
+///  - While you play: "Your score: N" in the top bar, left of the capital (gold while you are ahead of HAL's best block). One click opens
+///    the details window (time left, HAL's best, your best).
 ///  - When the block ends: a results modal with HAL's best score in every category next to yours, and a fanfare if you beat HAL's best overall.
 ///
 /// Self-bootstrapping; draws on the fanfare layer (above every panel and toast). Nothing here changes how anything is scored.
 /// </summary>
 public static class PlayerScoreHud
 {
-    const float HudWidth = 300f, HudHeight = 146f;
     static readonly Color Gold = new Color(1f, 0.82f, 0.25f), Green = new Color(0.4f, 0.92f, 0.5f), Ink = new Color(0.93f, 0.96f, 1f),
                           Dim = new Color(0.62f, 0.74f, 0.84f), Orange = new Color(0.71f, 0.45f, 0.23f), Purple = new Color(0.72f, 0.40f, 1f), Navy = new Color(0.08f, 0.11f, 0.16f, 0.95f);
 
     static VisualElement _hud, _modal;
-    static Label _title, _score, _sub, _count, _mine;
-    static Label _timeLabel;
+    static Label _score, _moneyLabel;
+    static float _nextTopBarFind;
     static float _halBest = -1f, _myBest = -1f; static int _halBestBlock, _myBestBlock; static int _bestForBlockNo = -1;
     static GameObject _driver;
-    // Drag-in/drag-out of the bottom tray (2026-11-08): floats at the top centre by default; drag it onto the
-    // tray to dock it (RIGHT zone by default), drag it off to float it anywhere.
-    static DockableHudCard _card;
-    static bool _cardPlaced;
-    const float DockedWidth = 260f, DockedHeight = 116f;
 
     // ── bootstrap ─────────────────────────────────────────────────────────────
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
-        _hud = null; _modal = null; _timeLabel = null; _bestForBlockNo = -1; _card = null; _cardPlaced = false;   // statics outlive Play sessions (domain reload is off)
+        _hud = null; _modal = null; _score = null; _moneyLabel = null; _nextTopBarFind = 0f; _bestForBlockNo = -1; DetailsLine = "";   // statics outlive Play sessions (domain reload is off)
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
         PlaytestBot.BlockFinished -= OnBlockFinished;
@@ -147,11 +142,7 @@ public static class PlayerScoreHud
         bool show = bot != null && bot.Running && bot.ObserveOnly;
         if (!show) { if (_hud != null) _hud.style.display = DisplayStyle.None; return; }
 
-        var layer = ShippedFanfare.LayerRoot();
-        if (layer == null) return;
-        if (_hud == null || _hud.panel == null) BuildHud(layer);
-        if (!_cardPlaced) _cardPlaced = _card.Restore();
-        else _card.EnsureInTray();
+        if (!EnsureHud()) return;
 
         if (_bestForBlockNo != bot.BlockNo)
         {
@@ -166,50 +157,25 @@ public static class PlayerScoreHud
 
         _hud.style.display = DisplayStyle.Flex;
         float s = bot.LiveScore;
-        _score.text = s.ToString("0.0");
         bool ahead = _halBest >= 0f && s > _halBest;
+        _score.text = $"Your score: {s:0.0}";
         _score.style.color = ahead ? Gold : Color.white;
-        _title.text = ahead ? "YOUR SCORE  -  BEATING HAL!" : "YOUR SCORE";
-        _title.style.color = ahead ? Gold : Dim;
-        // Countdown to the block's end: it finishes at midnight starting day (start day + days per block). Game time, so it runs at the game speed.
+        _hud.tooltip = ahead ? "Beating HAL's best! Click for the details." : "Click for the details: time left, HAL's best, your best.";
+
+        // Everything else lives in the details window (HalSummaryWindow), read from DetailsLine().
+        bool beatingMine = _myBest >= 0f && s > _myBest;
+        string time = "";
         int days = Mathf.Max(1, bot.S != null ? bot.S.daysPerBlock : 3);
         if (ServiceLocator.TryGet<SimulationTimeService>(out var clock) && clock != null)
         {
             long left = (long)(bot.BlockStartDay + days) * 1440 - ((long)clock.Day * 1440 + clock.Hour * 60 + clock.Minute);
             if (left < 0) left = 0;
             int dayNo = Mathf.Clamp(clock.Day - bot.BlockStartDay + 1, 1, days);
-            _count.text = $"DAY {dayNo} OF {days}   -   {left / 1440}d {left % 1440 / 60:00}h {left % 60:00}m left";
-            _count.style.color = left < 6 * 60 ? Orange : Ink;
+            time = $"Day {dayNo} of {days}, {left / 1440}d {left % 1440 / 60:00}h {left % 60:00}m left";
         }
-        else _count.text = "";
-        _sub.text = _halBest >= 0f ? $"HAL's best: {_halBest:0.0}  (block {_halBestBlock})" : "HAL has no recorded block yet";
-        bool beatingMine = _myBest >= 0f && s > _myBest;
-        _mine.text = _myBest >= 0f ? $"Your best: {_myBest:0.0}  (block {_myBestBlock})" + (beatingMine ? "  - NEW BEST PACE" : "") : "Your best: no finished block yet";
-        _mine.style.color = beatingMine ? Green : Dim;
-        _hud.style.borderTopColor = _hud.style.borderBottomColor = _hud.style.borderLeftColor = _hud.style.borderRightColor = ahead ? Gold : Purple;
-        // Follow the Day box only until the player has put the box somewhere themselves.
-        if (!_card.Docked && !_card.HasSavedFloatPosition && !_card.Dragger.IsDragging) Place(layer);
-    }
-
-    // Centred under the Day box: the box's own bounds drive it, so it follows the top bar if that moves or rescales.
-    static void Place(VisualElement layer)
-    {
-        if (_timeLabel == null || _timeLabel.panel == null)
-        {
-            var tb = UnityEngine.Object.FindAnyObjectByType<TopBarUI>();
-            var doc = tb != null ? tb.GetComponent<UIDocument>() : null;
-            _timeLabel = doc != null && doc.rootVisualElement != null ? doc.rootVisualElement.Q<Label>("TimeLabel") : null;
-        }
-        float left, top;
-        if (_timeLabel != null && _timeLabel.worldBound.width > 1f)
-        {
-            var box = _timeLabel.parent != null && _timeLabel.parent.worldBound.width > 1f ? _timeLabel.parent : _timeLabel;
-            var wb = box.worldBound;
-            left = wb.center.x - HudWidth * 0.5f; top = wb.yMax + 8f;
-        }
-        else { left = (layer.resolvedStyle.width - HudWidth) * 0.5f; top = 74f; }
-        _hud.style.left = Mathf.Max(0f, left);
-        _hud.style.top = Mathf.Max(0f, top);
+        string halLine = _halBest >= 0f ? $"HAL's best: {_halBest:0.0} (block {_halBestBlock})" : "HAL's best: none yet";
+        string mine = _myBest >= 0f ? $"Your best: {_myBest:0.0} (block {_myBestBlock})" + (beatingMine ? " - NEW BEST PACE" : "") : "Your best: none yet";
+        DetailsLine = string.Join("   |   ", new[] { time, halLine, mine }.Where(x => x.Length > 0));
     }
 
     static Label L(int size, Color col, bool bold)
@@ -225,51 +191,35 @@ public static class PlayerScoreHud
         return l;
     }
 
-    static void BuildHud(VisualElement layer)
-    {
-        _hud = new VisualElement { name = "PlayerScoreHud", pickingMode = PickingMode.Position };   // double-click opens the HAL summary window
-        _hud.style.position = Position.Absolute;
-        _hud.style.width = HudWidth; _hud.style.height = HudHeight;
-        _hud.style.backgroundColor = Navy;
-        _hud.style.borderTopWidth = _hud.style.borderBottomWidth = _hud.style.borderLeftWidth = _hud.style.borderRightWidth = 3;
-        _hud.style.borderTopLeftRadius = _hud.style.borderTopRightRadius = _hud.style.borderBottomLeftRadius = _hud.style.borderBottomRightRadius = 10;
-        _hud.style.alignItems = Align.Center; _hud.style.justifyContent = Justify.Center;
-        _title = L(13, Dim, true); _title.style.height = 20;
-        _score = L(62, Color.white, true); _score.style.height = 70; _score.style.width = HudWidth - 16;
-        _count = L(13, Ink, true); _count.style.height = 18;
-        _sub = L(12, Dim, false); _sub.style.height = 16;
-        _mine = L(12, Dim, false); _mine.style.height = 16;
-        _hud.Add(_title); _hud.Add(_score); _hud.Add(_count); _hud.Add(_sub); _hud.Add(_mine);
-        _hud.RegisterCallback<PointerDownEvent>(e => { if (e.button == 0 && e.clickCount == 2) { HalSummaryWindow.Toggle(); e.StopPropagation(); } });
-        layer.Add(_hud);
-        _hud.BringToFront();
+    /// <summary>Time left in the block, HAL's best and your best, for the details window (one click on the score).</summary>
+    public static string DetailsLine { get; private set; } = "";
 
-        _card = new DockableHudCard(_hud, _hud, () => ShippedFanfare.LayerRoot(), "HudCard_Score",
-            DockableHudCard.ZoneRight, defaultDocked: false, defaultFloatPos: new Vector2((layer.resolvedStyle.width - HudWidth) * 0.5f, 74f),
-            applyLayout: ApplyLayout, pickableWhenFloating: true);
-        _cardPlaced = false;
-    }
-
-    /// <summary>Docked it has to fit the 120px tray, so it shrinks a little; floating it is the full size.</summary>
-    static void ApplyLayout(bool docked)
+    /// <summary>The score sits in the top bar, left of the capital (Mr Savage, 2026-12-20): a box built with the money box's
+    /// own classes so it matches. Rebuilt if the top bar is rebuilt.</summary>
+    static bool EnsureHud()
     {
-        if (_hud == null) return;
-        _hud.style.width = docked ? DockedWidth : HudWidth;
-        _hud.style.height = docked ? DockedHeight : HudHeight;
-        _hud.style.flexShrink = 0;
-        _hud.style.alignSelf = Align.Center;
-        _hud.style.marginLeft = docked ? 8 : 0;
-        _hud.style.marginRight = docked ? 8 : 0;
-        if (_score != null)
+        if (_hud != null && _hud.panel != null) return true;
+        if (_moneyLabel == null || _moneyLabel.panel == null)
         {
-            _score.style.fontSize = docked ? 40 : 62;
-            _score.style.height = docked ? 44 : 70;
-            _score.style.width = (docked ? DockedWidth : HudWidth) - 16;
+            if (Time.unscaledTime < _nextTopBarFind) return false;
+            _nextTopBarFind = Time.unscaledTime + 2f;   // never a per-frame scene search
+            var tb = UnityEngine.Object.FindAnyObjectByType<TopBarUI>();
+            var doc = tb != null ? tb.GetComponent<UIDocument>() : null;
+            _moneyLabel = doc != null && doc.rootVisualElement != null ? doc.rootVisualElement.Q<Label>("MoneyLabel") : null;
         }
-        if (_title != null) { _title.style.height = docked ? 16 : 20; _title.style.fontSize = docked ? 10 : 13; }
-        if (_sub != null) { _sub.style.height = docked ? 13 : 16; _sub.style.fontSize = docked ? 10 : 12; }
-        if (_mine != null) { _mine.style.height = docked ? 13 : 16; _mine.style.fontSize = docked ? 10 : 12; }
-        if (_count != null) { _count.style.height = docked ? 14 : 18; _count.style.fontSize = docked ? 11 : 13; }
+        var moneyBox = _moneyLabel != null ? _moneyLabel.parent : null;
+        var row = moneyBox != null ? moneyBox.parent : null;
+        if (row == null) return false;
+
+        _hud = new VisualElement { name = "PlayerScoreHud", pickingMode = PickingMode.Position };
+        foreach (var c in moneyBox.GetClasses()) _hud.AddToClassList(c);
+        _score = new Label { name = "PlayerScoreLabel", pickingMode = PickingMode.Ignore };
+        foreach (var c in _moneyLabel.GetClasses()) _score.AddToClassList(c);
+        _hud.Add(_score);
+        // One click opens the details (was a double click).
+        _hud.RegisterCallback<ClickEvent>(e => { HalSummaryWindow.Toggle(); e.StopPropagation(); });
+        row.Insert(row.IndexOf(moneyBox), _hud);
+        return true;
     }
 
     // ── the results ───────────────────────────────────────────────────────────

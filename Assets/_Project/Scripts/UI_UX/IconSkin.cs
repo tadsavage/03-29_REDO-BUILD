@@ -37,50 +37,11 @@ public static class IconSkin
         return true;
     }
 
-    // Bottom bar buttons: button name -> icon. The icon element is the button's child with class playbar-icon.
-    static readonly (string button, string folder, string file)[] BarButtons =
-    {
-        ("PlayBtn5", "Hud", "bar_new_item"), ("PlayBtn7", "Hud", "bar_work_queue"), ("PlayBtn8", "Hud", "bar_outbound_orders"),
-        ("PlayBtn9", "Hud", "bar_inbound_orders"), ("PlayBtn0", "Hud", "bar_order_scheduler"), ("OrdersBtnItemListing", "Hud", "bar_item_listing"),
-        ("ReportsBtnItemListing", "Hud", "bar_item_listing"),
-        ("PlayBtn2", "Hud", "bar_hiring_board"), ("PlayBtn3", "Hud", "bar_roster"), ("PlayBtn4", "Hud", "bar_employees"), ("PlayBtn6", "Hud", "bar_shifts"),
-        ("ReportsBtnFinancial", "Hud", "bar_report_financial"), ("ReportsBtnOperational", "Hud", "bar_report_operational"), ("ReportsBtnInventory", "Hud", "bar_report_capacity"),
-        ("UtilBtnPalletBuilder", "Hud", "bar_pallet_builder"), ("UtilBtnItemCreator", "Hud", "bar_item_creator"), ("UtilBtnAod", "Hud", "bar_aod"),
-        ("DevBtnConsole", "Tools", "dev_console"), ("DevBtnSettings", "Tools", "dev_settings"), ("DevBtnHal", "Tools", "dev_hal"), ("DevBtnBalance", "Tools", "dev_balance"),
-        ("UiBtnObjectives", "Hud", "bar_objectives"), ("UiBtnStationaryMaterial", "Hud", "bar_warehouse_material"),
-    };
-
-    static readonly (string button, string file)[] RailTabs =
-    {
-        ("TabPlay", "tab_orders"), ("TabBuild", "tab_build"), ("TabStaff", "tab_staff"), ("TabReports", "tab_reports"),
-        ("TabUtilities", "tab_utilities"), ("TabDevTools", "tab_devtools"), ("TabUiControl", "tab_uicontrol"),
-    };
-
-    /// <summary>Bottom bar + side rail tabs (BuildMenu.uxml).</summary>
+    /// <summary>The bottom HUD document (BuildMenu.uxml). Its old ORDERS / STAFF / REPORTS / UTILITIES / DEV TOOLS / UI CONTROL bars and
+    /// rail tabs were removed 2026-12-20 (the department dock draws its own icons from HudCatalog), so nothing here needs a skin now;
+    /// kept as the hook for the build bar.</summary>
     public static void ApplyBuildMenu(VisualElement root)
     {
-        if (root == null) return;
-        foreach (var (name, folder, file) in BarButtons)
-        {
-            var b = root.Q<Button>(name);
-            if (b == null) continue;
-            var icon = b.Q(className: "playbar-icon");
-            if (icon == null && Get(folder, file) != null)
-            {
-                // Warehouse Material had no picture: give it the same icon box as its neighbours.
-                icon = new VisualElement();
-                icon.AddToClassList("buildmenu-category-icon");
-                icon.AddToClassList("playbar-icon");
-                b.Insert(0, icon);
-            }
-            Set(icon, folder, file);
-        }
-        foreach (var (name, file) in RailTabs)
-        {
-            var tab = root.Q<Button>(name);
-            AddLeadingIcon(tab, "Hud", file, 30f);
-            if (tab != null) tab.style.minWidth = 178;   // room for the icon + "UI CONTROL"
-        }
     }
 
     /// <summary>Top bar: speed buttons show only their picture; MENU (ESC) gets a small icon beside its text.</summary>

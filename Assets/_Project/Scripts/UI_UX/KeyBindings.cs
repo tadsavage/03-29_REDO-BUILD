@@ -8,6 +8,8 @@ public enum GameAction
 {
     DevConsole, HiringBoard, EmployeeRoster, EmployeeList, ShiftManager, Contracts, WorkQueue, NewItem, Purchasing, Scheduler,
     CloseAllPanels, Quicksave, SaveWindow, Quickload,
+    // HUD phase 1 (2026-12-20): one key per department of the dock, in core-loop order (GameCore.Hud.HudCatalog).
+    DeptSales, DeptPurchasing, DeptDock, DeptInventory, DeptWork, DeptStaff, DeptReports, BuildMode, DevOverlay,
 }
 
 /// <summary>
@@ -21,10 +23,11 @@ public static class KeyBindings
 
     private static readonly Dictionary<GameAction, Key> Defaults = new Dictionary<GameAction, Key>
     {
-        { GameAction.DevConsole, Key.Digit1 },     { GameAction.HiringBoard, Key.Digit2 },   { GameAction.EmployeeRoster, Key.Digit3 },
-        { GameAction.EmployeeList, Key.Digit4 },   { GameAction.ShiftManager, Key.Digit5 },  { GameAction.Contracts, Key.Digit6 },
-        { GameAction.WorkQueue, Key.Digit7 },      { GameAction.NewItem, Key.Digit8 },       { GameAction.Purchasing, Key.Digit9 },
-        { GameAction.Scheduler, Key.Digit0 },
+        // The ten per-window actions lost their digits to the department dock (HUD phase 1, 2026-12-20): they default to no
+        // key and stay rebindable. The digits now open departments (HudCatalog); a department's first window is its main one.
+        { GameAction.DeptSales, Key.Digit1 },      { GameAction.DeptPurchasing, Key.Digit2 }, { GameAction.DeptDock, Key.Digit3 },
+        { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptWork, Key.Digit5 },       { GameAction.DeptStaff, Key.Digit6 },
+        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Backquote },
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
         { GameAction.Quickload, Key.F9 },
     };
@@ -44,14 +47,38 @@ public static class KeyBindings
 
     // Statics survive between Play sessions (Domain Reload is off): start every session from PlayerPrefs.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { _cache.Clear(); Changed = null; }
+    private static void ResetStatics() { _cache.Clear(); Changed = null; _migrated = false; }
 
     private static string PrefKey(GameAction a) => "Key_" + a;
 
     public static Key DefaultKey(GameAction a) => Defaults.TryGetValue(a, out var k) ? k : Key.None;
 
+    /// <summary>The default key as text, for tests that do not reference the Input System.</summary>
+    public static string DefaultKeyName(GameAction a) => DefaultKey(a).ToString();
+
+    private static readonly GameAction[] RetiredPanelActions =
+    {
+        GameAction.DevConsole, GameAction.HiringBoard, GameAction.EmployeeRoster, GameAction.EmployeeList, GameAction.ShiftManager,
+        GameAction.Contracts, GameAction.WorkQueue, GameAction.NewItem, GameAction.Purchasing, GameAction.Scheduler,
+    };
+    private const string HudV2Flag = "Keys.HudV2";
+    private static bool _migrated;
+
+    /// <summary>Once per install: clears saved rebinds of the ten retired per-window actions, so a digit a player once gave
+    /// them (Key_HiringBoard = Digit2) cannot fire next to the department that now owns that digit.</summary>
+    public static void MigrateToHudV2()
+    {
+        _migrated = true;
+        if (PlayerPrefs.GetInt(HudV2Flag, 0) == 1) return;
+        foreach (var a in RetiredPanelActions) PlayerPrefs.DeleteKey(PrefKey(a));
+        PlayerPrefs.SetInt(HudV2Flag, 1);
+        PlayerPrefs.Save();
+        _cache.Clear();
+    }
+
     public static Key Get(GameAction a)
     {
+        if (!_migrated) MigrateToHudV2();
         if (_cache.TryGetValue(a, out var k)) return k;
         k = DefaultKey(a);
         string saved = PlayerPrefs.GetString(PrefKey(a), "");
@@ -163,6 +190,15 @@ public static class KeyBindings
             case GameAction.Quicksave: return "QUICKSAVE";
             case GameAction.SaveWindow: return "SAVE / LOAD WINDOW";
             case GameAction.Quickload: return "QUICKLOAD";
+            case GameAction.DeptSales: return "SALES";
+            case GameAction.DeptPurchasing: return "PURCHASING (DEPARTMENT)";
+            case GameAction.DeptDock: return "DOCK";
+            case GameAction.DeptInventory: return "INVENTORY";
+            case GameAction.DeptWork: return "WORK";
+            case GameAction.DeptStaff: return "STAFF";
+            case GameAction.DeptReports: return "REPORTS";
+            case GameAction.BuildMode: return "BUILD MODE";
+            case GameAction.DevOverlay: return "DEV TOOLS";
         }
         return a.ToString().ToUpper();
     }

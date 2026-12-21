@@ -163,6 +163,11 @@ public class OrderFlowWidget : MonoBehaviour
             return;
         }
 
+        // HUD phase 1 (2026-12-20): the dock fills the tray's centre and the Sales/Dock badges now count offers and unbooked
+        // orders, so this card shows only with the dev overlay until phase 2's door board replaces it. Its fly-in layer still works.
+        var cardDisplay = BuildMenuUI.DevOverlayOn ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_card != null && _card.style.display != cardDisplay) _card.style.display = cardDisplay;
+
         float now = Time.unscaledTime;
 
         // The intro waits for the loading screen to be gone (so it plays on the screen the player actually sees) and for the row to be

@@ -58,93 +58,33 @@ public class BuildMenuUI : MonoBehaviour
     private UIDocument _uiDoc;
     private VisualElement _root;
     private VisualElement _buildBar;
-    private VisualElement _playBar;
     private VisualElement _categoryRow;
     private VisualElement _utilityRow;
-    /// <summary>The play bar's own utility row. Present in the UXML since the play bar was added but
-    /// never filled until now — see BuildUtilityButtons.</summary>
-    private VisualElement _playUtilityRow;
     private VisualElement _submenuContainer;
     private ScrollView _submenuScroll;
-    private VisualElement _modeTabs;
-    private Button _tabBuild;
-    private Button _tabPlay;
     private MiniDockTimeline _miniTimeline;
-    private Button _tabStaff;
-    private Button _tabReports;
-    private VisualElement _staffBar;
-    private VisualElement _reportsBar;
-    private Button _reportsBtnFinancial;
-    private Button _reportsBtnOperational;
-    private Button _reportsBtnInventory;
-    private Button _reportsBtnItemListing;
     private ReportsPanelController _reportsController;
 
-    // Utilities / Dev Tools / UI Control groups (Tad, 2026-11-08). Each tab shows its own bar of buttons; each button toggles its own window.
-    private Button _tabUtilities, _tabDevTools, _tabUiControl;
-    private VisualElement _utilitiesBar, _devToolsBar, _uiControlBar;
-    private Button _utilBtnPalletBuilder, _utilBtnItemCreator, _utilBtnAod;
-    private Button _devBtnConsole, _devBtnSettings, _devBtnHal, _devBtnBalance;
-    private Button _uiBtnObjectives, _uiBtnStationaryMaterial;
     private Button _btnRoof; // ROOF show/hide, added in code next to RAISE
     private StationaryMaterialView _stationaryMaterialView;
-    private int _lastSyncedToolMask = int.MinValue;
+    private bool _lastRoofLit;
 
-    // Left-side rail (2026-11-08): the tab groups (Orders/Build/Staff/Reports/Utilities/Dev Tools/UI Control) moved off the bottom
-    // into a rail that slides out of view until the mouse reaches the left edge, and hides again shortly
-    // after the mouse leaves it. The bottom bar stays as a plain widget tray (FPS/graphics, log, mini
-    // dock schedule, HAL score) - see WidgetTray.
+    // The bottom bar is a plain widget tray (log, mini dock schedule, the department dock, HAL score) - see WidgetTray.
+    // The 2026-11-08 left "Tool Bars" rail and its seven tab groups were removed 2026-12-20 (department dock, GameCore.Hud).
     private VisualElement _tray;
-    private VisualElement _rail;
-    private VisualElement _railFlyout;
-    private VisualElement _railGrip;
-    private bool _railShown = true;
-    private float _railHideAt = -1f;
     private DockableHudCard _timelineCard;
     private bool _timelinePlaced;
-    private const float RailHideDelay = 0.35f;
-    /// <summary>Mouse within this many panel px of the left edge (inside the rail's height) opens the rail.</summary>
-    private const float RailEdgeHotZone = 10f;
-    /// <summary>While the rail is open, a cursor up to this many panel px PAST the left edge still keeps it open.</summary>
-    private const float RailEdgeOvershoot = 32f;
-    /// <summary>Never centre the rail higher than this (keeps it clear of the top bar).</summary>
-    private const float RailMinTop = 110f;
-    /// <summary>Panel-px y where every rail group opens (top edge). 154 = where the BUILD group, the tallest, was
-    /// centred, about an inch below the top bar.</summary>
-    private const float RailFixedTop = 154f;
     private const string TimelinePrefKey = "HudCard_Timeline";
     private readonly VisualElement[] _trayZones = new VisualElement[3];
-
-    // Hotkey number -> its play-bar button, for reflecting the open panel back onto the bar.
-    private readonly Dictionary<int, Button> _playBarButtons = new();
-    private int _lastSyncedOpenMask = int.MinValue;
 
     // State
     private CategoryConfig _activeCategory;
     private bool _submenuOpen;
 
-    /// <summary>Which bottom bar is up. Build is the placement HUD; Play is the run-the-warehouse HUD;
-    /// Staff is the HR/roster/scheduling HUD; Reports is the read-only Financial/Operational/Inventory
-    /// dashboard.</summary>
-    public enum HudMode { Build, Play, Staff, Reports, Utilities, DevTools, UiControl }
+    /// <summary>Build = the placement tools are up (the dock's BUILD button); Play = running the warehouse.</summary>
+    public enum HudMode { Build, Play }
 
-    // Mode tab hover copy — pulled out as named constants (rather than left in-place on the
-    // RegisterCallback calls) so the tooltip text and the button's own label can be found together.
-    private const string BuildTabTooltipText = "Everything you need to build your Empire";
-    private const string OrdersTabTooltipText = "Manage all orders, Inbound and Outbound";
-    private const string StaffTabTooltipText = "Hiring, roster, employees and shift scheduling";
-    private const string ReportsTabTooltipText = "Financial, Operational and Warehouse Capacity reports";
-    private const string UtilitiesTabTooltipText = "Pallet Builder, Item Creator and the Avatar Object Database";
-    private const string DevToolsTabTooltipText = "Dev Console, Dev Settings, HAL 9000 and Balance";
-    private const string UiControlTabTooltipText = "Switch HUD pieces on and off";
-
-    // ORDERS (Play mode) is the default view on startup — players land in "run the warehouse" mode,
-    // with BUILD a deliberate switch away from it.
     private HudMode _mode = HudMode.Play;
-
-    // Whichever mode was active right before Reports was opened, so closing it (X button, Escape,
-    // or re-clicking the Reports tab) returns you there instead of always landing back on Play.
-    private HudMode _modeBeforeReports = HudMode.Play;
 
     /// <summary>Fires after the visible bar has actually swapped, so listeners can read the new mode.</summary>
     public Action<HudMode> OnHudModeChanged;
@@ -197,17 +137,11 @@ public class BuildMenuUI : MonoBehaviour
         // same surface, rather than another event-order-dependent flag.
         IsPointerOverBuildMenu =
             ElementContainsScreenPos(_buildBar, screenPos) ||
-            ElementContainsScreenPos(_playBar, screenPos) ||
-            ElementContainsScreenPos(_staffBar, screenPos) ||
-            ElementContainsScreenPos(_reportsBar, screenPos) ||
-            ElementContainsScreenPos(_utilitiesBar, screenPos) ||
-            ElementContainsScreenPos(_devToolsBar, screenPos) ||
-            ElementContainsScreenPos(_uiControlBar, screenPos) ||
-            ElementContainsScreenPos(_modeTabs, screenPos) ||
-            // Only while shown: the hidden rail's rect (x = -W..0) would otherwise make a cursor off the left
-            // edge read as "over the build menu" and block camera/world input there.
-            (_railShown && ElementContainsScreenPos(_rail, screenPos)) ||
-            ElementContainsScreenPos(_tray, screenPos);
+            ElementContainsScreenPos(_tray, screenPos) ||
+            // The dock's card tray and build slot hang ABOVE the widget tray, outside its rect.
+            (_dock != null && _dock.ActiveDepartment != null && _dock.ActiveDepartment != "build" &&
+                ElementContainsScreenPos(_dock.Root.Q<VisualElement>("HudDockTray"), screenPos)) ||
+            (_dock != null && ElementContainsScreenPos(_dock.BuildSlot, screenPos));
     }
 
     /// <summary>Screen position (Input System, bottom-left origin) to this document's panel space.</summary>
@@ -247,35 +181,12 @@ public class BuildMenuUI : MonoBehaviour
     /// leaving it floating over the HUD.</summary>
     public VisualElement BuildBar => _buildBar;
 
-    /// <summary>The play bar. Same chrome and layout as <see cref="BuildBar"/>, empty until play-mode
-    /// tools exist — dock play-side widgets here.</summary>
-    public VisualElement PlayBar => _playBar;
-
-    /// <summary>The Staff bar. Same chrome and layout as <see cref="BuildBar"/>; hosts the HR/roster/
-    /// scheduling buttons split out of <see cref="PlayBar"/>.</summary>
-    public VisualElement StaffBar => _staffBar;
-
-    /// <summary>The Reports bar. Same chrome and layout as <see cref="BuildBar"/>; holds the Financial/
-    /// Operational/Inventory buttons, each of which opens its own separate floating report window
-    /// (see ReportsPanelController) rather than embedding content in this row.</summary>
-    public VisualElement ReportsBar => _reportsBar;
-
-    /// <summary>Opens one of the report windows (Item Listing etc.) from outside the Reports bar - e.g. Purchasing's RUSH ORDERS button.</summary>
+    /// <summary>Opens one of the report windows (Item Listing etc.) - the Reports / Inventory departments and e.g. Purchasing's RUSH ORDERS button.</summary>
     public void OpenReport(ReportsPanelController.Tab tab) => _reportsController?.Open(tab);
+    public bool IsReportOpen(ReportsPanelController.Tab tab) => _reportsController != null && _reportsController.IsOpen(tab);
 
-    /// <summary>Whichever bar is currently visible. Use this when a widget should follow the mode
-    /// switch; use <see cref="BuildBar"/>/<see cref="PlayBar"/>/<see cref="StaffBar"/>/
-    /// <see cref="ReportsBar"/> to pin it to one mode.</summary>
-    public VisualElement ActiveBar => _tray ?? (_mode switch
-    {
-        HudMode.Build => _buildBar,
-        HudMode.Staff => _staffBar,
-        HudMode.Reports => _reportsBar,
-        HudMode.Utilities => _utilitiesBar,
-        HudMode.DevTools => _devToolsBar,
-        HudMode.UiControl => _uiControlBar,
-        _ => _playBar,
-    });
+    /// <summary>Where widgets dock: the bottom widget tray (older code asked for "the visible bar").</summary>
+    public VisualElement ActiveBar => _tray ?? _buildBar;
 
     /// <summary>The bottom widget tray: the always-visible bottom bar that now only holds widgets (dev
     /// HUD, systems log, mini dock schedule, HAL score). <see cref="ActiveBar"/> returns this too, so
@@ -385,258 +296,52 @@ public class BuildMenuUI : MonoBehaviour
     private void CacheElements()
     {
         _buildBar = _root.Q<VisualElement>("BottomBarBuildUI");
-        _playBar = _root.Q<VisualElement>("BottomBarPlayUI");
         _categoryRow = _root.Q<VisualElement>("CategoryRow");
         _utilityRow = _root.Q<VisualElement>("UtilityRow");
-        _playUtilityRow = _root.Q<VisualElement>("PlayUtilityRow");
         _submenuContainer = _root.Q<VisualElement>("SubmenuContainer");
-        _modeTabs = _root.Q<VisualElement>("ModeTabs");
-        _tabBuild = _root.Q<Button>("TabBuild");
-        _tabPlay = _root.Q<Button>("TabPlay");
-        _tabStaff = _root.Q<Button>("TabStaff");
-        _tabReports = _root.Q<Button>("TabReports");
-        _staffBar = _root.Q<VisualElement>("BottomBarStaffUI");
-        _reportsBar = _root.Q<VisualElement>("BottomBarReportsUI");
-        _reportsBtnFinancial = _root.Q<Button>("ReportsBtnFinancial");
-        _reportsBtnOperational = _root.Q<Button>("ReportsBtnOperational");
-        _reportsBtnInventory = _root.Q<Button>("ReportsBtnInventory");
-        _reportsBtnItemListing = _root.Q<Button>("ReportsBtnItemListing");
-        _tabUtilities = _root.Q<Button>("TabUtilities");
-        _tabDevTools = _root.Q<Button>("TabDevTools");
-        _tabUiControl = _root.Q<Button>("TabUiControl");
-        _utilitiesBar = _root.Q<VisualElement>("BottomBarUtilitiesUI");
-        _devToolsBar = _root.Q<VisualElement>("BottomBarDevToolsUI");
-        _uiControlBar = _root.Q<VisualElement>("BottomBarUiControlUI");
-        _utilBtnPalletBuilder = _root.Q<Button>("UtilBtnPalletBuilder");
-        _utilBtnItemCreator = _root.Q<Button>("UtilBtnItemCreator");
-        _utilBtnAod = _root.Q<Button>("UtilBtnAod");
-        _devBtnConsole = _root.Q<Button>("DevBtnConsole");
-        _devBtnSettings = _root.Q<Button>("DevBtnSettings");
-        _devBtnHal = _root.Q<Button>("DevBtnHal");
-        _devBtnBalance = _root.Q<Button>("DevBtnBalance");
-        _uiBtnObjectives = _root.Q<Button>("UiBtnObjectives");
-        _uiBtnStationaryMaterial = _root.Q<Button>("UiBtnStationaryMaterial");
         IconSkin.ApplyBuildMenu(_root);   // new chunky icon set (2026-12-20)
 
-        BuildRailAndTray();
+        BuildTray();
+        BuildDock();
 
-        // The bars are Ignore in UXML (legacy reason) — override to Position so
-        // any click inside a bar area is caught and doesn't pass through to the
-        // game world. The full-screen root stays Ignore so it doesn't block clicks
-        // in open space above the bar.
-        if (_buildBar != null)              _buildBar.pickingMode              = PickingMode.Position;
-        if (_playBar != null)               _playBar.pickingMode               = PickingMode.Position;
-        if (_staffBar != null)              _staffBar.pickingMode              = PickingMode.Position;
-        if (_reportsBar != null)            _reportsBar.pickingMode            = PickingMode.Position;
-        if (_utilitiesBar != null)          _utilitiesBar.pickingMode          = PickingMode.Position;
-        if (_devToolsBar != null)           _devToolsBar.pickingMode           = PickingMode.Position;
-        if (_uiControlBar != null)          _uiControlBar.pickingMode          = PickingMode.Position;
-        if (_submenuContainer != null)      _submenuContainer.pickingMode      = PickingMode.Position;
+        // The build bar is Ignore in UXML (legacy reason) — override to Position so any click inside it is caught and doesn't
+        // pass through to the game world. The full-screen root stays Ignore so it doesn't block clicks in open space.
+        if (_buildBar != null)         _buildBar.pickingMode         = PickingMode.Position;
+        if (_submenuContainer != null) _submenuContainer.pickingMode = PickingMode.Position;
 
         if (!_barCallbacksRegistered)
         {
             RegisterBarPointerGuards(_buildBar);
-            RegisterBarPointerGuards(_playBar);
-            RegisterBarPointerGuards(_staffBar);
-            RegisterBarPointerGuards(_reportsBar);
-            RegisterBarPointerGuards(_utilitiesBar);
-            RegisterBarPointerGuards(_devToolsBar);
-            RegisterBarPointerGuards(_uiControlBar);
-            RegisterBarPointerGuards(_modeTabs);
-
-            if (_tabBuild != null) _tabBuild.clicked += () => SetHudMode(HudMode.Build);
-            if (_tabPlay != null) _tabPlay.clicked += () => SetHudMode(HudMode.Play);
-            if (_tabStaff != null) _tabStaff.clicked += () => SetHudMode(HudMode.Staff);
-            if (_tabReports != null) _tabReports.clicked += OnTabReportsClicked;
-            if (_tabUtilities != null) _tabUtilities.clicked += () => SetHudMode(HudMode.Utilities);
-            if (_tabDevTools != null) _tabDevTools.clicked += () => SetHudMode(HudMode.DevTools);
-            if (_tabUiControl != null) _tabUiControl.clicked += () => SetHudMode(HudMode.UiControl);
-            WireToolButtons();
-            if (_reportsBtnFinancial != null) _reportsBtnFinancial.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.Financial);
-            if (_reportsBtnOperational != null) _reportsBtnOperational.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.Operational);
-            if (_reportsBtnInventory != null) _reportsBtnInventory.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.Inventory);
-            if (_reportsBtnItemListing != null) _reportsBtnItemListing.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.ItemListing);
-            // The same report, also reachable from the ORDERS bar.
-            var ordersBtnItemListing = _root.Q<Button>("OrdersBtnItemListing");
-            if (ordersBtnItemListing != null) ordersBtnItemListing.clicked += () => _reportsController?.Open(ReportsPanelController.Tab.ItemListing);
-
-            // UI Toolkit's built-in `tooltip` property only renders inside the Editor's own UI — a
-            // runtime UIDocument HUD like this one never shows it — so the mode tabs hook into the
-            // same cursor-following tooltip the rack chevrons use instead of a second implementation.
-            AttachModeTabTooltip(_tabBuild, BuildTabTooltipText);
-            AttachModeTabTooltip(_tabPlay, OrdersTabTooltipText);
-            AttachModeTabTooltip(_tabStaff, StaffTabTooltipText);
-            AttachModeTabTooltip(_tabReports, ReportsTabTooltipText);
-            AttachModeTabTooltip(_tabUtilities, UtilitiesTabTooltipText);
-            AttachModeTabTooltip(_tabDevTools, DevToolsTabTooltipText);
-            AttachModeTabTooltip(_tabUiControl, UiControlTabTooltipText);
-
-            WirePlayBarButtons();
-
             _barCallbacksRegistered = true;
         }
 
-        // Today's dock schedule, drawn into the Orders bar (declared in BuildMenu.uxml). CacheElements runs
-        // on every enable, so only wrap the element once per instance of it.
+        // Today's dock schedule (declared in BuildMenu.uxml). CacheElements runs on every enable, so only wrap the element
+        // once per instance of it.
         var miniTimelineRoot = _root.Q<VisualElement>(MiniDockTimeline.ElementName);
         if (miniTimelineRoot != null && (_miniTimeline == null || _miniTimeline.Root != miniTimelineRoot))
             _miniTimeline = new MiniDockTimeline(miniTimelineRoot);
 
-        // Rebuilt every CacheElements call, same as BuildCategoryButtons/BuildUtilityButtons above —
-        // idempotent because ReportsPanelController clears its tab row before repopulating it. Needs
-        // to run again from Initialize() (see class doc on _barCallbacksRegistered) because the first
-        // OnEnable pass has no MoneyService yet.
+        // Rebuilt every CacheElements call — idempotent because ReportsPanelController clears its tab row before repopulating
+        // it. Needs to run again from Initialize() because the first OnEnable pass has no MoneyService yet.
         _reportsController = new ReportsPanelController(_root, moneyService);
 
         ApplyHudMode();
     }
 
-    /// <summary>
-    /// Points PlayBtn0..9 at UIKeyBindingManager.ToggleUI with their own number, so a click is the
-    /// exact same call the number key makes — same exclusivity, same Shift Manager unsaved-changes
-    /// prompt, same Tab-closes-everything registry. Nothing here knows which panel it opens, so
-    /// reassigning a hotkey moves its button with it.
-    /// </summary>
-    /// <summary>How many numbered buttons the play bar has. Named rather than inline so adding a
-    /// tenth means changing this and the UXML, not hunting a bare literal — the loop below warns per
-    /// missing button, so a mismatch is loud rather than a silently dead button.</summary>
-    private const int PlayBarButtonCount = 10;
-
-    private void WirePlayBarButtons()
+    /// <summary>Lights the build bar's ROOF button while the roof is shown. Polled because the roof can also be switched
+    /// by code (HAL blocks hide it).</summary>
+    private void SyncRoofButton()
     {
-        for (int i = 0; i < PlayBarButtonCount; i++)
-        {
-            var button = _root.Q<Button>($"PlayBtn{i}");
-            if (button == null)
-            {
-                // Key 1 (Dev Console) moved to the DEV TOOLS bar as DevBtnConsole (2026-11-08), so its play-bar button is gone on purpose.
-                if (i != 1) Debug.LogWarning($"[BuildMenuUI] PlayBtn{i} not found in BottomBarPlayUI.");
-                continue;
-            }
-
-            int key = i; // don't capture the loop variable
-            // Blur immediately after handling the click: a runtime Button keeps keyboard/gamepad
-            // focus after being clicked and never releases it on its own, and Unity's default runtime
-            // theme paints the focused element with its own solid inline background/border color that
-            // sits ABOVE the USS cascade (inline styles beat every stylesheet rule, !important
-            // included) — that's the vivid blue fill that stuck around until the panel was closed.
-            // We already track "open" via the .selected class, so this control has no use for
-            // lingering focus once the click is done.
-            button.clicked += () => { UIKeyBindingManager.Instance.ToggleUI(key); button.Blur(); };
-            _playBarButtons[key] = button;
-        }
-    }
-
-    /// <summary>Wires the UTILITIES / DEV TOOLS / UI CONTROL buttons (Tad, 2026-11-08). Every button is a toggle for ONE window:
-    /// Pallet Builder, Item Creator and AOD open their own panels; Dev Console, Dev Settings, HAL 9000 and Balance each open
-    /// the Tools window on only that tool (its tab strip is hidden); Objectives shows or hides the Objectives HUD.</summary>
-    private void WireToolButtons()
-    {
-        void On(Button b, Action act)
-        {
-            if (b == null) return;
-            b.clicked += () => { act(); b.Blur(); };
-        }
-
-        On(_utilBtnPalletBuilder, () => ToolsWindowController.Instance?.TogglePalletBuilder());
-        On(_utilBtnItemCreator, () => FindTopBar()?.ItemCreatorPanel?.Toggle());
-        On(_utilBtnAod, () => FindTopBar()?.AODPanel?.Toggle());
-
-        On(_devBtnConsole, () => ToolsWindowController.Instance?.ToggleTab("dev"));
-        On(_devBtnSettings, () => ToolsWindowController.Instance?.ToggleTab("settings"));
-        On(_devBtnHal, () => ToolsWindowController.Instance?.ToggleTab("hal"));
-        On(_devBtnBalance, () => ToolsWindowController.Instance?.ToggleTab("balance"));
-
-        On(_uiBtnObjectives, DailyObjectivesHud.Toggle);
-        On(_uiBtnStationaryMaterial, () => _stationaryMaterialView.Toggle());
-    }
-
-    /// <summary>Lights the Utilities / Dev Tools / UI Control buttons whose window is up, like SyncPlayBarSelection does for the
-    /// number-key panels. Polled with a bitmask change guard because these windows also close through Tab, Escape and their own X.</summary>
-    private void SyncToolSelection()
-    {
-        var topBar = (_utilBtnItemCreator != null || _utilBtnAod != null) ? FindTopBar() : null;
-        var tools = ToolsWindowController.Instance;
-        bool toolsOpen = tools != null && tools.IsOpen;
-        string tab = toolsOpen ? tools.ActiveTab : null;
-
-        int mask = 0;
-        if (toolsOpen && tab == "pallet") mask |= 1 << 0;
-        if (topBar != null && topBar.ItemCreatorPanel != null && topBar.ItemCreatorPanel.IsOpen) mask |= 1 << 1;
-        if (topBar != null && topBar.AODPanel != null && topBar.AODPanel.IsOpen) mask |= 1 << 2;
-        if (toolsOpen && tab == "dev") mask |= 1 << 3;
-        if (toolsOpen && tab == "settings") mask |= 1 << 4;
-        if (toolsOpen && tab == "hal") mask |= 1 << 5;
-        if (toolsOpen && tab == "balance") mask |= 1 << 6;
-        if (DailyObjectivesHud.IsShown) mask |= 1 << 7;
-        if (_stationaryMaterialView != null && _stationaryMaterialView.IsEnabled) mask |= 1 << 8;
-        if (GameCore.Building.Roof.RoofService.Instance != null && GameCore.Building.Roof.RoofService.Instance.ShowRoof) mask |= 1 << 9;
-
-        if (mask == _lastSyncedToolMask) return;
-        _lastSyncedToolMask = mask;
-
-        _utilBtnPalletBuilder?.EnableInClassList("selected", (mask & (1 << 0)) != 0);
-        _utilBtnItemCreator?.EnableInClassList("selected", (mask & (1 << 1)) != 0);
-        _utilBtnAod?.EnableInClassList("selected", (mask & (1 << 2)) != 0);
-        _devBtnConsole?.EnableInClassList("selected", (mask & (1 << 3)) != 0);
-        _devBtnSettings?.EnableInClassList("selected", (mask & (1 << 4)) != 0);
-        _devBtnHal?.EnableInClassList("selected", (mask & (1 << 5)) != 0);
-        _devBtnBalance?.EnableInClassList("selected", (mask & (1 << 6)) != 0);
-        _uiBtnObjectives?.EnableInClassList("selected", (mask & (1 << 7)) != 0);
-        _uiBtnStationaryMaterial?.EnableInClassList("selected", (mask & (1 << 8)) != 0);
-        _btnRoof?.EnableInClassList("selected", (mask & (1 << 9)) != 0);
-    }
-
-    // The top bar owns the Item Creator / AOD panels. Looked up lazily and cached, because SyncToolSelection runs every frame.
-    private TopBarUI _topBar;
-    private float _nextTopBarFind;
-    private TopBarUI FindTopBar()
-    {
-        if (_topBar == null && Time.unscaledTime >= _nextTopBarFind)
-        {
-            _topBar = FindAnyObjectByType<TopBarUI>();
-            _nextTopBarFind = Time.unscaledTime + 2f;   // never a per-frame scene search
-        }
-        return _topBar;
-    }
-
-    /// <summary>
-    /// Mirrors the open panels onto the bar using the same .selected class the build categories use.
-    /// Polled rather than evented because UIKeyBindingManager has no "panel changed" notification and
-    /// panels can also be closed by Tab or Escape, which never route through these buttons.
-    ///
-    /// Asks each panel whether it's open rather than comparing keys against CurrentOpenKey: a panel
-    /// registered floating is deliberately never the "current" key, so a single-key comparison showed
-    /// it as unlit the whole time it was on screen. Every panel is exclusive today, so at most one
-    /// button lights up, but the mask keeps that honest if a floating window comes back.
-    /// </summary>
-    private void SyncPlayBarSelection()
-    {
-        if (_playBarButtons.Count == 0) return;
-
-        var keys = UIKeyBindingManager.Instance;
-
-        // Bitmask purely as the change guard the single int used to be — this runs every frame, and
-        // rewriting the class list on all eight buttons unconditionally is what it exists to avoid.
-        int openMask = 0;
-        if (keys != null)
-        {
-            foreach (var kvp in _playBarButtons)
-                if (keys.IsPanelOpen(kvp.Key)) openMask |= 1 << kvp.Key;
-        }
-
-        if (openMask == _lastSyncedOpenMask) return;
-        _lastSyncedOpenMask = openMask;
-
-        foreach (var kvp in _playBarButtons)
-            kvp.Value.EnableInClassList("selected", (openMask & (1 << kvp.Key)) != 0);
+        bool lit = GameCore.Building.Roof.RoofService.Instance != null && GameCore.Building.Roof.RoofService.Instance.ShowRoof;
+        if (lit == _lastRoofLit) return;
+        _lastRoofLit = lit;
+        _btnRoof?.EnableInClassList("selected", lit);
     }
 
     private void Update()
     {
         _stationaryMaterialView?.Update();
-        SyncPlayBarSelection();
-        SyncToolSelection();
+        SyncRoofButton();
 
         // Self-heal IsPointerOverBuildMenu every frame instead of only at specific chokepoints
         // (UIKeyBindingManager opening/closing a panel, DevHudWindow/SystemsLogWindow detaching mid-
@@ -656,17 +361,112 @@ public class BuildMenuUI : MonoBehaviour
         {
             Vector2 mouse = Mouse.current.position.ReadValue();
             SyncPointerOverBuildMenu(mouse);
-            UpdateRailAutoHide(mouse);
+
+        }
+
+        UpdateDock();
+    }
+
+    // ── Department dock (HUD phase 1, 2026-12-20) ────────────────────
+
+    private GameCore.Hud.DepartmentDockLayout _dock;
+    private float _nextDockTick;
+
+    /// <summary>True while the dev overlay (` key) is on: the Dev department, test speeds and dev readouts show.</summary>
+    public static bool DevOverlayOn { get; private set; }
+    public static event Action<bool> DevOverlayChanged;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetDockStatics() { DevOverlayOn = false; DevOverlayChanged = null; }
+
+    /// <summary>The department dock, or null before the HUD is built.</summary>
+    public GameCore.Hud.DepartmentDockLayout Dock => _dock;
+
+    /// <summary>Puts layout A (the department dock) in the centre of the widget tray, hides the old Tool Bars rail and moves the
+    /// build bar into the dock's build slot. Idempotent: CacheElements runs on every enable.</summary>
+    private void BuildDock()
+    {
+        if (_root == null || _tray == null) return;
+
+        var center = TrayZone(DockableHudCard.ZoneCenter);
+        if (center == null) return;
+        if (_dock == null || _dock.Root.parent != center)
+        {
+            _dock?.Root.RemoveFromHierarchy();
+            var actions = new GameCore.Hud.HudActionsRuntime(this,
+                () => _stationaryMaterialView?.Toggle(),
+                () => _stationaryMaterialView != null && _stationaryMaterialView.IsEnabled);
+            _dock = new GameCore.Hud.DepartmentDockLayout(center, actions);
+            _dock.Root.SendToBack();
+            _dock.DepartmentChanged += OnDockDepartmentChanged;
+            _dock.DevVisible = DevOverlayOn;
+        }
+        if (_buildBar != null && _buildBar.parent != _dock.BuildSlot)
+        {
+            _buildBar.RemoveFromHierarchy();
+            _dock.BuildSlot.Add(_buildBar);
         }
     }
 
-    // ── Left rail + bottom widget tray ───────────────────────────────
+    private void OnDockDepartmentChanged(string id)
+    {
+        if (id == "build") { SetHudMode(HudMode.Build); return; }
+        if (_mode == HudMode.Build)
+        {
+            // Leaving build for a department: switch the bars WITHOUT SetHudMode's CloseAll, which would shut the window
+            // the department key just opened.
+            if (_submenuContainer != null && _categoryRow != null) CloseSubmenu();
+            _mode = HudMode.Play;
+            ApplyHudMode();
+            OnHudModeChanged?.Invoke(_mode);
+        }
+    }
 
-    /// <summary>Builds (once per document) the bottom widget tray and the left rail, and moves the mode
-    /// tabs and the four tab-group bars into the rail. Done in code rather than in the UXML so the bars,
-    /// their buttons and every name lookup stay exactly as they were; only their parent and look change
-    /// (see the .hud-rail rules in buildmenuNEW.uss).</summary>
-    private void BuildRailAndTray()
+    private void UpdateDock()
+    {
+        if (_dock == null) return;
+
+        if (!UIModalGuard.IsCapturing && !TextFieldHasFocus())
+        {
+            foreach (var d in GameCore.Hud.HudCatalog.Departments)
+            {
+                if (d.DevOnly) continue;
+                if (KeyBindings.Pressed(GameCore.Hud.DepartmentDockLayout.ActionFor(d.Id))) { _dock.PressDepartment(d.Id); break; }
+            }
+            if (KeyBindings.Pressed(GameAction.DevOverlay)) SetDevOverlay(!DevOverlayOn);
+        }
+
+        if (Time.unscaledTime < _nextDockTick) return;
+        _nextDockTick = Time.unscaledTime + 0.25f;
+        // Build mode ended some other way (Esc out of a tool does not change the HUD mode, but a mode switch elsewhere can).
+        if (_dock.ActiveDepartment == "build" && _mode != HudMode.Build) _dock.CloseTray();
+        _dock.Tick();
+        // Report windows live in this same document and would cover the card tray: keep the tray on top while a
+        // department is open (never while a world-blocking menu is up).
+        if (_dock.ActiveDepartment != null && !UIModalGuard.IsBlockingWorld && _tray?.parent != null &&
+            _tray.parent.IndexOf(_tray) != _tray.parent.childCount - 1)
+            _tray.BringToFront();
+    }
+
+    public void SetDevOverlay(bool on)
+    {
+        if (DevOverlayOn == on) return;
+        DevOverlayOn = on;
+        if (_dock != null) _dock.DevVisible = on;
+        DevOverlayChanged?.Invoke(on);
+    }
+
+    private bool TextFieldHasFocus()
+    {
+        var fe = _root?.panel?.focusController?.focusedElement as VisualElement;
+        return fe != null && (fe is TextField || fe.GetFirstAncestorOfType<TextField>() != null);
+    }
+
+    // ── Bottom widget tray ───────────────────────────────────────────
+
+    /// <summary>Builds (once per document) the bottom widget tray and its three dock zones (left, centre = the department
+    /// dock, right).</summary>
+    private void BuildTray()
     {
         if (_root == null) return;
 
@@ -694,119 +494,6 @@ public class BuildMenuUI : MonoBehaviour
         _trayZones[0] = _tray.Q<VisualElement>("TrayZoneLeft");
         _trayZones[1] = _tray.Q<VisualElement>("TrayZoneCenter");
         _trayZones[2] = _tray.Q<VisualElement>("TrayZoneRight");
-
-        _rail = _root.Q<VisualElement>("HudRail");
-        if (_rail == null)
-        {
-            _rail = new VisualElement { name = "HudRail", pickingMode = PickingMode.Position };
-            _rail.AddToClassList("hud-rail");
-            _railFlyout = new VisualElement { name = "HudRailFlyout", pickingMode = PickingMode.Position };
-            _railFlyout.AddToClassList("hud-rail-flyout");
-            _root.Add(_rail);
-            if (_modeTabs != null) { _modeTabs.RemoveFromHierarchy(); _rail.Add(_modeTabs); }
-            _rail.Add(_railFlyout);
-            foreach (var bar in new[] { _playBar, _buildBar, _staffBar, _reportsBar, _utilitiesBar, _devToolsBar, _uiControlBar })
-            {
-                if (bar == null) continue;
-                bar.RemoveFromHierarchy();
-                _railFlyout.Add(bar);
-            }
-
-            _railGrip = new VisualElement { name = "HudRailGrip", pickingMode = PickingMode.Ignore };
-            _railGrip.AddToClassList("hud-rail-grip");
-            // Vertical text on the edge tab (Tad, 2026-11-08): the tab is the trigger area, so it says what it opens.
-            var gripLabel = new Label("Tool Bars") { name = "HudRailGripLabel", pickingMode = PickingMode.Ignore };
-            gripLabel.AddToClassList("hud-rail-grip-label");
-            _railGrip.Add(gripLabel);
-            _root.Add(_railGrip);
-
-            _rail.RegisterCallback<GeometryChangedEvent>(_ => CenterRail());
-            _root.RegisterCallback<GeometryChangedEvent>(_ => CenterRail());
-            _rail.RegisterCallback<WheelEvent>(e => e.StopPropagation());
-            SetRailShown(false);
-        }
-        else
-        {
-            _railFlyout = _rail.Q<VisualElement>("HudRailFlyout");
-            _railGrip = _root.Q<VisualElement>("HudRailGrip");
-        }
-    }
-
-    /// <summary>Pins the rail's top edge to <see cref="RailFixedTop"/> (the same for every group), pushing it up
-    /// only when it is too tall to clear the widget tray, and keeps the edge grip at its top.
-    /// Re-runs on every geometry change (mode switch changes the
-    /// rail's height); writes only when the value actually moves, so it can't loop.</summary>
-    private void CenterRail()
-    {
-        if (_rail == null || _root == null) return;
-        float h = _root.resolvedStyle.height, rh = _rail.resolvedStyle.height;
-        if (float.IsNaN(h) || float.IsNaN(rh) || h < 1f) return;
-        // Every group (ORDERS/BUILD/STAFF/REPORTS) opens with its TOP at the same height (Tad, 2026-11-08: "about an
-        // inch below the top bar", the way BUILD sits), instead of being centred - centring put the shorter groups
-        // lower. Only a rail too tall to fit above the tray is pushed up, and never past RailMinTop.
-        float top = Mathf.Min(RailFixedTop, Mathf.Max(RailMinTop, h - BottomBarHeight - rh - 8f));
-        if (float.IsNaN(_rail.resolvedStyle.top) || Mathf.Abs(_rail.resolvedStyle.top - top) > 0.5f)
-            _rail.style.top = top;
-        if (_railGrip != null)
-        {
-            // Pinned near the rail's top (not its middle) so it does not wander between groups of different heights,
-            // and always sits inside the rail's height range, which is what the edge hot zone tests.
-            float gripTop = top + 6f;
-            if (float.IsNaN(_railGrip.resolvedStyle.top) || Mathf.Abs(_railGrip.resolvedStyle.top - gripTop) > 0.5f)
-                _railGrip.style.top = gripTop;
-        }
-    }
-
-    private void SetRailShown(bool shown)
-    {
-        _railShown = shown;
-        _railHideAt = -1f;
-        _rail?.EnableInClassList("hud-rail-hidden", !shown);
-        _railGrip?.EnableInClassList("hud-rail-grip-hidden", shown);
-        // The build item list hangs off the rail; it must not be left floating on its own.
-        if (!shown && _submenuOpen) CloseSubmenu();
-    }
-
-    /// <summary>Opens the rail while the mouse is on it, on the build item list hanging off it, or in the
-    /// thin hot zone along the left edge; hides it <see cref="RailHideDelay"/> s after the mouse leaves.
-    /// A per-frame bounds test (like SyncPointerOverBuildMenu) rather than Enter/Leave events, which go
-    /// missing under pointer capture and when the rail slides out from under a still cursor.</summary>
-    private void UpdateRailAutoHide(Vector2 screenPos)
-    {
-        if (_rail == null || !TryScreenToPanel(screenPos, out var p)) return;
-
-        // worldBound FOLLOWS the slide transform: hidden, the rail sits one rail-width LEFT of the screen
-        // (x = -W..0). Testing the cursor against that rect meant a cursor pushed off the left edge
-        // (negative x: Editor / second monitor) counted as "over the rail" -> it slid in -> its rect moved to
-        // 0..W and the cursor was no longer over it -> it slid out -> over again... the left-right jerk
-        // Tad saw (2026-11-08). So the rail's own rect is tested at its SHOWN position (0..width) only, and
-        // the two states use different zones: opening needs the cursor on the edge itself (0..hot zone),
-        // staying open tolerates a little overshoot past the edge, so the two never share a boundary.
-        Rect rb = _rail.worldBound;
-        bool inY = p.y >= rb.yMin && p.y <= rb.yMax;
-        bool over;
-        if (_railShown)
-            over = (inY && p.x >= -RailEdgeOvershoot && p.x <= rb.width)
-                   || (_submenuOpen && _submenuContainer != null && _submenuContainer.worldBound.Contains(p));
-        else
-        {
-            // Hidden: the edge tab (HudRailGrip, with its "Tool Bars" text) is the visible trigger, so anywhere on it
-            // opens the rail; the thin full-height edge strip still works too.
-            Rect gb = _railGrip != null ? _railGrip.worldBound : default;
-            over = (inY && p.x >= 0f && p.x <= RailEdgeHotZone)
-                   || (gb.width > 0f && gb.Contains(p));
-        }
-
-        if (over)
-        {
-            _railHideAt = -1f;
-            if (!_railShown) SetRailShown(true);
-        }
-        else if (_railShown)
-        {
-            if (_railHideAt < 0f) _railHideAt = Time.unscaledTime + RailHideDelay;
-            else if (Time.unscaledTime >= _railHideAt) SetRailShown(false);
-        }
     }
 
     /// <summary>Wraps the mini dock schedule in drag-in/drag-out behaviour (once per element) and puts it
@@ -868,149 +555,67 @@ public class BuildMenuUI : MonoBehaviour
         el.RegisterCallback<WheelEvent>(evt => evt.StopPropagation());
     }
 
-    /// <summary>
-    /// Shows <paramref name="text"/> in the shared ChevronTooltipUI singleton while the cursor is over
-    /// <paramref name="tab"/>, and hides it on leave. Reuses that cursor-following tooltip rather than
-    /// building a second one, since UI Toolkit's built-in `tooltip` property never renders on a
-    /// runtime UIDocument HUD.
-    /// </summary>
-    private static void AttachModeTabTooltip(Button tab, string text)
+    /// <summary>True while any report window is on screen — read by TopBarUI's Escape chain so Esc closes it like every
+    /// other open HUD panel.</summary>
+    public bool IsReportsOpen
     {
-        if (tab == null) return;
-
-        tab.RegisterCallback<PointerEnterEvent>(_ => ChevronTooltipUI.Ensure().Show(GetMouseScreenPosition(), text));
-        tab.RegisterCallback<PointerLeaveEvent>(_ => ChevronTooltipUI.Ensure().Hide());
-    }
-
-    /// <summary>Mirrors ChevronTooltipUI's own cursor read so the tooltip's first frame lands under
-    /// the pointer immediately instead of snapping there on the next Update.</summary>
-    private static Vector2 GetMouseScreenPosition()
-    {
-        return UnityEngine.InputSystem.Mouse.current != null
-            ? UnityEngine.InputSystem.Mouse.current.position.ReadValue()
-            : Vector2.zero;
-    }
-
-    /// <summary>True while the Reports mode/panel is the one on screen — read by TopBarUI's Escape
-    /// chain so Esc can back out of it like every other open HUD panel.</summary>
-    public bool IsReportsOpen => _mode == HudMode.Reports;
-
-    /// <summary>The Reports tab toggles rather than just switches: clicking it while already open
-    /// closes it (back to whichever mode was active before), clicking it while closed opens it.</summary>
-    private void OnTabReportsClicked()
-    {
-        if (_mode == HudMode.Reports)
+        get
         {
-            CloseReports();
-            return;
+            if (_reportsController == null) return false;
+            foreach (ReportsPanelController.Tab t in Enum.GetValues(typeof(ReportsPanelController.Tab)))
+                if (_reportsController.IsOpen(t)) return true;
+            return false;
         }
-
-        _modeBeforeReports = _mode;
-        SetHudMode(HudMode.Reports);
     }
 
-    /// <summary>Closes the Reports panel via the X button, Escape, or the tab-toggle above — all three
-    /// routes land here. Returns to whichever mode was active before Reports was opened. No-ops if
-    /// Reports isn't the current mode.</summary>
-    public void CloseReports()
-    {
-        if (_mode != HudMode.Reports) return;
-        SetHudMode(_modeBeforeReports);
-    }
+    /// <summary>Closes every report window (Escape).</summary>
+    public void CloseReports() => _reportsController?.CloseAll();
 
-    /// <summary>Switches which bottom bar is up. No-ops if already in that mode.</summary>
+    /// <summary>Switches between Build and Play. No-ops if already in that mode.</summary>
     public void SetHudMode(HudMode mode)
     {
         if (_mode == mode) return;
         _mode = mode;
 
-        // A submenu left open over the play bar would be a build affordance in a mode that has no
-        // build tools, and its item clicks still fire.
+        // A submenu left open would be a build affordance outside build mode, and its item clicks still fire.
         if (_submenuContainer != null && _categoryRow != null) CloseSubmenu();
 
-        // Switching modes is a context switch, so nothing from the old one should survive it —
-        // otherwise you land in Build with the Work Queue still up. Same call Tab makes, which also
-        // means it inherits Tab's behaviour of closing the Shift Manager without its unsaved-changes
-        // prompt. Clears the play buttons' highlight for free: CloseAll resets CurrentOpenKey, and
-        // SyncPlayBarSelection picks that up on the next frame.
+        // Switching modes is a context switch, so nothing from the old one should survive it — otherwise you land in Build
+        // with the Work Queue still up. Same call Tab makes.
         UIKeyBindingManager.Instance?.CloseAll();
 
         ApplyHudMode();
         OnHudModeChanged?.Invoke(_mode);
     }
 
-    /// <summary>
-    /// Fired after the visible bar changes, so widgets docked INTO a bar can move to the one that's
-    /// now on screen.
-    ///
-    /// A VisualElement has exactly one parent, so anything parented to the build bar simply vanishes
-    /// when the play bar is shown — which is what happened to the dev HUD (FPS + graphics preset).
-    /// An event rather than BuildMenuUI knowing about the dev HUD directly: the bar shouldn't have to
-    /// enumerate its tenants, and anything else docked later gets the same treatment for free.
-    /// </summary>
+    /// <summary>Fired after the HUD mode changes, so widgets docked in the tray can re-dock (DevHudWindow, SystemsLog).</summary>
     public static event System.Action<VisualElement> OnActiveBarChanged;
 
     private void ApplyHudMode()
     {
-        bool build = _mode == HudMode.Build;
-        bool play = _mode == HudMode.Play;
-        bool staff = _mode == HudMode.Staff;
-        bool reports = _mode == HudMode.Reports;
-        bool utilities = _mode == HudMode.Utilities;
-        bool devTools = _mode == HudMode.DevTools;
-        bool uiControl = _mode == HudMode.UiControl;
-
-        SetHidden(_buildBar, !build);
-        SetHidden(_playBar, !play);
-        SetHidden(_staffBar, !staff);
-        SetHidden(_reportsBar, !reports);
-        SetHidden(_utilitiesBar, !utilities);
-        SetHidden(_devToolsBar, !devTools);
-        SetHidden(_uiControlBar, !uiControl);
-
+        SetHidden(_buildBar, _mode != HudMode.Build);
         DockMiniTimeline();
-
-        SetTabActive(_tabBuild, build);
-        SetTabActive(_tabPlay, play);
-        SetTabActive(_tabStaff, staff);
-        SetTabActive(_tabReports, reports);
-        SetTabActive(_tabUtilities, utilities);
-        SetTabActive(_tabDevTools, devTools);
-        SetTabActive(_tabUiControl, uiControl);
-
-        // Data can go stale while another mode was up (money/inventory/ops keep changing in the
-        // background), so pull a fresh snapshot every time the tab comes back on screen rather than
-        // relying on a live-bound refresh loop.
-        if (reports) _reportsController?.Refresh();
-        else _reportsController?.CloseAll();
-
         OnActiveBarChanged?.Invoke(ActiveBar);
     }
 
-    /// <summary>The small dock schedule follows the mode switch so it shows on EVERY tab, not just Orders: an element has one
-    /// parent, so it is moved into whichever bar is visible, just in front of that bar's utility row when it has one (the bars
-    /// are space-between, so it sits between the buttons and the utility row as it always did on Orders).</summary>
+    /// <summary>Puts the small dock schedule (and HAL's running score) back in the widget tray, or floating where the
+    /// player dragged it.</summary>
     private void DockMiniTimeline()
     {
         var el = _miniTimeline != null ? _miniTimeline.Root : null;
         if (el == null || _tray == null) return;
 
-        // Lives in the widget tray (or floating, if the player dragged it out) on every tab.
         EnsureTimelineCard();
         HalScoreModal.DockInto(TrayZone(DockableHudCard.ZoneRight));   // HAL 9000's running score: right side of the tray
     }
 
-    // EnableInClassList rather than Add/RemoveFromClassList: the classes are also set in the UXML, and
+    // EnableInClassList rather than Add/RemoveFromClassList: the class is also set in the UXML, and
     // CacheElements runs twice, so the add/remove pair can leave a duplicate entry behind.
     private static void SetHidden(VisualElement el, bool hidden)
     {
         el?.EnableInClassList("buildmenu-bar-hidden", hidden);
     }
 
-    private static void SetTabActive(Button tab, bool active)
-    {
-        tab?.EnableInClassList("buildmenu-mode-tab-active", active);
-    }
 
     private void BuildCategoryButtons()
     {
@@ -1081,15 +686,6 @@ public class BuildMenuUI : MonoBehaviour
         }
 
         PopulateUtilityRow(_utilityRow);
-
-        // Removed from the hierarchy outright, not just display:none — the Dev HUD's drag-to-dock
-        // ghost preview (DevHudWindow.ComputeInsertIndex) walks this same bar's direct children and
-        // compares each one's worldBound.center.x; a display:none sibling still enumerates as a child
-        // but reports degenerate (0,0) bounds, which would silently skew that index math by one slot.
-        // Fully removing it avoids that class of bug rather than relying on every future bar-child
-        // consumer to remember to skip hidden ones.
-        // Already gone on a second pass over the same tree (Play mode keeps the UI between sessions) - that is the intended end state, not an error.
-        _playUtilityRow?.RemoveFromHierarchy();
     }
 
     private void PopulateUtilityRow(VisualElement row)
@@ -1350,19 +946,18 @@ public class BuildMenuUI : MonoBehaviour
         Vector2 rootPos = _root.worldBound.position;
         Rect buttonRect = _lastClickedCategoryButton.worldBound;
 
-        // The category buttons are now in the left rail: the item list opens to the RIGHT of the rail with its
-        // TOP level with the rail's top (Tad, 2026-11-08: every list opens at the same height, not level with the
-        // clicked row), kept above the widget tray.
-        if (_rail != null)
+        // HUD phase 1 (2026-12-20): with the department dock the build bar floats above the dock, so the item list opens
+        // ABOVE the clicked category, kept on screen.
+        if (_dock != null)
         {
-            float left = _rail.worldBound.xMax - rootPos.x + 6f;
-            float listH = _submenuContainer.resolvedStyle.height;
-            if (float.IsNaN(listH)) listH = 0f;
-            float maxTop = _root.resolvedStyle.height - BottomBarHeight - listH - 8f;
-            float top = Mathf.Clamp(_rail.worldBound.y - rootPos.y, 8f, Mathf.Max(8f, maxTop));
-            _submenuContainer.style.left = left;
-            _submenuContainer.style.top = top;
-            _submenuContainer.style.bottom = StyleKeyword.Auto;
+            float rootW = _root.resolvedStyle.width, rootH = _root.resolvedStyle.height;
+            float listW = _submenuContainer.resolvedStyle.width;
+            if (float.IsNaN(listW)) listW = 0f;
+            float barTop = _buildBar.worldBound.yMin - rootPos.y;
+            float x = Mathf.Clamp(buttonRect.x - rootPos.x, 8f, Mathf.Max(8f, rootW - listW - 8f));
+            _submenuContainer.style.left = x;
+            _submenuContainer.style.bottom = Mathf.Max(0f, rootH - barTop + 8f);
+            _submenuContainer.style.top = StyleKeyword.Auto;
             return;
         }
 

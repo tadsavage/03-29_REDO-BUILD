@@ -94,6 +94,8 @@ public sealed class DockableHudCard
             ? PlayerPrefs.GetInt(_prefKey + "_Floating") == 1
             : !_defaultDocked;
         Zone = Mathf.Clamp(PlayerPrefs.GetInt(_prefKey + "_Zone", _defaultZone), ZoneLeft, ZoneRight);
+        // The centre of the tray belongs to the department dock (HUD phase 1, 2026-12-20): a card saved there moves right.
+        if (Zone == ZoneCenter) Zone = ZoneRight;
 
         if (!floating)
         {
@@ -283,13 +285,14 @@ public sealed class DockableHudCard
 
     // ── Zones and the ghost ──────────────────────────────────────────
 
-    /// <summary>Which third of the tray a screen x falls in.</summary>
+    /// <summary>Which half of the tray a screen x falls in. The centre zone holds the department dock (HUD phase 1,
+    /// 2026-12-20), so cards dock left or right only.</summary>
     private static int ZoneAt(VisualElement tray, float x)
     {
         var b = tray.worldBound;
         if (b.width < 1f) return ZoneLeft;
         float t = (x - b.xMin) / b.width;
-        return t < 1f / 3f ? ZoneLeft : (t < 2f / 3f ? ZoneCenter : ZoneRight);
+        return t < 0.5f ? ZoneLeft : ZoneRight;
     }
 
     private static int ZoneIndexOf(VisualElement zone)
