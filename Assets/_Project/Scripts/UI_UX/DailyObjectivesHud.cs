@@ -46,7 +46,7 @@ public static class DailyObjectivesHud
     static readonly Color Orange = new Color(1f, 0.58f, 0.10f), Ink = new Color(0.95f, 0.97f, 1f), Dim = new Color(0.62f, 0.72f, 0.82f),
                           Gold = new Color(1f, 0.82f, 0.25f), Green = new Color(0.40f, 0.92f, 0.50f), Red = new Color(1f, 0.38f, 0.33f),
                           Navy = new Color(0.06f, 0.08f, 0.12f, 0.90f);
-    const string PrefsKey = "DailyObjectives.v1", CollapsedKey = "DailyObjectives.collapsed", HiddenKey = "DailyObjectives.hidden";
+    const string PrefsKey = "DailyObjectives.v1", CollapsedKey = "DailyObjectives.collapsed", HiddenKey = "DailyObjectives.v2.hidden";   // v2 (2026-12-21): the old UI CONTROL hide no longer has a button; the card folds instead, so it shows once
 
     // ── state (statics outlive Play sessions: domain reload is off) ───────────
     static GameObject _driver;
@@ -291,7 +291,9 @@ public static class DailyObjectivesHud
         e.style.borderTopLeftRadius = e.style.borderTopRightRadius = e.style.borderBottomLeftRadius = e.style.borderBottomRightRadius = r;
 
     static readonly Color Soft = new Color(0.84f, 0.91f, 0.97f);
-    const string PosXKey = "DailyObjectives.x", PosYKey = "DailyObjectives.y", ScaleKey = "DailyObjectives.scale";
+    // v2 keys (HUD phase 2, 2026-12-21): the card moved to the top left under the money plate, so spots saved for the old right-edge box reset once.
+    const string PosXKey = "DailyObjectives.v2.x", PosYKey = "DailyObjectives.v2.y", ScaleKey = "DailyObjectives.scale";
+    static Label _fold;
     const float HudWidth = 412f, MinScale = 0.7f, MaxScale = 1.6f;
     static float _scale = 1f;
     static bool _pinned;   // false until the player moves or resizes it: until then it hugs the right edge
@@ -321,7 +323,11 @@ public static class DailyObjectivesHud
         _scale = Mathf.Clamp(float.IsNaN(sx) ? 1f : sx, MinScale, MaxScale);
         _hud = new VisualElement { name = "DailyObjectivesHud", pickingMode = PickingMode.Position };
         _hud.style.position = Position.Absolute; _hud.style.top = 118; _hud.style.width = HudWidth;
-        _hud.style.backgroundColor = Color.clear;   // see-through: outlined text over the game
+        // A navy card (HUD phase 2) instead of bare outlined text, matching the dock and the top bar.
+        _hud.style.backgroundColor = new Color(0.06f, 0.09f, 0.14f, 0.82f);
+        _hud.style.borderTopLeftRadius = _hud.style.borderTopRightRadius = _hud.style.borderBottomLeftRadius = _hud.style.borderBottomRightRadius = 10;
+        _hud.style.borderTopWidth = _hud.style.borderBottomWidth = _hud.style.borderLeftWidth = _hud.style.borderRightWidth = 2;
+        _hud.style.borderTopColor = _hud.style.borderBottomColor = _hud.style.borderLeftColor = _hud.style.borderRightColor = new Color(0.36f, 0.61f, 0.77f, 0.85f);
         _hud.style.paddingTop = 4; _hud.style.paddingBottom = 6; _hud.style.paddingLeft = 8; _hud.style.paddingRight = 8;
         _hud.style.transformOrigin = new TransformOrigin(Length.Percent(0), Length.Percent(0));
         _hud.style.scale = new Scale(new Vector2(_scale, _scale));
@@ -329,11 +335,13 @@ public static class DailyObjectivesHud
         {
             _hud.style.left = PlayerPrefs.GetFloat(PosXKey); _hud.style.top = PlayerPrefs.GetFloat(PosYKey); _pinned = true;
         }
-        else { _hud.style.right = 14; _pinned = false; }
+        else { _hud.style.left = 14; _hud.style.top = 66; _pinned = true; }   // top left, under the money plate
 
         var head = new VisualElement { pickingMode = PickingMode.Position };
         head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.height = 34; head.style.flexShrink = 0;
-        var title = Out(L(26, Orange, true)); title.text = "OBJECTIVE"; title.style.flexGrow = 1; title.style.height = 34;
+        _fold = Out(L(18, Orange, true, TextAnchor.MiddleCenter)); _fold.style.width = 22; _fold.style.height = 34; _fold.text = _collapsed ? "+" : "-";
+        head.Add(_fold);
+        var title = Out(L(26, Orange, true)); title.text = "TODAY'S GOALS"; title.style.flexGrow = 1; title.style.height = 34;
         _dayLabel = Out(L(13, Soft, true, TextAnchor.MiddleRight)); _dayLabel.style.width = 104; _dayLabel.style.height = 34; _dayLabel.style.marginRight = 6;
         _count = Out(L(15, Gold, true, TextAnchor.MiddleRight)); _count.style.width = 52; _count.style.height = 34;
         head.Add(title); head.Add(_dayLabel); head.Add(_count);
@@ -370,6 +378,7 @@ public static class DailyObjectivesHud
                 _collapsed = !_collapsed;
                 try { PlayerPrefs.SetInt(CollapsedKey, _collapsed ? 1 : 0); } catch { }
                 if (_rowsHost != null) _rowsHost.style.display = _collapsed ? DisplayStyle.None : DisplayStyle.Flex;
+                if (_fold != null) _fold.text = _collapsed ? "+" : "-";
             }
             e.StopPropagation();
         });

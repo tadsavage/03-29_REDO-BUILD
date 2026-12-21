@@ -53,6 +53,10 @@
                     <ui:Button name="ig-btn-good"     text="GOOD ENOUGH" class="gfx-btn gfx-btn-green"/>
                     <ui:Button name="ig-btn-screamin" text="SCREAMIN"   class="gfx-btn gfx-btn-blue"/>
                 </ui:VisualElement>
+                <ui:Label text="WAREHOUSE VIEW" class="settings-section-header"/>
+                <ui:VisualElement class="settings-row">
+                    <ui:Button name="ig-btn-warehouse-material" text="PLAIN MATERIAL: OFF" class="gfx-btn gfx-btn-blue" tooltip="Shows the building in one plain material so workers and machines stand out."/>
+                </ui:VisualElement>
                 <ui:Label text="DIFFICULTY" class="settings-section-header"/>
                 <ui:VisualElement class="settings-row">
                     <ui:Button name="ig-btn-diff-clerk"      text="CLERK"      class="gfx-btn gfx-btn-green"/>

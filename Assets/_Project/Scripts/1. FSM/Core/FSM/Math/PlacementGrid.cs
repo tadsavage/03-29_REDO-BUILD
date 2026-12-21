@@ -144,10 +144,10 @@ public class PlacementGrid : MonoBehaviour
         if (list == null || list.Count == 0)
             return false;
 
-        // Foundations, Floors, ignorePlacementRules, and ClearsGridAfterPlacement do NOT count as occupied
+        // Foundations, Floors, ignorePlacementRules, ClearsGridAfterPlacement and flat paving (asphalt / curbs, 2026-12-21) do NOT count as occupied
         foreach (var entry in list)
         {
-            if (!IsGround(entry.data) && !entry.data.isFloor && !entry.data.ignorePlacementRules && !entry.data.ClearsGridAfterPlacement)
+            if (!IsGround(entry.data) && !entry.data.isFloor && !entry.data.ignorePlacementRules && !entry.data.ClearsGridAfterPlacement && !entry.data.canOverlapBufferCells)
                 return true;
         }
         return false;
@@ -385,6 +385,9 @@ public class PlacementGrid : MonoBehaviour
             // that isn't actually present in this cell.
             if (entry.isBuffer)
                 continue;
+            // Flat paving (asphalt / curbs) adds no height: everything ignores it (Mr Savage, 2026-12-21). Its objHeight is 1.
+            if (entry.data != null && entry.data.canOverlapBufferCells)
+                continue;
 
             bool isGround = IsGround(entry.data);
 
@@ -458,6 +461,9 @@ public class PlacementGrid : MonoBehaviour
             if (entry.data != null && (entry.data.canBeReplacedByDoor || entry.data.replacesWalls))
                 continue;
             if (entry.isBuffer)
+                continue;
+            // Flat paving (asphalt / curbs) adds no height: everything ignores it (Mr Savage, 2026-12-21). Its objHeight is 1.
+            if (entry.data != null && entry.data.canOverlapBufferCells)
                 continue;
 
             bool isGround = IsGround(entry.data);

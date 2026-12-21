@@ -18,6 +18,14 @@ public class TopBarSettingsPanel : MonoBehaviour
     private int _igCurrentResIdx = 1;
     private int _igPendingResIdx = -1;
 
+    private Button _igBtnWarehouseMaterial;
+
+    private void RefreshWarehouseMaterialButton()
+    {
+        if (_igBtnWarehouseMaterial != null)
+            _igBtnWarehouseMaterial.text = BuildMenuUI.WarehouseMaterialOn ? "PLAIN MATERIAL: ON" : "PLAIN MATERIAL: OFF";
+    }
+
     // UI state
     private VisualElement _igSettingsOverlay;
     private VisualElement _igResConfirmOverlay;
@@ -73,6 +81,11 @@ public class TopBarSettingsPanel : MonoBehaviour
         });
         RefreshAutoSaveButtons();
 
+        // Warehouse view (HUD phase 2, 2026-12-21): the plain-material view lives here now that the old UI CONTROL bar is gone.
+        _igBtnWarehouseMaterial = hudRoot.Q<Button>("ig-btn-warehouse-material");
+        _igBtnWarehouseMaterial?.RegisterCallback<ClickEvent>(_ => { BuildMenuUI.ToggleWarehouseMaterial(); RefreshWarehouseMaterialButton(); });
+        RefreshWarehouseMaterialButton();
+
         // Settings done button
         hudRoot.Q<Button>("ig-settings-done")?.RegisterCallback<ClickEvent>(_ => Close());
 
@@ -90,6 +103,7 @@ public class TopBarSettingsPanel : MonoBehaviour
 
     public void Open()
     {
+        RefreshWarehouseMaterialButton();
         if (_igSettingsOverlay != null)
         {
             _igSettingsOverlay.style.display = DisplayStyle.Flex;

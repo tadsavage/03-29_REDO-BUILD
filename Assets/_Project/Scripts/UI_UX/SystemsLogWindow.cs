@@ -218,6 +218,7 @@ public class SystemsLogWindow : MonoBehaviour
         _docRoot = _doc.rootVisualElement;
         if (_docRoot == null) return;
         _docRoot.pickingMode = PickingMode.Ignore;
+        _showAll = PlayerPrefs.GetInt(ShowAllKey, 0) == 1;
 
         BuildMenuUI.OnActiveBarChanged -= FollowActiveBar;
         BuildMenuUI.OnActiveBarChanged += FollowActiveBar;
@@ -287,7 +288,7 @@ public class SystemsLogWindow : MonoBehaviour
         // 46px in both; close is 30px floating / 24px docked, so 40 covers either) plus a small gap,
         // so the wrapping subtitle text (already WhiteSpace.Normal) wraps within that zone instead of
         // spilling under a button.
-        titleTextRow.style.marginLeft = 112; // CLEAR + A- + A+
+        titleTextRow.style.marginLeft = 158; // CLEAR + A- + A+ + FEED/ALL
         titleTextRow.style.marginRight = 40;
 
         var title = new Label(DockedTitle);
@@ -379,9 +380,14 @@ public class SystemsLogWindow : MonoBehaviour
         var fontDown = MakeFontButton("A-", 56f, () => NudgeFontScale(-FontScaleStep));
         var fontUp = MakeFontButton("A+", 84f, () => NudgeFontScale(+FontScaleStep));
 
+        // Floor feed (HUD phase 2, 2026-12-21): FEED shows only money, trucks / doors / orders and problems; ALL shows everything.
+        _feedButton = MakeFontButton(_showAll ? "ALL" : "FEED", 112f, ToggleFeedFilter);
+        _feedButton.style.width = 42; _feedButton.style.fontSize = 10;
+        _feedButton.tooltip = "FEED: money, trucks, orders and problems only. ALL: every message.";
         titleBar.Add(clear);
         titleBar.Add(fontDown);
         titleBar.Add(fontUp);
+        titleBar.Add(_feedButton);
         titleBar.Add(titleTextRow);
         titleBar.Add(close);
 
@@ -611,6 +617,14 @@ public class SystemsLogWindow : MonoBehaviour
         var parent = docked ? _panel : _titleBar;
         if (_fontDownButton.parent != parent) parent.Add(_fontDownButton);
         if (_fontUpButton.parent != parent) parent.Add(_fontUpButton);
+        if (_feedButton != null && _feedButton.parent != parent) parent.Add(_feedButton);
+        if (_feedButton != null)
+        {
+            _feedButton.style.left = docked ? StyleKeyword.Auto : 112f;
+            _feedButton.style.right = docked ? 56f : StyleKeyword.Auto;
+            _feedButton.style.top = docked ? 4f : 5f;
+            _feedButton.style.height = docked ? 24f : 30f;
+        }
 
         if (docked)
         {
@@ -661,6 +675,33 @@ public class SystemsLogWindow : MonoBehaviour
 
     // ── Entries ───────────────────────────────────────────────────────
 
+    // ── Floor feed filter ─────────────────────────────────────────────
+
+    private const string ShowAllKey = "SystemsLog.ShowAll";
+    private static bool _showAll;   // read from PlayerPrefs in TryBuild (PlayerPrefs is not allowed in a field initializer)
+    private Button _feedButton;
+    private static readonly System.Text.RegularExpressions.Regex FeedWords = new System.Text.RegularExpressions.Regex(
+        @"\b(truck|trailer|door|dock|gate|PO|order|OG\d+|IG\d+|shipped|ship|fine|fined|late|paid|\$)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>The floor feed keeps money, trucks / doors / orders and problems; HAL decisions and system chatter only show under ALL.</summary>
+    public static bool IsFeedLine(string message, Color color)
+    {
+        if (color == HalColor || color == SystemColor) return false;
+        if (color == RevenueColor || color == WarningColor || color == GuardColor || color == CelebrationColor) return true;
+        return !string.IsNullOrEmpty(message) && (message.Contains("$") || FeedWords.IsMatch(message));
+    }
+
+    private void ToggleFeedFilter()
+    {
+        _showAll = !_showAll;
+        try { PlayerPrefs.SetInt(ShowAllKey, _showAll ? 1 : 0); } catch { }
+        if (_feedButton != null) _feedButton.text = _showAll ? "ALL" : "FEED";
+        if (_scroll == null) return;
+        foreach (var row in _scroll.contentContainer.Children())
+            row.style.display = _showAll || (row.userData is bool f && f) ? DisplayStyle.Flex : DisplayStyle.None;
+    }
+
     private void AddEntry(string time, string message, Color messageColor)
     {
         if (_scroll == null) return;
@@ -710,6 +751,8 @@ public class SystemsLogWindow : MonoBehaviour
 
         row.Add(timeLabel);
         row.Add(msgLabel);
+        row.userData = IsFeedLine(message, messageColor);
+        if (!_showAll && !(bool)row.userData) row.style.display = DisplayStyle.None;
 
         // Only snap the view back to the newest entry if the reader was already at (or near) the top —
         // preserves scroll position for anyone deliberately reading back through older entries.

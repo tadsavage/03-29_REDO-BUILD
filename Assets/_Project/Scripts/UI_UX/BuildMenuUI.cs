@@ -173,6 +173,10 @@ public class BuildMenuUI : MonoBehaviour
     /// document instead of floating in one of their own (see DevHudWindow).</summary>
     public static BuildMenuUI Instance { get; private set; }
 
+    /// <summary>The plain "warehouse material" view (Menu > Settings > WAREHOUSE VIEW, and the dev overlay).</summary>
+    public static void ToggleWarehouseMaterial() => Instance?._stationaryMaterialView?.Toggle();
+    public static bool WarehouseMaterialOn => Instance != null && Instance._stationaryMaterialView != null && Instance._stationaryMaterialView.IsEnabled;
+
     /// <summary>Root of the bottom HUD document. Null until OnEnable has run.</summary>
     public VisualElement Root => _root;
 

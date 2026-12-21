@@ -1,5 +1,17 @@
 # CLAUDE.md
 
+## 2026-12-21: HUD redesign phase 2 - alerts, door board, floor feed, goals card - compiled 0 errors, EditMode 39/39, checked in Play, NOT committed
+
+- Plan `docs/superpowers/plans/2026-12-21-hud-phase2.md`. Code in `Scripts/UI_UX/Hud/`: `HudAlerts` (data + rules, tested by `HudAlertsTests`), `HudAlertsRuntime` (1 s checks), `HudPhase2View` (bell, stack, door board). All self-bootstrapping, on the top bar document.
+- ALERTS box in the top bar (before MENU) with a count (red if any danger). Cards hang under it at top right, newest first, max 5 + "N more"; a new one slides in; click = camera glides there (`FreeLookCamera.ZoomOnto`), X = dismiss; click ALERTS to fold the list. Never pauses or moves anything by itself.
+- Alert rules (Mr Savage approved the list): truck at the door-wait spot 5+ game min; outbound order within 60 min of its deadline (amber) or past it (red); loaded trailer still docked 30+ min past its deadline; worker injured; cash under $15,000; fine charged (one-shot); "made no progress on order" warning (one-shot, 10 real min). State alerts clear themselves; a dismissed one stays hidden until its condition clears and comes back.
+- DOORS board, right edge above the tray: per door what is docked now (order + % picked / loaded, ready / PO unloading), red when late, and the next booking. Click a row = fly to the door.
+- Systems Log = floor feed: FEED button (default) shows money, trucks / doors / orders, warnings and gate guard lines; ALL shows everything (PlayerPrefs `SystemsLog.ShowAll`).
+- Objectives = "TODAY'S GOALS" navy card, top left under the money plate, +/- fold on the header. New PlayerPrefs keys (`DailyObjectives.v2.*`) so old spots and the old hide reset once.
+- Warehouse Material: Menu > Settings > WAREHOUSE VIEW button (`BuildMenuUI.ToggleWarehouseMaterial`), still also in the dev overlay.
+- Seen in Play (slot 1 "pre-Hire Load", 3 doors): bell + count, test alert cards, click flew the camera to door 1, X cleared it, board rows, goals card. Not yet seen: real alerts from a running shift, a docked truck row, the Settings button, the docked FEED button position.
+- 2026-12-21: asphalt / curbs (`canOverlapBufferCells`) are now IGNORED by placement (Mr Savage): any object may stand on them (`PlacementValidator`, was Barrier / Flavor only), they add no stack height (`GetStackHeight` / `GetStackHeightIgnoringWalls` skip them; their objHeight is 1) and `IsOccupied` does not count them. Striped stall pieces unchanged. Tested in Play: vending machine, bench, rack placed on a 4x4 blank asphalt, all at Y 0.00. Also: the DOORS board hides in build mode, and ALERTS takes the money label's font once it has resolved.
+
 ## 2026-12-20 (night): HUD redesign phase 1 - department dock - compiled 0 errors, EditMode 31/31, checked in Play, committed
 
 - Spec `docs/superpowers/specs/2026-12-20-hud-redesign-design.md`, plan `docs/superpowers/plans/2026-12-20-hud-phase1-dock.md`, proposal page `docs/HUD_Redesign/index.html` (Mr Savage chose layout A).

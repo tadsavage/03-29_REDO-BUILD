@@ -278,8 +278,8 @@ public class PlacementValidator : MonoBehaviour
             if (data.canOverlapBufferCells && (entry.isBuffer || !MeshStandsInCell(entry.instance, cell)))
                 continue;
 
-            // Barriers (stairwells, fences, cones) and flavor props may stand on flat paving (asphalt / curbs).
-            if (entry.data.canOverlapBufferCells && (data.category == "Barrier" || data.category == "Flavor")) continue;
+            // Flat paving (asphalt / curbs) never blocks anything: every object may stand on it (Mr Savage, 2026-12-21; was Barrier / Flavor only).
+            if (entry.data.canOverlapBufferCells) continue;
 
             // SPECIAL CASE: Floors are allowed to overlap with anything (they shuffle to the bottom)
             if (data.isFloor)
