@@ -26,6 +26,18 @@ public class ParkingPieceSnap : MonoBehaviour
 
     private void OnDisable() => CancelInvoke(nameof(Snap));
 
+    /// <summary>True when the grid cell under <paramref name="p"/> holds a Foundation (so a floor tile hit there is the foundation's top).</summary>
+    private static bool OnFoundation(Vector3 p)
+    {
+        var grid = SceneLookup.Grid;
+        if (grid == null) return false;
+        var list = grid.GetObjectsInCell(grid.WorldToCell(p));
+        if (list == null) return false;
+        foreach (var e in list)
+            if (e.instance != null && e.instance.activeSelf && e.data != null && e.data.category == "Foundation") return true;
+        return false;
+    }
+
     private void Snap()
     {
         if (surface == null) return;
@@ -44,6 +56,10 @@ public class ParkingPieceSnap : MonoBehaviour
             if (h.collider.GetComponentInParent<ParkingPieceSnap>() != null) continue;     // another lot piece
             if (h.point.y > transform.position.y + 1.3f) continue;                            // a car, hedge or sign standing there, not ground
             if (h.point.y < transform.position.y - 1.5f) break;                              // too far below: no ground of ours
+            // A foundation (and the floor tiles on it) laid OVER the paving covers it: the paint stays on the ground below (2026-12-21).
+            var hitPo = h.collider.GetComponentInParent<PlacedObject>();
+            if (hitPo != null && hitPo.data != null && hitPo.data.category == "Foundation") continue;
+            if (OnFoundation(h.point)) continue;
             // Ground = the terrain layer, or a placed Grounds / Floor tile. Props that happen to stand under the piece are not.
             bool isGround = groundLayer >= 0 && h.collider.gameObject.layer == groundLayer;
             if (!isGround)

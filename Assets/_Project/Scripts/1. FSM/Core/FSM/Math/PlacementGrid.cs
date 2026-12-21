@@ -279,7 +279,7 @@ public class PlacementGrid : MonoBehaviour
             bool isPaving = entry.data != null && entry.data.canOverlapBufferCells;
             float yPos = isGround ? 0f
                        : entry.data.isFloor ? currentY + entry.data.objHeight * 0.5f
-                       : isPaving ? surfaceY
+                       : isPaving ? 0f          // flat paving stays at yard level (ParkingPieceSnap lays its paint); a foundation laid over it covers it (2026-12-21)
                        : currentY;
 
             var bd = entry.instance.GetComponent<BuildingData>();

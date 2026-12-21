@@ -264,6 +264,8 @@ public class PlacementValidator : MonoBehaviour
             // foundations to merge meshes and leave behind orphaned tiles on delete.
             if (isPlacingGround)
             {
+                // Flat paving (asphalt / curbs) is ignored: ground and foundations may go down over it (Mr Savage, 2026-12-21).
+                if (entry.data.canOverlapBufferCells) continue;
                 if (entryIsGround || !entry.data.isFloor) return false;
                 continue;
             }
