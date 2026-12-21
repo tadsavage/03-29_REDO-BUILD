@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Coastal Cargo Exchange
   _pitch: Sauces and teas off whatever ship cleared customs this week.
-  _icon: {fileID: 21300000, guid: bb936d35551569b45a00c6dd4b071e7b, type: 2}
+  _icon: {fileID: 21300000, guid: f7bef8c0240987f48b83c4dea4935405, type: 3}
   _tier: 2
   _minimumOrderCases: 240
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 474aed2b04c14412b1876edab3723e66, type: 2}
     rarity: 1

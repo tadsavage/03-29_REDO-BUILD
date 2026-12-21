@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Grounds
   GL_Line: Groundskeeping
   prefab: {fileID: 7607672633903823022, guid: d436e376fc4d0314a9ad0226bf74744e, type: 3}
-  icon: {fileID: 2800000, guid: 6348c0ff00153e74c948be2cd9896ffa, type: 3}
+  icon: {fileID: 2800000, guid: bbc9a20397309dd4086a99b824edaf69, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -42,3 +44,4 @@ MonoBehaviour:
   - {x: 1, y: 0}
   - {x: 1, y: 1}
   bufferOffsets: []
+  canOverlapBufferCells: 0

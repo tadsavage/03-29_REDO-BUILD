@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Racking
   GL_Line: Racking
   prefab: {fileID: 5775947584798496265, guid: be043eaaa68d2fc488dc770831df5a1c, type: 3}
-  icon: {fileID: 2800000, guid: 9dccb09fd35cdec41b47b9be7fdae71b, type: 3}
+  icon: {fileID: 2800000, guid: 3080130d2adec64479ee4f3f08f29ba9, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -31,8 +33,13 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 1
   objHeight: 1.22
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 2, y: 1}
   customShapeOffsets:
   - {x: 0, y: 0}
   - {x: -1, y: 0}
+  bufferOffsets: []
+  canOverlapBufferCells: 0

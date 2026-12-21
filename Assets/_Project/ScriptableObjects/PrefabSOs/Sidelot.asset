@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Loss Prevention
   GL_Line: Grounds
   prefab: {fileID: 1247192140908397436, guid: 2e3c4ec0615aa034e953eafd70e2e6bd, type: 3}
-  icon: {fileID: 2800000, guid: 4303883da15f4243b444aedf2e2aca5d, type: 3}
+  icon: {fileID: 2800000, guid: 13950eef2eb276c49a58572c8adbfb43, type: 3}
   ignorePlacementRules: 1
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -32,6 +34,10 @@ MonoBehaviour:
   isStackable: 0
   objHeight: 0
   worldYOffset: 0.1
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 0, y: 0}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

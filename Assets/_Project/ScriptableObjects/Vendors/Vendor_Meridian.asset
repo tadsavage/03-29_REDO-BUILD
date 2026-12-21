@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Meridian Provisions
   _pitch: You pay a premium and it turns up. Every time. That is the entire pitch.
-  _icon: {fileID: 21300000, guid: f87065c38cc616b4b86f31f85a9b3f23, type: 2}
+  _icon: {fileID: 21300000, guid: 1ea8931366776ac43a237e9bea80b0a2, type: 3}
   _tier: 1
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 80e10623902f4e1b8007a8263b47a8da, type: 2}
     rarity: 0

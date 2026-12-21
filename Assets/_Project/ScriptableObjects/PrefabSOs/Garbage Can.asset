@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Flavor
   GL_Line: Sanitation
   prefab: {fileID: 5397455705012969959, guid: f2a141772260524438e64a79fbc5fa30, type: 3}
-  icon: {fileID: 2800000, guid: 7f6a42f204bfb214db3219ab9a201994, type: 3}
+  icon: {fileID: 2800000, guid: 25d019f79c237d740a68f2c95fa1aad5, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -31,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 1
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Salvage Row Traders
   _pitch: Damaged cases, mismatched pallets, and a handshake instead of paperwork.
-  _icon: {fileID: 21300000, guid: a2abc1495d086f14b9d8e2d9d6fa5c95, type: 2}
+  _icon: {fileID: 21300000, guid: 7116ebe9f2c912440b4acd259d1c8d61, type: 3}
   _tier: 3
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 761ed4d5581b42109df40189fa433985, type: 2}
     rarity: 0

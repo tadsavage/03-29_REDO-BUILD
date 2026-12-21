@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Waypoints
   GL_Line: Waypoints
   prefab: {fileID: 7160371187382556159, guid: 03211e458f375c2449da7b12952fb2da, type: 3}
-  icon: {fileID: 2800000, guid: 3d939d19b2420cb4d891716462b43a6b, type: 3}
+  icon: {fileID: 2800000, guid: 6cecc1691a448b148bcba753923d8080, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -31,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 0.1
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

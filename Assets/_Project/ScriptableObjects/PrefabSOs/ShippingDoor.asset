@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Walls
   GL_Line: Doors
   prefab: {fileID: 4926578325478168106, guid: 8773ccd59130a264c927557d4a73031c, type: 3}
-  icon: {fileID: 2800000, guid: 3a0298954b1dd78428c16b5dbeb386b4, type: 3}
+  icon: {fileID: 2800000, guid: 9cb67b107f75f4e43b531bca86d87313, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 1
@@ -43,3 +45,4 @@ MonoBehaviour:
   - {x: 1, y: 0}
   - {x: 2, y: 0}
   bufferOffsets: []
+  canOverlapBufferCells: 0

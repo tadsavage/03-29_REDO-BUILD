@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Barrier
   GL_Line: Barriers
   prefab: {fileID: 1111498402271352932, guid: b4ce931109d6afc4dbcbed9a53b11e6c, type: 3}
-  icon: {fileID: 2800000, guid: 9ccbe650753ca544881026731904b975, type: 3}
+  icon: {fileID: 2800000, guid: 684817ba465552248a0693cc9ae4b360, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -40,3 +42,4 @@ MonoBehaviour:
   - {x: 0, y: 0}
   - {x: 1, y: 0}
   bufferOffsets: []
+  canOverlapBufferCells: 0

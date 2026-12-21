@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Anchor Point Foods
   _pitch: Cans, grains, salt. Nothing exciting, nothing that goes wrong.
-  _icon: {fileID: 21300000, guid: d6a5762efe253674ab268865df7aea26, type: 2}
+  _icon: {fileID: 21300000, guid: 13d7c24704994904bb78c87f8436d9d7, type: 3}
   _tier: 0
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: a0c09944c6c3403c96155bc1183e2253, type: 2}
     rarity: 0

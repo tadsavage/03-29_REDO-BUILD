@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Blue Ridge Provisions
   _pitch: Snacks and sweets that move fast off an endcap. Minimum load, no exceptions.
-  _icon: {fileID: 21300000, guid: f8fa86ff2a54c2b4389779e12c9d4d1e, type: 2}
+  _icon: {fileID: 21300000, guid: 7485d8ed98c0e804b9840b84ffc39781, type: 3}
   _tier: 1
   _minimumOrderCases: 120
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 7cc5ac53d10c4fa795952b50e286bb9a, type: 2}
     rarity: 0

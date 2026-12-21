@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Inventory
   GL_Line: Pallet Lease and Repair
   prefab: {fileID: 6533443037926444852, guid: 2b0e11584e4164345b36e2bd56b720b8, type: 3}
-  icon: {fileID: 2800000, guid: d21b735f21380cb49a61d90cc3c27df0, type: 3}
+  icon: {fileID: 2800000, guid: 87af372a6b9bd504285361fddeece378, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -32,6 +34,10 @@ MonoBehaviour:
   isStackable: 1
   objHeight: 0.165
   worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

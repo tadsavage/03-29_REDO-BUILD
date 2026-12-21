@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Last Call Liquidators
   _pitch: End-of-run pallets, priced to be gone by Friday.
-  _icon: {fileID: 21300000, guid: 8ece1aa67e8fb2046ac471dada162723, type: 2}
+  _icon: {fileID: 21300000, guid: 4840fa464d9e7eb409254d6ac16c1d87, type: 3}
   _tier: 3
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 8c22d5d4deb3bb04685a5b18867e0813, type: 2}
     rarity: 0

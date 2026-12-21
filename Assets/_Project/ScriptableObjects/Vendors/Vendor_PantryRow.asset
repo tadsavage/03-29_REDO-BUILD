@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Pantry Row Distributors
   _pitch: Breakfast, lunch, and the oil to fry both in. Reliable middle-shelf stock.
-  _icon: {fileID: 21300000, guid: df404ae64a965c84ebc35a2dc73ac0fc, type: 2}
+  _icon: {fileID: 21300000, guid: d8286e255d657ea458e44bd4270cabc2, type: 3}
   _tier: 1
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 80e10623902f4e1b8007a8263b47a8da, type: 2}
     rarity: 0

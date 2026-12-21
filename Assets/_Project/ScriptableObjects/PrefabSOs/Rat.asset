@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Flavor
   GL_Line: Flavor
   prefab: {fileID: 680318250660865404, guid: b8ef94b4e12a6c64a869a63a821583bd, type: 3}
-  icon: {fileID: 2800000, guid: 77955af7c4b26f54eb98c41c2a39c955, type: 3}
+  icon: {fileID: 2800000, guid: 47fd1543889a0d846a077f5081fc55a9, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -31,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 0.15
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

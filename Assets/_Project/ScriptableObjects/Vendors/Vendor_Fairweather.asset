@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_Fairweather
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Fairweather Trading Co.
-  _pitch: Straight down the middle on price and reliability. Won't break a load under
-    240 cases.
-  _icon: {fileID: 21300000, guid: c718b49cf7053ab49af7d03717332322, type: 2}
+  _pitch: Straight down the middle on price and reliability. Won't break a load under 240 cases.
+  _icon: {fileID: 21300000, guid: c2515651cf82694468bb3e7a2b7557a0, type: 3}
   _tier: 1
   _minimumOrderCases: 240
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 80e10623902f4e1b8007a8263b47a8da, type: 2}
     rarity: 0

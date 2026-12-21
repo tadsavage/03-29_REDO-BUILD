@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_IronGateStaples
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Iron Gate Staples
-  _pitch: Water, bread, rice, salt. If the whole warehouse burned down, this is what
-    you'd rebuild on.
-  _icon: {fileID: 21300000, guid: f563c5d1f11afdd468010bc120331bf8, type: 2}
+  _pitch: Water, bread, rice, salt. If the whole warehouse burned down, this is what you'd rebuild on.
+  _icon: {fileID: 21300000, guid: d9a37eaf5649d6b4693ea6f1e26637d7, type: 3}
   _tier: 0
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: fd0d397a00b84ef3b58f7f799b4ebdfd, type: 2}
     rarity: 0

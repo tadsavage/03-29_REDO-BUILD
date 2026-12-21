@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Homestead Market Co.
   _pitch: Condiments and dressings for the kitchen that actually cooks.
-  _icon: {fileID: 21300000, guid: 6b33215ed10b1d74584487751a6db685, type: 2}
+  _icon: {fileID: 21300000, guid: 6e9f54dde69d29f47a7d617af62ec15e, type: 3}
   _tier: 1
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: a927fef5e1d042a3b0a611e286337d15, type: 2}
     rarity: 0

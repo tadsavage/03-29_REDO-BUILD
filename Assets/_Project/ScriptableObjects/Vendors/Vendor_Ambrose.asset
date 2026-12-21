@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_Ambrose
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Ambrose Fine Foods
-  _pitch: Specialty house with a waiting list. They are evaluating you, and they
-    will say so.
-  _icon: {fileID: 21300000, guid: 9d75a91d061fe9d42b924e0bc7e35ec2, type: 2}
+  _pitch: Specialty house with a waiting list. They are evaluating you, and they will say so.
+  _icon: {fileID: 21300000, guid: 9575dd7aac6f7e2469f5c980d686d729, type: 3}
   _tier: 2
   _minimumOrderCases: 240
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 8218e61d0e6a4a7395bb2434ea42b965, type: 2}
     rarity: 0

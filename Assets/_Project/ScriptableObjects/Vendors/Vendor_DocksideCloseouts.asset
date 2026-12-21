@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Dockside Closeouts
   _pitch: Whatever came off the last container that didn't have a buyer lined up.
-  _icon: {fileID: 21300000, guid: b1dadda087f95f84c9ff6a2d1e9737c7, type: 2}
+  _icon: {fileID: 21300000, guid: b10e560a298e51349a159469886a1188, type: 3}
   _tier: 3
   _minimumOrderCases: 0
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: d914d5320d61b21458b2427e0958aac9, type: 2}
     rarity: 0

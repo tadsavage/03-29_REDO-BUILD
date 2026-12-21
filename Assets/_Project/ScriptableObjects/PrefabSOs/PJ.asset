@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Vehicles
   GL_Line: MHE
   prefab: {fileID: 7153508595185007600, guid: 191e202ba22405a42b9ed55193258e44, type: 3}
-  icon: {fileID: 2800000, guid: b6ea350d55a3e9946b6c4a187311d6a6, type: 3}
+  icon: {fileID: 2800000, guid: ef5b17fbd8d9aa84d8daaac88c4e092d, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -33,7 +35,9 @@ MonoBehaviour:
   objHeight: 2
   worldYOffset: 0
   blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
   bufferOffsets: []
+  canOverlapBufferCells: 0

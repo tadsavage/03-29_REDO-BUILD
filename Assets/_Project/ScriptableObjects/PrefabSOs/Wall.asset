@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Walls
   GL_Line: Walls
   prefab: {fileID: 6228064335166904636, guid: 69c91cdf2469c9e4fa44e22bdb4967bb, type: 3}
-  icon: {fileID: 2800000, guid: 281d71de907a0764497cb3a077df7965, type: 3}
+  icon: {fileID: 2800000, guid: aa3fa18dd60200d4aa0d602b8e528056, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 1
   replacesWalls: 0
@@ -31,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 9
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

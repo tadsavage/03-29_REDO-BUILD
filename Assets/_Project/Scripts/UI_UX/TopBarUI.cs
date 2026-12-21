@@ -439,6 +439,8 @@ public class TopBarUI : MonoBehaviour
         _spd5x?.RegisterCallback<ClickEvent>(_ => SetSpeed(5f));
         _spd8x?.RegisterCallback<ClickEvent>(_ => SetSpeed(8f));
 
+        IconSkin.ApplyTopBar(topBar);     // picture speed buttons + menu icon (2026-12-20)
+
         SetSpeed(0f); // always start paused — per Tad's explicit request, so a fresh session (or a
                       // just-loaded save) never has trucks/employees/the clock already moving before
                       // the player has had a chance to look at the state they're starting from.

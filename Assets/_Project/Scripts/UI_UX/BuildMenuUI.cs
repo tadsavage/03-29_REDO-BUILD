@@ -416,6 +416,7 @@ public class BuildMenuUI : MonoBehaviour
         _devBtnBalance = _root.Q<Button>("DevBtnBalance");
         _uiBtnObjectives = _root.Q<Button>("UiBtnObjectives");
         _uiBtnStationaryMaterial = _root.Q<Button>("UiBtnStationaryMaterial");
+        IconSkin.ApplyBuildMenu(_root);   // new chunky icon set (2026-12-20)
 
         BuildRailAndTray();
 
@@ -1046,7 +1047,9 @@ public class BuildMenuUI : MonoBehaviour
             // "Loss Prevention" is the one category name too wide for the 90px card at nowrap —
             // let it wrap to two lines instead of overrunning its neighbour.
             if (cat.displayName == "Loss Prevention") label.AddToClassList("buildmenu-category-label-wrap");
-            if (cat.icon != null) icon.style.backgroundImage = new StyleBackground(cat.icon);
+            var catIcon = IconSkin.Category(cat.displayName);
+            if (catIcon != null) { icon.style.backgroundImage = new StyleBackground(catIcon); icon.style.unityBackgroundImageTintColor = Color.white; }
+            else if (cat.icon != null) icon.style.backgroundImage = new StyleBackground(cat.icon);
 
             var capturedCat = cat;
             // See the matching comment in WirePlayBarButtons — a runtime Button keeps focus after a
@@ -1115,7 +1118,9 @@ public class BuildMenuUI : MonoBehaviour
             else if (util.id.ToLower() == "load") label.text = "Load";
             else label.text = util.id.ToUpper();
 
-            if (util.icon != null) icon.style.backgroundImage = new StyleBackground(util.icon);
+            var toolIcon = IconSkin.Tool(util.id);
+            if (toolIcon != null) { icon.style.backgroundImage = new StyleBackground(toolIcon); icon.style.unityBackgroundImageTintColor = Color.white; }
+            else if (util.icon != null) icon.style.backgroundImage = new StyleBackground(util.icon);
 
             // Dynamically assign names and classes so your USS styles still work!
             if (util.id.ToLower() == "lower")
@@ -1164,7 +1169,7 @@ public class BuildMenuUI : MonoBehaviour
         var label = ve.Q<Label>("Label");
         if (label != null) label.text = "ROOF";
         var icon = ve.Q<VisualElement>("Icon");
-        if (icon != null) { var tex = Resources.Load<Texture2D>("UI/Icons/roof_icon"); if (tex != null) icon.style.backgroundImage = new StyleBackground(tex); else if (like?.icon != null) icon.style.backgroundImage = new StyleBackground(like.icon); }
+        if (icon != null) { var tex = IconSkin.Tool("roof"); if (tex != null) { icon.style.backgroundImage = new StyleBackground(tex); icon.style.unityBackgroundImageTintColor = Color.white; } else if (like?.icon != null) icon.style.backgroundImage = new StyleBackground(like.icon); }
         button.name = "BtnRoof";
         button.tooltip = "Show or hide the roof";
         button.clicked += () =>

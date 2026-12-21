@@ -19,8 +19,10 @@ MonoBehaviour:
   category: Flavor
   GL_Line: Groundskeeping
   prefab: {fileID: 114378, guid: 35047f5db11d8804f941830d7855dcf9, type: 3}
-  icon: {fileID: 2800000, guid: 645688ab15ee02c46b1dcf8a5b4feeee, type: 3}
+  icon: {fileID: 2800000, guid: 7120bef5bbe6f854abd8fa08ae4dc7d3, type: 3}
   ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
   isFloor: 0
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -31,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 0.25
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

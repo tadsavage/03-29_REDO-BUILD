@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_VesselVine
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Vessel & Vine Imports
-  _pitch: Importers. Remarkable product at a fair price, when the container actually
-    clears.
-  _icon: {fileID: 21300000, guid: 88d262437d0c66a46bce22584b1bd463, type: 2}
+  _pitch: Importers. Remarkable product at a fair price, when the container actually clears.
+  _icon: {fileID: 21300000, guid: 156954a20eb0816489a16388ce252a48, type: 3}
   _tier: 2
   _minimumOrderCases: 480
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 8218e61d0e6a4a7395bb2434ea42b965, type: 2}
     rarity: 0

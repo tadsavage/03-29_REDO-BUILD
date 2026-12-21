@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_SummitPeakSpecialty
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Summit Peak Specialty
-  _pitch: Small-batch and slow-roasted. They will happily let the order sit if the
-    batch isn't ready.
-  _icon: {fileID: 21300000, guid: 993a8608bd0cc9b458ef44520b0c2c28, type: 2}
+  _pitch: Small-batch and slow-roasted. They will happily let the order sit if the batch isn't ready.
+  _icon: {fileID: 21300000, guid: 0bd0f86d1b390d849a1e91078d2b01f3, type: 3}
   _tier: 2
   _minimumOrderCases: 300
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: 9ac89295eca7d214fa071768b7b9122e, type: 2}
     rarity: 1

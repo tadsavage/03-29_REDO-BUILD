@@ -19,10 +19,10 @@ MonoBehaviour:
   category: Floor
   GL_Line: Floor
   prefab: {fileID: 3954622995130450092, guid: 857afa81af1838e438b886060c351536, type: 3}
-  icon: {fileID: 2800000, guid: d42d40547d5ec964c83b1420e073e671, type: 3}
+  icon: {fileID: 2800000, guid: b0628710da1246e468fdbdcfe1b130d9, type: 3}
+  ignorePlacementRules: 1
   yardGroundOnly: 1
   yardMaxSurfaceY: 0.035
-  ignorePlacementRules: 1
   isFloor: 1
   canBeReplacedByDoor: 0
   replacesWalls: 0
@@ -33,6 +33,11 @@ MonoBehaviour:
   CanUseStairs: 0
   isStackable: 0
   objHeight: 0.05
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
   defaultFloorTile: {fileID: 0}
   footprint: {x: 1, y: 1}
   customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

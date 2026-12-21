@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: Vendor_HighlandReserve
   m_EditorClassIdentifier: Assembly-CSharp::GameCore.Inventory.VendorData
   _displayName: Highland Reserve Traders
-  _pitch: Coffee and syrup from people who talk about terroir. It's very good and
-    it's slow.
-  _icon: {fileID: 21300000, guid: 68e18014085b46147b4d1fc1d620817e, type: 2}
+  _pitch: Coffee and syrup from people who talk about terroir. It's very good and it's slow.
+  _icon: {fileID: 21300000, guid: 4f34ceb82abc723428652de97f310572, type: 3}
   _tier: 2
   _minimumOrderCases: 360
+  _minimumOrderDollars: 0
   _catalogue:
   - sku: {fileID: 11400000, guid: f1e44d0bc4054c208629ca2f028ad154, type: 2}
     rarity: 2

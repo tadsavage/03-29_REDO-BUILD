@@ -19,7 +19,7 @@ MonoBehaviour:
   category: Offices
   GL_Line: Flavor
   prefab: {fileID: 7005130271617515284, guid: b24b9cb0ce29238448ecc2a88e9db0fe, type: 3}
-  icon: {fileID: 2800000, guid: 87f8e4b26895d074386978f820006000, type: 3}
+  icon: {fileID: 2800000, guid: ec51a33ea1ddd0b48ad34ffefce14088, type: 3}
   ignorePlacementRules: 0
   yardGroundOnly: 0
   yardMaxSurfaceY: 0.035
@@ -75,3 +75,4 @@ MonoBehaviour:
   - {x: 3, y: 1}
   - {x: 3, y: 2}
   bufferOffsets: []
+  canOverlapBufferCells: 0

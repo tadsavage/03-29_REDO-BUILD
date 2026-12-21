@@ -19,7 +19,7 @@ MonoBehaviour:
   category: Parking
   GL_Line: Groundskeeping
   prefab: {fileID: 4228208418379368931, guid: cd24acbdc6250874e8d92a811d4b967d, type: 3}
-  icon: {fileID: 2800000, guid: d0cb8e3f4a5c3b54cbe65797b694a8f6, type: 3}
+  icon: {fileID: 2800000, guid: 2a6593892c7cac34d820384a6e0ade7e, type: 3}
   ignorePlacementRules: 0
   yardGroundOnly: 0
   yardMaxSurfaceY: 0.035
@@ -104,3 +104,4 @@ MonoBehaviour:
   - {x: 7, y: 6}
   - {x: 7, y: 7}
   bufferOffsets: []
+  canOverlapBufferCells: 0
