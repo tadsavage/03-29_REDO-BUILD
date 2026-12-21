@@ -61,17 +61,52 @@ public class EmployeeCar : MonoBehaviour
         float t = 0f;
         // He stands about half a metre from the car's side nearest his door (the driver's side when leaving).
         // He may be busy with a truck: the car waits in the queue (it has priority over trucks still waiting, not over the one he is on).
+        // A leaving car with other cars waiting for the gate behind it gives up on him sooner (60 s): one busy guard must not hold the crew.
         Vector3 spot = SideNearest(guard.DoorOutPoint, 0.8f);
         guard.RequestCarCheck(transform, spot, () => done = true, mood);
-        while (!done && t < 240f) { t += Time.deltaTime; yield return null; }
+        while (!done && t < (mood == GuardController.CarMood.Leaving && s_gateQueue.Count > 0 ? 60f : 240f)) { t += Time.deltaTime; yield return null; }
         if (!done) guard.CancelCarCheck(transform);
     }
 
     private static readonly List<EmployeeCar> s_all = new();
     private static int s_humanAgent = -2;
 
+    // ── taking turns at the exit gate (2026-12-20) ───────────────────────────────────────────────────
+    // Two cars set off at shift end, both drove to the same merge point (where the lot meets the exit road), each saw the other
+    // "ahead" in its cone and both stopped: a mutual block, broken only by the 25 s give-up, after which both rolled on together,
+    // stopped on the SAME gate stop and queued for the guard on top of each other; every car behind waited on them.
+    // Now ONE leaving car at a time owns the stretch from its hold point (MergeHoldBack before the merge) through the exit arm.
+    /// <summary>Off = the old behaviour (no turns, no tie-break): for A/B tests only.</summary>
+    public static bool TakeTurnsAtGate = true;
+    /// <summary>Metres before the merge point where a leaving car waits for its turn.</summary>
+    public static float MergeHoldBack = 9f;
+    /// <summary>Longest one car may own the gate (game-scaled seconds) before the next one is let go anyway.</summary>
+    public static float MergeTurnMaxSeconds = 120f;
+    private static EmployeeCar s_gateOwner;
+    private static float s_gateOwnedSince;
+    private static readonly List<EmployeeCar> s_gateQueue = new();
+    private static EmployeeCar s_armRaisedBy;
+    private static Vector3 s_gatePoint;   // where leaving cars stop for the guard (near the exit arm)
+    private static int s_tickets;
+    /// <summary>Counters for tests: turns waited for, mutual blocks settled by the tie-break, turns taken back from a stuck car.</summary>
+    public static int MergeWaits, TieBreaks, TurnTimeouts;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_all.Clear(); s_humanAgent = -2; }
+    private static void ResetStatics()
+    {
+        s_all.Clear(); s_humanAgent = -2;
+        s_gateOwner = null; s_gateQueue.Clear(); s_armRaisedBy = null; s_tickets = 0;
+        MergeWaits = TieBreaks = TurnTimeouts = 0;
+    }
+
+    /// <summary>The leaving car that owns the merge + gate right now (null = free).</summary>
+    public static EmployeeCar GateOwner => s_gateOwner;
+    public static int GateQueueLength => s_gateQueue.Count;
+
+    private int _ticket;              // trip order: on a mutual block the older trip goes first
+    private bool _moving;             // inside Drive, rolling (or about to)
+    private Vector3 _moveDir;         // the way it is travelling (backwards when reversing)
+    private bool _waitingForGate;     // stopped at its hold point, waiting for its turn
 
     public static IReadOnlyList<EmployeeCar> All => s_all;
 
@@ -84,8 +119,36 @@ public class EmployeeCar : MonoBehaviour
     private float _speed;
     private float _blockedFor;
 
-    private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); }
-    private void OnDisable() { s_all.Remove(this); ReleaseStall(); }
+    private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); AddNavBlock(); }
+
+    /// <summary>The NavMesh bake leaves cars out now (2026-12-20: a car baked in left a walkable island on its roof that outlived it), so a
+    /// standing car blocks people with a carving box fitted to its body instead; it opens again while the car drives.</summary>
+    private void AddNavBlock()
+    {
+        if (GetComponent<NavMeshObstacle>() != null) return;
+        Bounds local = default; bool any = false;
+        var toLocal = transform.worldToLocalMatrix;
+        foreach (var mf in GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null) continue;
+            var mb = mf.sharedMesh.bounds;
+            var m = toLocal * mf.transform.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                Vector3 p = m.MultiplyPoint3x4(c);
+                if (!any) { local = new Bounds(p, Vector3.zero); any = true; } else local.Encapsulate(p);
+            }
+        }
+        if (!any) return;
+        var ob = gameObject.AddComponent<NavMeshObstacle>();
+        ob.shape = NavMeshObstacleShape.Box;
+        ob.center = local.center;
+        ob.size = local.size;
+        ob.carving = true;
+        ob.carveOnlyStationary = true;
+    }
+    private void OnDisable() { s_all.Remove(this); ReleaseStall(); LeaveGateTurn(); }
 
     // ── setup ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -168,6 +231,7 @@ public class EmployeeCar : MonoBehaviour
     public IEnumerator ArriveFrom(Yard y, Action<Vector3> onOut, Step from, List<Vector3> leg, int legCreep, ParkingStall towardStall)
     {
         State = Mode.Arriving;
+        _ticket = ++s_tickets;
 
         // 1. up to the gate and stop, like a truck
         if (from <= Step.ToGate)
@@ -283,6 +347,8 @@ public class EmployeeCar : MonoBehaviour
     {
         if (State == Mode.Gone) yield break;
         State = Mode.Leaving;
+        _ticket = ++s_tickets;
+        s_gatePoint = stopNear ?? (y.exitArm != null ? y.exitArm.transform.position : (y.hasExit ? y.exit : y.gateStop));
 
         if (from <= Step.BackingOut)
         {
@@ -300,13 +366,23 @@ public class EmployeeCar : MonoBehaviour
         Stage = Step.ToExit;
         if (leg != null && leg.Count >= 2)
         {
-            // resumed on the road out: drive the rest of it
+            // resumed on the road out: drive the rest of it (its turn at the gate first)
+            yield return WaitForGateTurn();
             yield return Drive(leg, false);
         }
         else
         {
             // turn round on the spot (a pivot turn) to face the way out
             var target = y.hasLeave ? y.leaveNoTurn : (y.hasExit ? y.exit : transform.position + transform.forward * 20f);
+            // Reloaded from a save already on the exit road, past the merge (between legs, e.g. stopped at the gate): carry on to the exit.
+            // It used to plan back to the merge point, turn round and drive against the cars behind it (2026-12-20).
+            bool pastMerge = false;
+            if (from == Step.ToExit && y.hasLeave && y.hasExit)
+            {
+                Vector3 road = y.exit - y.leaveNoTurn; road.y = 0f;
+                Vector3 me = transform.position - y.leaveNoTurn; me.y = 0f;
+                if (road.sqrMagnitude > 1f && Vector3.Dot(me, road.normalized) > 1f) { pastMerge = true; target = y.exit; }
+            }
             var path = NavPath(transform.position, target);
             var route = path != null ? Smooth(path) : new List<Vector3> { transform.position, target };
             if (route.Count >= 2)
@@ -322,14 +398,32 @@ public class EmployeeCar : MonoBehaviour
                 // The road out to the gate lies BEYOND leaveNoTurn (the second drive below), so a stop "near the gate arm" must be
                 // searched on the whole way out. On the lot part alone the nearest point was always the lot (2026-12-16).
                 var whole = new List<Vector3>(route);
-                if (y.hasLeave && y.hasExit) whole.Add(y.exit);
-                SplitAtNearest(whole, stopNear ?? (y.hasLeave ? y.leaveNoTurn : route[route.Count - 1]), out var first, out var rest);
+                if (y.hasLeave && y.hasExit && !pastMerge) whole.Add(y.exit);
+                // a car reloaded from a save has no stopNear: it stops at the same place as the others (s_gatePoint, by the exit arm)
+                SplitAtNearest(whole, stopNear ?? s_gatePoint, out var first, out var rest);
                 BackUpCut(first, rest, GateStopShortOfArm);
-                if (first.Count >= 2) yield return Drive(first, true);
+
+                // Wait for the turn at the gate at the hold point: MergeHoldBack before the merge (where the lot meets the exit road),
+                // then own the stretch through the exit arm alone (2026-12-20).
+                List<Vector3> approach = null, toGate = first;
+                if (TakeTurnsAtGate && first.Count >= 2)
+                {
+                    Vector3 merge = y.hasLeave ? y.leaveNoTurn : first[first.Count - 1];
+                    SplitAtNearest(first, merge, out var a, out var b);
+                    float back = MergeHoldBack;
+                    if (Length(a) > back + 0.5f) { CutBackFromEnd(a, b, back); approach = a; toGate = b; }
+                    else { approach = null; toGate = first; }   // already within the hold distance: wait right here
+                }
+                if (approach != null && approach.Count >= 2) yield return Drive(approach, true);
+                yield return WaitForGateTurn();
+                if (toGate.Count >= 2) yield return Drive(toGate, true);
                 _speed = 0f;
                 yield return atGate();
-                if (y.exitArm != null) { y.exitArm.RaiseArm(); yield return Wait(1.3f); }   // wait for the arm to go up
-                if (rest.Count >= 2) yield return Drive(rest, !y.hasExit && !y.hasLeave);
+                if (y.exitArm != null) { y.exitArm.RaiseArm(); s_armRaisedBy = this; yield return Wait(1.3f); }   // wait for the arm to go up
+                // The turn passes to the next car once this one is past the arm (the gate stop is GateStopShortOfArm before it).
+                float releaseAt = GateStopShortOfArm + 3f;
+                if (rest.Count >= 2) yield return Drive(rest, !y.hasExit && !y.hasLeave, int.MaxValue, false, s => { if (s >= releaseAt) LeaveGateTurn(); });
+                LeaveGateTurn();
             }
             else if (route.Count >= 2)
             {
@@ -339,8 +433,100 @@ public class EmployeeCar : MonoBehaviour
 
         if (y.hasLeave && y.hasExit && (transform.position - y.exit).sqrMagnitude > 1f)
             yield return Drive(new List<Vector3> { transform.position, y.exit }, false);
-        if (y.exitArm != null) y.exitArm.LowerArm();
+        LeaveGateTurn();
+        // Only the car that raised the arm drops it: the next car may already have it up and be driving under it.
+        if (y.exitArm != null && (s_armRaisedBy == null || s_armRaisedBy == this)) { y.exitArm.LowerArm(); s_armRaisedBy = null; }
         Vanish();
+    }
+
+    // ── the turn at the gate ─────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Stops here until this car owns the merge + gate. First come, first served. A car that has owned it for
+    /// <see cref="MergeTurnMaxSeconds"/> loses it (warning), so one stuck car never holds the whole crew.</summary>
+    private IEnumerator WaitForGateTurn()
+    {
+        if (!TakeTurnsAtGate || s_gateOwner == this) yield break;
+        if (!s_gateQueue.Contains(this)) s_gateQueue.Add(this);
+        bool waited = false;
+        _speed = 0f;
+        while (true)
+        {
+            CheckGateOwner();
+            s_gateQueue.RemoveAll(c => c == null || c.State == Mode.Gone);
+            if (s_gateOwner == null && NextInLine() == this) break;
+            if (!waited) { waited = true; MergeWaits++; }
+            _waitingForGate = true;
+            yield return null;
+        }
+        _waitingForGate = false;
+        s_gateQueue.Remove(this);
+        s_gateOwner = this;
+        s_gateOwnedSince = Time.time;
+        if (waited) Debug.Log($"[EmployeeCar] {name}: its turn at the exit gate ({s_gateQueue.Count} still waiting).");
+    }
+
+    /// <summary>The waiting car nearest the gate goes next (fresh cars wait at hold points about the same distance away, so it is
+    /// first come first served for them; a car reloaded from a save already on the exit road goes before the ones behind it).</summary>
+    private static EmployeeCar NextInLine()
+    {
+        EmployeeCar best = null; float bestD = float.MaxValue;
+        foreach (var c in s_gateQueue)
+        {
+            if (c == null) continue;
+            Vector3 v = c.transform.position - s_gatePoint; v.y = 0f;
+            float d = v.sqrMagnitude;
+            if (d < bestD - 0.01f) { bestD = d; best = c; }
+        }
+        return best;
+    }
+
+    /// <summary>Frees the gate if this car owns it, and drops it from the waiting line.</summary>
+    private void LeaveGateTurn()
+    {
+        _waitingForGate = false;
+        s_gateQueue.Remove(this);
+        if (s_gateOwner == this) s_gateOwner = null;
+    }
+
+    /// <summary>Recovery: an owner that is gone, or has held the gate too long, loses it.</summary>
+    private static void CheckGateOwner()
+    {
+        if (s_gateOwner == null) return;
+        if (!s_gateOwner || s_gateOwner.State == Mode.Gone || !s_gateOwner.isActiveAndEnabled) { s_gateOwner = null; return; }
+        if (Time.time - s_gateOwnedSince > MergeTurnMaxSeconds)
+        {
+            TurnTimeouts++;
+            Debug.LogWarning($"[EmployeeCar] {s_gateOwner.name} has held the exit gate for {Time.time - s_gateOwnedSince:F0} s - letting the next car go.");
+            s_gateOwner = null;
+        }
+    }
+
+    private static float Length(List<Vector3> pts)
+    {
+        float L = 0f;
+        for (int i = 1; i < pts.Count; i++) L += Vector3.Distance(pts[i - 1], pts[i]);
+        return L;
+    }
+
+    /// <summary>Moves the cut between <paramref name="first"/> and <paramref name="rest"/> back by <paramref name="meters"/>; the caller has
+    /// checked that <paramref name="first"/> is longer than that.</summary>
+    private static void CutBackFromEnd(List<Vector3> first, List<Vector3> rest, float meters)
+    {
+        while (meters > 0.01f && first.Count >= 2)
+        {
+            Vector3 b = first[first.Count - 1], a = first[first.Count - 2];
+            float seg = (b - a).magnitude;
+            if (seg > meters)
+            {
+                Vector3 p = b - (b - a).normalized * meters;
+                first[first.Count - 1] = p;
+                if ((rest[0] - p).sqrMagnitude > 0.0001f) rest.Insert(0, p);
+                return;
+            }
+            meters -= seg;
+            first.RemoveAt(first.Count - 1);
+            if ((rest[0] - a).sqrMagnitude > 0.0001f) rest.Insert(0, a);
+        }
     }
 
     /// <summary>How far SHORT of the exit arm the car stops at the gate (metres along its road): Mr Savage's green X, 2026-12-16.</summary>
@@ -399,7 +585,14 @@ public class EmployeeCar : MonoBehaviour
     // ── driving ──────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>Rolls the car's centre along the polyline. <paramref name="reverse"/> backs along it with the heading held.</summary>
-    private IEnumerator Drive(List<Vector3> pts, bool stopAtEnd, int creepFrom = int.MaxValue, bool reverse = false)
+    private IEnumerator Drive(List<Vector3> pts, bool stopAtEnd, int creepFrom = int.MaxValue, bool reverse = false, Action<float> progress = null)
+    {
+        _moving = true;
+        try { yield return DriveInner(pts, stopAtEnd, creepFrom, reverse, progress); }
+        finally { _moving = false; }
+    }
+
+    private IEnumerator DriveInner(List<Vector3> pts, bool stopAtEnd, int creepFrom, bool reverse, Action<float> progress)
     {
         if (pts == null || pts.Count < 2) yield break;
         var cum = new float[pts.Count];
@@ -436,12 +629,19 @@ public class EmployeeCar : MonoBehaviour
                 }
             }
 
-            if (VehicleAhead(reverse ? -tan : tan)) { _blockedFor += dt; if (_blockedFor < 25f) vmax = 0f; }
+            _moveDir = reverse ? -tan : tan;
+            if (VehicleAhead(_moveDir))
+            {
+                _blockedFor += dt;
+                if (_blockedFor < 25f) vmax = 0f;
+                else if (_blockedFor - dt < 25f) Debug.LogWarning($"[EmployeeCar] {name}: blocked by another vehicle for 25 s at {transform.position} - driving on.");
+            }
             else _blockedFor = 0f;
 
             _speed = Mathf.MoveTowards(_speed, vmax, (vmax > _speed ? Accel : Brake * 1.4f) * dt);
             s = Mathf.Min(total, s + _speed * dt);
             _legS = s;
+            progress?.Invoke(s);
 
             Vector3 pos = Along(pts, cum, s);
             if (!reverse)
@@ -496,7 +696,21 @@ public class EmployeeCar : MonoBehaviour
         foreach (var c in s_all)
         {
             if (c == null || c == this || c.State == Mode.Parked || c.State == Mode.Gone) continue;
-            if (InCone(me, dir, c.transform.position, reach, 2.1f)) return true;
+            if (!InCone(me, dir, c.transform.position, reach, 2.1f)) continue;
+            if (TakeTurnsAtGate)
+            {
+                // The car whose turn it is at the gate never waits for one standing at its hold point (that one waits for it).
+                if (s_gateOwner == this && c._waitingForGate) continue;
+                // Both rolling and each sees the other ahead (two cars nosing into the same merge): the older trip goes, the newer waits.
+                // Without this both stopped until the 25 s give-up, then drove on together.
+                if (c._moving && c._ticket > _ticket
+                    && InCone(c.transform.position, c._moveDir, me, 6.5f + c._speed * 0.9f, 2.1f))
+                {
+                    TieBreaks++;
+                    continue;
+                }
+            }
+            return true;
         }
         foreach (var t in EmployeeCarService.Trucks)
         {
@@ -520,13 +734,24 @@ public class EmployeeCar : MonoBehaviour
     private static List<Vector3> NavPath(Vector3 from, Vector3 to)
     {
         var filter = new NavMeshQueryFilter { agentTypeID = HumanAgent, areaMask = NavMesh.AllAreas };
-        if (!NavMesh.SamplePosition(from, out var a, 6f, filter)) return null;
-        if (!NavMesh.SamplePosition(to, out var b, 6f, filter)) return null;
+        if (!SampleAtLevel(from, filter, out var a)) return null;
+        if (!SampleAtLevel(to, filter, out var b)) return null;
         var path = new NavMeshPath();
         if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.status != NavMeshPathStatus.PathComplete) return null;
         var list = new List<Vector3> { from };
         foreach (var c in path.corners) list.Add(c);
         return list;
+    }
+
+    /// <summary>Nearest NavMesh point at the SAME level as <paramref name="p"/> (within 0.6 m height). A plain 6 m search snapped the exit
+    /// waypoint onto a 1 m-high walkable plate on a parking tile (2026-12-20), the path came back partial, and every leaving car drove a
+    /// straight line from its bay to one merge point instead of following the lanes.</summary>
+    private static bool SampleAtLevel(Vector3 p, NavMeshQueryFilter filter, out NavMeshHit hit)
+    {
+        foreach (float r in new[] { 0.5f, 1f, 2f, 4f, 6f })
+            if (NavMesh.SamplePosition(p, out hit, r, filter) && Mathf.Abs(hit.position.y - p.y) < 0.6f) return true;
+        hit = default;
+        return false;
     }
 
     /// <summary>Two rounds of corner cutting so the car sweeps round bends instead of turning on a point.</summary>

@@ -68,6 +68,17 @@ public class WallSeeThrough : MonoBehaviour
              "to disable this rule.")]
     [SerializeField] private float solidWhenCameraFartherThan = 5f;
 
+    [Header("Roof")]
+
+    [Tooltip("Zoomed out to at least this distance, the roof is solid.")]
+    [SerializeField] private float roofSolidAboveDistance = 30f;
+
+    [Tooltip("Zoomed in closer than this, the whole roof turns see-through (the wall ghost material), so you can " +
+             "work inside. Between the two values it keeps whatever it was (no flicker at the edge).")]
+    [SerializeField] private float roofGhostBelowDistance = 24f;
+
+    private bool _roofGhosted;
+
     private FreeLookCamera _camera;
     private PlacementGrid _grid;
     private Material _ghostMaterial;
@@ -122,15 +133,52 @@ public class WallSeeThrough : MonoBehaviour
         if (Time.unscaledTime < _nextScanTime) return;
         _nextScanTime = Time.unscaledTime + scanInterval;
 
-        if (!ShouldSeeThrough())
+        _shouldGhost.Clear();
+        bool seeThrough = ShouldSeeThrough();
+        if (seeThrough) CollectOccluders(_shouldGhost);
+        CollectRoof(_shouldGhost, seeThrough);
+
+        if (_shouldGhost.Count == 0) RestoreAll();
+        else Apply(_shouldGhost);
+    }
+
+    /// <summary>
+    /// The roof (Mr Savage, option 1 "fade by zoom"): zoomed out it is solid; zoomed in the whole roof switches to the
+    /// ghost material. When the camera is outside looking in, roof chunks in the sight corridor open up too, the
+    /// same way the walls do.
+    /// </summary>
+    private void CollectRoof(HashSet<Renderer> into, bool seeThrough)
+    {
+        var roof = GameCore.Building.Roof.RoofService.Instance;
+        if (roof == null) { _roofGhosted = false; return; }
+
+        float d = _camera.Distance;
+        if (d < roofGhostBelowDistance) _roofGhosted = true;
+        else if (d >= roofSolidAboveDistance) _roofGhosted = false;
+
+        if (_roofGhosted)
         {
-            RestoreAll();
+            foreach (var r in roof.ChunkRenderers) into.Add(r);
+            foreach (var r in roof.PanelRenderers) into.Add(r);   // roof still dropping in ghosts too
             return;
         }
+        // The roof only opens along with the walls: if no wall in the corridor is being cut (camera too far or too
+        // high for the wall rules), a hole in the roof alone just looks like missing pieces.
+        if (!seeThrough || into.Count == 0) return;
 
-        _shouldGhost.Clear();
-        CollectOccluders(_shouldGhost);
-        Apply(_shouldGhost);
+        Vector3 origin = transform.position;
+        Vector3 toFocus = _camera.FocalPoint - origin;
+        float distance = toFocus.magnitude - stopShortOfFocus;
+        if (distance <= 0.01f) return;
+        var ray = new Ray(origin, toFocus / toFocus.magnitude);
+        foreach (var (r, b) in roof.ChunkBounds)
+        {
+            // Same veto as the walls: from well above the roof you are looking DOWN through it, and a hole there
+            // would just punch through the middle of a solid roof.
+            if (origin.y - b.max.y >= solidWhenCameraAboveTop) continue;
+            var fat = b; fat.Expand(sightRadius * 2f);
+            if (fat.IntersectRay(ray, out float hit) && hit <= distance) into.Add(r);
+        }
     }
 
     /// <summary>

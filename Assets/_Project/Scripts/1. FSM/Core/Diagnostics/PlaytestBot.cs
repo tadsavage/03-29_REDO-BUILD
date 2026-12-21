@@ -275,6 +275,9 @@ namespace GameCore.Diagnostics
                 }
             }
             catch (System.Exception e) { Debug.LogWarning("[PlaytestBot] Could not switch graphics to Toaster: " + e.Message); }
+            // HAL blocks run with the roof hidden (cheaper, and the floor is what HAL is judged on). The player's ROOF setting is untouched.
+            GameCore.Building.Roof.RoofService.ForceHidden = true;
+            Debug.LogWarning("[PlaytestBot] Roof hidden for this HAL block.");
             Time.timeScale = Mathf.Max(0.1f, S.gameSpeed);
             SystemsLogWindow.LogHal($"HAL 9000 initiated. Block {_blockNo}, day {_startDay}, cash ${_startCash:N0}.");
             Debug.LogWarning($"[PlaytestBot] Block {_blockNo} started on day {_startDay} at {S.gameSpeed}x, cash ${_startCash:N0}.");
@@ -298,7 +301,7 @@ namespace GameCore.Diagnostics
             catch (Exception e) { Debug.LogWarning("[PlaytestBot] Saving the block start to slot " + ChallengeSlot + " failed: " + e.Message); }
         }
 
-        public void StopBot() { Running = false; AutoObserveSuppressed = true; _status = "stopped"; Debug.LogWarning("[PlaytestBot] Stopped."); }
+        public void StopBot() { Running = false; AutoObserveSuppressed = true; GameCore.Building.Roof.RoofService.ForceHidden = false; _status = "stopped"; Debug.LogWarning("[PlaytestBot] Stopped."); }
 
         /// <summary>True once HAL has been asked to drive (a self-propelled block started) or the bot was stopped by hand: the always-on observer then stays out of the way
         /// until the next scene load (PlayerScoreHud clears it).</summary>
@@ -2157,6 +2160,7 @@ namespace GameCore.Diagnostics
         void FinishBlock()
         {
             Running = false;
+            GameCore.Building.Roof.RoofService.ForceHidden = false;   // the next block (if any) hides it again
             HealthCheck();   // one last sample so an open bug still counts
             ServiceLocator.TryGet<MoneyService>(out var money);
             ServiceLocator.TryGet<SimulationTimeService>(out var time);

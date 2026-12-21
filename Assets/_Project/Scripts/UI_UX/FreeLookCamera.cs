@@ -634,4 +634,6 @@ public class FreeLookCamera : MonoBehaviour
     /// player is looking AT, as opposed to where the camera happens to be. WallSeeThrough needs it to
     /// know which walls stand between the two.</summary>
     public Vector3 FocalPoint => _focalPoint;
+    /// <summary>Current orbit distance from the focal point (the zoom). Read by WallSeeThrough for the roof fade.</summary>
+    public float Distance => _distance;
 }

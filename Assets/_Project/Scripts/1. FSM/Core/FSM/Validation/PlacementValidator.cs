@@ -56,6 +56,10 @@ public class PlacementValidator : MonoBehaviour
                 return false;
         }
 
+        // --- 1b. FIRE MARSHAL: a rack (plus its top pallet) stays at least 1 m under the ceiling. ---
+        if (GameCore.Building.Roof.RoofCeiling.IsRackTooTall(_grid, root, offsets, data, ignore))
+            return false;
+
         // --- 2. LEVEL SURFACE CHECK ---
         // When placing a door that replaces walls, exclude replaceable-wall heights from
         // the comparison so that partial-wall coverage doesn't fail the check.

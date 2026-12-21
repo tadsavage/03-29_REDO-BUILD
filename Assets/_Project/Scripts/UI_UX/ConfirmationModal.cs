@@ -100,6 +100,7 @@ public class ConfirmationModal : MonoBehaviour
         _instance._message.text = message;
         _instance._dontShowAgainKey = dontShowAgainKey;
         _instance._dontShowAgainToggle.SetValueWithoutNotify(false);
+        _instance._dontShowAgainToggle.label = "Do not show this again";
         _instance._dontShowAgainToggle.style.display = dontShowAgainKey != null ? DisplayStyle.Flex : DisplayStyle.None;
         _instance._yesNoRow.style.display = DisplayStyle.Flex;
         _instance._okButton.style.display = DisplayStyle.None;
@@ -132,8 +133,16 @@ public class ConfirmationModal : MonoBehaviour
 
     /// <summary>Shows an information-only notice: the message and a single OK button, no choice.
     /// <paramref name="onOk"/> fires when it is dismissed.</summary>
-    public static void ShowNotice(string message, Action onOk = null)
+    /// Pass dontShowAgainKey to add a "Do not show this message again" tick box: once ticked and OK'd, later
+    /// calls with the same key skip the notice (onOk still fires).
+    public static void ShowNotice(string message, Action onOk = null, string dontShowAgainKey = null)
     {
+        if (dontShowAgainKey != null && PlayerPrefs.GetInt(DontShowAgainPrefPrefix + dontShowAgainKey, 0) == 1)
+        {
+            onOk?.Invoke();
+            return;
+        }
+
         if (_instance == null) Bootstrap();
         if (_instance == null || _instance._modal == null) { onOk?.Invoke(); return; }
         _instance.EnsurePanelSettings();
@@ -145,9 +154,10 @@ public class ConfirmationModal : MonoBehaviour
         _instance._onYes = onOk;
         _instance._onNo = null;
         _instance._message.text = message;
-        _instance._dontShowAgainKey = null;
+        _instance._dontShowAgainKey = dontShowAgainKey;
         _instance._dontShowAgainToggle.SetValueWithoutNotify(false);
-        _instance._dontShowAgainToggle.style.display = DisplayStyle.None;
+        _instance._dontShowAgainToggle.label = dontShowAgainKey != null ? "Do not show this message again" : "Do not show this again";
+        _instance._dontShowAgainToggle.style.display = dontShowAgainKey != null ? DisplayStyle.Flex : DisplayStyle.None;
         _instance._yesNoRow.style.display = DisplayStyle.None;
         _instance._okButton.style.display = DisplayStyle.Flex;
         _instance._modal.style.display = DisplayStyle.Flex;
@@ -217,7 +227,14 @@ public class ConfirmationModal : MonoBehaviour
         _okButton = new Button(() =>
         {
             var callback = _onYes;
+            bool suppress = _dontShowAgainToggle.style.display == DisplayStyle.Flex && _dontShowAgainToggle.value;
+            string key = _dontShowAgainKey;
             Hide();
+            if (suppress && key != null)
+            {
+                PlayerPrefs.SetInt(DontShowAgainPrefPrefix + key, 1);
+                PlayerPrefs.Save();
+            }
             callback?.Invoke();
         }) { text = "OK" };
         _okButton.style.display = DisplayStyle.None;

@@ -152,6 +152,7 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
         if (_data != null && _data.category == "Walls")
             foreach (var cell in _cells)
                 WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, cell);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced);
     }
@@ -243,6 +244,7 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
         if (_data != null && _data.category == "Walls")
             foreach (var cell in _cells)
                 WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, cell);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
     }
 
     public override void Redo()
@@ -312,6 +314,7 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
         if (_data != null && _data.category == "Walls")
             foreach (var cell in _cells)
                 WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, cell);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced);
     }

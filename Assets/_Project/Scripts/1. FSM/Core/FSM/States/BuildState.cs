@@ -511,7 +511,8 @@ public override bool IsPlacementState => true;
 
         if (!isValid)
         {
-            AudioManager.Play("InvalidPlace");
+            if (!NotifyIfRackTooTall(root, offsets))
+                AudioManager.Play("InvalidPlace");
             return;
         }
 
@@ -638,11 +639,21 @@ public override bool IsPlacementState => true;
         }
     }
 
+    /// <summary>Fire-marshal rule: a rack too close to the ceiling gets the buzzer and (until dismissed for good) the notice
+    /// instead of the plain invalid sound. Returns true when that was the reason.</summary>
+    private bool NotifyIfRackTooTall(Vector2Int root, Vector2Int[] offsets)
+    {
+        if (!GameCore.Building.Roof.RoofCeiling.IsRackTooTall(_grid, root, offsets, _currentData)) return false;
+        GameCore.Building.Roof.RoofCeiling.NotifyBlocked();
+        return true;
+    }
+
     protected virtual void EndDragPlacement()
 {
         if (_dragCells.Count == 0)
         {
-            AudioManager.Play("InvalidPlace");
+            if (!NotifyIfRackTooTall(_dragStartCell, _currentData.GetFootprintOffsets(-_currentRotation)))
+                AudioManager.Play("InvalidPlace");
             _preview.EndSelectionCells();
             _indicator.ClearAll();
             _isDragging = false;

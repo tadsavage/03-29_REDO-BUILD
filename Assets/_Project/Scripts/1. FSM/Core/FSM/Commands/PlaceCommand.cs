@@ -235,6 +235,7 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         if (_data != null && _data.category == "Walls")
             WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, _root);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced, _instance.GetComponent<PlacedObject>());
     }
@@ -341,6 +342,7 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         if (_data != null && _data.category == "Walls")
             WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, _root);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
     }
 
     public override void Redo()
@@ -455,6 +457,7 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         if (_data != null && _data.category == "Walls")
             WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, _root);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced, _instance.GetComponent<PlacedObject>());
     }

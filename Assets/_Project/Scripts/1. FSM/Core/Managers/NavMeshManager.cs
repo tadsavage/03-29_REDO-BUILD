@@ -178,6 +178,7 @@ public class NavMeshManager : MonoBehaviour
             AddFloorNavMeshSources(sources, surface.defaultArea);
             AddStairRampSources(sources);
             AddDockTopNavMeshSources(sources, surface.defaultArea);
+            AddShackDeckSources(sources, surface.defaultArea);
 
             var settings = surface.GetBuildSettings();
             var newData = NavMeshBuilder.BuildNavMeshData(settings, sources, worldBounds, surface.transform.position, surface.transform.rotation);
@@ -339,6 +340,14 @@ public class NavMeshManager : MonoBehaviour
         {
             if (truck != null) markups.Add(new NavMeshBuildMarkup { root = truck.transform, ignoreFromBuild = true });
         }
+        // Employee cars are not floor either (2026-12-20). They were baked in: every car standing anywhere at bake time left a walkable
+        // island on its roof (measured 1.44 m) that outlived the car. Two cars waiting at the outbound gate left strips 0.9-1.44 m up next
+        // to the outbound guard's post; his door step snapped onto one, so he floated ~1 m up and could not path to the truck gate
+        // (PathPartial), walking in place. A parked car blocks live instead (EmployeeCar's carve-when-stationary box).
+        foreach (var car in EmployeeCar.All)
+        {
+            if (car != null) markups.Add(new NavMeshBuildMarkup { root = car.transform, ignoreFromBuild = true });
+        }
 
         return markups;
     }
@@ -371,6 +380,23 @@ public class NavMeshManager : MonoBehaviour
                 });
                 break;
             }
+        }
+    }
+
+    // The guard shack's concrete platform (2026-12-20): the shack is left out of the bake (a blocking object, BuildingData), so the mesh under
+    // its platform was the asphalt and people walked 0.22 m deep in the concrete. A thin walkable box at the platform's top (ShackDeck).
+    private void AddShackDeckSources(List<NavMeshBuildSource> sources, int defaultArea)
+    {
+        const float thickness = 0.10f;
+        foreach (var (box, top) in ShackDeck.All())
+        {
+            sources.Add(new NavMeshBuildSource
+            {
+                transform = Matrix4x4.TRS(new Vector3(box.center.x, top - thickness * 0.5f, box.center.z), Quaternion.identity, Vector3.one),
+                shape = NavMeshBuildSourceShape.Box,
+                area  = defaultArea,
+                size  = new Vector3(box.size.x, thickness, box.size.z)
+            });
         }
     }
 
@@ -775,6 +801,7 @@ public class NavMeshManager : MonoBehaviour
                 AddFloorNavMeshSources(sources, surface.defaultArea);
                 AddStairRampSources(sources);
                 AddDockTopNavMeshSources(sources, surface.defaultArea);
+                AddShackDeckSources(sources, surface.defaultArea);
 
                 AsyncOperation op = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, settings, sources, worldBounds);
                 while (!op.isDone) yield return null;

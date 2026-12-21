@@ -1121,6 +1121,8 @@ public class PlacementSystem : MonoBehaviour
         // Rebuild grid AGAIN after pallet visuals are instantiated, since they now affect cell occupancy
         // (This ensures the placement grid knows about restored pallets in lanes)
         grid.RebuildFromRegistry();
+        GameCore.Building.Roof.RoofCeiling.LogExistingViolations(grid);   // fire-marshal rule: report, never remove
+        GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();     // roof is derived from the walls, never saved
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────
         // Respawn all saved trucks at their exact saved transforms. DockSlots are already

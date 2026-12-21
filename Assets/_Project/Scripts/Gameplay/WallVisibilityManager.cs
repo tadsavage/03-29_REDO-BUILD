@@ -372,6 +372,11 @@ public class WallVisibilityManager : MonoBehaviour
 
             Transform housingParent = sceneLight.transform.parent;
             if (housingParent == null) continue;
+            // Only light fixtures the player PLACED (they sit on a PlacedObject). Street lights in the neighbourhood are
+            // Lights too, and their parent is the whole town group: ghosting "everything under the light's parent" turned
+            // the entire neighbourhood transparent when the walls were fully lowered (Mr Savage, 2026-12-20).
+            var placed = sceneLight.GetComponentInParent<PlacedObject>();
+            if (placed == null || !housingParent.IsChildOf(placed.transform)) continue;
 
             Renderer[] housingRenderers = housingParent.GetComponentsInChildren<Renderer>(true);
             foreach (var r in housingRenderers)

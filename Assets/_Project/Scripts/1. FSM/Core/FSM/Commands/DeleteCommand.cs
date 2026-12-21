@@ -316,6 +316,7 @@ public class DeleteCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         if (_data != null && _data.category == "Walls")
             WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, _root);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectDeleted, _target.GetComponent<PlacedObject>());
     }
@@ -489,6 +490,7 @@ public class DeleteCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         if (_data != null && _data.category == "Walls")
             WallConnectivityManager.Instance?.RecomputeArea(_grid, _finalizer, _money, _root);
+        GameCore.Building.Roof.RoofService.Instance?.MarkDirty();   // roof follows the walls (coalesced per frame)
 
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced, _target.GetComponent<PlacedObject>());
     }

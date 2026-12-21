@@ -115,3 +115,7 @@ attempt — do NOT resurrect `CorridorDetector`/`AislePad`/`GhostRack` from the 
 ## Cross-references
 - Deep session notes: memory files `racking-extension-recycle-faces-2026-07-02` (extension/renumber, recycling, facing, ConfigureFaces groups, drag-delete), `racking-setup-ui-stacking-naming-2026-07-01` (setup UI + stacking + geometry labeling), `racking-collection-chevron-rewrite-2026-06-30`, `racking-aisle-system-2026-06-29`.
 - Main project doc: the "Racking/Aisle Initialization System" section in `CLAUDE.md`.
+
+## Fire marshal height rule (2026-12-20)
+
+A rack whose top would be less than 1 m below the ceiling cannot be placed: `RoofCeiling.IsRackTooTall` (Building/Roof/RoofCeiling.cs) runs in `PlacementValidator` (step 1b). Ceiling = ground + 9 (standard wall) - 0.9 (parapet). Rack top = `RoofCeiling.RackStackTop` (ground once + floors + rack pieces; pallets are NOT counted, they sit inside a level). Measured: 3 orange 80" levels top at 7.11 (fits, limit 8.16); a 4th does not. A blocked click plays a buzzer and shows `ConfirmationModal.ShowNotice` with a do-not-show-again tick box (PlayerPrefs `FireMarshalRackHeight`). Racks already too tall in a save are left alone; one warning is logged on load.

@@ -86,6 +86,7 @@ public class BuildMenuUI : MonoBehaviour
     private Button _utilBtnPalletBuilder, _utilBtnItemCreator, _utilBtnAod;
     private Button _devBtnConsole, _devBtnSettings, _devBtnHal, _devBtnBalance;
     private Button _uiBtnObjectives, _uiBtnStationaryMaterial;
+    private Button _btnRoof; // ROOF show/hide, added in code next to RAISE
     private StationaryMaterialView _stationaryMaterialView;
     private int _lastSyncedToolMask = int.MinValue;
 
@@ -568,6 +569,7 @@ public class BuildMenuUI : MonoBehaviour
         if (toolsOpen && tab == "balance") mask |= 1 << 6;
         if (DailyObjectivesHud.IsShown) mask |= 1 << 7;
         if (_stationaryMaterialView != null && _stationaryMaterialView.IsEnabled) mask |= 1 << 8;
+        if (GameCore.Building.Roof.RoofService.Instance != null && GameCore.Building.Roof.RoofService.Instance.ShowRoof) mask |= 1 << 9;
 
         if (mask == _lastSyncedToolMask) return;
         _lastSyncedToolMask = mask;
@@ -581,6 +583,7 @@ public class BuildMenuUI : MonoBehaviour
         _devBtnBalance?.EnableInClassList("selected", (mask & (1 << 6)) != 0);
         _uiBtnObjectives?.EnableInClassList("selected", (mask & (1 << 7)) != 0);
         _uiBtnStationaryMaterial?.EnableInClassList("selected", (mask & (1 << 8)) != 0);
+        _btnRoof?.EnableInClassList("selected", (mask & (1 << 9)) != 0);
     }
 
     // The top bar owns the Item Creator / AOD panels. Looked up lazily and cached, because SyncToolSelection runs every frame.
@@ -1146,7 +1149,33 @@ public class BuildMenuUI : MonoBehaviour
                 button.clicked += () => HandleGenericUtilityClick(btnId);
             }
             row.Add(ve);
+
+            if (util.id.ToLower() == "raise") AddRoofButton(row, util);
         }
+    }
+
+    /// <summary>ROOF: show / hide the roof (saved, default on). Lit while the roof is set to show. A roof the
+    /// walls are too low for stays hidden whatever this says.</summary>
+    private void AddRoofButton(VisualElement row, UtilityButtonConfig like)
+    {
+        var ve = utilityButtonUxml.Instantiate();
+        var button = ve.Q<Button>("UtilityButton");
+        if (button == null) return;
+        var label = ve.Q<Label>("Label");
+        if (label != null) label.text = "ROOF";
+        var icon = ve.Q<VisualElement>("Icon");
+        if (icon != null) { var tex = Resources.Load<Texture2D>("UI/Icons/roof_icon"); if (tex != null) icon.style.backgroundImage = new StyleBackground(tex); else if (like?.icon != null) icon.style.backgroundImage = new StyleBackground(like.icon); }
+        button.name = "BtnRoof";
+        button.tooltip = "Show or hide the roof";
+        button.clicked += () =>
+        {
+            var roof = GameCore.Building.Roof.RoofService.Instance;
+            if (roof == null) return;
+            roof.ShowRoof = !roof.ShowRoof;
+            AudioManager.Play("NewCell");
+        };
+        _btnRoof = button;
+        row.Add(ve);
     }
 
     private void HandleGenericUtilityClick(string id)

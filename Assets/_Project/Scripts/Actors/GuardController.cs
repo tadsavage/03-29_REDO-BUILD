@@ -173,22 +173,94 @@ public class GuardController : MonoBehaviour
         if (_state == GuardState.WavingAtCar) _stateTimer = 0f;
     }
 
-    private bool SlideToward(Vector3 goal)
+    private bool SlideToward(Vector3 goal) => StepToward(goal, walkSpeed);
+
+    // ── Feet on the floor (2026-12-20) ───────────────────────────────────────────────────────────────
+    // His scripted walks (agent off) used to move in 3D from wherever he stood to the goal: started from a raised NavMesh island (a car
+    // baked into the mesh) he glided down through the air, and on the shack's concrete platform (no collider, not in the bake) he walked
+    // with his feet 0.22 m in it. Now he moves flat and stands on the floor under him: the platform top on the platform, else the goal's
+    // ground height.
+
+    /// <summary>Floor height under <paramref name="p"/>: the shack platform's top over the platform, else <paramref name="groundY"/>.</summary>
+    private static float FloorY(Vector3 p, float groundY) => ShackDeck.TryTopAt(p, out float top) ? top : groundY;
+
+    private static Vector3 OnFloor(Vector3 p, float groundY) { p.y = FloorY(p, groundY); return p; }
+
+    /// <summary>Ground height at his post: the NavMesh just outside the shack door (the yard is flat around the gate).</summary>
+    private float GroundY => _hasDoorStep ? _doorStep.y : (_posted != null ? _posted.position.y : transform.position.y);
+
+    /// <summary>Safety net (2026-12-20): NavMesh patches baked on top of vehicles sit 0.9-1.4 m up (hood / roof height). If his agent ever
+    /// puts him up on one, he floats there and cannot path anywhere (walks in place). Drop him back to the floor-level NavMesh.</summary>
+    private float _liftCheckAt;
+    private void KeepFeetOnFloor()
     {
-        Vector3 to = goal - transform.position;
-        float step = walkSpeed * Time.deltaTime;
-        _sliding = true;
-        if (to.magnitude > step)
+        if (_agent == null || !_agent.enabled || Time.time < _liftCheckAt) return;
+        _liftCheckAt = Time.time + 0.25f;
+        Vector3 pos = transform.position;
+        float lift = pos.y - FloorY(pos, GroundY);
+        if (lift < 0.45f) return;
+        if (SampleFloor(pos, 4f, GroundY, out var at))
         {
-            Vector3 flat = new Vector3(to.x, 0f, to.z);
-            if (flat.sqrMagnitude > 0.0001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat.normalized), turnSpeed * Time.deltaTime);
-            transform.position += to.normalized * step;
+            bool going = _agent.isOnNavMesh && _agent.hasPath && !_agent.isStopped;
+            Vector3 dest = going ? _agent.destination : at;
+            _agent.Warp(at);
+            if (going && _agent.isOnNavMesh) _agent.SetDestination(dest);
+            Debug.LogWarning($"[GuardController] {name} was {lift:F2} m above the floor at {pos} (state {_state}) - put back on the ground at {at}.");
+        }
+    }
+
+    /// <summary>One flat step toward <paramref name="goal"/>, feet on the floor. True on arrival.</summary>
+    private bool StepToward(Vector3 goal, float speed)
+    {
+        Vector3 pos = transform.position;
+        Vector3 flat = new Vector3(goal.x - pos.x, 0f, goal.z - pos.z);
+        float step = speed * Time.deltaTime;
+        _sliding = true;
+        if (flat.magnitude > step)
+        {
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat.normalized), turnSpeed * Time.deltaTime);
+            transform.position = OnFloor(pos + flat.normalized * step, goal.y);
             return false;
         }
-        transform.position = goal;
+        transform.position = OnFloor(goal, goal.y);
         _sliding = false;
         return true;
+    }
+
+    /// <summary>The NavMesh point nearest <paramref name="p"/> AT ITS OWN FLOOR LEVEL (within 0.5 m up or down). A plain SamplePosition takes
+    /// the nearest point in 3D, which beside the outbound post was a NavMesh island baked on a car roof 1 m up (no path to anywhere):
+    /// he was put on it, floated, and walked in place there (2026-12-20).</summary>
+    private static bool SampleFloor(Vector3 p, float radius, out Vector3 at) => SampleFloor(p, radius, p.y, out at);
+
+    /// <summary>As above, but the floor is measured from <paramref name="groundY"/> (the ground at his post), NOT from where he stands now:
+    /// once he was up on a raised patch, his own height made the patch look like the floor and he stayed on it (2026-12-20).</summary>
+    private static bool SampleFloor(Vector3 p, float radius, float groundY, out Vector3 at)
+    {
+        at = p;
+        float floor = FloorY(p, groundY);
+        float best = float.MaxValue; bool found = false;
+        if (NavMesh.SamplePosition(p, out var h, radius, NavMesh.AllAreas) && Mathf.Abs(h.position.y - floor) < 0.5f)
+        { at = h.position; return true; }
+        // the nearest point is on another level: look around at floor level
+        for (float r = 0.5f; r <= radius + 0.01f; r += 0.5f)
+            for (int i = 0; i < 12; i++)
+            {
+                float a = i * Mathf.PI / 6f;
+                Vector3 q = new Vector3(p.x + Mathf.Cos(a) * r, floor, p.z + Mathf.Sin(a) * r);
+                if (!NavMesh.SamplePosition(q, out var hq, 0.45f, NavMesh.AllAreas) || Mathf.Abs(hq.position.y - floor) >= 0.5f) continue;
+                Vector3 d = hq.position - p; d.y = 0f;
+                if (d.sqrMagnitude < best) { best = d.sqrMagnitude; at = hq.position; found = true; }
+            }
+        return found;
+    }
+
+    /// <summary>Agent on, standing on the floor-level NavMesh where he is (enabling an agent snaps it to the nearest mesh in 3D).</summary>
+    private void EnableAgentOnFloor(Vector3 near, float radius)
+    {
+        if (_agent == null) return;
+        _agent.enabled = true;
+        if (SampleFloor(near, radius, GroundY, out var at)) _agent.Warp(at);
+        else if (_hasDoorStep) _agent.Warp(_doorStep);
     }
 
     // He only hands over to the next job (agent back on) once he is back at the door: re-enabling the agent beside a car snapped him
@@ -202,9 +274,7 @@ public class GuardController : MonoBehaviour
     {
         ClearStraight();
         if (_agent == null) return;
-        _agent.enabled = true;
-        if (NavMesh.SamplePosition(transform.position, out var h, 3f, NavMesh.AllAreas)) _agent.Warp(h.position);
-        else if (_hasDoorStep) _agent.Warp(_doorStep);
+        EnableAgentOnFloor(transform.position, 3f);
     }
 
     private void FinishWaveCallback()
@@ -339,8 +409,7 @@ public class GuardController : MonoBehaviour
         ClearStraight();
         if (_agent != null)
         {
-            _agent.enabled = true;
-            if (NavMesh.SamplePosition(transform.position, out var h, 3f, NavMesh.AllAreas)) _agent.Warp(h.position);
+            EnableAgentOnFloor(transform.position, 3f);
             if (_agent.isOnNavMesh) _agent.isStopped = false;
         }
         _state = GuardState.Posted;
@@ -520,7 +589,7 @@ public class GuardController : MonoBehaviour
         if (exitPost != null)
         {
             _doorOut = new Vector3(exitPost.position.x, posted != null ? posted.position.y : exitPost.position.y, exitPost.position.z);
-            if (NavMesh.SamplePosition(exitPost.position, out var hit, 2f, NavMesh.AllAreas)) { _doorStep = hit.position; _hasDoorStep = true; }
+            if (SampleFloor(exitPost.position, 2f, out var hit)) { _doorStep = hit; _hasDoorStep = true; }
             else { _doorStep = exitPost.position; _hasDoorStep = true; }
         }
         else if (posted != null) { _doorOut = posted.position; _doorStep = posted.position; _hasDoorStep = true; }
@@ -538,7 +607,7 @@ public class GuardController : MonoBehaviour
             }
             else
             {
-                transform.position = posted.position;
+                transform.position = OnFloor(posted.position, posted.position.y);   // on the shack's platform, not in it
                 transform.rotation = posted.rotation;
                 _inside = true;
             }
@@ -548,7 +617,7 @@ public class GuardController : MonoBehaviour
     /// <summary>Runs <paramref name="next"/> now, or after he has walked out of the shack if he is inside it.</summary>
     private void LeaveShackThen(System.Action next)
     {
-        if (!_inside || !_hasDoorStep) { if (_agent != null && !_agent.enabled) { _agent.enabled = true; } next(); return; }
+        if (!_inside || !_hasDoorStep) { if (_agent != null && !_agent.enabled) EnableAgentOnFloor(transform.position, 3f); next(); return; }
         _afterLeave = next;
         _state = GuardState.LeavingShack;
     }
@@ -683,6 +752,7 @@ public class GuardController : MonoBehaviour
 
     private void Update()
     {
+        KeepFeetOnFloor();
         UpdateAnimationState();
         UpdateAudio();
 
@@ -900,19 +970,7 @@ public class GuardController : MonoBehaviour
             {
                 bool entering = _state == GuardState.EnteringShack;
                 Vector3 goal = entering ? _posted.position : (_keepAgentOff ? _doorOut : _doorStep);
-                Vector3 to = goal - transform.position;
-                float step = walkSpeed * 0.8f * Time.deltaTime;
-                _sliding = true;
-                if (to.magnitude > step)
-                {
-                    Vector3 flat = new Vector3(to.x, 0f, to.z);
-                    if (flat.sqrMagnitude > 0.0001f)
-                        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat.normalized), turnSpeed * Time.deltaTime);
-                    transform.position += to.normalized * step;
-                    break;
-                }
-                transform.position = goal;
-                _sliding = false;
+                if (!StepToward(goal, walkSpeed * 0.8f)) break;
                 if (entering)
                 {
                     ClearStraight();

@@ -97,10 +97,28 @@ namespace GameCore.Core.FSM.States
             int totalCost = _dragCells.Count * CurrentData.cost;
             _costUI.ShowCost(totalCost, !clipped, clipped ? "max affordable" : null);
 
+            // Live roof: what these walls WOULD roof, floating above the cells, rippling in from the walls.
+            GameCore.Building.Roof.RoofService.Instance?.Preview(_dragCells, offsets);
+
             if (Mouse.current.leftButton.wasReleasedThisFrame)
             {
                 EndDragPlacement();
             }
+        }
+
+        protected override void EndDragPlacement()
+        {
+            base.EndDragPlacement();
+            // A committed drag marks the roof dirty and the preview panels turn into the drop; anything else
+            // (nothing valid, not affordable) just clears the preview.
+            var roof = GameCore.Building.Roof.RoofService.Instance;
+            if (roof != null && !roof.IsDirty) roof.ClearPreview();
+        }
+
+        public override void OnExit()
+        {
+            GameCore.Building.Roof.RoofService.Instance?.ClearPreview();
+            base.OnExit();
         }
     }
 }
