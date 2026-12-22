@@ -4357,12 +4357,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FreeLookCamera
   buildMenuUI: {fileID: 93724068}
-  dioramaDepthOfField: 1
-  dofFocalLengthMm: 70
-  dofFStop: 1.6
-  dofUltraFocalLengthMm: 90
   dofUltraFStop: 5.6
-  dofBladeCount: 6
   dofFStopFocused: 4
   dofFStopPalletFocus: 32
   dofFocusSmoothTime: 0.25
@@ -4393,6 +4388,8 @@ MonoBehaviour:
   stopShortOfFocus: 3
   solidWhenCameraAboveTop: 15
   solidWhenCameraFartherThan: 10
+  roofSolidAboveDistance: 30
+  roofGhostBelowDistance: 24
 --- !u!1 &618863190
 GameObject:
   m_ObjectHideFlags: 0
@@ -13620,7 +13617,6 @@ MonoBehaviour:
   _fatigueReplenishPerRestDay: 20
   _skillPointsPerWorkDay: 0.5
   _skillPointsPerOvertimeDay: 0.3
-  _moralePerWorkDay: -1
   _safetyPerWorkDay: 0.2
 --- !u!114 &2036422710
 MonoBehaviour:
@@ -14924,7 +14920,6 @@ MonoBehaviour:
   zoneUltra: 1
   zoneRefDistance: 8
   zoneTolerance: 0.0014
-  closeAperture: 0.85
 --- !u!4 &2145524827
 Transform:
   m_ObjectHideFlags: 0
