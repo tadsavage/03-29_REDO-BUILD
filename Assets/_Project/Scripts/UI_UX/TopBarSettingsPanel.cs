@@ -20,6 +20,13 @@ public class TopBarSettingsPanel : MonoBehaviour
 
     private Button _igBtnWarehouseMaterial;
 
+    private Button _igBtnHudSounds;
+
+    private void RefreshHudSoundsButton()
+    {
+        if (_igBtnHudSounds != null) _igBtnHudSounds.text = GameCore.Hud.HudFx.SoundsOn ? "HUD SOUNDS: ON" : "HUD SOUNDS: OFF";
+    }
+
     private void RefreshWarehouseMaterialButton()
     {
         if (_igBtnWarehouseMaterial != null)
@@ -85,6 +92,17 @@ public class TopBarSettingsPanel : MonoBehaviour
         _igBtnWarehouseMaterial = hudRoot.Q<Button>("ig-btn-warehouse-material");
         _igBtnWarehouseMaterial?.RegisterCallback<ClickEvent>(_ => { BuildMenuUI.ToggleWarehouseMaterial(); RefreshWarehouseMaterialButton(); });
         RefreshWarehouseMaterialButton();
+
+        // HUD sounds switch (HUD phase 4): built in code next to the warehouse-view button, same look.
+        if (_igBtnWarehouseMaterial != null && _igBtnWarehouseMaterial.parent != null)
+        {
+            _igBtnHudSounds = new Button { name = "ig-btn-hud-sounds" };
+            foreach (var c in _igBtnWarehouseMaterial.GetClasses()) _igBtnHudSounds.AddToClassList(c);
+            _igBtnHudSounds.clicked += () => { GameCore.Hud.HudFx.SoundsOn = !GameCore.Hud.HudFx.SoundsOn; RefreshHudSoundsButton(); GameCore.Hud.HudFx.Sound("UIClick"); };
+            var par = _igBtnWarehouseMaterial.parent;
+            par.Insert(par.IndexOf(_igBtnWarehouseMaterial) + 1, _igBtnHudSounds);
+        }
+        RefreshHudSoundsButton();
 
         // Settings done button
         hudRoot.Q<Button>("ig-settings-done")?.RegisterCallback<ClickEvent>(_ => Close());

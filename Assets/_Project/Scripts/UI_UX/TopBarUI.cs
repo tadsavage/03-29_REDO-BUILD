@@ -604,8 +604,15 @@ public class TopBarUI : MonoBehaviour
         {
             if (_lastMoney >= 0)
                 _deltaFx?.Notify(_money.parent, _moneyService.CurrentCapital - _lastMoney, money: true);
+            int prevMoney = _lastMoney;
             _lastMoney = _moneyService.CurrentCapital;
             _money.text = $"${_lastMoney:N0}";
+            if (prevMoney >= 0 && System.Math.Abs(_lastMoney - prevMoney) >= 100)   // ignore pennies from the hourly tick
+            {
+                bool up = _lastMoney > prevMoney;
+                GameCore.Hud.HudFx.Flash(_money, up ? new Color(0.45f, 1f, 0.55f) : new Color(1f, 0.45f, 0.4f), _money.resolvedStyle.color, 700);
+                GameCore.Hud.HudFx.Pop(_money, 1.08f, 220);
+            }
         }
 
         // Update hourly expense/revenue metrics

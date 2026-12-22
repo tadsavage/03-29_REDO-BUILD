@@ -105,6 +105,7 @@ namespace GameCore.Hud
 
             var key = new Label(KeyText(d)) { pickingMode = PickingMode.Ignore };
             key.AddToClassList("hud-dept-key");
+            ReadableFont.Apply(key, true);
             var icon = new VisualElement { pickingMode = PickingMode.Ignore };
             icon.AddToClassList("hud-dept-icon");
             IconSkin.Set(icon, d.IconFolder, d.IconFile);
@@ -152,7 +153,12 @@ namespace GameCore.Hud
                 badge.schedule.Execute(() => badge.RemoveFromClassList("hud-badge--new")).StartingIn(30);
             }
             badge.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-            if (badge.text != text) badge.text = text;
+            if (badge.text != text)
+            {
+                bool changedWhileShown = show && !string.IsNullOrEmpty(badge.text) && badge.parent != null;
+                badge.text = text;
+                if (changedWhileShown) HudFx.Pop(badge, 1.45f, 300);   // the count changed: pop
+            }
         }
 
         /// <summary>What a department key or a click on its button does.</summary>
@@ -165,11 +171,13 @@ namespace GameCore.Hud
             {
                 // Second press: close this department's windows and its tray.
                 foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) _actions.Open(a.Id);
+                HudFx.Sound("UI_Close");
                 CloseTray();
                 return;
             }
 
             bool wasBuild = ActiveDepartment == "build";
+            if (id != "build") HudFx.Sound("UIClick");   // build mode has its own open / close sound (BuildMenuUI.ApplyHudMode)
             ActiveDepartment = id;
             if (id == "build")
             {
@@ -234,7 +242,7 @@ namespace GameCore.Hud
                 var badge = MakeBadge();
                 card.Add(badge);
                 string id = a.Id;
-                card.RegisterCallback<ClickEvent>(_ => { _actions.Open(id); SyncLit(); });
+                card.RegisterCallback<ClickEvent>(_ => { HudFx.Sound("UIClick"); HudFx.Pop(card, 1.08f, 200); _actions.Open(id); SyncLit(); });
                 _cards.Add(card);
                 _cardViews.Add(new CardView { Action = a, Card = card, Badge = badge });
             }

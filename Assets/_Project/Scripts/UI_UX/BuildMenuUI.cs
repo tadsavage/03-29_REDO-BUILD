@@ -85,6 +85,7 @@ public class BuildMenuUI : MonoBehaviour
     public enum HudMode { Build, Play }
 
     private HudMode _mode = HudMode.Play;
+    private bool _hudSoundPrimed, _wasBuildMode;
 
     /// <summary>Fires after the visible bar has actually swapped, so listeners can read the new mode.</summary>
     public Action<HudMode> OnHudModeChanged;
@@ -605,6 +606,10 @@ public class BuildMenuUI : MonoBehaviour
     private void ApplyHudMode()
     {
         SetHidden(_buildBar, _mode != HudMode.Build);
+        bool nowBuild = _mode == HudMode.Build;
+        if (_hudSoundPrimed && nowBuild != _wasBuildMode) GameCore.Hud.HudFx.Sound(nowBuild ? "UI_Open" : "UI_Close");
+        _hudSoundPrimed = true; _wasBuildMode = nowBuild;
+        if (!nowBuild) _catalogTray?.ResetHighlights();
         if (_tint == null && _mode == HudMode.Build && _uiDoc != null) _tint = GameCore.Hud.BuildModeTint.Create(_uiDoc.panelSettings);
         _tint?.Show(_mode == HudMode.Build);
         DockMiniTimeline();

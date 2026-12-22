@@ -26,6 +26,11 @@ public class ParkingPieceSnap : MonoBehaviour
 
     private void OnDisable() => CancelInvoke(nameof(Snap));
 
+    /// <summary>The placeable named "Foundation" is category "Grounds" (not "Foundation"), so test the name too.
+    /// The old category-only test never matched it: after a quickload the asphalt snapped up onto the foundation top (2026-12-21).</summary>
+    private static bool IsFoundation(ObjDataSO d) =>
+        d != null && (d.category == "Foundation" || (d.objName != null && d.objName.StartsWith("Foundation", System.StringComparison.Ordinal)));
+
     /// <summary>True when the grid cell under <paramref name="p"/> holds a Foundation (so a floor tile hit there is the foundation's top).</summary>
     private static bool OnFoundation(Vector3 p)
     {
@@ -34,7 +39,7 @@ public class ParkingPieceSnap : MonoBehaviour
         var list = grid.GetObjectsInCell(grid.WorldToCell(p));
         if (list == null) return false;
         foreach (var e in list)
-            if (e.instance != null && e.instance.activeSelf && e.data != null && e.data.category == "Foundation") return true;
+            if (e.instance != null && e.instance.activeSelf && IsFoundation(e.data)) return true;
         return false;
     }
 
@@ -58,8 +63,13 @@ public class ParkingPieceSnap : MonoBehaviour
             if (h.point.y < transform.position.y - 1.5f) break;                              // too far below: no ground of ours
             // A foundation (and the floor tiles on it) laid OVER the paving covers it: the paint stays on the ground below (2026-12-21).
             var hitPo = h.collider.GetComponentInParent<PlacedObject>();
-            if (hitPo != null && hitPo.data != null && hitPo.data.category == "Foundation") continue;
-            if (OnFoundation(h.point)) continue;
+            if (hitPo != null && hitPo.data != null && IsFoundation(hitPo.data)) continue;
+            // Floor tiles / props on a foundation cell are the foundation's top: skip. The TERRAIN under it is still the right ground
+            // (this skip used to eat it too, so every hit was refused and the paint stayed at its authored 1.06 m after a quickload).
+            // (Floor tiles are on the Ground layer too, so "terrain" = a Ground-layer hit that is NOT a placed object.)
+            bool terrain = groundLayer >= 0 && h.collider.gameObject.layer == groundLayer && h.collider.GetComponentInParent<PlacedObject>() == null;
+            // Judge a tile by its OWN centre: a ray through a cell corner can land on either neighbour (the 8x8 piece's centre sits on one).
+            if (!terrain && OnFoundation(new Vector3(h.collider.bounds.center.x, h.point.y, h.collider.bounds.center.z))) continue;
             // Ground = the terrain layer, or a placed Grounds / Floor tile. Props that happen to stand under the piece are not.
             bool isGround = groundLayer >= 0 && h.collider.gameObject.layer == groundLayer;
             if (!isGround)

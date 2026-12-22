@@ -126,6 +126,7 @@ public class GlobalButtonUX : MonoBehaviour
         try
         {
             PlayClick();
+            if (!WantsHighlight(button)) return;
 
             ApplyTransition(button);
             if (!_originalBackgrounds.ContainsKey(button))
@@ -138,6 +139,19 @@ public class GlobalButtonUX : MonoBehaviour
             Debug.LogWarning($"[GlobalButtonUX] Click decoration failed on '{button.name}' — the click " +
                              $"itself still went through. {e.GetType().Name}: {e.Message}");
         }
+    }
+
+    /// <summary>
+    /// The highlight is only ever removed by FocusOut, so a button that cannot take focus would keep it for ever
+    /// (2026-12-21: every build catalogue chip and card clicked stayed blue). The build catalogue (.bc-bar) also
+    /// shows its own selected state, which this inline colour would cover.
+    /// </summary>
+    private static bool WantsHighlight(Button button)
+    {
+        if (!button.focusable) return false;
+        for (VisualElement e = button; e != null; e = e.parent)
+            if (e.ClassListContains("bc-bar")) return false;
+        return true;
     }
 
     /// <summary>

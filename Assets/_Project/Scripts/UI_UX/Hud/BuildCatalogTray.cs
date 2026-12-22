@@ -21,6 +21,7 @@ namespace GameCore.Hud
         private readonly Dictionary<string, List<ObjDataSO>> _byGroup = new Dictionary<string, List<ObjDataSO>>();
         private readonly Dictionary<string, Button> _chipButtons = new Dictionary<string, Button>();
         private readonly List<(Button card, int cost)> _cards = new List<(Button, int)>();
+        private VisualElement _toolRow;
         private string _current;
         private bool _devVisible;
         private int _lastCapital = int.MinValue;
@@ -39,7 +40,7 @@ namespace GameCore.Hud
 
             var top = new VisualElement { name = "BuildCatalogTop", pickingMode = PickingMode.Ignore };
             top.AddToClassList("bc-top");
-            if (toolRow != null) { toolRow.RemoveFromHierarchy(); toolRow.AddToClassList("bc-tools"); top.Add(toolRow); }
+            if (toolRow != null) { toolRow.RemoveFromHierarchy(); toolRow.AddToClassList("bc-tools"); top.Add(toolRow); _toolRow = toolRow; ReadableFont.ApplyAll(toolRow); }
             var hint = new Label("Build mode  ·  Esc to leave  ·  Right-click to cancel") { pickingMode = PickingMode.Ignore };
             hint.AddToClassList("bc-hint");
             ReadableFont.Apply(hint);
@@ -74,6 +75,7 @@ namespace GameCore.Hud
                 }
             }
             BuildChips();
+            ReadableFont.ApplyAll(_toolRow);   // the tool buttons' labels may be filled in after the constructor
             string want = _current ?? PlayerPrefs.GetString(LastPref, "racking");
             Select(IsShown(want) ? want : FirstShown());
         }
@@ -102,6 +104,26 @@ namespace GameCore.Hud
             foreach (var (card, cost) in _cards) card.EnableInClassList("bc-card--poor", cost > cash);
         }
 
+        private ObjDataSO _pickedItem;
+
+        /// <summary>The card of the item being placed stays lit until another is picked or the build panel closes.</summary>
+        private void MarkPicked(Button card)
+        {
+            _pickedItem = null;
+            foreach (var (c, item) in _cardItems) { bool on = c == card; c.EnableInClassList("bc-card--on", on); if (on) _pickedItem = item; }
+        }
+
+        /// <summary>Build panel closed: nothing stays lit, and the catalogue goes back to its first tab.</summary>
+        public void ResetHighlights()
+        {
+            _pickedItem = null;
+            foreach (var (c, _) in _cardItems) c.EnableInClassList("bc-card--on", false);
+            string first = FirstShown();
+            if (first != null) Select(first);
+        }
+
+        private readonly List<(Button card, ObjDataSO item)> _cardItems = new List<(Button, ObjDataSO)>();
+
         public void Select(string id)
         {
             if (id == null) return;
@@ -111,9 +133,16 @@ namespace GameCore.Hud
 
             _grid.Clear();
             _cards.Clear();
+            _cardItems.Clear();
             _lastCapital = int.MinValue;
             if (_byGroup.TryGetValue(id, out var items))
-                foreach (var item in items) _grid.Add(MakeCard(item));
+                foreach (var item in items)
+                {
+                    var card = MakeCard(item);
+                    _cardItems.Add((card, item));
+                    if (item == _pickedItem) card.AddToClassList("bc-card--on");
+                    _grid.Add(card);
+                }
             _grid.scrollOffset = Vector2.zero;
             _grid.schedule.Execute(() => _grid.scrollOffset = Vector2.zero);
             Tick();
@@ -139,7 +168,7 @@ namespace GameCore.Hud
             {
                 if (!_byGroup.ContainsKey(g.Id)) continue;   // an empty group gets no chip
                 string id = g.Id;
-                var chip = new Button(() => Select(id)) { text = g.Label, name = "BuildChip_" + id, focusable = false };
+                var chip = new Button(() => { HudFx.Sound("UIClick"); Select(id); }) { text = g.Label, name = "BuildChip_" + id, focusable = false };
                 chip.AddToClassList("bc-chip");
                 ReadableFont.Apply(chip, true);
                 if (g.DevOnly) { chip.AddToClassList("bc-chip--dev"); chip.style.display = _devVisible ? DisplayStyle.Flex : DisplayStyle.None; }
@@ -150,7 +179,15 @@ namespace GameCore.Hud
 
         private Button MakeCard(ObjDataSO item)
         {
-            var card = new Button(() => _pick?.Invoke(item)) { name = "BuildCard", focusable = false, tooltip = item.objName };
+            Button card = null;
+            card = new Button(() =>
+            {
+                int cash = _capital != null ? _capital() : int.MaxValue;
+                if (item.cost > cash) HudFx.Sound("InvalidPlace");   // still clickable, but it says no
+                else { HudFx.Sound("UIClick"); HudFx.Pop(card, 1.12f, 220); }
+                MarkPicked(card);
+                _pick?.Invoke(item);
+            }) { name = "BuildCard", focusable = false, tooltip = item.objName };
             card.AddToClassList("bc-card");
 
             var icon = new VisualElement { pickingMode = PickingMode.Ignore };

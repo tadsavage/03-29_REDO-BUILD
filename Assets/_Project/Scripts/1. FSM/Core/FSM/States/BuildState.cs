@@ -271,6 +271,10 @@ public override bool IsPlacementState => true;
                 root = hoverRack.RootCell;
         }
 
+        // Pointing at a case or pallet aims at ITS cell, so the new one goes on top of it. Not mid-drag (one cell source, see above).
+        if (!_isDragging && InventoryStacking.TryGetHoveredStackCell(_grid, _raycast.HitObject, _currentData, out var stackCell))
+            root = stackCell;
+
         topBarUI?.SetCell(root.x, root.y);
 
         // -----------------------------------------------------
@@ -492,6 +496,8 @@ public override bool IsPlacementState => true;
         }
 
         Vector2Int root = _raycast.HitCell;
+        if (InventoryStacking.TryGetHoveredStackCell(_grid, _raycast.HitObject, _currentData, out var stackCell))
+            root = stackCell;
         Vector2Int[] offsets = _currentData.GetFootprintOffsets(-_currentRotation);
 
         if (_currentData.replacesWalls)

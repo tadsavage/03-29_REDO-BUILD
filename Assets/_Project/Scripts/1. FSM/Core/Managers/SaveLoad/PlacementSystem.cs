@@ -588,7 +588,10 @@ public class PlacementSystem : MonoBehaviour
 
             // Pallets are captured above by PalletPersistenceService (exact world transform +
             // cases) — skip them here so they aren't saved twice under two different schemes.
-            if (entry.data.category == "Inventory") continue;
+            // Loose cases the player placed by hand have no PalletBuilder, so that service ignores them:
+            // they are saved here, with their exact transform (their height in the stack).
+            bool looseCase = entry.data.category == "Inventory";
+            if (looseCase && !IsHandPlacedLooseCase(entry)) continue;
 
             // Trucks are handled separately by TruckPersistenceService. Capture them there and
             // skip them here to prevent duplicate "boilerplate" clones on load.
@@ -604,7 +607,7 @@ public class PlacementSystem : MonoBehaviour
 
             // Mobile objects (MHE/Vehicles): capture exact world position and rotation so they resume
             // exactly where they were instead of snapping back to their placement cell center.
-            if (entry.data.category == "MHE" || entry.data.wallMounted || entry.GetComponent<UnityEngine.AI.NavMeshAgent>() != null)
+            if (looseCase || entry.data.category == "MHE" || entry.data.wallMounted || entry.GetComponent<UnityEngine.AI.NavMeshAgent>() != null)
             {
                 obj.hasTransform = true;
                 obj.pos = entry.transform.position;
@@ -618,6 +621,8 @@ public class PlacementSystem : MonoBehaviour
             // RackSaveCodec.EncodeFromLabels); anything it can't encode keeps its own customData.
             string rackData = entry.data.category == "Racking" ? RackSaveCodec.Encode(entry) : string.Empty;
             obj.customData = !string.IsNullOrEmpty(rackData) ? rackData : entry.customData;
+
+            if (looseCase) obj.inventoryPalletId = entry.GetComponent<PalletMasterLink>()?.PalletId;
 
             save.placedObjects.Add(obj);
         }
@@ -1022,19 +1027,21 @@ public class PlacementSystem : MonoBehaviour
             // employees as placed objects at all (see BuildSaveData).
             if (so.category == "Worker" || so.category == "Staff") continue;
 
-            // Skip pallet placements — pallets (category "Inventory") aren't written into
+            // Skip pallet placements — pallets ("Inventory" with a PalletBuilder; loose cases DO load here) aren't written into
             // save.placedObjects at all anymore (see the matching skip in BuildSaveData above) and
             // are restored separately by PalletPersistenceService.RestoreAll below, which also
             // rebuilds their cases at exact captured transforms. This `continue` only matters for
             // OLDER save files that still have Inventory entries in placedObjects.
-            if (so.category == "Inventory") continue;
+            if (so.category == "Inventory" && (so.prefab == null || so.prefab.GetComponent<PalletBuilder>() != null)) continue;
 
             // Skip truck placements from OLDER saves — trucks are restored from snapshots
             // separately. Restoring them here as placed objects creates a generic clone
             // that stacks on the correct restored instance.
             if (so.prefab != null && so.prefab.GetComponent<TruckController>() != null) continue;
 
-            SpawnFromSave(so, objSave.x, objSave.y, objSave.rot, objSave.customData, objSave.worldY, objSave.hasTransform, objSave.pos, objSave.rotation);
+            var spawned = SpawnFromSave(so, objSave.x, objSave.y, objSave.rot, objSave.customData, objSave.worldY, objSave.hasTransform, objSave.pos, objSave.rotation);
+            if (spawned != null && !string.IsNullOrEmpty(objSave.inventoryPalletId))
+                PalletMasterLink.Attach(spawned.gameObject, objSave.inventoryPalletId);
         }
 
         // LogError, not a warning: an id the registry can't resolve means those objects are silently
@@ -1471,6 +1478,20 @@ public class PlacementSystem : MonoBehaviour
         }
 
         return po;
+    }
+
+    /// <summary>A case standing on its own in the grid, as the player placed it: not a pallet, and not one that is on a
+    /// pallet, a machine, a trailer or in someone's hands (those belong to their own save services).</summary>
+    private bool IsHandPlacedLooseCase(PlacedObject po)
+    {
+        if (po.GetComponent<PalletBuilder>() != null || po.GetComponent<OutboundPalletBuilder>() != null) return false;
+        var parent = po.transform.parent;
+        if (parent != null && parent != _objectsContainer) return false;
+        var list = grid.GetObjectsInCell(grid.WorldToCell(po.transform.position));
+        if (list == null) return false;
+        foreach (var e in list)
+            if (e.instance == po.gameObject) return true;
+        return false;
     }
 
     // ---------------------------------------------------------

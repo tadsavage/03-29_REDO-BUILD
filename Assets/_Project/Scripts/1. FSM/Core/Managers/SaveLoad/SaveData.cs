@@ -178,6 +178,9 @@ public class SavedObject
     public bool hasTransform;
     public Vector3 pos;
     public Quaternion rotation;
+
+    // Loose hand-placed cases only: their inventory record. Without it each game start would log them as new stock again.
+    public string inventoryPalletId;
 }
 
 [System.Serializable]

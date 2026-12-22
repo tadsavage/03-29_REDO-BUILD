@@ -58,6 +58,9 @@ public class DeleteCommand : PlacementCommandBase, IWallInstanceRelocatable
 
     private bool _wasContaminated;
 
+    // Cases / pallets that stood on the deleted one and dropped into its place (put back by Undo).
+    private List<(GameObject go, float drop)> _settled;
+
     private static bool IsGround(ObjDataSO d) => d != null && (d.category == "Foundation" || d.category == "Grounds");
 
     public DeleteCommand(GameObject target, PlacementGrid grid, PlacementFinalizer finalizer, MoneyService money,
@@ -273,6 +276,8 @@ public class DeleteCommand : PlacementCommandBase, IWallInstanceRelocatable
 
             _grid.UpdateStackPositions(cell);
         }
+        if (InventoryStacking.Applies(_data))
+            _settled = InventoryStacking.SettleAbove(_grid, _root, _target);
 
         // 3. Money: refund foundation; skip if contaminated
         _money.RemoveHourlyCost(_data.hourlyCost, FinanceCategory.ForHourlyCost(_data.category), _data.category);
@@ -463,6 +468,7 @@ public class DeleteCommand : PlacementCommandBase, IWallInstanceRelocatable
         // 4. Re-calculate positions for all affected cells
         foreach (var o in _offsets)
             _grid.UpdateStackPositions(_root + o);
+        InventoryStacking.RaiseBack(_grid, _root, _settled);
 
         _reEnabledFloors.Clear();
 

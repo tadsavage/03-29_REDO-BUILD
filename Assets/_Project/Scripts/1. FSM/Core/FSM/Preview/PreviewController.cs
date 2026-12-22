@@ -267,6 +267,13 @@ public class PreviewController : MonoBehaviour
                 return pos;
             }
 
+            // Cases and pallets: the ghost shows exactly where the item will rest.
+            if (InventoryStacking.Applies(data))
+            {
+                pos.y = InventoryStacking.RestY(_grid, cell) + data.worldYOffset;
+                return pos;
+            }
+
             // The ghost should snap to the HIGHEST surface available in that cell.
             // If there's a foundation (visualHeight) and a rack (stackHeight),
             // it must sit on the rack.
@@ -370,6 +377,7 @@ public class PreviewController : MonoBehaviour
         // Foundations are always at y=0. Everything else (Floors, Objects) sits on the stack.
         float stackY = IsGround(_currentData) ? 0f
             : _currentData.canOverlapBufferCells ? PlacementFinalizer.GetFloorTopY(_grid, cell)   // flat paving: on the ground
+            : InventoryStacking.Applies(_currentData) ? InventoryStacking.RestY(_grid, cell)
             : _grid.GetStackHeight(cell);
 
         Vector3 pos = _grid.GetCellCenter(cell);

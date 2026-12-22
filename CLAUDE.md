@@ -1,5 +1,33 @@
 # CLAUDE.md
 
+## 2026-12-21 (night): hand-placed cases / pallets stack again - FIXED, compiled 0 errors, checked in Play, NOT committed
+
+- Cause: commit `d73388f97` (2026-09-07) made `PlacementGrid.UpdateStackPositions` skip category "Inventory" (right: a rebuild used to flatten real pallets). But `PlacementFinalizer` put everything at floor height and relied on that method to lift it, so hand-placed items all sat inside each other at floor level. Do NOT remove the skip.
+- Fix: `FSM/Math/InventoryStacking.cs` (`RestY` = real mesh top of what stands in the cell) used by PlacementFinalizer, MoveCommand, PreviewController (ghost). DeleteCommand drops the items above into the gap (`SettleAbove`) and Undo raises them back. BuildState: pointing at a case / pallet aims at ITS cell (the normal hover cell is the ground behind it: 3 cells off for a 3.8 m stack). Cells with a rack keep the old floor height.
+- Checked in Play through the real commands + a ray at a stack: cases, pallet stacks, cheps, a mix, on terrain / foundation / asphalt, delete bottom + undo, move onto a stack. Not tested: a real mouse drag, moving by hand (Move still aims at the ground cell), a running shift.
+- Loose cases (Inventory prefabs without `PalletBuilder`: Cases, Cardboard, Cs_*) are now SAVED too, in `placedObjects` with their exact transform: `PlacementSystem.IsHandPlacedLooseCase` = standing on their own in the grid (not on a pallet, machine, trailer or in a hand). `SavedObject.inventoryPalletId` keeps the link to their inventory record; without it `PalletInventoryTracker` would log them as new stock after every game start (an F9 in the same session hides that, so test with a Play restart). Checked: 3 in-session round trips + one across a Play restart, same heights, same ids, 56 records before and after. Cases lost from older saves do not come back. Mr Savage's current save has two StackPlts at the same spot (-20.59, 1.11, 25.79), placed while stacking was broken.
+
+## 2026-12-21 (night): build catalogue highlights - FIXED, compiled 0 errors, checked in Play with full mouse presses, NOT committed
+
+- Real cause of the stuck blue: `GlobalButtonUX` paints every clicked Button an INLINE rgba(0.35,0.55,0.95,0.55) and only removes it on FocusOut. Chips / cards are `focusable = false`, so it never came off, and no USS (even `!important`) beats inline. Two earlier USS fixes were aimed at the Unity theme and did nothing. Fix: `GlobalButtonUX.WantsHighlight` skips buttons that cannot take focus and everything inside `.bc-bar` (click sound still plays).
+- Picked item = yellow `bc-card--on` (stays lit while you place, moves to the next pick); `BuildCatalogTray.ResetHighlights()` (from `BuildMenuUI.ApplyHudMode`) clears it when build mode ends.
+- Same pass: Work Sans on tool row, hint, chips, cards, alert bell / X, dock keys; build menu text 20% bigger; panel width 1120 -> 942 (= the dock; it ran off the right screen edge).
+- Testing gotcha: `NavigationSubmitEvent` runs a Button's action but raises no `ClickEvent`, so it misses root click hooks like GlobalButtonUX. Send PointerDownEvent + PointerUpEvent (`GetPooled(new Event{...mousePosition})`) to `panel.visualTree`. When a USS rule seems ignored, read `element.style.X.keyword` first: `Undefined` = an inline value is set.
+
+## 2026-12-21 (night): asphalt raised after F5 / F9 (hollow foundation, green gaps) - FIXED, compiled 0 errors, checked with a real QuickLoad, NOT committed
+
+- Cause, all in `ParkingPieceSnap.Snap` (asphalt lays its paint on the ground under it): (1) the Foundation placeable is category "Grounds", not "Foundation", so the 2026-12-21 "foundation covers asphalt" test (`category == "Foundation"`) never matched; (2) the "skip anything on a foundation cell" rule also skipped the TERRAIN under the foundation, so every hit was refused, `Snap` returned early and the paint stayed at its authored 1.062 m: asphalt hovering at foundation-top height with the grass showing through the gaps. It only showed after a LOAD (foundations already in the grid when the asphalt snaps); live placement was fine.
+- Fix: `IsFoundation(data)` (category Foundation OR name starts "Foundation"); terrain = a Ground-layer hit that is NOT a PlacedObject (floor tiles are on the Ground layer too); floor tiles are judged by their own collider centre (a ray through a cell corner can land on either neighbour). Measured with `PlacementSystem.QuickLoad()` on the user's quicksave (264 foundations, 70 asphalt pieces): raised 3 -> 0. Screenshot looked right.
+- Not saved-data damage: nothing in the save changes; loading again fixes an affected session.
+
+## 2026-12-21 (late): HUD redesign phase 4 - motion + sound pass - compiled 0 errors, EditMode 66/66, partly checked in Play, NOT committed
+
+- `Hud/HudFx.cs`: `Sound(name)` (only names already in SoundLibrary; silent if missing or switched off), `Pop`, `Shake`, `Flash`. They hand inline style back to the stylesheet when done (`StyleKeyword.Null`), so USS hover lifts keep working. Master switch = PlayerPrefs `Hud.Sounds` (default on), button "HUD SOUNDS" in Menu > Settings (built in code beside PLAIN MATERIAL).
+- Sounds: department press UIClick, second press UI_Close, tray card UIClick + pop, build catalogue chip UIClick, card UIClick + pop (cannot afford = InvalidPlace, still picks), entering / leaving build mode UI_Open / UI_Close (in `BuildMenuUI.ApplyHudMode`, so Esc counts), new alert UI_Open (danger = HalAlert) + bell shake (not for alerts already there at start), alert X = UI_Close.
+- Motion: money label flashes green / red + small pop on a change of $100 or more (`TopBarUI.Refresh`), dock badge pops when its count changes.
+- Not done from the proposal: goals card / door board easing (left as they are). Sound choices are by name only, not heard by me: Mr Savage to judge (alert chime may want a different library entry).
+- Checked in Play: all five sound names exist in the library, Pop / Shake leave no inline scale / translate behind, an alert raised while running registered. Not seen / heard by hand.
+
 ## 2026-12-21 (night): HUD redesign phase 3 - build catalogue + blueprint tint - compiled 0 errors, EditMode 66/66, checked in Play, NOT committed
 
 - Design `docs/superpowers/specs/2026-12-21-hud-phase3-build-design.md`, plan `docs/superpowers/plans/2026-12-21-hud-phase3-build.md`.

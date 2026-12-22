@@ -4,7 +4,7 @@
 .hud-dock-build-slot .buildmenu-bottom-bar.bc-bar {
     flex-direction: column;
     align-items: stretch;
-    width: 1120px;
+    width: 942px;   /* = the dock: it is centred on the dock, and wider ran off the right screen edge */
     padding: 10px 14px 12px 14px;
 }
 
@@ -51,13 +51,16 @@
     margin-bottom: 0;
 }
 .bc-tools .buildmenu-utility-label {
-    font-size: 10px;
+    font-size: 12px;
     color: rgb(200, 220, 240);
 }
 .bc-hint {
     flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    white-space: normal;
     -unity-text-align: middle-right;
-    font-size: 13px;
+    font-size: 16px;
     color: rgb(157, 179, 204);
 }
 
@@ -71,18 +74,18 @@
 .bc-chip {
     margin: 0 6px 6px 0;
     padding: 4px 14px;
-    height: 30px;
-    font-size: 14px;
-    border-radius: 15px;
+    height: 36px;
+    font-size: 17px;
+    border-radius: 18px;
     border-width: 2px;
-    border-color: rgb(51, 85, 127);
-    background-color: rgb(15, 34, 58);
+    border-color: rgb(51, 85, 127) !important;
+    background-color: rgb(15, 34, 58) !important;
     color: rgb(220, 232, 245);
     transition-property: scale, border-color;
     transition-duration: 0.12s;
 }
 .bc-chip:hover {
-    border-color: rgb(255, 201, 40);
+    border-color: rgb(255, 201, 40) !important;
     scale: 1.05 1.05;
 }
 .bc-chip.bc-chip--on {
@@ -91,12 +94,12 @@
     color: rgb(58, 35, 0) !important;
 }
 .bc-chip--dev {
-    border-color: rgb(170, 110, 220);
+    border-color: rgb(170, 110, 220) !important;
 }
 
 /* ---------- item grid ---------- */
 .bc-grid {
-    height: 236px;
+    height: 292px;
     flex-shrink: 0;
     margin-top: 2px;
 }
@@ -105,8 +108,8 @@
     flex-wrap: wrap;
 }
 .bc-card {
-    width: 124px;
-    height: 112px;
+    width: 132px;
+    height: 138px;
     margin: 0 8px 8px 0;
     padding: 6px 4px 4px 4px;
     flex-direction: column;
@@ -115,15 +118,19 @@
     border-radius: 12px;
     border-width: 2px;
     border-color: rgb(51, 85, 127);
-    background-color: rgb(15, 34, 58);
+    background-color: rgb(15, 34, 58) !important;
     transition-property: translate, border-color;
     transition-duration: 0.15s;
     transition-timing-function: ease-out-back;
 }
 .bc-card:hover {
     translate: 0 -4px;
-    border-color: rgb(255, 201, 40);
-    background-color: rgb(24, 48, 78);
+    border-color: rgb(255, 201, 40) !important;
+    background-color: rgb(24, 48, 78) !important;
+}
+.bc-card.bc-card--on {
+    border-color: rgb(255, 201, 40) !important;
+    background-color: rgb(70, 58, 20) !important;
 }
 .bc-card-icon {
     width: 56px;
@@ -134,16 +141,16 @@
     background-position: center;
 }
 .bc-card-name {
-    font-size: 12px;
+    font-size: 14px;
     color: rgb(235, 242, 250);
     -unity-text-align: middle-center;
     white-space: normal;
     margin-top: 2px;
     padding: 0;
-    height: 30px;
+    height: 36px;
 }
 .bc-card-price {
-    font-size: 13px;
+    font-size: 16px;
     color: rgb(120, 220, 130);
     -unity-text-align: middle-center;
     padding: 0;
@@ -153,4 +160,32 @@
 }
 .bc-card--poor .bc-card-price {
     color: rgb(240, 110, 100);
+}
+
+/* ---------- state overrides (2026-12-21) ----------
+   The stuck blue was NOT the theme: GlobalButtonUX set an INLINE colour, which no USS can beat (fixed there, see WantsHighlight).
+   These carry more specificity than the theme's own pressed / focus look, so a button only ever shows: rest, hover (lifted), or on (yellow = the picked one). */
+.bc-bar .bc-card:active, .bc-bar .bc-card:focus {
+    background-color: rgb(15, 34, 58) !important;
+    border-color: rgb(51, 85, 127) !important;
+}
+.bc-bar .bc-card:hover, .bc-bar .bc-card:hover:active, .bc-bar .bc-card:hover:focus {
+    background-color: rgb(24, 48, 78) !important;
+    border-color: rgb(255, 201, 40) !important;
+}
+.bc-bar .bc-card.bc-card--on, .bc-bar .bc-card.bc-card--on:active, .bc-bar .bc-card.bc-card--on:focus, .bc-bar .bc-card.bc-card--on:hover {
+    background-color: rgb(70, 58, 20) !important;
+    border-color: rgb(255, 201, 40) !important;
+}
+.bc-bar .bc-chip:active, .bc-bar .bc-chip:focus {
+    background-color: rgb(15, 34, 58) !important;
+    border-color: rgb(51, 85, 127) !important;
+}
+.bc-bar .bc-chip:hover, .bc-bar .bc-chip:hover:active, .bc-bar .bc-chip:hover:focus {
+    border-color: rgb(255, 201, 40) !important;
+}
+.bc-bar .bc-chip.bc-chip--on, .bc-bar .bc-chip.bc-chip--on:active, .bc-bar .bc-chip.bc-chip--on:focus, .bc-bar .bc-chip.bc-chip--on:hover {
+    background-color: rgb(255, 201, 40) !important;
+    border-color: rgb(255, 242, 176) !important;
+    color: rgb(58, 35, 0) !important;
 }

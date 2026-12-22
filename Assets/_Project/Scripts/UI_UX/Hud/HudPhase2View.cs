@@ -24,6 +24,7 @@ namespace GameCore.Hud
 
         static HudPhase2View _instance;
         VisualElement _root, _stack, _board, _boardRows;
+        bool _stackPrimed;
         Button _bell; Label _bellCount, _bellText, _moneyLabel;
         bool _fontSet;
         bool _stackOpen = true;
@@ -89,11 +90,11 @@ namespace GameCore.Hud
             _bellText = new Label("ALERTS") { pickingMode = PickingMode.Ignore };
             _bellText.style.fontSize = 22; _bellText.style.color = Ink; _bellText.style.marginLeft = _bellText.style.marginRight = 0;
             _moneyLabel = topBar.Q<Label>("MoneyLabel");   // ALERTS takes the money label's face once it has resolved (Update)
-            _fontSet = false;
+            _fontSet = true; ReadableFont.Apply(_bellText, true);   // Work Sans, like the rest of the new HUD
             _bell.Add(_bellText);
             _bell.tooltip = "Problems that need you. Click a card to go there; X to dismiss. Click ALERTS to fold the list.";
             _bellCount = new Label("0") { pickingMode = PickingMode.Ignore };
-            Pill(_bellCount, Red, 13); _bellCount.style.marginLeft = 6;
+            Pill(_bellCount, Red, 13); _bellCount.style.marginLeft = 6; ReadableFont.Apply(_bellCount, true);
             _bell.Add(_bellCount);
             topBar.Insert(topBar.IndexOf(menu), _bell);
 
@@ -176,6 +177,11 @@ namespace GameCore.Hud
                 more.style.alignSelf = Align.FlexEnd; more.style.marginTop = 2;
                 _stack.Add(more);
             }
+            // Sound + bell shake once per refresh when something NEW arrived (not for the alerts already there at start).
+            bool anyNew = false, newDanger = false;
+            foreach (var a in list) if (!_shownKeys.Contains(a.Key)) { anyNew = true; if (a.Level == HudAlertLevel.Danger) newDanger = true; }
+            if (anyNew && _stackPrimed) { GameCore.Hud.HudFx.Sound(newDanger ? "HalAlert" : "UI_Open"); GameCore.Hud.HudFx.Shake(_bell); }
+            _stackPrimed = true;
             _shownKeys.Clear(); foreach (var a in list) _shownKeys.Add(a.Key);
         }
 
@@ -192,11 +198,11 @@ namespace GameCore.Hud
             if (a.Where.HasValue) { var go = Text("Click to go there", 11, Dim); go.style.marginTop = 3; body.Add(go); }
             card.Add(body);
             string key = a.Key;
-            var x = new Button(() => HudAlerts.Dismiss(key)) { text = "X" };
+            var x = new Button(() => { GameCore.Hud.HudFx.Sound("UI_Close"); HudAlerts.Dismiss(key); }) { text = "X" };
             x.style.width = 24; x.style.height = 24; x.style.fontSize = 12; x.style.marginLeft = 6; x.style.alignSelf = Align.FlexStart;
             x.style.backgroundColor = new Color(0.25f, 0.30f, 0.38f); x.style.color = Ink;
             x.style.paddingLeft = x.style.paddingRight = x.style.paddingTop = x.style.paddingBottom = 0;
-            x.tooltip = "Dismiss";
+            x.tooltip = "Dismiss"; ReadableFont.Apply(x, true);
             card.Add(x);
             var where = a.Where;
             card.RegisterCallback<ClickEvent>(e => { if (e.target == x) return; if (where.HasValue) FlyTo(where.Value); });
