@@ -1,5 +1,20 @@
 # CLAUDE.md
 
+## 2026-12-21 (late night): leftover fonts + bottom bar fit - compiled 0 errors, checked in Play at 16:9 and 4:3, committed
+
+- Lilita One is gone from the in-game windows, popups and toasts (20 code files + 9 USS + HUD.uxml now use `ReadableFont` / `resource("Resource_Fonts/WorkSans-Bold")`). Kept on purpose: AOD, the scheduler BACKFILL stamp, the door number on truck cards (all asked for earlier), main menu + loading screen. HAL keeps Orbitron. Reports, message log, dock schedule and dev cards had the Unity default font: Work Sans now. Later the same night (Mr Savage: "Switch them") Nunito Sans went too: Contracts, Scheduler, Shifts (`StaffUIKit`), Negotiation, Save/Load and the main menu's Resume Shift popup use `ReadableFont`; only the AOD still loads Nunito. Its fake-bold outlines were removed. Work Sans is wider: the recurring-order card (body 296, stats 16 px), Scheduler pool tiles (250) and QUICKSAVE label (122) got more room. The Save/Load window now draws above the HUD (`UILayers.WindowAboveHud + 1`, solid panel): the bottom bar used to cover its last slot.
+- Never put `FontStyle.Bold` on top of a Work Sans face (smudged): `ReadableFont.Apply(el, bold, size)`.
+- `BuildMenuUI.FitTray` (4x a second): the dock has 3 sizes (`DepartmentDockLayout.Sizes`, the only source of its width; the USS widths are overridden) and takes the roomiest that leaves the docked cards on screen; then the log narrows (544 -> 320); then the side cards are cut off at the dock. Only 4:3 + dev overlay reaches that last step.
+- Docked log: FEED/ALL sits under A- / A+, so text no longer runs under it. DOORS board also slides away while a report window is open. The `[PlaytestBot]` status line shows only with the dev overlay. On-screen hints name the dock path ("Staff > Hiring") instead of the old number keys.
+- Not seen in Play: dialogs (release trailer, ready to close, bankruptcy), speech bubbles, truck / pallet cards, shipped fanfare.
+- Editing gotcha: a JS regex `^\s*` with /m matches between \r and \n and leaves a lone \r; Git then shows the whole file as changed. Check `git diff --stat` after a scripted edit.
+
+## 2026-12-21 (late night): Work Sans on the whole top bar + goals card, cards fold / slide - compiled 0 errors, checked in Play, committed
+
+- Fonts: `HudPhase2View.EnsureBuilt` puts `ReadableFont` on every text in the top bar; `PlayerScoreHud` sets its own (it is inserted later) + the falling score text; `DailyObjectivesHud.L` covers the goals card and the end-of-day recap (recap not seen on screen). The door board already had it.
+- Motion (`HudFx`): `Fold(el, open)` by height (children need flexShrink 0) for the goals list, `Slide(el, show, dx)` for the door board when build mode starts / ends. Both can be interrupted halfway and hand inline style back when done. Heights / offsets sampled in Play: smooth, no jumps.
+- The goals card is switched OFF in Mr Savage's own settings (PlayerPrefs `DailyObjectives.v2.hidden` = 1); the dock's Objectives tray card shows it again. Not a bug.
+
 ## 2026-12-21 (night): hand-placed cases / pallets stack again - FIXED, compiled 0 errors, checked in Play, NOT committed
 
 - Cause: commit `d73388f97` (2026-09-07) made `PlacementGrid.UpdateStackPositions` skip category "Inventory" (right: a rebuild used to flatten real pallets). But `PlacementFinalizer` put everything at floor height and relied on that method to lift it, so hand-placed items all sat inside each other at floor level. Do NOT remove the skip.

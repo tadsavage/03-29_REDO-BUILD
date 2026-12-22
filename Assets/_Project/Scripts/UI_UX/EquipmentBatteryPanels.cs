@@ -62,7 +62,7 @@ public class EquipmentBatteryPanels : MonoBehaviour
     public static void Ensure() { var _ = Instance; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { _instance = null; _lilita = null; }
+    private static void ResetStatics() { _instance = null; }
 
     private readonly Dictionary<EquipmentBattery, Card> _cards = new();
     private readonly Dictionary<EquipmentBattery, VisualElement> _bolts = new();
@@ -454,7 +454,7 @@ public class EquipmentBatteryPanels : MonoBehaviour
         l.style.color = color;
         l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
         l.style.paddingLeft = l.style.paddingRight = l.style.paddingTop = l.style.paddingBottom = 0;
-        ApplyLilita(l, size);
+        ApplyReadable(l, size);
         return l;
     }
 
@@ -471,20 +471,5 @@ public class EquipmentBatteryPanels : MonoBehaviour
         }
         return null;
     }
-
-    private static Font _lilita;
-    private static void ApplyLilita(VisualElement el, int size)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-        el.style.fontSize = size;
-    }
+    private static void ApplyReadable(VisualElement el, int size) => ReadableFont.Apply(el, true, size);
 }

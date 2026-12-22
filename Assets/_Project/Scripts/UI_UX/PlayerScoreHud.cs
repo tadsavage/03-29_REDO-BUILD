@@ -88,7 +88,6 @@ public static class PlayerScoreHud
 
     // -- falling score-change text ------------------------------------------------
 
-    static Font _lilita;
     static readonly Color FallYellow = new Color(1f, 0.92f, 0.2f, 1f), FallGreen = new Color(0.40f, 0.95f, 0.45f, 1f);
 
     /// <summary>Every score change drops out of the score box as a line of text and fades as it falls: yellow when the score went down,
@@ -98,7 +97,6 @@ public static class PlayerScoreHud
         if (c == null || _hud == null || _hud.panel == null || _hud.style.display == DisplayStyle.None) return;
         var layer = ShippedFanfare.LayerRoot();
         if (layer == null) return;
-        if (_lilita == null) _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
 
         string sign = c.delta >= 0f ? "+" : "";
         var l = new Label($"{sign}{c.delta:0.0} {c.cause} (score {c.total:0.0})");
@@ -121,7 +119,7 @@ public static class PlayerScoreHud
         l.style.unityTextOutlineWidth = 0.25f;
         l.style.unityTextOutlineColor = new Color(0.12f, 0.06f, 0f, 0.95f);
         l.style.opacity = 0f;
-        if (_lilita != null) l.style.unityFontDefinition = FontDefinition.FromFont(_lilita);
+        ReadableFont.Apply(l, true);
         layer.Add(l);
 
         const int ms = 3600; const float fall = 170f;
@@ -215,6 +213,7 @@ public static class PlayerScoreHud
         foreach (var c in moneyBox.GetClasses()) _hud.AddToClassList(c);
         _score = new Label { name = "PlayerScoreLabel", pickingMode = PickingMode.Ignore };
         foreach (var c in _moneyLabel.GetClasses()) _score.AddToClassList(c);
+        ReadableFont.Apply(_score, true);
         _hud.Add(_score);
         // One click opens the details (was a double click).
         _hud.RegisterCallback<ClickEvent>(e => { HalSummaryWindow.Toggle(); e.StopPropagation(); });

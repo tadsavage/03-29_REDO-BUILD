@@ -414,36 +414,17 @@ public class MainMenuManager : MonoBehaviour
         LoadGameScene();
     }
 
-    private static Font _nunito;
-    private static Font NunitoFont()
+    private static void ApplyReadable(VisualElement el)
     {
-        if (_nunito != null) return _nunito;
-#if UNITY_EDITOR
-        foreach (var guid in UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font"))
-        {
-            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            if (path.IndexOf("Italic", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            _nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(path);
-            break;
-        }
-#else
-        _nunito = Resources.Load<Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-        return _nunito;
-    }
-
-    private static void ApplyNunito(VisualElement el)
-    {
-        var f = NunitoFont();
-        if (f == null || el == null) return;
-        el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        foreach (var c in el.Children()) ApplyNunito(c);
+        if (el == null) return;
+        ReadableFont.Apply(el);
+        foreach (var c in el.Children()) ApplyReadable(c);
     }
 
     private void OnResumeShift()
     {
         BuildSaveSlotList();
-        ApplyNunito(_loadPopup);   // same typeface as the in-game Save/Load window
+        ApplyReadable(_loadPopup);   // same typeface as the in-game Save/Load window
         ShowPopup(_loadPopup);
     }
 

@@ -66,7 +66,6 @@ public class NegotiationPanel : IUIPanel
     bool _open;
     bool _over;       // the table is closed out (walked away) - only Close is live
 
-    static Font _lilita, _nunito;
 
     class RowUi
     {
@@ -181,7 +180,7 @@ public class NegotiationPanel : IUIPanel
         head.Add(_logoBox);
 
         var mid = new VisualElement { style = { flexGrow = 1, flexShrink = 1 } };
-        _company = Text("", 36, ColTitle, lilita: true);
+        _company = Text("", 36, ColTitle, strong: true);
         mid.Add(_company);
         _pitch = Text("", 15, ColSubtle);
         mid.Add(_pitch);
@@ -193,8 +192,8 @@ public class NegotiationPanel : IUIPanel
         // Standing block: partnership with THIS customer, our reputation overall, and how both move the deal.
         var standing = new VisualElement();
         standing.style.width = 300; standing.style.flexShrink = 0; standing.style.marginLeft = 12; standing.style.marginRight = 12;
-        _partnerLine = Text("", 17, ColTitle, lilita: true);
-        _repLine = Text("", 17, ColTitle, lilita: true);
+        _partnerLine = Text("", 17, ColTitle, strong: true);
+        _repLine = Text("", 17, ColTitle, strong: true);
         _standingNote = Text("", 12, ColSubtle);
         _standingNote.style.marginTop = 3;
         standing.Add(_partnerLine); standing.Add(_repLine); standing.Add(_standingNote);
@@ -203,11 +202,11 @@ public class NegotiationPanel : IUIPanel
         var right = new VisualElement();
         right.style.alignItems = Align.FlexEnd;
         right.style.flexShrink = 0;
-        _round = Text("ROUND 0", 16, ColSubtle, lilita: true);
+        _round = Text("ROUND 0", 16, ColSubtle, strong: true);
         right.Add(_round);
-        _patience = Text("PATIENCE", 22, ColGreen, lilita: true);
+        _patience = Text("PATIENCE", 22, ColGreen, strong: true);
         right.Add(_patience);
-        _countersLabel = Text("", 18, ColGreen, lilita: true);
+        _countersLabel = Text("", 18, ColGreen, strong: true);
         right.Add(_countersLabel);
         var close = new Button(() => { Hide(); }) { text = "X" };
         StyleButton(close, ColRed, new Color(0.45f, 0.14f, 0.14f), new Color(1f, 0.35f, 0.35f), Color.white, 20);
@@ -223,11 +222,11 @@ public class NegotiationPanel : IUIPanel
         Border(sheet, 2, ColGrid, 4);
 
         var header = SheetRow(ColHeaderRow);
-        header.Add(Cell("TERM", WTerm, ColSubtle, lilita: true, size: 15, align: TextAnchor.MiddleLeft));
-        header.Add(Cell("THEIR OFFER", WOpen, ColSubtle, lilita: true, size: 15));
-        header.Add(Cell("STANDARD", WStd, ColSubtle, lilita: true, size: 15));
-        header.Add(Cell("YOUR ASK", WAsk, ColOrange, lilita: true, size: 15));
-        header.Add(Cell("THEIR COUNTER", WCounter, ColBlue, lilita: true, size: 15));
+        header.Add(Cell("TERM", WTerm, ColSubtle, strong: true, size: 15, align: TextAnchor.MiddleLeft));
+        header.Add(Cell("THEIR OFFER", WOpen, ColSubtle, strong: true, size: 15));
+        header.Add(Cell("STANDARD", WStd, ColSubtle, strong: true, size: 15));
+        header.Add(Cell("YOUR ASK", WAsk, ColOrange, strong: true, size: 15));
+        header.Add(Cell("THEIR COUNTER", WCounter, ColBlue, strong: true, size: 15));
         sheet.Add(header);
 
         int i = 0;
@@ -238,7 +237,7 @@ public class NegotiationPanel : IUIPanel
 
             var termCell = new VisualElement();
             termCell.style.width = WTerm; termCell.style.paddingLeft = 12; termCell.style.justifyContent = Justify.Center;
-            termCell.Add(Text(spec.Label, 20, ColTitle, lilita: true));
+            termCell.Add(Text(spec.Label, 20, ColTitle, strong: true));
             var hint = Text(spec.Hint, 12, ColSubtle);
             hint.style.marginTop = -2;
             termCell.Add(hint);
@@ -252,14 +251,14 @@ public class NegotiationPanel : IUIPanel
             askCell.style.width = WAsk; askCell.style.flexDirection = FlexDirection.Row;
             askCell.style.alignItems = Align.Center; askCell.style.justifyContent = Justify.Center;
             var minus = Stepper("-", () => Nudge(ui, -1));
-            ui.Ask = Text("", 24, ColTitle, lilita: true);
+            ui.Ask = Text("", 24, ColTitle, strong: true);
             ui.Ask.style.width = 96; ui.Ask.style.unityTextAlign = TextAnchor.MiddleCenter;
             var plus = Stepper("+", () => Nudge(ui, +1));
             askCell.Add(minus); askCell.Add(ui.Ask); askCell.Add(plus);
             ui.AskCell = askCell;
             row.Add(askCell);
 
-            ui.Counter = Cell("-", WCounter, ColBlue, lilita: true, size: 21);
+            ui.Counter = Cell("-", WCounter, ColBlue, strong: true, size: 21);
             row.Add(ui.Counter);
 
             _rows.Add(ui);
@@ -283,7 +282,7 @@ public class NegotiationPanel : IUIPanel
         heatRow.style.flexDirection = FlexDirection.Row;
         heatRow.style.alignItems = Align.Center;
         heatRow.style.marginTop = 12;
-        heatRow.Add(Text("DEAL HEAT", 15, ColSubtle, lilita: true));
+        heatRow.Add(Text("DEAL HEAT", 15, ColSubtle, strong: true));
         heatRow.ElementAt(0).style.width = 110;
 
         var bar = new VisualElement();
@@ -298,12 +297,12 @@ public class NegotiationPanel : IUIPanel
         bar.Add(_heatMarker);
         heatRow.Add(bar);
 
-        _heatLabel = Text("", 18, ColTitle, lilita: true);
+        _heatLabel = Text("", 18, ColTitle, strong: true);
         _heatLabel.style.width = 230; _heatLabel.style.marginLeft = 14;
         heatRow.Add(_heatLabel);
         _left.Add(heatRow);
 
-        _needLabel = Text("", 32, ColAmber, lilita: true);
+        _needLabel = Text("", 32, ColAmber, strong: true);
         _needLabel.style.marginTop = 6;
         _needLabel.style.whiteSpace = WhiteSpace.Normal;
         _left.Add(_needLabel);
@@ -314,8 +313,8 @@ public class NegotiationPanel : IUIPanel
         totals.style.marginTop = 12;
         totals.style.paddingTop = 8;
         totals.style.borderTopWidth = 2; totals.style.borderTopColor = ColGrid;
-        _revLabel = Text("", 20, ColTitle, lilita: true); _revLabel.style.flexGrow = 1;
-        _marginLabel = Text("", 20, ColGreen, lilita: true); _marginLabel.style.flexGrow = 1;
+        _revLabel = Text("", 20, ColTitle, strong: true); _revLabel.style.flexGrow = 1;
+        _marginLabel = Text("", 20, ColGreen, strong: true); _marginLabel.style.flexGrow = 1;
         _stdLabel = Text("", 14, ColSubtle); _stdLabel.style.flexGrow = 1; _stdLabel.style.unityTextAlign = TextAnchor.MiddleRight;
         totals.Add(_revLabel); totals.Add(_marginLabel); totals.Add(_stdLabel);
         _left.Add(totals);
@@ -336,7 +335,7 @@ public class NegotiationPanel : IUIPanel
         StyleButton(_counterBtn, ColGreen, new Color(0.2f, 0.45f, 0.25f), new Color(0.6f, 0.95f, 0.65f), Color.black, 18);
         _sendBtn = new Button(SendOffer) { text = "SEND OFFER" };
         StyleButton(_sendBtn, ColOrange, ColOrangeEdge, ColOrangeHover, Color.black, 22);
-        _sendBtn.style.height = 52; _sendBtn.style.width = 170;
+        _sendBtn.style.height = 52; _sendBtn.style.width = 182;
 
         var spacer = new VisualElement { style = { flexGrow = 1 } };
         buttons.Add(_standardBtn); buttons.Add(_theirsBtn); buttons.Add(_walkBtn);
@@ -559,11 +558,11 @@ public class NegotiationPanel : IUIPanel
         _left.RegisterCallback(align);
         _avatarFrame.RegisterCallback(align);
 
-        _moodLabel = Text("", 30, ColGreen, lilita: true);
+        _moodLabel = Text("", 30, ColGreen, strong: true);
         _moodLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
         _moodLabel.style.marginTop = 8;
         _right.Add(_moodLabel);
-        _rollNote = Text("", 15, ColSubtle, lilita: true);
+        _rollNote = Text("", 15, ColSubtle, strong: true);
         _rollNote.style.unityTextAlign = TextAnchor.MiddleCenter;
         _right.Add(_rollNote);
     }
@@ -597,7 +596,7 @@ public class NegotiationPanel : IUIPanel
             pickingMode = PickingMode.Ignore;
             generateVisualContent += Draw;
             Number = new Label("20");
-            var f = LilitaFont();
+            var f = ReadableFont.Bold;
             if (f != null) Number.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
             Number.style.fontSize = 40; Number.style.color = new Color(0.1f, 0.12f, 0.16f);
             Number.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -648,7 +647,7 @@ public class NegotiationPanel : IUIPanel
         _diceLayer.style.display = DisplayStyle.None;
         _die = new DieElement();
         _diceLayer.Add(_die);
-        _diceCaption = Text("", 26, Color.white, lilita: true);
+        _diceCaption = Text("", 26, Color.white, strong: true);
         _diceCaption.style.position = Position.Absolute;
         _diceCaption.style.unityTextAlign = TextAnchor.MiddleCenter;
         _diceCaption.style.width = 700;
@@ -743,43 +742,14 @@ public class NegotiationPanel : IUIPanel
 
     // ── Element helpers ──────────────────────────────────────────────────
 
-    internal static Font FxFont() => LilitaFont();
+    internal static Font FxFont() => ReadableFont.Bold;
 
     bool _fxPlayed;
 
-    static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
-
-    static Font NunitoFont()
-    {
-        if (_nunito != null) return _nunito;
-#if UNITY_EDITOR
-        foreach (var g in UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font"))
-        {
-            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(g);
-            if (path.IndexOf("Italic", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            _nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(path);
-            break;
-        }
-#else
-        _nunito = Resources.Load<Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-        return _nunito;
-    }
-
-    static Label Text(string text, int size, Color color, bool lilita = false)
+    static Label Text(string text, int size, Color color, bool strong = false)
     {
         var l = new Label(text);
-        var f = lilita ? LilitaFont() : NunitoFont();
+        var f = strong ? ReadableFont.Bold : ReadableFont.SemiBold;
         if (f != null) l.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
         l.style.fontSize = size;
         l.style.color = color;
@@ -787,9 +757,9 @@ public class NegotiationPanel : IUIPanel
         return l;
     }
 
-    static Label Cell(string text, float width, Color color, bool lilita = false, int size = 18, TextAnchor align = TextAnchor.MiddleCenter)
+    static Label Cell(string text, float width, Color color, bool strong = false, int size = 18, TextAnchor align = TextAnchor.MiddleCenter)
     {
-        var l = Text(text, size, color, lilita);
+        var l = Text(text, size, color, strong);
         l.style.width = width;
         l.style.flexShrink = 0;
         l.style.unityTextAlign = align;
@@ -834,9 +804,9 @@ public class NegotiationPanel : IUIPanel
 
     static void StyleButton(Button b, Color fill, Color edge, Color hover, Color text, int size)
     {
-        var f = LilitaFont();
+        var f = ReadableFont.Bold;
         if (f != null) b.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        b.style.unityFontStyleAndWeight = FontStyle.Bold;
+        b.style.unityFontStyleAndWeight = FontStyle.Normal;   // the weight is in the font
         b.style.fontSize = size;
         b.style.color = text;
         b.style.backgroundColor = fill;

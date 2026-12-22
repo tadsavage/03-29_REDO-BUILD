@@ -36,7 +36,9 @@ public class SystemsLogWindow : MonoBehaviour
     // Docked card fills the whole CENTER zone of the bottom tray (was 480x100; Tad, 2026-11-08: "take it from the
     // size of the red box up to the size of the green box"). Tray is 122 tall and the card keeps 4px margins top/bottom.
     // 544 = 640 less 15% (Tad, 2026-11-08: "make the message log 15% narrower while docked").
-    private const float DockedCardWidth = 544f;
+    public const float DockedCardWidth = 544f;
+    public const float DockedCardMinWidth = 320f;
+    private static float _dockedWidth = DockedCardWidth;
     private const float DockedCardHeight = 112f;
     // Docked body leaves room on the right for the A-/A+ buttons pinned to the card's top-right corner.
     private const float DockedBodyPaddingRight = 62f;
@@ -294,7 +296,7 @@ public class SystemsLogWindow : MonoBehaviour
         var title = new Label(DockedTitle);
         title.style.color = TitleColor;
         title.style.fontSize = 22;
-        title.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(title, true);
         title.style.whiteSpace = WhiteSpace.NoWrap;
         title.style.marginRight = 6;
 
@@ -353,7 +355,7 @@ public class SystemsLogWindow : MonoBehaviour
         clear.style.marginBottom = 0;
         clear.style.backgroundColor = new Color(0.71f, 0.45f, 0.23f, 1f); // #B5743A
         clear.style.color = Color.white;
-        clear.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(clear, true);
         SetRadius(clear, 3f);
         SetBorder(clear, Color.white, 1f);
 
@@ -372,7 +374,7 @@ public class SystemsLogWindow : MonoBehaviour
             b.style.marginLeft = 0; b.style.marginRight = 0; b.style.marginTop = 0; b.style.marginBottom = 0;
             b.style.backgroundColor = new Color(0.20f, 0.30f, 0.46f, 1f);
             b.style.color = Color.white;
-            b.style.unityFontStyleAndWeight = FontStyle.Bold;
+            ReadableFont.Apply(b, true);
             SetRadius(b, 3f);
             SetBorder(b, Color.white, 1f);
             return b;
@@ -559,7 +561,7 @@ public class SystemsLogWindow : MonoBehaviour
         _panel.style.left = StyleKeyword.Auto;
         _panel.style.top = StyleKeyword.Auto;
         _panel.style.right = StyleKeyword.Auto;
-        _panel.style.width = DockedCardWidth;
+        _panel.style.width = _dockedWidth;
         _panel.style.height = DockedCardHeight;
         _panel.style.flexShrink = 0;
         _panel.style.flexDirection = FlexDirection.Column;
@@ -607,6 +609,17 @@ public class SystemsLogWindow : MonoBehaviour
         RestyleEntries(fontSize: DockedEntryFontSize);
     }
 
+    /// <summary>The tray narrows the docked card when the screen is too narrow for everything (BuildMenuUI.FitTray).</summary>
+    public static bool IsPanel(VisualElement el) => _instance != null && el == _instance._panel;
+
+    public static void SetDockedWidth(float width)
+    {
+        width = Mathf.Clamp(width, DockedCardMinWidth, DockedCardWidth);
+        if (Mathf.Abs(width - _dockedWidth) < 0.5f) return;
+        _dockedWidth = width;
+        if (_instance != null && _instance._docked && _instance._panel != null) _instance._panel.style.width = width;
+    }
+
     /// <summary>The A-/A+ buttons live in the title bar while floating, but the docked card has no title bar
     /// (it is display:none), so while docked they are re-parented onto the card itself and pinned to its
     /// top-right corner. Still descendants of the panel, so DockableHudCard's drag exclusion keeps working.</summary>
@@ -621,8 +634,9 @@ public class SystemsLogWindow : MonoBehaviour
         if (_feedButton != null)
         {
             _feedButton.style.left = docked ? StyleKeyword.Auto : 112f;
-            _feedButton.style.right = docked ? 56f : StyleKeyword.Auto;
-            _feedButton.style.top = docked ? 4f : 5f;
+            _feedButton.style.right = docked ? 4f : StyleKeyword.Auto;   // docked: under A- / A+, inside the strip the text keeps clear
+            _feedButton.style.top = docked ? 32f : 5f;
+            _feedButton.style.width = docked ? 50f : 42f;
             _feedButton.style.height = docked ? 24f : 30f;
         }
 
@@ -717,7 +731,7 @@ public class SystemsLogWindow : MonoBehaviour
         var timeLabel = new Label(time);
         timeLabel.style.color = TimestampColor;
         timeLabel.style.fontSize = fontSize;
-        timeLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(timeLabel, true);
         timeLabel.style.marginRight = 10;
         timeLabel.style.whiteSpace = WhiteSpace.NoWrap;
         timeLabel.style.flexShrink = 0;
@@ -725,12 +739,12 @@ public class SystemsLogWindow : MonoBehaviour
 
         var msgLabel = new Label(message);
         msgLabel.style.color = messageColor;
+        ReadableFont.Apply(msgLabel, messageColor == RevenueColor);
         msgLabel.style.fontSize = fontSize;
         if (messageColor == RevenueColor)
         {
             msgLabel.userData = RevenueFontMultiplier;
             msgLabel.style.fontSize = fontSize * RevenueFontMultiplier;
-            msgLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
         }
         if (messageColor == HalColor)
         {

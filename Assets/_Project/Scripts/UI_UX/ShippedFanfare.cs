@@ -27,7 +27,6 @@ public static class ShippedFanfare
     private static bool _playing;
     private static VisualElement _root;
     private static VisualElement _confettiStrip;
-    private static Font _lilita;
 
     /// <summary>Domain reload is off in this project, so statics outlive Play sessions.</summary>
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -271,19 +270,5 @@ public static class ShippedFanfare
         }).ExecuteLater(duration + 40);
     }
 
-    private static void ApplyFont(Label label)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0)
-                _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null)
-            label.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-    }
+    private static void ApplyFont(Label label) => ReadableFont.Apply(label, true);
 }

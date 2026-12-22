@@ -16,14 +16,12 @@ public static class ReadyToCloseDialog
     static VisualElement _card;
     static OrderService.ReadyToCloseInfo _current;
     static float _speedBefore = 1f;
-    static Font _lilita;
 
     static readonly Color Navy = new Color(0.08f, 0.11f, 0.16f, 1f);
     static readonly Color Blue = new Color(0.36f, 0.61f, 0.77f, 1f);
     static readonly Color Ink = new Color(0.90f, 0.95f, 1f, 1f);
     static readonly Color Red = new Color(1f, 0.45f, 0.40f, 1f);
 
-    static Font Lilita => _lilita != null ? _lilita : (_lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular"));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Hook()
@@ -69,7 +67,7 @@ public static class ReadyToCloseDialog
         l.pickingMode = PickingMode.Ignore;
         l.style.fontSize = size; l.style.color = col; l.style.unityTextAlign = align; l.style.whiteSpace = WhiteSpace.Normal;
         l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
-        if (Lilita != null) l.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) l.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         return l;
     }
 
@@ -86,7 +84,7 @@ public static class ReadyToCloseDialog
         var b = new Button(onClick) { text = text };
         b.style.width = 200; b.style.height = 56; b.style.marginLeft = b.style.marginRight = 10;
         b.style.fontSize = 24; b.style.color = Color.white;
-        if (Lilita != null) b.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) b.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         b.style.backgroundColor = fill;
         b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 3;
         b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = edge;

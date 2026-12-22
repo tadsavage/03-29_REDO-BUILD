@@ -385,7 +385,7 @@ public class ShiftManagerPanel : IUIPanel
 
         if (_drafts.Count == 0)
         {
-            var none = K.Text("No floor crew yet. Hire selectors, receivers and drivers on the Hiring Board (key 2).", 16, K.Subtle);
+            var none = K.Text("No floor crew yet. Hire selectors, receivers and drivers on the Hiring Board (Staff > Hiring).", 16, K.Subtle);
             none.style.marginTop = 30; none.style.unityTextAlign = TextAnchor.MiddleCenter;
             _body.Add(none);
             return;

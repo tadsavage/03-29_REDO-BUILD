@@ -253,7 +253,7 @@ public class ShiftDutyService : MonoBehaviour
         r.pendingEffectiveDay = -1;
         var days7 = new System.Collections.Generic.List<string>();
         for (int d = 0; d < 7; d++) if (plan.StartOn(d) >= 0) days7.Add(GameWeek.Short[d]);
-        SystemsLogWindow.Log($"{r.employeeName} gets a default shift: {GameWeek.Clock(start)} - {GameWeek.Clock(start + plan.LengthMinutes)}, {string.Join(" ", days7)}. Change it in the Shift Manager (key 5).");
+        SystemsLogWindow.Log($"{r.employeeName} gets a default shift: {GameWeek.Clock(start)} - {GameWeek.Clock(start + plan.LengthMinutes)}, {string.Join(" ", days7)}. Change it in the Shift Manager (Staff > Shifts).");
     }
 
     public static bool TryPayRate(EmployeeRecord r, long minuteInHour, out float multiplier)

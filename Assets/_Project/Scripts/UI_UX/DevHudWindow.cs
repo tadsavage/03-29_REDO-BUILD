@@ -109,6 +109,7 @@ public class DevHudWindow : MonoBehaviour
     {
         // ── Window panel (DOM only here — ApplyFloatingLayout/ApplyDockedLayout own the look) ──
         _panel = new VisualElement();
+        if (ReadableFont.SemiBold != null) _panel.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.SemiBold);
         // A default resting spot for the very first floating build, before RestoreWindowPos (if any)
         // or a later drag overrides it. Left untouched by both layout methods so re-applying either
         // one never stomps wherever the card actually is.

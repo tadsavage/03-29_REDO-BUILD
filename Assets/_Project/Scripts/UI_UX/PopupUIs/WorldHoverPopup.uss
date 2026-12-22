@@ -25,21 +25,21 @@
 }
 
 .world-hover-title {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 13px;
     color: #CFE2F0;
     margin-bottom: 3px;
 }
 
 .world-hover-cost {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 11px;
     color: rgba(156, 191, 218, 0.85);
     margin-bottom: 2px;
 }
 
 .world-hover-hourlyCost {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 10px;
     color: rgba(156, 191, 218, 0.55);
 }

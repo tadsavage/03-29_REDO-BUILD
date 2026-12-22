@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// House look for the staff screens built on 2026-12-10 (Shift Manager, overtime prompt, mood meter): the Scheduler's navy /
-/// blue / caramel palette and Nunito Sans body font, so they read as one family. Code-built UI Toolkit, inline styles.
+/// blue / caramel palette and Work Sans body font, so they read as one family. Code-built UI Toolkit, inline styles.
 /// </summary>
 public static class StaffUIKit
 {
@@ -29,31 +29,10 @@ public static class StaffUIKit
     public static readonly Color Day = new Color(0x2E / 255f, 0x8B / 255f, 0x9E / 255f, 1f);
     public static readonly Color DayText = new Color(0xBF / 255f, 0xEC / 255f, 0xF5 / 255f, 1f);
 
-    private static UnityEngine.Font s_nunito;
-
-    public static UnityEngine.Font Nunito()
-    {
-        if (s_nunito != null) return s_nunito;
-#if UNITY_EDITOR
-        foreach (var guid in UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font"))
-        {
-            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            if (path.IndexOf("Italic", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-            s_nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Font>(path);
-            break;
-        }
-#else
-        s_nunito = Resources.Load<UnityEngine.Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-        return s_nunito;
-    }
 
     public static T WithFont<T>(T el, int size = -1, bool bold = false) where T : VisualElement
     {
-        var f = Nunito();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
+        ReadableFont.Apply(el, bold, size);
         return el;
     }
 

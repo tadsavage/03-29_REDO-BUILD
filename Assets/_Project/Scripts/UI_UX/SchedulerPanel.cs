@@ -247,7 +247,6 @@ public class SchedulerPanel : IUIPanel
     private int _tlPointerId = -1;
     private Vector2 _tlPanLast;
 
-    private static Font _nunito;
     private static Font _lilita;
 
         public SchedulerPanel(VisualElement root)
@@ -1618,7 +1617,7 @@ public class SchedulerPanel : IUIPanel
     // "flag" rectangle carrying the icon and details. Still deliberately compact — this strip sits
     // between the day switcher and the grid, so every pixel it takes is a block row you can't see —
     // but wide enough for an icon and a pallet count, which a bare 78x70 square never had room for.
-    private const float PoolBoxWidth  = 212f;
+    private const float PoolBoxWidth  = 250f;
     private const float PoolBoxHeight = 68f;
     private const float PoolPoleWidth = 5f;
     private const float PoolIconSize  = 36f;
@@ -2440,8 +2439,7 @@ public class SchedulerPanel : IUIPanel
         stamp.style.whiteSpace = WhiteSpace.NoWrap;
         stamp.style.paddingTop = 0; stamp.style.paddingBottom = 0;
         stamp.style.marginTop = 0; stamp.style.marginBottom = 0;
-        // Nunito Sans has no dedicated bold face (same issue BuildNewSchedulerCell's sweep badge
-        // works around) -- a thin outline in near-black ink both thickens the stroke and keeps it
+        // A thin outline in near-black ink both thickens the stroke and keeps it
         // legible over any of the chip's own fill colours underneath.
         stamp.style.unityTextOutlineWidth = 0.7f;
         stamp.style.unityTextOutlineColor = new StyleColor(new Color(0.05f, 0.02f, 0.02f, 1f));
@@ -3090,36 +3088,7 @@ public class SchedulerPanel : IUIPanel
 
     // ── Styling helpers (mirrors WorkQueuePanel's) ───────────────────────────
 
-private static Font NunitoFont()
-{
-    if (_nunito != null) return _nunito;
-#if UNITY_EDITOR
-    // UI Toolkit's FontDefinition.FromSDFFont needs a UnityEngine.TextCore.Text.FontAsset, which is
-    // a different type from TMPro.TMP_FontAsset in this project's TMP version (confirmed: TMP_FontAsset
-    // derives from TMPro.TMP_Asset, not TextCore.Text.FontAsset, and no TextCore FontAsset for Nunito
-    // exists anywhere in the project) — so this loads the plain-Font copy of the same Nunito Sans
-    // typeface via FromFont instead, the same loading pattern every other panel's LilitaFont() uses.
-    string[] guids = UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font");
-    foreach (var guid in guids)
-    {
-        string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-        if (path.IndexOf("Italic", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-        _nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(path);
-        break;
-    }
-#else
-    _nunito = Resources.Load<Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-    return _nunito;
-}
-
-private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-{
-    var f = NunitoFont();
-    if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-    if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-    if (size > 0) el.style.fontSize = size;
-}
+private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 
 private static Font LilitaFont()
 {
@@ -3136,7 +3105,7 @@ private static Font LilitaFont()
 
 /// <summary>Applies the Lilita One display font on top of whatever ApplyFont/MakeText already set —
 /// used for the BACKFILL grid stamp per Tad's explicit ask, everything else in this panel stays on
-/// the house Nunito Sans body font.</summary>
+/// Work Sans (ReadableFont).</summary>
 private static void ApplyLilitaFont(VisualElement el)
 {
     var f = LilitaFont();
@@ -3729,7 +3698,7 @@ private static void ApplyLilitaFont(VisualElement el)
         Label Cell(string text, Color color, bool bold, float width, float grow, TextAnchor align)
         {
             var l = MakeText(text, 14, color, bold);
-            ApplyLilitaFont(l);   // Nunito is a variable font with no real bold: it renders grainy at this size
+            ReadableFont.Apply(l, true);
             l.style.whiteSpace = WhiteSpace.NoWrap;
             l.style.overflow = Overflow.Hidden;
             l.style.unityTextAlign = align;
@@ -3807,7 +3776,7 @@ private static void ApplyLilitaFont(VisualElement el)
             inboundCell.style.width = InboundColWidth; inboundCell.style.flexShrink = 0;
             inboundCell.style.alignItems = Align.FlexEnd; inboundCell.style.minHeight = 18;
             var inboundNum = MakeText(inbound.ToString("N0"), 14, ink, bold);
-            ApplyLilitaFont(inboundNum);
+            ReadableFont.Apply(inboundNum, true);
             inboundNum.style.whiteSpace = WhiteSpace.NoWrap;
             inboundCell.Add(inboundNum);
             if (inbound > 0 && inboundWhen.TryGetValue(line.sku, out var dues) && dues.Count > 0)
@@ -3821,7 +3790,7 @@ private static void ApplyLilitaFont(VisualElement el)
                 RuntimeTooltip.AttachRich(inboundCell, () =>
                 {
                     var l = MakeText(tip, 26, new Color(0xCF / 255f, 0xE2 / 255f, 0xF0 / 255f, 1f));
-                    ApplyLilitaFont(l);
+                    ReadableFont.Apply(l, true);
                     l.pickingMode = PickingMode.Ignore;
                     return l;
                 }, 680f, ignoreGlobalToggle: true);
@@ -4310,11 +4279,6 @@ private VisualElement BuildDayHeader(int today, int day)
         badge.style.backgroundColor = new StyleColor(sweepColor);
         badge.style.color = new StyleColor(new Color(0.14f, 0.10f, 0.02f, 1f));
         badge.style.unityTextAlign = TextAnchor.MiddleCenter;
-        // FontStyle.Bold alone doesn't thicken this label -- Nunito Sans is loaded as a single-weight
-        // variable TTF with no dedicated bold face, so Unity has nothing heavier to synthesize. A thin
-        // text outline in the same ink colour fakes the extra stroke weight Tad's after.
-        badge.style.unityTextOutlineWidth = 0.6f;
-        badge.style.unityTextOutlineColor = new StyleColor(new Color(0.14f, 0.10f, 0.02f, 1f));
         badge.style.borderTopLeftRadius = badge.style.borderTopRightRadius =
             badge.style.borderBottomLeftRadius = badge.style.borderBottomRightRadius = 3;
         badge.pickingMode = PickingMode.Ignore;
@@ -4725,7 +4689,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
 
         var btn = new Label(pending ? "RELEASE ORDERS" : "RELEASED");
         ApplyFont(btn, false, 16);
-        ApplyLilitaFont(btn);
+        ReadableFont.Apply(btn, true);
         btn.style.color = new StyleColor(Color.white);
         btn.style.backgroundColor = new StyleColor(pending ? ReleaseGreen : ReleasedGray);
         btn.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -4752,7 +4716,7 @@ private VisualElement BuildDoorLabelColumn(List<int> doors)
         // Cancel: only while the orders are still unreleased. Asks first and spells out the cost.
         var cancel = new Label("CANCEL");
         ApplyFont(cancel, false, 16);
-        ApplyLilitaFont(cancel);
+        ReadableFont.Apply(cancel, true);
         cancel.style.color = new StyleColor(Color.white);
         cancel.style.backgroundColor = new StyleColor(new Color(0.76f, 0.15f, 0.18f));
         cancel.style.unityTextAlign = TextAnchor.MiddleCenter;

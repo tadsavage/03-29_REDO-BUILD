@@ -24,7 +24,7 @@ namespace GameCore.Hud
 
         static HudPhase2View _instance;
         VisualElement _root, _stack, _board, _boardRows;
-        bool _stackPrimed;
+        bool _stackPrimed, _boardShown, _wasBuilding;
         Button _bell; Label _bellCount, _bellText, _moneyLabel;
         bool _fontSet;
         bool _stackOpen = true;
@@ -48,14 +48,18 @@ namespace GameCore.Hud
 
         void Update()
         {
+            // The board hides in build mode: the build bar and its item lists use that corner then. Checked every frame (a cheap
+            // read) so the slide starts with the click, not at the next half-second tick.
+            // The report windows live in this same document, under the board, and their tables run to the right edge: it makes way for them too.
+            bool boardAway = (BuildMenuUI.Instance != null && BuildMenuUI.Instance.CurrentMode == BuildMenuUI.HudMode.Build) || ReportsPanelController.AnyReportOpen;
+            if (boardAway != _wasBuilding) { _wasBuilding = boardAway; _next = 0f; }
             if (Time.unscaledTime < _next) return;
             _next = Time.unscaledTime + 0.5f;
             if (!EnsureBuilt()) return;
             bool inGame = ServiceLocator.TryGet<SimulationTimeService>(out var clock) && clock != null;
             _bell.style.display = inGame ? DisplayStyle.Flex : DisplayStyle.None;
-            // The board hides in build mode: the build bar and its item lists use that corner then.
-            bool building = BuildMenuUI.Instance != null && BuildMenuUI.Instance.CurrentMode == BuildMenuUI.HudMode.Build;
-            _board.style.display = inGame && !building ? DisplayStyle.Flex : DisplayStyle.None;
+            bool showBoard = inGame && !boardAway;
+            if (showBoard != _boardShown) { _boardShown = showBoard; HudFx.Slide(_board, showBoard, BoardWidth + 20f); }
             if (!_fontSet && _moneyLabel != null)
             {
                 var f = _moneyLabel.resolvedStyle.unityFontDefinition;
@@ -81,6 +85,8 @@ namespace GameCore.Hud
             var menu = topBar?.Q<Button>("MainMenuButton");
             if (hudRoot == null || topBar == null || menu == null) return false;
             _root = hudRoot;
+            topBar.Query<TextElement>().ForEach(t => ReadableFont.Apply(t, true));   // money, today, time, rep, menu: Work Sans
+            _boardShown = false;
             _stackSig = _boardSig = null; _shownKeys.Clear();
 
             // Bell: a top-bar box just before MENU, with a red count.
@@ -112,6 +118,7 @@ namespace GameCore.Hud
             _boardRows = new VisualElement { pickingMode = PickingMode.Ignore };
             _board.Add(_boardRows);
             hudRoot.Add(_board);
+            _board.style.display = DisplayStyle.None;   // slides in from Update
             _board.SendToBack();
             return true;
         }

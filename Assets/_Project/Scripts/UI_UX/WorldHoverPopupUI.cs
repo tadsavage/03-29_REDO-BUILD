@@ -1359,8 +1359,7 @@ private void ShowLocation(LocationData location)
         releaseBtn.style.borderTopWidth = releaseBtn.style.borderBottomWidth = releaseBtn.style.borderLeftWidth = releaseBtn.style.borderRightWidth = 2;
         releaseBtn.style.borderTopColor = releaseBtn.style.borderBottomColor = releaseBtn.style.borderLeftColor = releaseBtn.style.borderRightColor = new Color(0.45f, 0.05f, 0.05f, 1f);
         releaseBtn.style.borderTopLeftRadius = releaseBtn.style.borderTopRightRadius = releaseBtn.style.borderBottomLeftRadius = releaseBtn.style.borderBottomRightRadius = 6;
-        var lilitaBtn = LilitaFont();
-        if (lilitaBtn != null) releaseBtn.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(lilitaBtn));
+        ReadableFont.Apply(releaseBtn, true);
         rightCol.Add(releaseBtn);
         vendorIconFrame.style.width = StyleKeyword.Auto;
         vendorIconFrame.style.marginLeft = 0; vendorIconFrame.style.marginBottom = 0;

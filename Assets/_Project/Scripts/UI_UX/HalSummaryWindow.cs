@@ -25,7 +25,6 @@ public static class HalSummaryWindow
     static ScrollView _iterScroll, _metricsScroll;
     static string _iterSig, _metricsSig;
     static string _tableSig, _logSig;
-    static Font _lilita;
 
     static readonly Color Paper   = new Color(0.91f, 0.91f, 0.91f, 1f);
     static readonly Color Ink     = new Color(0.08f, 0.08f, 0.08f, 1f);
@@ -67,7 +66,6 @@ public static class HalSummaryWindow
 
     // ── building blocks ───────────────────────────────────────────────────────
 
-    static Font Lilita => _lilita != null ? _lilita : (_lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular"));
 
     static Label L(float size, Color col, TextAnchor align = TextAnchor.MiddleLeft)
     {
@@ -77,7 +75,7 @@ public static class HalSummaryWindow
         l.style.whiteSpace = WhiteSpace.NoWrap; l.style.flexShrink = 0;
         l.style.paddingTop = l.style.paddingBottom = l.style.paddingLeft = l.style.paddingRight = 0;
         l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
-        if (Lilita != null) l.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) l.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         return l;
     }
 

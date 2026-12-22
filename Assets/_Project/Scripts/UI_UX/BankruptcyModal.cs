@@ -24,7 +24,6 @@ public class BankruptcyModal : MonoBehaviour
     bool _prompted;        // this "episode" (cash below zero) has already been shown to the player
     float _speedBefore = 1f;
     float _nextPoll;
-    static Font _lilita;
 
     static readonly Color Navy = new Color(0.08f, 0.11f, 0.16f, 0.98f);
     static readonly Color Ink = new Color(0.90f, 0.95f, 1f, 1f);
@@ -35,7 +34,6 @@ public class BankruptcyModal : MonoBehaviour
     static readonly Color Orange = new Color(0.78f, 0.45f, 0.18f, 1f);
     static readonly Color Blue = new Color(0.36f, 0.61f, 0.77f, 1f);
 
-    static Font Lilita => _lilita != null ? _lilita : (_lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular"));
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -198,7 +196,7 @@ public class BankruptcyModal : MonoBehaviour
         l.pickingMode = PickingMode.Ignore;
         l.style.fontSize = size; l.style.color = col; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.Normal;
         l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
-        if (Lilita != null) l.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) l.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         return l;
     }
 
@@ -225,7 +223,7 @@ public class BankruptcyModal : MonoBehaviour
         b.style.minWidth = 190; b.style.height = 54; b.style.marginLeft = b.style.marginRight = 8; b.style.marginTop = 4;
         b.style.paddingLeft = b.style.paddingRight = 12;
         b.style.fontSize = 22; b.style.color = Color.white;
-        if (Lilita != null) b.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) b.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         b.style.backgroundColor = fill;
         b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 3;
         b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = new Color(fill.r * 0.55f, fill.g * 0.55f, fill.b * 0.55f, 1f);

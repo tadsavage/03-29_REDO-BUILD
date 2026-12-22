@@ -37,28 +37,9 @@ public class NewItemPanel : IUIPanel
     private static readonly Color ColGrayBlueEdge = new Color(0x3C / 255f, 0x4A / 255f, 0x5A / 255f, 1f);
     private static readonly Color ColGrayBlueHover = new Color(0x6D / 255f, 0x84 / 255f, 0x9A / 255f, 1f);
     private static readonly Color ColGrayBlueDisabled = new Color(0x4C / 255f, 0x5E / 255f, 0x70 / 255f, 0.5f);
+    
 
-    private static Font _lilita;
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
-
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 
     private ResizableWindow _resizer;   // edge grips + the title-bar resize button
     private Button _scaleButton;

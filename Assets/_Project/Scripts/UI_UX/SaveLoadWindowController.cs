@@ -45,6 +45,9 @@ namespace SaveLoadSystem
 
         private void OnEnable()
         {
+            // Above the HUD: the bottom bar and the DOORS board used to draw over the last save slot.
+            // Below ConfirmationModal (+10).
+            saveLoadDocument.sortingOrder = UILayers.WindowAboveHud + 1f;
             root = saveLoadDocument.rootVisualElement;
             QueryElements();
             RegisterEvents();
@@ -66,7 +69,7 @@ namespace SaveLoadSystem
         {
             overlay = root.Q<VisualElement>("save-load-overlay");
             modalPanel = root.Q<VisualElement>("modal-panel");
-            ApplyNunito(overlay);
+            ApplyReadable(overlay);
             titleLabel = root.Q<Label>("title-label");
             tabSaveButton = root.Q<Button>("tab-save");
             tabLoadButton = root.Q<Button>("tab-load");
@@ -214,31 +217,12 @@ namespace SaveLoadSystem
 
         // ========== PUBLIC API ==========
 
-        // Same typeface as the rest of the HUD windows (Nunito Sans, as ContractsPanel); the Lilita Plus -4px tracking is gone from the USS.
-        private static Font _nunito;
-        private static Font NunitoFont()
+        // Same typeface as the rest of the HUD windows (Work Sans).
+        private static void ApplyReadable(VisualElement el)
         {
-            if (_nunito != null) return _nunito;
-#if UNITY_EDITOR
-            foreach (var guid in UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font"))
-            {
-                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-                if (path.IndexOf("Italic", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                _nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(path);
-                break;
-            }
-#else
-            _nunito = Resources.Load<Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-            return _nunito;
-        }
-
-        private static void ApplyNunito(VisualElement el)
-        {
-            var f = NunitoFont();
-            if (f == null || el == null) return;
-            el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-            foreach (var c in el.Children()) ApplyNunito(c);
+            if (el == null) return;
+            ReadableFont.Apply(el);
+            foreach (var c in el.Children()) ApplyReadable(c);
         }
 
         public void Open(SaveLoadMode mode)
@@ -389,7 +373,7 @@ namespace SaveLoadSystem
             // First: QUICKSAVE slot
             VisualElement quicksaveSlot = saveSlotTemplate.Instantiate();
             slotContainer.Add(quicksaveSlot);
-            ApplyNunito(quicksaveSlot);
+            ApplyReadable(quicksaveSlot);
             slotElements.Add(quicksaveSlot);
             BindQuicksaveSlot(quicksaveSlot);
 
@@ -400,7 +384,7 @@ namespace SaveLoadSystem
             {
                 VisualElement slotRoot = saveSlotTemplate.Instantiate();
                 slotContainer.Add(slotRoot);
-                ApplyNunito(slotRoot);
+                ApplyReadable(slotRoot);
                 slotElements.Add(slotRoot);
                 BindSlot(slotRoot, i, allMeta[i]);
             }

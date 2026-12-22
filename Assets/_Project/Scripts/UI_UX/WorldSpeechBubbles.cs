@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 /// <summary>
 /// Small text speech bubbles that float over a person or machine in the world (Tad, 2026-10-18): "There's no available
-/// equipment", "I guess I can do it...". Lilita One, white bubble with a tail, re-projected from world to HUD space every
+/// equipment", "I guess I can do it...". Work Sans, white bubble with a tail, re-projected from world to HUD space every
 /// frame (the same technique as <see cref="EquipmentBatteryPanels"/> / <see cref="EmployeeWorldBanners"/>), and sent to the
 /// back of the HUD so panels draw over it. One bubble per anchor; showing another replaces the first.
 /// </summary>
@@ -38,7 +38,7 @@ public class WorldSpeechBubbles : MonoBehaviour
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { _instance = null; _lilita = null; }
+    private static void ResetStatics() { _instance = null; }
 
     private readonly List<Bubble> _bubbles = new();
     private EmployeeInfoUI _infoUI;
@@ -77,7 +77,7 @@ public class WorldSpeechBubbles : MonoBehaviour
         label.style.color = new Color(0.14f, 0.19f, 0.24f, 1f);
         label.style.whiteSpace = WhiteSpace.NoWrap;
         label.style.marginLeft = label.style.marginRight = label.style.marginTop = label.style.marginBottom = 0;
-        ApplyLilita(label, 22);
+        ApplyReadable(label, 22);
         box.Add(label);
         root.Add(box);
 
@@ -162,20 +162,5 @@ public class WorldSpeechBubbles : MonoBehaviour
         }
         return null;
     }
-
-    private static Font _lilita;
-    private static void ApplyLilita(VisualElement el, int size)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-        el.style.fontSize = size;
-    }
+    private static void ApplyReadable(VisualElement el, int size) => ReadableFont.Apply(el, true, size);
 }

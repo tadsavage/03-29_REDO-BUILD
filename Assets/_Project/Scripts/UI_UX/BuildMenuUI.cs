@@ -453,6 +453,7 @@ public class BuildMenuUI : MonoBehaviour
         // Build mode ended some other way (Esc out of a tool does not change the HUD mode, but a mode switch elsewhere can).
         if (_dock.ActiveDepartment == "build" && _mode != HudMode.Build) _dock.CloseTray();
         _dock.Tick();
+        FitTray();
         // Report windows live in this same document and would cover the card tray: keep the tray on top while a
         // department is open (never while a world-blocking menu is up).
         if (_dock.ActiveDepartment != null && !UIModalGuard.IsBlockingWorld && _tray?.parent != null &&
@@ -464,8 +465,52 @@ public class BuildMenuUI : MonoBehaviour
     {
         if (DevOverlayOn == on) return;
         DevOverlayOn = on;
-        if (_dock != null) _dock.DevVisible = on;
+        if (_dock != null) { _dock.DevVisible = on; FitTray(); }
         DevOverlayChanged?.Invoke(on);
+    }
+
+    /// <summary>Picks the roomiest dock that still leaves the cards docked beside it on screen (a 4:3 screen or the DEV button
+    /// takes the smaller sizes); if even the smallest dock is too wide the message log gives up the rest.</summary>
+    private void FitTray()
+    {
+        if (_dock == null || _tray == null) return;
+        float room = _tray.contentRect.width;
+        if (float.IsNaN(room) || room < 100f) return;
+
+        float sides = 0f;
+        bool logDocked = false;
+        for (int z = 0; z < _trayZones.Length; z++)
+        {
+            if (_trayZones[z] == null) continue;
+            foreach (var card in _trayZones[z].Children())
+            {
+                if (card == _dock.Root || card.resolvedStyle.display == DisplayStyle.None ||
+                    card.resolvedStyle.position == Position.Absolute) continue;
+                // The log is counted at its full width, not its current one, so the answer cannot flip back and forth.
+                bool isLog = SystemsLogWindow.IsPanel(card);
+                logDocked |= isLog;
+                sides += (isLog ? SystemsLogWindow.DockedCardWidth : card.resolvedStyle.width)
+                         + card.resolvedStyle.marginLeft + card.resolvedStyle.marginRight;
+            }
+        }
+
+        int density = 0;
+        while (density < GameCore.Hud.DepartmentDockLayout.Densities - 1 &&
+               GameCore.Hud.DepartmentDockLayout.WidthAt(density, DevOverlayOn) + sides > room) density++;
+        _dock.SetDensity(density);
+
+        float over = GameCore.Hud.DepartmentDockLayout.WidthAt(density, DevOverlayOn) + sides - room;
+        if (logDocked) SystemsLogWindow.SetDockedWidth(SystemsLogWindow.DockedCardWidth - Mathf.Max(0f, over));
+
+        // Still too wide (4:3 with the developer cards up): the side cards are cut off at the dock, never the dock at the screen edge.
+        bool cut = over > (logDocked ? SystemsLogWindow.DockedCardWidth - SystemsLogWindow.DockedCardMinWidth : 0f) + 0.5f;
+        for (int z = 0; z < _trayZones.Length; z++)
+        {
+            if (z == DockableHudCard.ZoneCenter || _trayZones[z] == null) continue;
+            _trayZones[z].style.flexShrink = cut ? 1f : StyleKeyword.Null;
+            _trayZones[z].style.minWidth = cut ? 0f : StyleKeyword.Null;
+            _trayZones[z].style.overflow = cut ? Overflow.Hidden : StyleKeyword.Null;
+        }
     }
 
     private bool TextFieldHasFocus()

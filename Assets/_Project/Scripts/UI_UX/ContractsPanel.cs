@@ -214,7 +214,6 @@ public class ContractsPanel : IUIPanel
     private Vector2 _dragOffset;
     private bool _placed; // false until the first Show centres it
 
-    private static Font _nunito;
 
     /// <summary>The negotiation table for recurring accounts - replaces the old one-click Sign Contract.</summary>
     private readonly NegotiationPanel _negotiation;
@@ -1540,14 +1539,9 @@ public class ContractsPanel : IUIPanel
 
         var body = new VisualElement();
         body.style.flexGrow = 1;
-        // 19 * 1.5 per Tad's explicit call. FontStyle.Bold alone barely reads as bold with this
-        // project's single-weight Nunito Sans (no dedicated bold face for Unity to synthesize from —
-        // see the Scheduler sweep-badge fix), so a thin same-colour text outline fakes the extra
-        // stroke weight Tad's after.
+        // 19 * 1.5 per Tad's explicit call.
         var vendorName = MakeText(contract.Customer != null ? contract.Customer.CompanyName : contract.ContractId,
                           29, Color.white, bold: true);
-        vendorName.style.unityTextOutlineWidth = 0.6f;
-        vendorName.style.unityTextOutlineColor = new StyleColor(Color.white);
         body.Add(vendorName);
         body.Add(MakeText("WON'T DEAL WITH YOU YET", 21, ColDanger, bold: true)); // 14 * 1.5, red per Tad's explicit call
         // "you have {rep}. {gap} to go" put a full stop between two numbers, so at rep 0 it rendered as
@@ -2037,7 +2031,7 @@ public class ContractsPanel : IUIPanel
         var body = new VisualElement();
         body.style.flexGrow = 0;
         body.style.flexShrink = 0;
-        body.style.width = 230;
+        body.style.width = 296;
         body.style.marginRight = 20;
 
         body.Add(MakeText(contract.Customer != null ? contract.Customer.CompanyName : contract.ContractId,
@@ -2098,16 +2092,16 @@ public class ContractsPanel : IUIPanel
                 row.Add(c);
             }
 
-                        // Widths trimmed to fit inside body's 230px column (was 274px total, spilling ~44px into
+                        // Widths trimmed to fit inside body's 296px column (was 274px total, spilling ~44px into
             // the stats block to the right and overlapping "Cases"/"Pallets"). NoWrap + Hidden overflow
             // on each cell means a long value clips rather than wrapping, same as before.
             Cell($"{GameWeek.Label(plannedOrder.CreatedDayNumber)}:", 78, ColWholesale, bold: true);
-            Cell(plannedOrder.OrderNumber ?? "—", 40, ColChipOutText, bold: true);
-            Cell($"{plannedOrder.LineItems.Count} item(s)", 52, ColSubtleText);
-            Cell($"{plannedOrder.TotalUnits:N0} cs", 38, ColSubtleText);
+            Cell(plannedOrder.OrderNumber ?? "—", 50, ColChipOutText, bold: true);
+            Cell($"{plannedOrder.LineItems.Count} item(s)", 66, ColSubtleText);
+            Cell($"{plannedOrder.TotalUnits:N0} cs", 46, ColSubtleText);
             // Same colour thresholds as the card's own Approximate Fill Rate below, so a red row here
             // and a red headline there mean the same thing.
-            Cell($"{rowFill:P0} fill", 52,
+            Cell($"{rowFill:P0} fill", 56,
                  rowFill >= 0.95f ? ColMoney : rowFill >= 0.6f ? ColWholesale : ColDangerSoft);
 
             body.Add(row);
@@ -2173,16 +2167,16 @@ public class ContractsPanel : IUIPanel
             target.Add(line);
         }
 
-        // ~15% smaller than the prior 23pt.
-        const int StatsRightFontSize = 20;
+        // 16 so both stat columns fit side by side in Work Sans (wider than the old font).
+        const int StatsRightFontSize = 16;
         Stat(rightGroup, $"Next Order: {nextDrop}", ColSubtleText, StatsRightFontSize);
         // No "Shipped:" line. The next order has not been released yet by definition, so it read 0%
         // on every account every time — a reading that never varies is not information.
         Stat(rightGroup, $"Cases: {cases:N0}", ColSubtleText, StatsRightFontSize);
         Stat(rightGroup, $"Pallets: {pallets:N0}", ColSubtleText, StatsRightFontSize);
 
-        // 35% larger than the original 15pt.
-        const int StatsLeftFontSize = 20;
+        // Same size as the right-hand column.
+        const int StatsLeftFontSize = 16;
         Stat(leftGroup, $"Approximate Fill Rate: {approxFill:P0}",
              approxFill >= 0.95f ? ColMoney : approxFill >= 0.6f ? ColWholesale : ColDangerSoft,
              StatsLeftFontSize, bold: true);
@@ -2714,36 +2708,7 @@ public class ContractsPanel : IUIPanel
 
     // ── Styling helpers (mirrors WorkQueuePanel's) ───────────────────────────
 
-private static Font NunitoFont()
-{
-    if (_nunito != null) return _nunito;
-#if UNITY_EDITOR
-    // UI Toolkit's FontDefinition.FromSDFFont needs a UnityEngine.TextCore.Text.FontAsset, which is
-    // a different type from TMPro.TMP_FontAsset in this project's TMP version (confirmed: TMP_FontAsset
-    // derives from TMPro.TMP_Asset, not TextCore.Text.FontAsset, and no TextCore FontAsset for Nunito
-    // exists anywhere in the project) — so this loads the plain-Font copy of the same Nunito Sans
-    // typeface via FromFont instead, the same loading pattern every other panel's LilitaFont() uses.
-    string[] guids = UnityEditor.AssetDatabase.FindAssets("NunitoSans t:Font");
-    foreach (var guid in guids)
-    {
-        string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-        if (path.IndexOf("Italic", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
-        _nunito = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(path);
-        break;
-    }
-#else
-    _nunito = Resources.Load<Font>("Resource_Fonts/NunitoSans-VariableFont_YTLC,opsz,wdth,wght");
-#endif
-    return _nunito;
-}
-
-private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-{
-    var f = NunitoFont();
-    if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-    if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-    if (size > 0) el.style.fontSize = size;
-}
+private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 
     private static void StyleOrangeButton(Button b)
     {
