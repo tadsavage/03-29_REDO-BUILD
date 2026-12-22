@@ -237,7 +237,8 @@ public class DevHudWindow : MonoBehaviour
                 if (docked) ApplyDockedLayout();
                 else ApplyFloatingLayout();
             },
-            pickableWhenFloating: true, close, _modeButton);
+            pickableWhenFloating: true, close, _modeButton)
+        { Side = new GameCore.Hud.HudSideInfo { Title = "Performance", IconFolder = "Tools", IconFile = "dev_settings", Order = 20, Fill = false, Tip = "FPS and graphics profile", PrefHeight = () => 150f, MinHeight = 146f } };
         ApplyFloatingLayout();
 
         BuildReopenTab();

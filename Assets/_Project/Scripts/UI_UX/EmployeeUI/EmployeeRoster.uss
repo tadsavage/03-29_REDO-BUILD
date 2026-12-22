@@ -10,7 +10,7 @@
 
 /* Left-anchored panel */
 .er-panel {
-    position: absolute; left: 100px; top: 100px; bottom: 130px;
+    position: absolute; left: 476px; top: 72px; bottom: 344px;
     width: 400px;
     background-color: rgba(18, 26, 36, 0.97);
     border-width: 3px; border-color: #5C9BC4; border-radius: 16px;
@@ -154,7 +154,7 @@
 /* Empty state */
 .er-empty {
     -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold");
-    font-size: 15px; color: #7A99B0; -unity-text-align: middle-center; padding: 30px 0;
+    font-size: 15px; color: #7A99B0; -unity-text-align: middle-center; padding: 30px 14px; white-space: normal;
 }
 
 /* Summary at the bottom: crew at a glance + the shift-click hint */

@@ -334,7 +334,7 @@ public static class DailyObjectivesHud
         {
             _hud.style.left = PlayerPrefs.GetFloat(PosXKey); _hud.style.top = PlayerPrefs.GetFloat(PosYKey); _pinned = true;
         }
-        else { _hud.style.left = 14; _hud.style.top = 66; _pinned = true; }   // top left, under the money plate
+        else { _hud.style.left = GameCore.Hud.SideDock.OpenRight + 14f; _hud.style.top = 66; _pinned = true; }   // top left, beside the side dock's widgets
 
         var head = new VisualElement { pickingMode = PickingMode.Position };
         head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.height = 34; head.style.flexShrink = 0;
@@ -419,7 +419,7 @@ public static class DailyObjectivesHud
         if (float.IsNaN(lw) || float.IsNaN(lh) || lw < 50f) return;
         float w = HudWidth * _scale, h = Mathf.Max(40f, _hud.resolvedStyle.height * _scale);
         // The STYLE value, not resolvedStyle: resolved lags a layout pass behind, so reading it here undid every drag step.
-        float x = Mathf.Clamp(StyleOr(_hud.style.left, _hud.resolvedStyle.left), 0f, Mathf.Max(0f, lw - w - 4f));
+        float x = Mathf.Clamp(StyleOr(_hud.style.left, _hud.resolvedStyle.left), GameCore.Hud.SideDock.StripWidth + 4f, Mathf.Max(0f, lw - w - 4f));
         float y = Mathf.Clamp(StyleOr(_hud.style.top, _hud.resolvedStyle.top), 0f, Mathf.Max(0f, lh - Mathf.Min(h, 60f)));
         _hud.style.left = x; _hud.style.top = y;
     }

@@ -1183,7 +1183,7 @@ public class NewItemPanel : IUIPanel
 
         var modal = new VisualElement { name = "new-item-modal" };
         modal.style.position = Position.Absolute;
-        modal.style.left = 100;
+        modal.style.left = GameCore.Hud.SideDock.OpenRight + 24f;
         modal.style.top = 100;
         modal.style.backgroundColor = new StyleColor(ColBg);
         modal.style.borderTopWidth = modal.style.borderBottomWidth =

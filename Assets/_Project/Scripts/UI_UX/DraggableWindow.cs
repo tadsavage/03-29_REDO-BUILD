@@ -25,6 +25,24 @@ public class DraggableWindow
     private Vector2 _lastPointerPosition;
     private bool _sizeFrozen;
 
+    /// <summary>False = presses never start a drag (a card in the side dock is moved by the dock itself).</summary>
+    public bool Enabled = true;
+
+    /// <summary>Last pointer position of this drag, in panel space.</summary>
+    public Vector2 PointerPosition => _lastPointerPosition;
+
+    /// <summary>Takes over a drag that something else started: the panel is already placed (inline left / top) under the pointer.</summary>
+    public void BeginDrag(int pointerId, Vector2 pointer)
+    {
+        _sizeFrozen = true;   // the caller gave it its size
+        _dragging = true;
+        _pointerId = pointerId;
+        _pointerStart = _lastPointerPosition = pointer;
+        _panelStart = new Vector2(_panel.style.left.value.value, _panel.style.top.value.value);
+        PositionMode = Position.Absolute;
+        _panel.CapturePointer(pointerId);
+    }
+
     /// <summary>True while the user is actively dragging the panel.</summary>
     public bool IsDragging => _dragging;
 
@@ -82,7 +100,7 @@ public class DraggableWindow
     }
     private void OnDown(PointerDownEvent e)
     {
-        if (IsOverClose(e.target as VisualElement)) return;   // let the X click through
+        if (!Enabled || IsOverClose(e.target as VisualElement)) return;   // let the X click through
         if (e.button != 0) return;                             // left button only
         if (IgnorePress != null && IgnorePress(e.target as VisualElement)) return;
         // FreezeSize BEFORE OnDragStart, not after: it reads resolvedStyle, which only refreshes on
@@ -96,7 +114,7 @@ public class DraggableWindow
         OnDragStart?.Invoke();   // may reparent/reposition _panel, or set PositionMode, before we snapshot below
         _dragging = true;
         _pointerId = e.pointerId;
-        _pointerStart = (Vector2)e.position;
+        _pointerStart = _lastPointerPosition = (Vector2)e.position;
 
         if (PositionMode == Position.Relative)
         {

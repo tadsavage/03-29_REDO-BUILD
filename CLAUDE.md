@@ -1,5 +1,16 @@
 # CLAUDE.md
 
+## 2026-12-22: left SIDE DOCK with slide-out widgets - compiled 0 errors, EditMode 72/72, checked in Play at 16:9 and 4:3, committed
+
+- What: a strip on the left edge (`Hud/SideDock.cs`, style `Resources/UI/SideDock.uss`) with one tab per widget: Doors, Schedule, Shifts, Morale, Message log. Click a tab = slides in / out; Q (`GameAction.SideWidgets`) or the top button = all in / out. Drag a widget or its tab up / down to reorder, right to take it into the game, onto the bottom bar to dock it there, and any card back onto the strip.
+- One card class for all of it: `DockableHudCard` now has `Place` (Floating / Tray / Side), `Side` (a `HudSideInfo`: title, icon, heights, status, full window) and `ApplyPlace`. Saved in PlayerPrefs `<key>_Place`, `_SideOrder`, `_SideY`, `_SideOpen`. `SideDockLayout` = pure height / position maths (tested): widgets shrink to their minimum to fit, then the longest-open one closes.
+- New widget = subclass `HudWidget` (`Collect` always runs, for the tab number; `Refresh` only while on screen; `Build(place)`) + one line in `BuildMenuUI.BuildSideDock`. Floating cards share `HudCardHeader`. Drawn icons: `HudIcon` (the morale face follows the score), `HudGlyph`.
+- The DOORS board of phase 2 is gone (`HudPhase2View` = alerts only). The old log title bar is hidden; its floating size is 420 x 380. Roster, Hiring, Staff files, New item and the employee card now open at x = 476, beside the widgets; the Roster is shorter so the Staff tray stays visible.
+- Build mode on a narrow (4:3) screen: the widgets wait behind the strip (`_squeezed`), saved state untouched.
+- Dragging gotcha: start-of-drag moves must be followed on the PANEL (`SideDock.Listen`), not the frame: a quick flick leaves the frame before the 6 px threshold and the drag was lost.
+- `UIInputGuard` now also says "over UI" when `BuildMenuUI.IsPointerOverBuildMenu` is true (strip, open widgets, floating cards).
+- Checked with synthetic pointer events, real docked trucks (waiting to unload) and a hired crew. Not seen: a trailer being picked / loaded / unloaded in the Doors widget (progress bar, READY, LATE), the morale trend over a day, more than 3 doors, a real mouse, the sounds.
+
 ## 2026-12-21 (late night): leftover fonts + bottom bar fit - compiled 0 errors, checked in Play at 16:9 and 4:3, committed
 
 - Lilita One is gone from the in-game windows, popups and toasts (20 code files + 9 USS + HUD.uxml now use `ReadableFont` / `resource("Resource_Fonts/WorkSans-Bold")`). Kept on purpose: AOD, the scheduler BACKFILL stamp, the door number on truck cards (all asked for earlier), main menu + loading screen. HAL keeps Orbitron. Reports, message log, dock schedule and dev cards had the Unity default font: Work Sans now. Later the same night (Mr Savage: "Switch them") Nunito Sans went too: Contracts, Scheduler, Shifts (`StaffUIKit`), Negotiation, Save/Load and the main menu's Resume Shift popup use `ReadableFont`; only the AOD still loads Nunito. Its fake-bold outlines were removed. Work Sans is wider: the recurring-order card (body 296, stats 16 px), Scheduler pool tiles (250) and QUICKSAVE label (122) got more room. The Save/Load window now draws above the HUD (`UILayers.WindowAboveHud + 1`, solid panel): the bottom bar used to cover its last slot.

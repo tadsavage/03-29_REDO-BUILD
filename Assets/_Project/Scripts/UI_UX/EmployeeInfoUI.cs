@@ -648,17 +648,17 @@ public class EmployeeInfoUI : MonoBehaviour
     }
 
     // Default docking from HUD.uxml inline style on #employee-info-panel.
-    private const float DefaultLeft = 16f;
+    private const float DefaultLeft = 476f;   // beside the side dock
     private const float DefaultBottom = 130f;
 
     private void ResetCustomPosition()
     {
         _customPosition = null;
         // Explicitly restore the original UXML docking (position: absolute; bottom: 130px;
-        // left: 16px). We cannot rely on StyleKeyword.Null here: the defaults were authored
+        // left: 476px). We cannot rely on StyleKeyword.Null here: the defaults were authored
         // as INLINE styles in UXML, so clearing our runtime inline overrides to Null would
         // drop them to `auto` (collapsing the panel to the top-left corner) rather than
-        // reverting to 130px/16px. Restoring the values explicitly is the robust fix.
+        // reverting to 130px/476px. Restoring the values explicitly is the robust fix.
         _panel.style.position = Position.Absolute;
         _panel.style.top = StyleKeyword.Auto;
         _panel.style.right = StyleKeyword.Auto;

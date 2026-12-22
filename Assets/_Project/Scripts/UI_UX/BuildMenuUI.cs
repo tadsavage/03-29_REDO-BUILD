@@ -136,7 +136,13 @@ public class BuildMenuUI : MonoBehaviour
         // the bottom bar. Checking the ACTUAL worldBound of every element RegisterBarPointerGuards was
         // ever called on (see OnEnable) makes this a ground-truth bounds check covering exactly the
         // same surface, rather than another event-order-dependent flag.
-        IsPointerOverBuildMenu =
+        bool overWidgets = false;
+        if (TryScreenToPanel(screenPos, out var panelPoint))
+        {
+            overWidgets = _sideDock != null && _sideDock.Covers(panelPoint);
+            foreach (var c in DockableHudCard.All) if (c.FloatsOver(panelPoint)) { overWidgets = true; break; }
+        }
+        IsPointerOverBuildMenu = overWidgets ||
             ElementContainsScreenPos(_buildBar, screenPos) ||
             ElementContainsScreenPos(_tray, screenPos) ||
             // The dock's card tray and build slot hang ABOVE the widget tray, outside its rect.
@@ -310,6 +316,7 @@ public class BuildMenuUI : MonoBehaviour
 
         BuildTray();
         BuildDock();
+        BuildSideDock();
 
         // The build bar is Ignore in UXML (legacy reason) — override to Position so any click inside it is caught and doesn't
         // pass through to the game world. The full-screen root stays Ignore so it doesn't block clicks in open space.
@@ -420,6 +427,27 @@ public class BuildMenuUI : MonoBehaviour
         }
     }
 
+    // ── Left side dock (2026-12-22) ──────────────────────────────────
+
+    private GameCore.Hud.SideDock _sideDock;
+    private GameCore.Hud.HudWidget[] _widgets;
+
+    /// <summary>The strip of slide-out widgets on the left edge, or null before the HUD is built.</summary>
+    public GameCore.Hud.SideDock SideDock => _sideDock;
+
+    /// <summary>Builds the side strip and its own widgets (doors, shifts, morale) once per document. The schedule and the message log dock
+    /// themselves there (EnsureTimelineCard, SystemsLogWindow).</summary>
+    private void BuildSideDock()
+    {
+        if (_root == null || (_sideDock != null && _sideDock.Root.parent == _root)) return;
+        _sideDock = new GameCore.Hud.SideDock(_root);
+        _widgets = new GameCore.Hud.HudWidget[]
+        {
+            new GameCore.Hud.DoorsWidget(() => _root), new GameCore.Hud.ShiftWidget(() => _root), new GameCore.Hud.MoraleWidget(() => _root),
+        };
+        foreach (var w in _widgets) w.Restore();
+    }
+
     private void OnDockDepartmentChanged(string id)
     {
         if (id == "build") { SetHudMode(HudMode.Build); return; }
@@ -446,6 +474,7 @@ public class BuildMenuUI : MonoBehaviour
                 if (KeyBindings.Pressed(GameCore.Hud.DepartmentDockLayout.ActionFor(d.Id))) { _dock.PressDepartment(d.Id); break; }
             }
             if (KeyBindings.Pressed(GameAction.DevOverlay)) SetDevOverlay(!DevOverlayOn);
+            if (KeyBindings.Pressed(GameAction.SideWidgets)) _sideDock?.ToggleAll();
         }
 
         if (Time.unscaledTime < _nextDockTick) return;
@@ -570,15 +599,36 @@ public class BuildMenuUI : MonoBehaviour
         // Grab it anywhere EXCEPT the timeline grid itself: dragging the grid still scrubs through time
         // (and double-clicking it still opens the Scheduler). Header, door column and border all drag.
         var grid = el.Q<VisualElement>("MiniTimelineGrid");
-        _timelineCard = new DockableHudCard(el, el, () => _root, TimelinePrefKey,
-            DockableHudCard.ZoneLeft, defaultDocked: true, defaultFloatPos: new Vector2(320f, 200f),
-            applyLayout: docked =>
+        var info = new GameCore.Hud.HudSideInfo
             {
+                Title = "Schedule", IconFile = "bar_order_scheduler", Order = 1, DefaultSide = true, Tip = "today's trucks, door by door",
+                MinHeight = 142f, PrefHeight = () => 32f + 22f + 28f * Mathf.Clamp(_miniTimeline != null ? _miniTimeline.RowCount : 3, 3, 5) + 6f,
+                OpenFull = () => UIKeyBindingManager.Instance?.ToggleUI(0), OpenFullTip = "Open the dock appointments",
+                Status = () => _miniTimeline != null ? _miniTimeline.Status() : default,
+            };
+        var header = new GameCore.Hud.HudCardHeader(info, () => _timelineCard);
+        el.Insert(0, header);
+        var sideSheet = Resources.Load<StyleSheet>("UI/SideDock");
+        if (sideSheet != null) el.styleSheets.Add(sideSheet);
+        var excluded = new List<VisualElement>(header.Buttons) { grid };
+        _timelineCard = new DockableHudCard(el, el, () => _root, TimelinePrefKey,
+            DockableHudCard.ZoneLeft, defaultDocked: true, defaultFloatPos: new Vector2(480f, 200f),
+            applyLayout: null, pickableWhenFloating: true, excluded.ToArray())
+        {
+            Side = info,
+            ApplyPlace = place =>
+            {
+                bool roomy = place != HudPlace.Tray, floating = place == HudPlace.Floating;
+                el.EnableInClassList("mini-timeline--side", roomy);
+                el.EnableInClassList("mini-timeline--float", floating);
+                header.Shown = floating;
+                _miniTimeline?.SetRoomy(roomy);
+                if (floating) { el.style.width = GameCore.Hud.SideDock.FrameWidth; el.style.height = info.Wanted; }
+                else if (place == HudPlace.Tray) el.style.width = el.style.height = StyleKeyword.Null;
                 // The USS gives it margin-left:auto (it used to push itself to the right of the old bar).
-                el.style.marginLeft = docked ? 8 : 0;
-                el.style.marginRight = docked ? 8 : 0;
+                el.style.marginLeft = el.style.marginRight = place == HudPlace.Tray ? 8 : 0;
             },
-            pickableWhenFloating: true, grid);
+        };
         _timelinePlaced = _timelineCard.Restore();
         if (!_timelinePlaced)
             el.schedule.Execute(() => { if (!_timelinePlaced) _timelinePlaced = _timelineCard.Restore(); })

@@ -435,7 +435,8 @@ public class OrderFlowWidget : MonoBehaviour
 
         _dock = new DockableHudCard(_card, _card, () => _docRoot, PrefKey,
             DockableHudCard.ZoneRight, defaultDocked: true, defaultFloatPos: new Vector2(24f, 150f),
-            applyLayout: ApplyLayout, pickableWhenFloating: true);
+            applyLayout: ApplyLayout, pickableWhenFloating: true)
+        { Side = new GameCore.Hud.HudSideInfo { Title = "Open orders", IconFile = "bar_outbound_orders", Order = 21, Fill = false, Tip = "customer offers waiting for you", PrefHeight = () => 158f, MinHeight = 154f } };
         ApplyLayout(false);
     }
 

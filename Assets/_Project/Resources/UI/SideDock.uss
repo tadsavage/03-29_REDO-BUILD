@@ -1,0 +1,124 @@
+/* The left side dock (2026-12-22, GameCore.Hud.SideDock) and the widgets that live in it (GameCore.Hud.HudWidget). */
+
+.sd-root { position: absolute; left: 0; -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold"); }
+.sd-clip { position: absolute; top: 0; right: 0; bottom: 0; overflow: hidden; }
+
+.sd-strip {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background-color: rgba(18, 34, 55, 0.96);
+    border-width: 2px; border-left-width: 0; border-color: rgb(74, 155, 224);
+    border-top-right-radius: 16px; border-bottom-right-radius: 16px;
+    transition-property: background-color, border-color; transition-duration: 0.18s;
+}
+.sd-strip--drop { background-color: rgba(38, 86, 140, 0.98); border-color: rgb(255, 214, 92); }
+.sd-hint {
+    position: absolute; left: 4px; width: 44px; height: 44px; align-items: center; justify-content: center;
+    border-width: 2px; border-color: rgba(158, 214, 255, 0.7); border-radius: 12px; opacity: 0; scale: 0.7 0.7;
+    transition-property: opacity, scale; transition-duration: 0.18s; transition-timing-function: ease-out-back;
+}
+.sd-strip--drop .sd-hint { opacity: 1; scale: 1 1; }
+
+.sd-master {
+    position: absolute; left: 6px; top: 7px; width: 40px; height: 36px; margin: 0; padding: 0;
+    align-items: center; justify-content: center; border-width: 0; border-radius: 10px;
+    background-color: rgba(74, 155, 224, 0.16);
+    transition-property: background-color, scale; transition-duration: 0.14s;
+}
+.sd-master:hover { background-color: rgba(74, 155, 224, 0.42); scale: 1.06 1.06; }
+.sd-master:active { scale: 0.92 0.92; }
+
+.sd-tab {
+    position: absolute; top: 0; align-items: center; justify-content: center;
+    border-radius: 12px; border-width: 2px; border-color: rgba(0, 0, 0, 0); background-color: rgba(255, 255, 255, 0.05);
+    transition-property: background-color, border-color, scale; transition-duration: 0.15s;
+}
+.sd-tab:hover { background-color: rgba(79, 166, 255, 0.28); scale: 1.07 1.07; }
+.sd-tab--on { background-color: rgb(43, 108, 176); border-color: rgb(143, 208, 255); }
+.sd-tab--drag { scale: 1.14 1.14; border-color: rgb(255, 214, 92); }
+.sd-tab-icon { width: 34px; height: 34px; }
+.sd-tab-mark { position: absolute; left: -6px; top: 10px; width: 4px; height: 20px; border-radius: 2px; background-color: rgb(255, 201, 40); opacity: 0; transition-property: opacity; transition-duration: 0.2s; }
+.sd-tab--on .sd-tab-mark { opacity: 1; }
+.sd-pill {
+    position: absolute; right: -5px; bottom: -5px; min-width: 20px; height: 19px; padding: 0 5px; margin: 0;
+    font-size: 12px; color: white; -unity-text-align: middle-center; border-radius: 10px;
+    border-width: 1px; border-color: rgba(8, 16, 28, 0.9);
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    transition-property: scale; transition-duration: 0.45s; transition-timing-function: ease-in-out;
+}
+.sd-pill--pulse { scale: 1.22 1.22; }
+
+.sd-frame {
+    position: absolute; top: 0; overflow: hidden;
+    background-color: rgba(15, 26, 42, 0.95);
+    border-width: 2px; border-color: rgb(74, 155, 224); border-radius: 14px;
+    transition-property: border-color; transition-duration: 0.15s;
+}
+.sd-frame:hover { border-color: rgb(132, 198, 250); }
+.sd-frame--drag { border-color: rgb(255, 214, 92); }
+.sd-ghost {
+    position: absolute; background-color: rgba(90, 160, 235, 0.20);
+    border-width: 2px; border-color: rgb(140, 200, 255); border-radius: 14px;
+    transition-property: top, height; transition-duration: 0.14s; transition-timing-function: ease-out;
+}
+.sd-header {
+    flex-direction: row; align-items: center; flex-shrink: 0; padding: 0 6px 0 8px;
+    background-color: rgb(27, 54, 88); border-bottom-width: 1px; border-bottom-color: rgba(74, 155, 224, 0.6);
+}
+.sd-header-icon { width: 24px; height: 24px; flex-shrink: 0; margin-right: 7px; }
+.sd-title { font-size: 15px; color: rgb(238, 245, 252); letter-spacing: 1px; margin: 0; padding: 0; flex-shrink: 0; -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold"); }
+.sd-status { flex-grow: 1; flex-shrink: 1; font-size: 13px; margin: 0 6px 0 8px; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -unity-text-align: middle-right; }
+.sd-iconbtn {
+    width: 24px; height: 24px; margin: 0 0 0 4px; padding: 0; flex-shrink: 0; align-items: center; justify-content: center;
+    border-width: 0; border-radius: 7px; background-color: rgba(255, 255, 255, 0.08);
+    transition-property: background-color, scale; transition-duration: 0.12s;
+}
+.sd-iconbtn:hover { background-color: rgba(79, 166, 255, 0.55); scale: 1.08 1.08; }
+.sd-body { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+
+/* ---------- a widget's own card ---------- */
+.hw-card { overflow: hidden; color: rgb(236, 243, 251); -unity-font-definition: resource("Resource_Fonts/WorkSans-SemiBold"); }
+.hw-card--floating { background-color: rgba(15, 26, 42, 0.95); border-width: 2px; border-color: rgb(74, 155, 224); border-radius: 14px; }
+.hw-card--tray { background-color: rgb(22, 42, 68); border-width: 2px; border-color: rgb(74, 155, 224); border-radius: 12px; flex-shrink: 0; align-self: center; }
+.hw-body { flex-grow: 1; flex-shrink: 1; overflow: hidden; padding: 6px 8px; }
+.hw-text { margin: 0; padding: 0; white-space: nowrap; }
+.hw-bold { -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold"); }
+.hw-row { flex-direction: row; align-items: center; }
+.hw-traytitle { font-size: 11px; letter-spacing: 1px; color: rgb(158, 190, 220); -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold"); margin: 0; padding: 0; }
+.hw-bar { height: 8px; border-radius: 4px; background-color: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.hw-bar-fill { height: 100%; width: 0; border-radius: 4px; transition-property: width, background-color; transition-duration: 0.6s; transition-timing-function: ease-out; }
+.hw-click { border-radius: 8px; transition-property: background-color; transition-duration: 0.12s; }
+.hw-click:hover { background-color: rgba(79, 166, 255, 0.16); }
+
+/* doors */
+.dw-row { flex-direction: row; align-items: center; height: 56px; flex-shrink: 0; margin-bottom: 5px; padding: 0 8px 0 5px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.045); transition-property: background-color; transition-duration: 0.12s; }
+.dw-row:hover { background-color: rgba(79, 166, 255, 0.24); }
+.dw-row--late { background-color: rgba(150, 28, 28, 0.45); }
+.dw-plate { width: 46px; height: 46px; flex-shrink: 0; margin-right: 10px; border-width: 3px; border-radius: 6px; align-items: center; justify-content: center; overflow: hidden; transition-property: border-color, background-color; transition-duration: 0.3s; }
+.dw-rib { position: absolute; left: 0; right: 0; height: 2px; background-color: rgba(0, 0, 0, 0.28); }
+.dw-num { font-size: 24px; color: white; margin: 0; padding: 0; -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold"); -unity-text-align: middle-center; }
+.dw-mid { flex-grow: 1; flex-shrink: 1; overflow: hidden; }
+.dw-title { font-size: 15px; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.dw-tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; margin: 0 6px 0 0; color: white; flex-shrink: 0; -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold"); }
+.dw-next { width: 100px; flex-shrink: 0; align-items: flex-end; margin-left: 8px; }
+.dw-nextwhat { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.dw-tile { width: 66px; height: 72px; margin-right: 6px; align-items: center; flex-shrink: 0; }
+.dw-tile .dw-plate { margin: 0; }
+
+/* shifts */
+.sw-chip { flex-direction: row; align-items: center; margin-right: 6px; padding: 2px 7px 2px 5px; border-radius: 9px; background-color: rgba(255, 255, 255, 0.07); flex-shrink: 0; }
+.sw-dot { width: 10px; height: 10px; border-radius: 5px; margin-right: 5px; }
+
+/* morale */
+.mw-seg { height: 100%; align-items: center; justify-content: center; overflow: hidden; transition-property: flex-grow; transition-duration: 0.5s; }
+
+/* the schedule inside a side frame */
+.mini-timeline.mini-timeline--side { width: auto; height: auto; flex-grow: 1; align-self: stretch; margin: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0); }
+.mini-timeline.mini-timeline--side.mini-timeline--float { flex-grow: 0; background-color: rgba(15, 26, 42, 0.95); border-width: 2px; border-color: rgb(74, 155, 224); border-radius: 14px; }
+.mini-timeline--side .mini-timeline-header { height: 20px; }
+.mini-timeline--side .mini-timeline-corner { font-size: 10px; width: 40px; }
+.mini-timeline--side .mini-timeline-hour { font-size: 11px; }
+.mini-timeline--side .mini-timeline-doors { width: 40px; }
+.mini-timeline--side .mini-timeline-door { height: 28px; font-size: 15px; }
+.mini-timeline--side .mini-timeline-chip { height: 28px; padding: 2px 1px; }
+.mini-timeline--side .mini-timeline-face { border-radius: 4px; }
+.mini-timeline--side .mini-timeline-empty { font-size: 14px; }
