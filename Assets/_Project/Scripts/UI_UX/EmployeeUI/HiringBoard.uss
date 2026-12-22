@@ -9,7 +9,7 @@
 
 .hb-modal {
     position: absolute;
-    left: 100px;
+    left: 476px;
     top: 100px;
     width: 1120px;
     background-color: rgba(18, 26, 36, 0.97);
@@ -34,9 +34,9 @@
 }
 
 .hb-title {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 30px;
-    letter-spacing: -3px;
+    letter-spacing: 0;
     color: rgb(207, 226, 240);
     -unity-text-align: middle-center;
 }

@@ -1,5 +1,68 @@
 # CLAUDE.md
 
+## 2026-12-22: left SIDE DOCK with slide-out widgets - compiled 0 errors, EditMode 72/72, checked in Play at 16:9 and 4:3, committed
+
+- What: a strip on the left edge (`Hud/SideDock.cs`, style `Resources/UI/SideDock.uss`) with one tab per widget: Doors, Schedule, Shifts, Morale, Message log. Click a tab = slides in / out; Q (`GameAction.SideWidgets`) or the top button = all in / out. Drag a widget or its tab up / down to reorder, right to take it into the game, onto the bottom bar to dock it there, and any card back onto the strip.
+- One card class for all of it: `DockableHudCard` now has `Place` (Floating / Tray / Side), `Side` (a `HudSideInfo`: title, icon, heights, status, full window) and `ApplyPlace`. Saved in PlayerPrefs `<key>_Place`, `_SideOrder`, `_SideY`, `_SideOpen`. `SideDockLayout` = pure height / position maths (tested): widgets shrink to their minimum to fit, then the longest-open one closes.
+- New widget = subclass `HudWidget` (`Collect` always runs, for the tab number; `Refresh` only while on screen; `Build(place)`) + one line in `BuildMenuUI.BuildSideDock`. Floating cards share `HudCardHeader`. Drawn icons: `HudIcon` (the morale face follows the score), `HudGlyph`.
+- The DOORS board of phase 2 is gone (`HudPhase2View` = alerts only). The old log title bar is hidden; its floating size is 420 x 380. Roster, Hiring, Staff files, New item and the employee card now open at x = 476, beside the widgets; the Roster is shorter so the Staff tray stays visible.
+- Build mode on a narrow (4:3) screen: the widgets wait behind the strip (`_squeezed`), saved state untouched.
+- Dragging gotcha: start-of-drag moves must be followed on the PANEL (`SideDock.Listen`), not the frame: a quick flick leaves the frame before the 6 px threshold and the drag was lost.
+- `UIInputGuard` now also says "over UI" when `BuildMenuUI.IsPointerOverBuildMenu` is true (strip, open widgets, floating cards).
+- Checked with synthetic pointer events, real docked trucks (waiting to unload) and a hired crew. Not seen: a trailer being picked / loaded / unloaded in the Doors widget (progress bar, READY, LATE), the morale trend over a day, more than 3 doors, a real mouse, the sounds.
+
+## 2026-12-21 (late night): leftover fonts + bottom bar fit - compiled 0 errors, checked in Play at 16:9 and 4:3, committed
+
+- Lilita One is gone from the in-game windows, popups and toasts (20 code files + 9 USS + HUD.uxml now use `ReadableFont` / `resource("Resource_Fonts/WorkSans-Bold")`). Kept on purpose: AOD, the scheduler BACKFILL stamp, the door number on truck cards (all asked for earlier), main menu + loading screen. HAL keeps Orbitron. Reports, message log, dock schedule and dev cards had the Unity default font: Work Sans now. Later the same night (Mr Savage: "Switch them") Nunito Sans went too: Contracts, Scheduler, Shifts (`StaffUIKit`), Negotiation, Save/Load and the main menu's Resume Shift popup use `ReadableFont`; only the AOD still loads Nunito. Its fake-bold outlines were removed. Work Sans is wider: the recurring-order card (body 296, stats 16 px), Scheduler pool tiles (250) and QUICKSAVE label (122) got more room. The Save/Load window now draws above the HUD (`UILayers.WindowAboveHud + 1`, solid panel): the bottom bar used to cover its last slot.
+- Never put `FontStyle.Bold` on top of a Work Sans face (smudged): `ReadableFont.Apply(el, bold, size)`.
+- `BuildMenuUI.FitTray` (4x a second): the dock has 3 sizes (`DepartmentDockLayout.Sizes`, the only source of its width; the USS widths are overridden) and takes the roomiest that leaves the docked cards on screen; then the log narrows (544 -> 320); then the side cards are cut off at the dock. Only 4:3 + dev overlay reaches that last step.
+- Docked log: FEED/ALL sits under A- / A+, so text no longer runs under it. DOORS board also slides away while a report window is open. The `[PlaytestBot]` status line shows only with the dev overlay. On-screen hints name the dock path ("Staff > Hiring") instead of the old number keys.
+- Not seen in Play: dialogs (release trailer, ready to close, bankruptcy), speech bubbles, truck / pallet cards, shipped fanfare.
+- Editing gotcha: a JS regex `^\s*` with /m matches between \r and \n and leaves a lone \r; Git then shows the whole file as changed. Check `git diff --stat` after a scripted edit.
+
+## 2026-12-21 (late night): Work Sans on the whole top bar + goals card, cards fold / slide - compiled 0 errors, checked in Play, committed
+
+- Fonts: `HudPhase2View.EnsureBuilt` puts `ReadableFont` on every text in the top bar; `PlayerScoreHud` sets its own (it is inserted later) + the falling score text; `DailyObjectivesHud.L` covers the goals card and the end-of-day recap (recap not seen on screen). The door board already had it.
+- Motion (`HudFx`): `Fold(el, open)` by height (children need flexShrink 0) for the goals list, `Slide(el, show, dx)` for the door board when build mode starts / ends. Both can be interrupted halfway and hand inline style back when done. Heights / offsets sampled in Play: smooth, no jumps.
+- The goals card is switched OFF in Mr Savage's own settings (PlayerPrefs `DailyObjectives.v2.hidden` = 1); the dock's Objectives tray card shows it again. Not a bug.
+
+## 2026-12-21 (night): hand-placed cases / pallets stack again - FIXED, compiled 0 errors, checked in Play, NOT committed
+
+- Cause: commit `d73388f97` (2026-09-07) made `PlacementGrid.UpdateStackPositions` skip category "Inventory" (right: a rebuild used to flatten real pallets). But `PlacementFinalizer` put everything at floor height and relied on that method to lift it, so hand-placed items all sat inside each other at floor level. Do NOT remove the skip.
+- Fix: `FSM/Math/InventoryStacking.cs` (`RestY` = real mesh top of what stands in the cell) used by PlacementFinalizer, MoveCommand, PreviewController (ghost). DeleteCommand drops the items above into the gap (`SettleAbove`) and Undo raises them back. BuildState: pointing at a case / pallet aims at ITS cell (the normal hover cell is the ground behind it: 3 cells off for a 3.8 m stack). Cells with a rack keep the old floor height.
+- Checked in Play through the real commands + a ray at a stack: cases, pallet stacks, cheps, a mix, on terrain / foundation / asphalt, delete bottom + undo, move onto a stack. Not tested: a real mouse drag, moving by hand (Move still aims at the ground cell), a running shift.
+- Loose cases (Inventory prefabs without `PalletBuilder`: Cases, Cardboard, Cs_*) are now SAVED too, in `placedObjects` with their exact transform: `PlacementSystem.IsHandPlacedLooseCase` = standing on their own in the grid (not on a pallet, machine, trailer or in a hand). `SavedObject.inventoryPalletId` keeps the link to their inventory record; without it `PalletInventoryTracker` would log them as new stock after every game start (an F9 in the same session hides that, so test with a Play restart). Checked: 3 in-session round trips + one across a Play restart, same heights, same ids, 56 records before and after. Cases lost from older saves do not come back. Mr Savage's current save has two StackPlts at the same spot (-20.59, 1.11, 25.79), placed while stacking was broken.
+
+## 2026-12-21 (night): build catalogue highlights - FIXED, compiled 0 errors, checked in Play with full mouse presses, NOT committed
+
+- Real cause of the stuck blue: `GlobalButtonUX` paints every clicked Button an INLINE rgba(0.35,0.55,0.95,0.55) and only removes it on FocusOut. Chips / cards are `focusable = false`, so it never came off, and no USS (even `!important`) beats inline. Two earlier USS fixes were aimed at the Unity theme and did nothing. Fix: `GlobalButtonUX.WantsHighlight` skips buttons that cannot take focus and everything inside `.bc-bar` (click sound still plays).
+- Picked item = yellow `bc-card--on` (stays lit while you place, moves to the next pick); `BuildCatalogTray.ResetHighlights()` (from `BuildMenuUI.ApplyHudMode`) clears it when build mode ends.
+- Same pass: Work Sans on tool row, hint, chips, cards, alert bell / X, dock keys; build menu text 20% bigger; panel width 1120 -> 942 (= the dock; it ran off the right screen edge).
+- Testing gotcha: `NavigationSubmitEvent` runs a Button's action but raises no `ClickEvent`, so it misses root click hooks like GlobalButtonUX. Send PointerDownEvent + PointerUpEvent (`GetPooled(new Event{...mousePosition})`) to `panel.visualTree`. When a USS rule seems ignored, read `element.style.X.keyword` first: `Undefined` = an inline value is set.
+
+## 2026-12-21 (night): asphalt raised after F5 / F9 (hollow foundation, green gaps) - FIXED, compiled 0 errors, checked with a real QuickLoad, NOT committed
+
+- Cause, all in `ParkingPieceSnap.Snap` (asphalt lays its paint on the ground under it): (1) the Foundation placeable is category "Grounds", not "Foundation", so the 2026-12-21 "foundation covers asphalt" test (`category == "Foundation"`) never matched; (2) the "skip anything on a foundation cell" rule also skipped the TERRAIN under the foundation, so every hit was refused, `Snap` returned early and the paint stayed at its authored 1.062 m: asphalt hovering at foundation-top height with the grass showing through the gaps. It only showed after a LOAD (foundations already in the grid when the asphalt snaps); live placement was fine.
+- Fix: `IsFoundation(data)` (category Foundation OR name starts "Foundation"); terrain = a Ground-layer hit that is NOT a PlacedObject (floor tiles are on the Ground layer too); floor tiles are judged by their own collider centre (a ray through a cell corner can land on either neighbour). Measured with `PlacementSystem.QuickLoad()` on the user's quicksave (264 foundations, 70 asphalt pieces): raised 3 -> 0. Screenshot looked right.
+- Not saved-data damage: nothing in the save changes; loading again fixes an affected session.
+
+## 2026-12-21 (late): HUD redesign phase 4 - motion + sound pass - compiled 0 errors, EditMode 66/66, partly checked in Play, NOT committed
+
+- `Hud/HudFx.cs`: `Sound(name)` (only names already in SoundLibrary; silent if missing or switched off), `Pop`, `Shake`, `Flash`. They hand inline style back to the stylesheet when done (`StyleKeyword.Null`), so USS hover lifts keep working. Master switch = PlayerPrefs `Hud.Sounds` (default on), button "HUD SOUNDS" in Menu > Settings (built in code beside PLAIN MATERIAL).
+- Sounds: department press UIClick, second press UI_Close, tray card UIClick + pop, build catalogue chip UIClick, card UIClick + pop (cannot afford = InvalidPlace, still picks), entering / leaving build mode UI_Open / UI_Close (in `BuildMenuUI.ApplyHudMode`, so Esc counts), new alert UI_Open (danger = HalAlert) + bell shake (not for alerts already there at start), alert X = UI_Close.
+- Motion: money label flashes green / red + small pop on a change of $100 or more (`TopBarUI.Refresh`), dock badge pops when its count changes.
+- Not done from the proposal: goals card / door board easing (left as they are). Sound choices are by name only, not heard by me: Mr Savage to judge (alert chime may want a different library entry).
+- Checked in Play: all five sound names exist in the library, Pop / Shake leave no inline scale / translate behind, an alert raised while running registered. Not seen / heard by hand.
+
+## 2026-12-21 (night): HUD redesign phase 3 - build catalogue + blueprint tint - compiled 0 errors, EditMode 66/66, checked in Play, NOT committed
+
+- Design `docs/superpowers/specs/2026-12-21-hud-phase3-build-design.md`, plan `docs/superpowers/plans/2026-12-21-hud-phase3-build.md`.
+- B = one catalogue panel above the dock (built into the old build bar in the dock's build slot): tool row (Delete / Lower / Raise / Roof / Move / Redo / Undo, the old utility buttons restyled) + hint, category chips (selected = yellow), scrolling grid of item cards (icon, name, price; red price + faded when you cannot afford it, still clickable). The old category cards and pop-up list are hidden (USS) and never opened. Last category in PlayerPrefs `BuildCatalog.Last`.
+- Categories are regrouped in code, display only (`Hud/BuildCatalog.cs`, tested by `BuildCatalogTests`): Racking, Docks & doors, Walls, Floors, Grounds (incl. Grounds 2.0), Parking, Equipment, Pallets & cases, Break room & offices, Safety, Decor (old Flavor), Waypoints (dev overlay only). Single items moved by NAME (dock doors out of Walls, vending / benches / chairs out of Flavor, Extinguisher to Safety). An unknown scene list lands in Decor. A new item in the scene's lists shows up by itself; add its name to `BuildCatalog.ByName` only to move it.
+- `Hud/BuildModeTint.cs`: blue wash + 48 px grid, own root UIDocument at sortingOrder -100 (under every HUD layer), 0.25 s fade, driven from `BuildMenuUI.ApplyHudMode`.
+- Seen in Play: tint, tray, Racking + Decor grids, a card click entered BuildState with the item, a department key left build (tray hidden, tint off), Waypoints chip only with the dev overlay. Not tested by hand: real mouse clicks / hover animations, the poor-card look with low cash.
+- Same day: dev overlay key moved ` -> F2 -> 9 (number row; Mr Savage's ` was taken). F1 = tooltips, F3/F4/F10-12 free.
+
 ## 2026-12-21: HUD redesign phase 2 - alerts, door board, floor feed, goals card - compiled 0 errors, EditMode 39/39, checked in Play, NOT committed
 
 - Plan `docs/superpowers/plans/2026-12-21-hud-phase2.md`. Code in `Scripts/UI_UX/Hud/`: `HudAlerts` (data + rules, tested by `HudAlertsTests`), `HudAlertsRuntime` (1 s checks), `HudPhase2View` (bell, stack, door board). All self-bootstrapping, on the top bar document.

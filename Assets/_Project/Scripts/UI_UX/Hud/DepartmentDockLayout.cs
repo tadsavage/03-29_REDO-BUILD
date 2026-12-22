@@ -15,7 +15,7 @@ namespace GameCore.Hud
     /// </summary>
     public sealed class DepartmentDockLayout
     {
-        private sealed class DeptView { public HudDepartment Dept; public VisualElement Button; public Label Badge; }
+        private sealed class DeptView { public HudDepartment Dept; public VisualElement Button, Icon; public Label Label, Badge; }
         private sealed class CardView { public HudAction Action; public VisualElement Card; public Label Badge; }
 
         private readonly IHudActions _actions;
@@ -26,6 +26,50 @@ namespace GameCore.Hud
         private bool _hadOpenWindow;
         private float _pressedAt;
         private bool _devVisible;
+        private readonly List<VisualElement> _seps = new List<VisualElement>();
+        private int _density = -1;
+
+        /// <summary>Button sizes, roomiest first (reference px). The one place the dock's width comes from.</summary>
+        private struct Size { public float Dept, Build, Gap, SepGap, Icon, Label; }
+        private static readonly Size[] Sizes =
+        {
+            new Size { Dept = 104, Build = 116, Gap = 3, SepGap = 8, Icon = 64, Label = 16 },
+            new Size { Dept = 90,  Build = 98,  Gap = 2, SepGap = 5, Icon = 60, Label = 14.5f },
+            new Size { Dept = 76,  Build = 80,  Gap = 2, SepGap = 4, Icon = 52, Label = 12 },
+        };
+        private const float SepWidth = 3f, RowEdges = 2f * (12f + 3f);   // .hud-dock-sep width; .hud-dock-row padding + border
+
+        public static int Densities => Sizes.Length;
+
+        /// <summary>How wide the dock is at a density (0 = roomiest), with or without the DEV button.</summary>
+        public static float WidthAt(int density, bool dev)
+        {
+            var z = Sizes[density];
+            float w = RowEdges;
+            foreach (var d in HudCatalog.Departments)
+            {
+                if (d.DevOnly && !dev) continue;
+                w += (d.Id == "build" ? z.Build : z.Dept) + 2f * z.Gap;
+                if (d.Id == "build" || d.DevOnly) w += SepWidth + 2f * z.SepGap;
+            }
+            return w;
+        }
+
+        public void SetDensity(int density)
+        {
+            density = Mathf.Clamp(density, 0, Sizes.Length - 1);
+            if (density == _density) return;
+            _density = density;
+            var z = Sizes[density];
+            foreach (var v in _depts)
+            {
+                v.Button.style.width = v.Dept.Id == "build" ? z.Build : z.Dept;
+                v.Button.style.marginLeft = v.Button.style.marginRight = z.Gap;
+                v.Icon.style.width = v.Icon.style.height = z.Icon;
+                v.Label.style.fontSize = z.Label;
+            }
+            foreach (var sep in _seps) sep.style.marginLeft = sep.style.marginRight = z.SepGap;
+        }
         private float _nextBadgePoll;
 
         public string ActiveDepartment { get; private set; }
@@ -83,6 +127,7 @@ namespace GameCore.Hud
                 {
                     var sep = new VisualElement { pickingMode = PickingMode.Ignore };
                     sep.AddToClassList("hud-dock-sep");
+                    _seps.Add(sep);
                     if (d.DevOnly) sep.style.display = DisplayStyle.None;
                     _row.Add(sep);
                     if (d.DevOnly) { var view0 = MakeDept(d); view0.Button.style.display = DisplayStyle.None; view0.Button.userData = sep; continue; }
@@ -94,6 +139,7 @@ namespace GameCore.Hud
             _dock.Add(_buildSlot);
             _dock.Add(_row);
             host.Add(_dock);
+            SetDensity(0);
         }
 
         private DeptView MakeDept(HudDepartment d)
@@ -105,6 +151,7 @@ namespace GameCore.Hud
 
             var key = new Label(KeyText(d)) { pickingMode = PickingMode.Ignore };
             key.AddToClassList("hud-dept-key");
+            ReadableFont.Apply(key, true);
             var icon = new VisualElement { pickingMode = PickingMode.Ignore };
             icon.AddToClassList("hud-dept-icon");
             IconSkin.Set(icon, d.IconFolder, d.IconFile);
@@ -117,7 +164,7 @@ namespace GameCore.Hud
             b.RegisterCallback<ClickEvent>(_ => PressDepartment(d.Id));
             _row.Add(b);
 
-            var view = new DeptView { Dept = d, Button = b, Badge = badge };
+            var view = new DeptView { Dept = d, Button = b, Icon = icon, Label = label, Badge = badge };
             _depts.Add(view);
             return view;
         }
@@ -152,7 +199,12 @@ namespace GameCore.Hud
                 badge.schedule.Execute(() => badge.RemoveFromClassList("hud-badge--new")).StartingIn(30);
             }
             badge.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
-            if (badge.text != text) badge.text = text;
+            if (badge.text != text)
+            {
+                bool changedWhileShown = show && !string.IsNullOrEmpty(badge.text) && badge.parent != null;
+                badge.text = text;
+                if (changedWhileShown) HudFx.Pop(badge, 1.45f, 300);   // the count changed: pop
+            }
         }
 
         /// <summary>What a department key or a click on its button does.</summary>
@@ -165,11 +217,13 @@ namespace GameCore.Hud
             {
                 // Second press: close this department's windows and its tray.
                 foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) _actions.Open(a.Id);
+                HudFx.Sound("UI_Close");
                 CloseTray();
                 return;
             }
 
             bool wasBuild = ActiveDepartment == "build";
+            if (id != "build") HudFx.Sound("UIClick");   // build mode has its own open / close sound (BuildMenuUI.ApplyHudMode)
             ActiveDepartment = id;
             if (id == "build")
             {
@@ -234,7 +288,7 @@ namespace GameCore.Hud
                 var badge = MakeBadge();
                 card.Add(badge);
                 string id = a.Id;
-                card.RegisterCallback<ClickEvent>(_ => { _actions.Open(id); SyncLit(); });
+                card.RegisterCallback<ClickEvent>(_ => { HudFx.Sound("UIClick"); HudFx.Pop(card, 1.08f, 200); _actions.Open(id); SyncLit(); });
                 _cards.Add(card);
                 _cardViews.Add(new CardView { Action = a, Card = card, Badge = badge });
             }

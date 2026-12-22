@@ -93,7 +93,8 @@ public class PlacementFinalizer : MonoBehaviour
         // Determine base height - use the actual visual surface height (foundation/floor)
         // rather than the logical stack height, which can be inaccurate if SO values 
         // don't match mesh bounds.
-        float baseHeight = GetFloorTopY(_grid, root);
+        // Cases and pallets go on top of what already stands in the cell: UpdateStackPositions never lifts them.
+        float baseHeight = InventoryStacking.Applies(data) ? InventoryStacking.RestY(_grid, root) : GetFloorTopY(_grid, root);
         pos.y = baseHeight;
 
         // Apply worldYOffset as a relative additive offset

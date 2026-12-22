@@ -36,21 +36,22 @@ public class SystemsLogWindow : MonoBehaviour
     // Docked card fills the whole CENTER zone of the bottom tray (was 480x100; Tad, 2026-11-08: "take it from the
     // size of the red box up to the size of the green box"). Tray is 122 tall and the card keeps 4px margins top/bottom.
     // 544 = 640 less 15% (Tad, 2026-11-08: "make the message log 15% narrower while docked").
-    private const float DockedCardWidth = 544f;
+    public const float DockedCardWidth = 544f;
+    public const float DockedCardMinWidth = 320f;
+    private static float _dockedWidth = DockedCardWidth;
     private const float DockedCardHeight = 112f;
     // Docked body leaves room on the right for the A-/A+ buttons pinned to the card's top-right corner.
     private const float DockedBodyPaddingRight = 62f;
     // Fixed home for the log: always opens here at this size (UI reference space, 1920x1080), per Tad.
     private const float FloatingWidth = 420f;
-    // 720 puts the bottom edge at y=788 of the 1080 reference: ~2 inches clear of the bottom bar, whose tab row starts near y=930
-    // (it was 839, which ran the newest messages under the ORDERS/BUILD/STAFF/REPORTS tabs - Tad, 2026-11-04).
-    private const float FloatingHeight = 720f;
-    private const float FloatingLeft = 5f;
-    private const float FloatingTop = 68f;
+    // A widget-sized window beside the side dock's widgets (was a 720 high column on the left edge, where the dock is now). Left / bottom edges resize it.
+    private const float FloatingHeight = 380f;
+    private const float FloatingLeft = 480f;
+    private const float FloatingTop = 300f;
     private const float CardPadding = 12f;
     // 35% smaller than the title's 22/18 — the timestamp+message text was reading too heavy against
     // the "LOG" header at full size.
-    private const float FloatingEntryFontSize = 21.45f; // was 14.3 -- bumped 50% per Tad's explicit call
+    private const float FloatingEntryFontSize = 17.55f; // same as docked; A- / A+ scale both
     private const float DockedEntryFontSize = 17.55f; // was 11.7 -- bumped 50% per Tad's explicit call
     private const float WheelScrollSpeed = 28f;
 
@@ -93,7 +94,10 @@ public class SystemsLogWindow : MonoBehaviour
     private ScrollView _scroll;
     private DockableHudCard _card;
     private ResizableWindow _resizeWindow;
-    private bool _docked;
+    private bool _docked, _inSide;
+    private GameCore.Hud.HudCardHeader _floatHeader;
+    private VisualElement _sideTools;   // the log's buttons while it sits in the side dock's frame
+    private int _unread;
     private bool _built;
 
     // Small persistent tab shown ONLY while the panel itself is hidden (X button, or F7). Without
@@ -189,6 +193,7 @@ public class SystemsLogWindow : MonoBehaviour
         if (Keyboard.current != null && Keyboard.current[Key.F7].wasPressedThisFrame)
             ToggleVisibility();
 
+        if (_unread > 0 && _card.OnScreen) _unread = 0;
         PollManualWheelScroll();
 
         // Self-heal against RaycastController.Start()'s one-time sweep (force-sets pickingMode=Ignore
@@ -294,7 +299,7 @@ public class SystemsLogWindow : MonoBehaviour
         var title = new Label(DockedTitle);
         title.style.color = TitleColor;
         title.style.fontSize = 22;
-        title.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(title, true);
         title.style.whiteSpace = WhiteSpace.NoWrap;
         title.style.marginRight = 6;
 
@@ -353,7 +358,7 @@ public class SystemsLogWindow : MonoBehaviour
         clear.style.marginBottom = 0;
         clear.style.backgroundColor = new Color(0.71f, 0.45f, 0.23f, 1f); // #B5743A
         clear.style.color = Color.white;
-        clear.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(clear, true);
         SetRadius(clear, 3f);
         SetBorder(clear, Color.white, 1f);
 
@@ -372,7 +377,7 @@ public class SystemsLogWindow : MonoBehaviour
             b.style.marginLeft = 0; b.style.marginRight = 0; b.style.marginTop = 0; b.style.marginBottom = 0;
             b.style.backgroundColor = new Color(0.20f, 0.30f, 0.46f, 1f);
             b.style.color = Color.white;
-            b.style.unityFontStyleAndWeight = FontStyle.Bold;
+            ReadableFont.Apply(b, true);
             SetRadius(b, 3f);
             SetBorder(b, Color.white, 1f);
             return b;
@@ -432,21 +437,31 @@ public class SystemsLogWindow : MonoBehaviour
         // Left + Bottom only — Top/Right are already spoken for (title bar drag, close button, and the
         // panel's own fixed right/width when docked). Only meaningful while floating; disabled while
         // docked (see ApplyDockedLayout) since the docked card's size is owned by the bar's layout.
-        _resizeWindow = new ResizableWindow(_panel, minW: 420f, minH: 150f, grip: 10f, titleInset: 48f,
+        _resizeWindow = new ResizableWindow(_panel, minW: 420f, minH: 150f, grip: 10f, titleInset: 34f,
             edges: ResizableWindow.Edges.Left | ResizableWindow.Edges.Bottom);
 
         // Docked: no title bar, and a press ANYWHERE on the card drags it (Tad, 2026-11-08). Floating: the
         // body stays click-through for camera orbit (see the class doc), so only the title bar drags it.
+        _sideTools = new VisualElement { pickingMode = PickingMode.Ignore };
+        _sideTools.style.flexDirection = FlexDirection.Row; _sideTools.style.flexShrink = 0;
+        var info = new GameCore.Hud.HudSideInfo
+        {
+            Title = "Message log", Icon = () => new GameCore.Hud.HudIcon(GameCore.Hud.HudIcon.Kind.Bubble), Order = 4, DefaultSide = true, Tip = "money, trucks and problems as they happen",
+            MinHeight = 104f, PrefHeight = () => 176f, Tools = _sideTools,
+            Status = () => new GameCore.Hud.HudTabStatus { Pill = _unread > 0 ? (_unread > 99 ? "99+" : _unread.ToString()) : "", Tint = new Color(0.20f, 0.48f, 0.80f) },
+        };
+        _floatHeader = new GameCore.Hud.HudCardHeader(info, () => _card);
+        _panel.Insert(0, _floatHeader);
         _card = new DockableHudCard(_panel, _panel, () => _docRoot, "HudCard_Log",
             DockableHudCard.ZoneCenter, defaultDocked: true, defaultFloatPos: new Vector2(FloatingLeft, FloatingTop),
-            applyLayout: docked =>
-            {
-                _docked = docked;
-                if (docked) ApplyDockedLayout();
-                else ApplyFloatingLayout();
-            },
-            pickableWhenFloating: false, close, clear, fontDown, fontUp);
-        _card.Dragger.IgnorePress = target => !_docked && !IsInside(target, _titleBar);
+            applyLayout: null, pickableWhenFloating: false, close, clear, fontDown, fontUp, _feedButton, _floatHeader.Buttons[0]) { Side = info };
+        _card.ApplyPlace = place =>
+        {
+            _docked = place != HudPlace.Floating;
+            _inSide = place == HudPlace.Side;
+            if (_inSide) ApplySideLayout(); else if (_docked) ApplyDockedLayout(); else ApplyFloatingLayout();
+        };
+        _card.Dragger.IgnorePress = target => !_docked && !IsInside(target, _floatHeader);
         ApplyFloatingLayout();
         SnapToHome();
 
@@ -502,6 +517,31 @@ public class SystemsLogWindow : MonoBehaviour
 
     // ── Layouts ───────────────────────────────────────────────────────
 
+    /// <summary>Inside the side dock's frame: the frame has the title, so only the lines are drawn here and the buttons move up into it.</summary>
+    private void ApplySideLayout()
+    {
+        ApplyDockedLayout();
+        _panel.style.display = DisplayStyle.Flex;
+        _panel.style.backgroundColor = Color.clear;
+        SetBorder(_panel, Color.clear, 0f);
+        ToolButtons(_sideTools, _fontDownButton, _fontUpButton, _feedButton);
+        _scroll.contentContainer.style.paddingRight = CardPadding;
+        SyncReopenTabVisibility();
+    }
+
+    /// <summary>Lines the log's buttons up in a header, in the side dock's style.</summary>
+    private static void ToolButtons(VisualElement parent, params Button[] buttons)
+    {
+        foreach (var b in buttons)
+        {
+            parent.Add(b);
+            b.style.position = Position.Relative;
+            b.style.left = b.style.right = b.style.top = StyleKeyword.Auto;
+            b.style.width = b.text.Length > 2 ? 48 : 28; b.style.height = 24; b.style.marginLeft = 4; b.style.fontSize = 12;
+            SetRadius(b, 7f); SetBorder(b, Color.clear, 0f);
+        }
+    }
+
     private void ApplyFloatingLayout()
     {
         if (_panel == null) return;
@@ -514,9 +554,12 @@ public class SystemsLogWindow : MonoBehaviour
         _panel.style.flexDirection = FlexDirection.Column;
         _panel.style.marginLeft = 0;
         _panel.style.marginRight = 0;
-        _panel.style.backgroundColor = new Color(0.078f, 0.110f, 0.173f, BodyAlpha);
-        SetRadius(_panel, 6f);
-        SetBorder(_panel, new Color(0.22f, 0.30f, 0.45f, 1f), 1f);
+        _panel.style.marginTop = 0;
+        _panel.style.marginBottom = 0;
+        _panel.style.overflow = Overflow.Hidden;
+        _panel.style.backgroundColor = new Color(15f / 255f, 26f / 255f, 42f / 255f, 0.93f);   // the side dock's look
+        SetRadius(_panel, 14f);
+        SetBorder(_panel, new Color(74f / 255f, 155f / 255f, 224f / 255f), 2f);
 
         if (_titleBar != null)
         {
@@ -525,8 +568,9 @@ public class SystemsLogWindow : MonoBehaviour
             _titleBar.style.borderTopRightRadius = 6;
             _titleBar.style.flexShrink = 0;
         }
-        if (_titleBar != null) _titleBar.style.display = DisplayStyle.Flex;
-        if (_headerDivider != null) _headerDivider.style.display = DisplayStyle.Flex;
+        if (_titleBar != null) _titleBar.style.display = DisplayStyle.None;   // the shared card header took over (2026-12-22)
+        if (_headerDivider != null) _headerDivider.style.display = DisplayStyle.None;
+        _floatHeader.Shown = true;
         if (_titleLabel != null) _titleLabel.style.fontSize = 22;
         if (_titleSubLabel != null) _titleSubLabel.style.display = DisplayStyle.Flex;
         if (_closeButton != null)
@@ -540,7 +584,7 @@ public class SystemsLogWindow : MonoBehaviour
             _clearButton.style.height = 30;
             _clearButton.style.fontSize = 10;
         }
-        PlaceFontButtons(docked: false);
+        ToolButtons(_floatHeader.Tools, _clearButton, _fontDownButton, _fontUpButton, _feedButton);
         if (_scroll != null) _scroll.contentContainer.style.paddingRight = CardPadding;
 
         _resizeWindow?.SetInteractable(true);
@@ -555,11 +599,12 @@ public class SystemsLogWindow : MonoBehaviour
     {
         if (_panel == null) return;
 
+        if (_floatHeader != null) _floatHeader.Shown = false;
         _panel.style.position = Position.Relative;
         _panel.style.left = StyleKeyword.Auto;
         _panel.style.top = StyleKeyword.Auto;
         _panel.style.right = StyleKeyword.Auto;
-        _panel.style.width = DockedCardWidth;
+        _panel.style.width = _dockedWidth;
         _panel.style.height = DockedCardHeight;
         _panel.style.flexShrink = 0;
         _panel.style.flexDirection = FlexDirection.Column;
@@ -607,12 +652,25 @@ public class SystemsLogWindow : MonoBehaviour
         RestyleEntries(fontSize: DockedEntryFontSize);
     }
 
+    /// <summary>The tray narrows the docked card when the screen is too narrow for everything (BuildMenuUI.FitTray).</summary>
+    public static bool IsPanel(VisualElement el) => _instance != null && el == _instance._panel;
+
+    public static void SetDockedWidth(float width)
+    {
+        width = Mathf.Clamp(width, DockedCardMinWidth, DockedCardWidth);
+        if (Mathf.Abs(width - _dockedWidth) < 0.5f) return;
+        _dockedWidth = width;
+        if (_instance != null && _instance._docked && !_instance._inSide && _instance._panel != null) _instance._panel.style.width = width;
+    }
+
     /// <summary>The A-/A+ buttons live in the title bar while floating, but the docked card has no title bar
     /// (it is display:none), so while docked they are re-parented onto the card itself and pinned to its
     /// top-right corner. Still descendants of the panel, so DockableHudCard's drag exclusion keeps working.</summary>
     private void PlaceFontButtons(bool docked)
     {
         if (_fontDownButton == null || _fontUpButton == null || _panel == null || _titleBar == null) return;
+        foreach (var b in new[] { _fontDownButton, _fontUpButton, _feedButton })   // back from the side dock's header
+        { b.style.position = Position.Absolute; b.style.marginLeft = 0; b.style.width = 24; SetRadius(b, 3f); SetBorder(b, Color.white, 1f); }
 
         var parent = docked ? _panel : _titleBar;
         if (_fontDownButton.parent != parent) parent.Add(_fontDownButton);
@@ -621,8 +679,9 @@ public class SystemsLogWindow : MonoBehaviour
         if (_feedButton != null)
         {
             _feedButton.style.left = docked ? StyleKeyword.Auto : 112f;
-            _feedButton.style.right = docked ? 56f : StyleKeyword.Auto;
-            _feedButton.style.top = docked ? 4f : 5f;
+            _feedButton.style.right = docked ? 4f : StyleKeyword.Auto;   // docked: under A- / A+, inside the strip the text keeps clear
+            _feedButton.style.top = docked ? 32f : 5f;
+            _feedButton.style.width = docked ? 50f : 42f;
             _feedButton.style.height = docked ? 24f : 30f;
         }
 
@@ -705,6 +764,7 @@ public class SystemsLogWindow : MonoBehaviour
     private void AddEntry(string time, string message, Color messageColor)
     {
         if (_scroll == null) return;
+        if (_card != null && !_card.OnScreen && (_showAll || IsFeedLine(message, messageColor))) _unread++;
 
         float fontSize = (_docked ? DockedEntryFontSize : FloatingEntryFontSize) * _fontScale;
 
@@ -717,20 +777,20 @@ public class SystemsLogWindow : MonoBehaviour
         var timeLabel = new Label(time);
         timeLabel.style.color = TimestampColor;
         timeLabel.style.fontSize = fontSize;
-        timeLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(timeLabel, true);
         timeLabel.style.marginRight = 10;
         timeLabel.style.whiteSpace = WhiteSpace.NoWrap;
         timeLabel.style.flexShrink = 0;
         timeLabel.pickingMode = PickingMode.Ignore;
 
         var msgLabel = new Label(message);
-        msgLabel.style.color = messageColor;
+        msgLabel.style.color = messageColor.grayscale < 0.42f ? Color.Lerp(messageColor, Color.white, 0.42f) : messageColor;   // dark red on navy is unreadable
+        ReadableFont.Apply(msgLabel, messageColor == RevenueColor);
         msgLabel.style.fontSize = fontSize;
         if (messageColor == RevenueColor)
         {
             msgLabel.userData = RevenueFontMultiplier;
             msgLabel.style.fontSize = fontSize * RevenueFontMultiplier;
-            msgLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
         }
         if (messageColor == HalColor)
         {
@@ -795,7 +855,7 @@ public class SystemsLogWindow : MonoBehaviour
     private void PollManualWheelScroll()
     {
         if (_scroll == null || _panel == null || Mouse.current == null) return;
-        if (_panel.resolvedStyle.display == DisplayStyle.None) return;
+        if (_panel.resolvedStyle.display == DisplayStyle.None || !_card.OnScreen) return;
 
         var panel = _panel.panel;
         if (panel == null) return;
@@ -839,6 +899,7 @@ public class SystemsLogWindow : MonoBehaviour
     private void ToggleVisibility()
     {
         if (_panel == null) return;
+        if (_inSide) { GameCore.Hud.SideDock.Current?.Toggle(_card); return; }
         bool visible = _panel.resolvedStyle.display != DisplayStyle.None;
         _panel.style.display = visible ? DisplayStyle.None : DisplayStyle.Flex;
         if (!visible && !_docked) SnapToHome(); // reopening always returns it to its fixed spot and size

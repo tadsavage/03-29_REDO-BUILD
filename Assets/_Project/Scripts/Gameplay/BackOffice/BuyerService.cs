@@ -113,7 +113,7 @@ public class BuyerService : MonoBehaviour
                 return new Availability { Ok = true, Buyer = e, Message = "" };
         }
         if (first == null)
-            return new Availability { Message = "You don't have a Buyer yet. Hire one on the Hiring Board (key 2), and build her a Buyer's Office (Build bar > Offices)." };
+            return new Availability { Message = "You don't have a Buyer yet. Hire one on the Hiring Board (Staff > Hiring), and build her a Buyer's Office (Build bar > Offices)." };
 
         var r = first.Record;
         long now = Now();

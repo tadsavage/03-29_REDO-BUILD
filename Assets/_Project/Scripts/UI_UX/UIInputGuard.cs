@@ -41,6 +41,9 @@ public static class UIInputGuard
         // clicks) therefore stands down without each having to know about menus.
         if (UIModalGuard.IsBlockingWorld) { LastBlocker = "UIModalGuard (world-blocking modal)"; return true; }
 
+        // The bottom bar, the side dock and floating HUD cards: BuildMenuUI tests their rects every frame.
+        if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsPointerOverBuildMenu) { LastBlocker = "BuildMenuUI (HUD bars and widgets)"; return true; }
+
         if (Mouse.current == null) return false;
         RefreshDocs();
         // Input System screen space has y UP from the bottom; ScreenToPanel wants y DOWN from the top (same flip as BuildMenuUI.TryScreenToPanel).

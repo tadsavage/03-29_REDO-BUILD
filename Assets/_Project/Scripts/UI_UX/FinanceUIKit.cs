@@ -216,7 +216,7 @@ public static class FinanceUIKit
         lbl.AddToClassList(FontClass);
         lbl.style.color                   = new StyleColor(Color.white);
         lbl.style.fontSize                = size;
-        lbl.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+        ReadableFont.Apply(lbl, bold);
         lbl.style.unityTextAlign          = TextAnchor.MiddleLeft;
         return lbl;
     }

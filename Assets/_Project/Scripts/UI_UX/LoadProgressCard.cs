@@ -351,7 +351,7 @@ public static class LoadProgressCard
         var l = new Label(released ? "RELEASED" : "HOLDING") { pickingMode = PickingMode.Ignore };
         l.style.fontSize = 18;
         l.style.color = Color.white;
-        ApplyLilita(l);
+        ApplyReadable(l);
         l.style.backgroundColor = released ? ColDone : new Color(0.78f, 0.16f, 0.16f, 1f);
         l.style.paddingTop = 2; l.style.paddingBottom = 2; l.style.paddingLeft = 12; l.style.paddingRight = 12;
         l.style.marginLeft = 10;
@@ -361,21 +361,7 @@ public static class LoadProgressCard
             l.style.borderBottomLeftRadius = l.style.borderBottomRightRadius = 6;
         return l;
     }
-
-    private static Font _lilita;
-    private static void ApplyLilita(VisualElement el)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-    }
+    private static void ApplyReadable(VisualElement el) => ReadableFont.Apply(el, true);
 
     private static int StagedCases(SkuRow r) =>
         Mathf.Min(r.NeedCases, r.StagedPlt * Mathf.Max(0, r.FullCases) + r.StagedCsCases);
@@ -433,7 +419,7 @@ public static class LoadProgressCard
         var l = new Label(text) { pickingMode = PickingMode.Ignore };
         l.style.fontSize = size;
         l.style.color = color;
-        l.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
+        ReadableFont.Apply(l, bold);
         l.style.whiteSpace = WhiteSpace.Normal;
         l.style.marginTop = marginTop;
         l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;

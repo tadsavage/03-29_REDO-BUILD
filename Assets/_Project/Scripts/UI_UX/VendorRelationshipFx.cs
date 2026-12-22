@@ -26,20 +26,7 @@ public class VendorRelationshipFx : MonoBehaviour
     private const float CanvasDynamicPixelsPerUnit = 10f;
 
     private static readonly Color RewardGreen = new Color(0.30f, 0.86f, 0.37f);
-
-    private static Font _lilita;
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        var guids = UnityEditor.AssetDatabase.FindAssets("Lilita t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(
-                UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#endif
-        if (_lilita == null) _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-        return _lilita;
-    }
+    
 
     private Canvas _canvas;
     private Text   _label;
@@ -77,11 +64,11 @@ public class VendorRelationshipFx : MonoBehaviour
         var labelGO = new GameObject("Label");
         labelGO.transform.SetParent(canvasGO.transform, false);
         _label = labelGO.AddComponent<Text>();
-        _label.font = LilitaFont();
+        _label.font = ReadableFont.Bold;
         _label.text = message;
         _label.color = RewardGreen;
         _label.fontSize = FontSize;
-        _label.fontStyle = FontStyle.Bold;
+        _label.fontStyle = FontStyle.Normal;   // the weight is in the font
         _label.alignment = TextAnchor.MiddleCenter;
         // Overflow (not Wrap/Truncate) so a canvas sized a little tight never clips the message —
         // this is celebratory feedback, it must always read in full.

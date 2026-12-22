@@ -439,6 +439,12 @@ public class MoveCommand : PlacementCommandBase
                 targetPos.y += _data.worldYOffset;
         }
 
+        // Cases and pallets: UpdateStackPositions leaves their height alone, so rest them on the stack here.
+        else if (InventoryStacking.Applies(_data))
+        {
+            targetPos.y = InventoryStacking.RestY(_grid, to, _instance);
+        }
+
         _instance.transform.position = targetPos;
 
         bool wasAgentEnabled = agent != null && agent.enabled;

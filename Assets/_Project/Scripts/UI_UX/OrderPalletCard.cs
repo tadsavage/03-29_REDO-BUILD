@@ -24,7 +24,6 @@ public class OrderPalletCard : MonoBehaviour
 
     private static OrderPalletCard _instance;   // the single HOVER card (F1 tooltips); pinned cards are separate instances
     private static readonly Dictionary<OutboundPalletBuilder, OrderPalletCard> _pinnedCards = new();
-    private static Font _lilita;
     private bool _auto;            // opened by clicking a truck (closed again when that truck is deselected)
     private Vector2 _dragOffset;   // where the player dragged the card to, relative to where it would sit over its pallet (it still follows the pallet)
     private bool _dragging;
@@ -41,7 +40,7 @@ public class OrderPalletCard : MonoBehaviour
     private float _hoverSeenAt;    // last time the cursor was over the pallet (unpinned card closes shortly after)
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { _instance = null; _lilita = null; _pinnedCards.Clear(); }
+    private static void ResetStatics() { _instance = null; _pinnedCards.Clear(); }
 
     /// <summary>The one hover card. (Not FindAnyObjectByType: several pinned cards now exist and one of them could be returned.)</summary>
     private static OrderPalletCard Instance
@@ -438,9 +437,8 @@ public class OrderPalletCard : MonoBehaviour
         l.style.fontSize = size;
         l.style.color = color;
         l.style.marginLeft = l.style.marginRight = l.style.marginTop = l.style.marginBottom = 0;
-        if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
         l.style.whiteSpace = WhiteSpace.Normal;
-        if (LilitaFont() != null) l.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(LilitaFont()));
+        ReadableFont.Apply(l, bold);
         return l;
     }
 
@@ -450,17 +448,5 @@ public class OrderPalletCard : MonoBehaviour
         e.style.borderTopColor = e.style.borderBottomColor = e.style.borderLeftColor = e.style.borderRightColor = c;
     }
 
-    private static Font LilitaFont()
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        return _lilita;
-    }
+    
 }

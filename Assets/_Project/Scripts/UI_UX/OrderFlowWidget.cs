@@ -380,6 +380,7 @@ public class OrderFlowWidget : MonoBehaviour
     private void BuildUI()
     {
         _card = new VisualElement { name = "OrderFlowWidget" };
+        if (ReadableFont.SemiBold != null) _card.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.SemiBold);
         _card.style.flexShrink = 0;
         _card.style.flexDirection = FlexDirection.Column;
         _card.style.alignSelf = Align.Center;
@@ -434,7 +435,8 @@ public class OrderFlowWidget : MonoBehaviour
 
         _dock = new DockableHudCard(_card, _card, () => _docRoot, PrefKey,
             DockableHudCard.ZoneRight, defaultDocked: true, defaultFloatPos: new Vector2(24f, 150f),
-            applyLayout: ApplyLayout, pickableWhenFloating: true);
+            applyLayout: ApplyLayout, pickableWhenFloating: true)
+        { Side = new GameCore.Hud.HudSideInfo { Title = "Open orders", IconFile = "bar_outbound_orders", Order = 21, Fill = false, Tip = "customer offers waiting for you", PrefHeight = () => 158f, MinHeight = 154f } };
         ApplyLayout(false);
     }
 
@@ -902,7 +904,7 @@ public class OrderFlowWidget : MonoBehaviour
         l.style.marginLeft = 0; l.style.marginRight = 0; l.style.marginTop = 0; l.style.marginBottom = 0;
         l.style.paddingLeft = 0; l.style.paddingRight = 0; l.style.paddingTop = 0; l.style.paddingBottom = 0;
         l.style.unityTextAlign = TextAnchor.MiddleLeft;
-        if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(l, bold);
         return l;
     }
 

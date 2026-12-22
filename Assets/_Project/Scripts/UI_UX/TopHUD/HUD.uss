@@ -35,9 +35,9 @@
 }
 
 .menu-panel-title {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 34px;
-    -unity-font-style: bold;
+    -unity-font-style: normal;
     color: #CFE2F0;
     -unity-text-align: middle-center;
     margin-bottom: 20px;
@@ -45,7 +45,7 @@
 }
 
 .menu-panel-btn {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 22px;
     height: 52px;
     border-radius: 4px;
@@ -120,7 +120,7 @@
     border-color: #F2B705;
     border-radius: 8px;
     padding: 8px 20px;
-    -unity-font: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 26px;
     color: #F5F6F9;
     picking-mode: ignore;
@@ -144,7 +144,7 @@
     color: rgb(240, 230, 211);
     font-size: 15px;
     -unity-text-align: middle-left;
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
 }
 
 /* ── EMPLOYEE INFO PANEL ──────────────────────────────────────── */
@@ -158,8 +158,8 @@
 }
 
 #employee-status {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    -unity-font-style: bold-italic;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    -unity-font-style: normal;
     color: rgb(110, 130, 140); /* Classy dark gray-blue */
     font-size: 20px;
     -unity-text-align: middle-center;
@@ -168,8 +168,8 @@
 }
 
 #employee-actions .unity-base-popup-field__text {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
-    -unity-font-style: bold-italic;
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
+    -unity-font-style: normal;
     color: rgb(30, 38, 46); /* Dark Gray matching panel background */
     font-size: 20px;
 }

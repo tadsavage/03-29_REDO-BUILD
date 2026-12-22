@@ -104,6 +104,8 @@ public class ReportsPanelController
         overlay.pickingMode = PickingMode.Ignore;
 
         var modal = new VisualElement { name = $"reports-{tab}-modal" };
+        if (ReadableFont.SemiBold != null)   // inherited by every label in the window that has no font of its own
+            modal.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.SemiBold);
         modal.style.position = Position.Absolute;
         modal.style.left = 120; modal.style.top = 100;
         modal.style.width = 720; modal.style.height = 700;
@@ -127,7 +129,7 @@ public class ReportsPanelController
         var titleLabel = new Label(title);
         titleLabel.style.color = new StyleColor(ColTitleText);
         titleLabel.style.fontSize = tab == Tab.ItemListing ? 22f * 1.35f : 22f;   // Item Listing's title is 35% larger (Tad, 2026-10-23)
-        titleLabel.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(titleLabel, true);
         titleLabel.style.flexGrow = 1;
         titleLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
         titleBar.Add(titleLabel);
@@ -177,7 +179,7 @@ public class ReportsPanelController
         b.style.marginRight = 8;
         b.style.flexShrink = 0;
         b.style.fontSize = 15;
-        b.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(b, true);
         b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 2;
         b.style.borderTopLeftRadius = b.style.borderTopRightRadius = b.style.borderBottomLeftRadius = b.style.borderBottomRightRadius = 8;
         NavButtonColors.Apply(b, dest);
@@ -591,27 +593,12 @@ public class ReportsPanelController
     private static readonly Color ColRushGreenDark = new Color(0.07f, 0.34f, 0.13f, 1f);
     private static readonly Color ColRushRed       = new Color(0.78f, 0.14f, 0.14f, 1f);
     private static readonly Color ColRushOrange    = new Color(0.90f, 0.47f, 0.10f, 1f);
-
-    private static Font _lilitaFont;
-    private static void ApplyLilita(VisualElement el, int size)
-    {
-        if (_lilitaFont == null)
-        {
-#if UNITY_EDITOR
-            var guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0) _lilitaFont = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilitaFont = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilitaFont != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilitaFont));
-        el.style.fontSize = size;
-    }
+    private static void ApplyReadable(VisualElement el, int size) => ReadableFont.Apply(el, true, size);
 
     static Button RushButton(string text, Color bg, int fontSize, float padV, float padH)
     {
         var b = new Button { text = text };
-        ApplyLilita(b, fontSize);
+        ApplyReadable(b, fontSize);
         b.style.color = new StyleColor(Color.white);
         b.style.backgroundColor = new StyleColor(bg);
         b.style.unityFontStyleAndWeight = FontStyle.Normal;
@@ -844,7 +831,7 @@ public class ReportsPanelController
         _ilHeaderRow.Add(HeaderCell("Sale Price", IlPriceW, ItemSort.Sale, right: true));
         _ilHeaderRow.Add(HeaderCell("Cheapest Vendor", IlVendorW, ItemSort.Vendor));
         var x2 = Lbl("x2 COST for RUSH!", size: 20f);
-        ApplyLilita(x2, 20);
+        ApplyReadable(x2, 20);
         x2.style.color = new StyleColor(new Color(1f, 0.22f, 0.22f, 1f));
         x2.style.width = IlRushW; x2.style.flexShrink = 0;
         x2.style.whiteSpace = WhiteSpace.Normal;
@@ -890,7 +877,7 @@ public class ReportsPanelController
         chip.style.marginRight = 8; chip.style.marginLeft = 0; chip.style.marginTop = 0; chip.style.marginBottom = 0;
         chip.style.paddingLeft = 14; chip.style.paddingRight = 14; chip.style.paddingTop = 6; chip.style.paddingBottom = 6;
         chip.style.fontSize = 17;
-        chip.style.unityFontStyleAndWeight = FontStyle.Bold;
+        ReadableFont.Apply(chip, true);
         chip.style.color = new StyleColor(active ? Color.black : accent);
         chip.style.backgroundColor = new StyleColor(active ? accent : ColRowB);
         chip.style.borderTopLeftRadius = chip.style.borderTopRightRadius = chip.style.borderBottomLeftRadius = chip.style.borderBottomRightRadius = 8;

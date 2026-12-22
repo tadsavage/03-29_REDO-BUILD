@@ -31,28 +31,9 @@ public class SlotAssignmentPanel
     private static readonly Color ColBlueHover  = new Color(0x5B / 255f, 0xA6 / 255f, 0xD8 / 255f, 1f);
     private static readonly Color ColRowEven    = new Color(36f / 255f, 48f / 255f, 62f / 255f, 0.65f);
     private static readonly Color ColRowOdd     = new Color(30f / 255f, 40f / 255f, 52f / 255f, 0.65f);
+    
 
-    private static Font _lilita;
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
-
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 
     private readonly VisualElement _overlay;
     private readonly VisualElement _byLocationTab;

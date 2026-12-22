@@ -328,26 +328,7 @@ public class LaneSetupUI : MonoBehaviour
 #endif
         return _stagingTex;
     }
+    
 
-    private static Font _lilita;
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
-
-    private static void ApplyFont(VisualElement el, bool bold, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        el.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold, int size = -1) => ReadableFont.Apply(el, bold, size);
 }

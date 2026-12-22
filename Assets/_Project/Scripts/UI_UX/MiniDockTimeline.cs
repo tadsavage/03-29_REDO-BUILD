@@ -33,7 +33,7 @@ public class MiniDockTimeline
     private const float MaxScrubForward = 24f;
     private const float MaxScrubBack = 6f;
     /// <summary>Height of one door row in px. Must match .mini-timeline-door / -chip in the USS.</summary>
-    private const float RowHeight = 20f;
+    private float RowHeight = 20f;
     /// <summary>Hours between the vertical grid lines and hour labels (a block is only half an hour).</summary>
     private const int GridLineHours = 2;
     private const int HourLabelPool = 11;   // VisibleHours / grid-line spacing (2 h) + a couple spare
@@ -71,6 +71,37 @@ public class MiniDockTimeline
     private float _releaseTime;
 
     public VisualElement Root => _root;
+
+    /// <summary>Doors listed now.</summary>
+    public int RowCount => _rowCount;
+
+    /// <summary>Taller rows inside the side dock (must match .mini-timeline--side in SideDock.uss).</summary>
+    public void SetRoomy(bool roomy)
+    {
+        RowHeight = roomy ? 28f : 20f;
+        _scrollY = 0f;
+        Layout();
+    }
+
+    /// <summary>For the side dock: trucks still to come today, and any that missed their slot.</summary>
+    public GameCore.Hud.HudTabStatus Status()
+    {
+        if (!ServiceLocator.TryGet<SimulationTimeService>(out var time) || time == null ||
+            !ServiceLocator.TryGet<DockScheduleService>(out var schedule) || schedule == null) return default;
+        int toCome = 0, missed = 0, now = time.Hour * 60 + time.Minute;
+        foreach (var a in schedule.Appointments)
+        {
+            if (a == null || a.Parked || a.IsHold || a.DoorNumber <= 0 || a.Day != time.Day || schedule.IsComplete(a)) continue;
+            if (a.ClosedOut) missed++;
+            else if (a.StartMinute + DockScheduleService.BlockMinutes > now) toCome++;
+        }
+        return new GameCore.Hud.HudTabStatus
+        {
+            Pill = missed > 0 ? missed + "!" : toCome > 0 ? toCome.ToString() : "", Alert = missed > 0,
+            Tint = missed > 0 ? GameCore.Hud.HudWidget.Red : new Color(0.20f, 0.48f, 0.80f),
+            Line = missed > 0 ? $"{missed} missed today" : toCome == 0 ? "no more trucks today" : toCome == 1 ? "1 more truck today" : $"{toCome} more trucks today",
+        };
+    }
 
     public MiniDockTimeline(VisualElement root)
     {

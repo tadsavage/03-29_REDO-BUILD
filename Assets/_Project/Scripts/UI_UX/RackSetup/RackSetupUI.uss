@@ -82,15 +82,15 @@
 }
 
 .rsu-aisle-label {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 30px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(240, 126, 45);
     margin-right: 14px;
 }
 
 .rsu-aisle-field {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 24px;
     color: rgb(24, 30, 40);
     width: 96px;
@@ -119,18 +119,18 @@
 }
 
 .rsu-level-label {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 20px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     color: rgb(240, 126, 45);
     width: 92px;
     flex-shrink: 0;
 }
 
 .rsu-dropdown {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 15px;
-    letter-spacing: -0.5px;
+    letter-spacing: 0;
     width: 130px;
     flex-shrink: 0;
 }
@@ -158,9 +158,9 @@
 }
 
 .rsu-btn {
-    -unity-font-definition: url("project://database/Assets/Plugins/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 18px;
-    letter-spacing: -1px;
+    letter-spacing: 0;
     -unity-text-align: middle-center;
     border-radius: 8px;
     border-width: 0;

@@ -109,6 +109,7 @@ public class DevHudWindow : MonoBehaviour
     {
         // ── Window panel (DOM only here — ApplyFloatingLayout/ApplyDockedLayout own the look) ──
         _panel = new VisualElement();
+        if (ReadableFont.SemiBold != null) _panel.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.SemiBold);
         // A default resting spot for the very first floating build, before RestoreWindowPos (if any)
         // or a later drag overrides it. Left untouched by both layout methods so re-applying either
         // one never stomps wherever the card actually is.
@@ -236,7 +237,8 @@ public class DevHudWindow : MonoBehaviour
                 if (docked) ApplyDockedLayout();
                 else ApplyFloatingLayout();
             },
-            pickableWhenFloating: true, close, _modeButton);
+            pickableWhenFloating: true, close, _modeButton)
+        { Side = new GameCore.Hud.HudSideInfo { Title = "Performance", IconFolder = "Tools", IconFile = "dev_settings", Order = 20, Fill = false, Tip = "FPS and graphics profile", PrefHeight = () => 150f, MinHeight = 146f } };
         ApplyFloatingLayout();
 
         BuildReopenTab();

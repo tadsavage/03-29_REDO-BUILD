@@ -1,6 +1,10 @@
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
+using GameCore.Hud;
+
+/// <summary>Where a HUD card lives: loose over the game, in the bottom bar, or on the left side strip.</summary>
+public enum HudPlace { Floating = 0, Tray = 1, Side = 2 }
 
 /// <summary>
 /// Drag-in / drag-out behaviour shared by every widget that can live in the bottom widget tray
@@ -13,6 +17,9 @@ using UnityEngine.UIElements;
 /// the position among that zone's cards; let go to dock it there. Let go away from the tray and it stays
 /// floating where it was dropped. A card keeps its docked look while it is still over the tray and only
 /// switches to its floating look once it is carried clear of it.</para>
+///
+/// <para>The LEFT SIDE STRIP (<see cref="SideDock"/>, 2026-12-22) is the third home: carry a card over it and a ghost shows where it
+/// will slot in. There the strip owns the card's frame, place and dragging; pulling it off hands the drag back to this class.</para>
 ///
 /// <para>Docked/floating, the zone and the floating position persist in PlayerPrefs under the card's
 /// key. Each widget supplies its own look for the two states through <c>applyLayout(docked)</c>.</para>
@@ -39,9 +46,22 @@ public sealed class DockableHudCard
     private readonly bool _pickableWhenFloating;
     private readonly DraggableWindow _dragger;
     private VisualElement _ghost;
-    private bool _lookDocked;
+    private bool _lookDocked, _overSide;
 
-    public bool Docked { get; private set; }
+    /// <summary>Every live card, for the "is the pointer over the HUD" test.</summary>
+    public static readonly System.Collections.Generic.List<DockableHudCard> All = new System.Collections.Generic.List<DockableHudCard>();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => All.Clear();
+
+    public HudPlace Place { get; private set; }
+    public string PrefKey => _prefKey;
+    /// <summary>Tab, title and size for the side strip. Set before <see cref="Restore"/>; without it the card cannot go there.</summary>
+    public HudSideInfo Side;
+    /// <summary>The widget's look for each place. Replaces the docked / floating callback when set.</summary>
+    public Action<HudPlace> ApplyPlace;
+
+    /// <summary>True while the card is in the bottom bar.</summary>
+    public bool Docked => Place == HudPlace.Tray;
     public int Zone { get; private set; }
     public VisualElement Card => _card;
     public DraggableWindow Dragger => _dragger;
@@ -79,6 +99,81 @@ public sealed class DockableHudCard
         _dragger.OnDragEnd += OnDragEnd;
 
         card.schedule.Execute(KeepPickable).Every(250);
+        All.RemoveAll(c => c._prefKey == prefKey);
+        All.Add(this);
+    }
+
+    /// <summary>Floating, on screen, solid, and under this panel point.</summary>
+    public bool FloatsOver(Vector2 panelPoint) => Place == HudPlace.Floating && _pickableWhenFloating && _card.panel != null
+        && _card.resolvedStyle.display != DisplayStyle.None && _card.worldBound.Contains(panelPoint);
+
+    /// <summary>False only while the card sits behind the side strip.</summary>
+    public bool OnScreen => Place != HudPlace.Side || (SideDock.Current != null && SideDock.Current.IsOpen(this));
+
+    private void Look(HudPlace place)
+    {
+        _lookDocked = place != HudPlace.Floating;
+        if (ApplyPlace != null) ApplyPlace(place); else _applyLayout(_lookDocked);
+        _dragger.Enabled = place != HudPlace.Side;
+    }
+
+    // ── Side strip ───────────────────────────────────────────────────
+
+    private HudPlace SavedPlace()
+    {
+        if (PlayerPrefs.HasKey(_prefKey + "_Place")) return (HudPlace)Mathf.Clamp(PlayerPrefs.GetInt(_prefKey + "_Place"), 0, 2);
+        if (Side != null && Side.DefaultSide) return HudPlace.Side;   // moved to the strip once, 2026-12-22
+        if (PlayerPrefs.HasKey(_prefKey + "_Floating")) return PlayerPrefs.GetInt(_prefKey + "_Floating") == 1 ? HudPlace.Floating : HudPlace.Tray;
+        return _defaultDocked ? HudPlace.Tray : HudPlace.Floating;
+    }
+
+    private void SettleInSide()
+    {
+        Place = HudPlace.Side;
+        Look(HudPlace.Side);
+        _card.style.opacity = StyleKeyword.Null;
+        _card.style.position = Position.Relative;
+        _card.style.left = _card.style.top = _card.style.right = _card.style.bottom = StyleKeyword.Null;
+        _card.style.marginLeft = _card.style.marginRight = _card.style.marginTop = _card.style.marginBottom = 0;
+        if (Side.Fill)
+        {
+            _card.style.width = StyleKeyword.Auto; _card.style.height = StyleKeyword.Auto;
+            _card.style.flexGrow = 1; _card.style.flexShrink = 1; _card.style.alignSelf = Align.Stretch;
+        }
+        KeepPickable();
+    }
+
+    private void LeaveSideStyles()
+    {
+        _card.style.flexGrow = StyleKeyword.Null; _card.style.flexShrink = StyleKeyword.Null; _card.style.alignSelf = StyleKeyword.Null;
+        _card.style.width = StyleKeyword.Null; _card.style.height = StyleKeyword.Null;
+    }
+
+    /// <summary>Puts a loose card (back) on the strip, slid out.</summary>
+    public void SendToSide()
+    {
+        var side = SideDock.Current;
+        if (side == null || Side == null || Place == HudPlace.Side) return;
+        side.ShowGhost(this, _card.worldBound.center.y);
+        side.DropGhost(this);
+        SettleInSide(); Save(); DockChanged?.Invoke(true);
+    }
+
+    /// <summary>The strip lets go of the card in the middle of a drag: it goes on floating under the pointer.</summary>
+    public void TearOff(SideDock side, int pointerId, Vector2 pointer)
+    {
+        side.Remove(this);
+        LeaveSideStyles();
+        FloatAt(Vector2.zero, true);
+        var w = _card.style.width;
+        float width = w.keyword == StyleKeyword.Undefined && w.value.unit == LengthUnit.Pixel && w.value.value > 40f ? w.value.value : 380f;
+        var root = _floatRoot?.Invoke();
+        var local = pointer - (root != null ? root.worldBound.position : Vector2.zero);
+        _card.style.left = local.x - width * 0.5f;
+        _card.style.top = local.y - 16f;
+        _dragger.BeginDrag(pointerId, pointer);
+        KeepPickable();
+        side.ShowDropHint(true);
     }
 
     private static VisualElement Tray => BuildMenuUI.Instance != null ? BuildMenuUI.Instance.WidgetTray : null;
@@ -90,9 +185,16 @@ public sealed class DockableHudCard
     /// exist to dock; returns false (and floats it) when it doesn't, so the caller can retry.</summary>
     public bool Restore()
     {
-        bool floating = PlayerPrefs.HasKey(_prefKey + "_Floating")
-            ? PlayerPrefs.GetInt(_prefKey + "_Floating") == 1
-            : !_defaultDocked;
+        var saved = SavedPlace();
+        if (saved == HudPlace.Side && Side != null)
+        {
+            var side = SideDock.Current;
+            if (side == null) { FloatAt(SavedOrDefaultPos(), true); return false; }
+            side.Restore(this);
+            SettleInSide();
+            return true;
+        }
+        bool floating = saved == HudPlace.Floating;
         Zone = Mathf.Clamp(PlayerPrefs.GetInt(_prefKey + "_Zone", _defaultZone), ZoneLeft, ZoneRight);
         // The centre of the tray belongs to the department dock (HUD phase 1, 2026-12-20): a card saved there moves right.
         if (Zone == ZoneCenter) Zone = ZoneRight;
@@ -113,6 +215,12 @@ public sealed class DockableHudCard
     /// <summary>Re-docks a docked card whose tray was rebuilt (scene reload) or that isn't in it yet.</summary>
     public void EnsureInTray()
     {
+        if (Place == HudPlace.Side)
+        {
+            var side = SideDock.Current;
+            if (side != null && !side.Holds(this)) { side.Restore(this); SettleInSide(); }
+            return;
+        }
         if (!Docked) return;
         var zone = ZoneElement(Zone);
         if (zone == null || _card.parent == zone) return;
@@ -128,10 +236,9 @@ public sealed class DockableHudCard
         if (index < 0 || index > zone.childCount) zone.Add(_card);
         else zone.Insert(index, _card);
 
-        Docked = true;
-        _lookDocked = true;
+        Place = HudPlace.Tray;
         Zone = ZoneIndexOf(zone);
-        _applyLayout(true);
+        Look(HudPlace.Tray);
         _card.style.position = Position.Relative;
         _card.style.left = StyleKeyword.Null;
         _card.style.top = StyleKeyword.Null;
@@ -146,12 +253,8 @@ public sealed class DockableHudCard
         if (root == null) return;
         _card.RemoveFromHierarchy();
         root.Add(_card);
-        Docked = false;
-        if (applyFloatingLook)
-        {
-            _applyLayout(false);
-            _lookDocked = false;
-        }
+        Place = HudPlace.Floating;
+        if (applyFloatingLook) Look(HudPlace.Floating);
         _card.style.position = Position.Absolute;
         _card.style.left = localPos.x;
         _card.style.top = localPos.y;
@@ -170,20 +273,20 @@ public sealed class DockableHudCard
 
     private void KeepPickable()
     {
-        var want = Docked || _pickableWhenFloating || _dragger.IsDragging ? PickingMode.Position : PickingMode.Ignore;
+        var want = Place != HudPlace.Floating || _pickableWhenFloating || _dragger.IsDragging ? PickingMode.Position : PickingMode.Ignore;
         if (_card.pickingMode != want) _card.pickingMode = want;
     }
 
     private void ClampOnScreen()
     {
         var root = _floatRoot?.Invoke();
-        if (Docked || root == null) return;
+        if (Place != HudPlace.Floating || root == null) return;
         float w = root.resolvedStyle.width, h = root.resolvedStyle.height;
         float cw = _card.resolvedStyle.width, ch = _card.resolvedStyle.height;
         if (float.IsNaN(w) || float.IsNaN(h) || float.IsNaN(cw) || float.IsNaN(ch) || w < 1f) return;
         // Never let a floating card sit under the tray either.
         float maxBottom = h - (Tray != null ? BuildMenuUI.BottomBarHeight : 0f);
-        _card.style.left = Mathf.Clamp(_card.style.left.value.value, 0f, Mathf.Max(0f, w - cw));
+        _card.style.left = Mathf.Clamp(_card.style.left.value.value, SideDock.Current != null ? SideDock.StripWidth + 4f : 0f, Mathf.Max(0f, w - cw));
         _card.style.top = Mathf.Clamp(_card.style.top.value.value, 0f, Mathf.Max(0f, maxBottom - ch));
     }
 
@@ -216,18 +319,29 @@ public sealed class DockableHudCard
                 FloatAt(local, applyFloatingLook: false);   // keep the docked look while over the tray
                 if (slotZone != null) ShowGhostAt(slotZone, slotIndex, size);
             }, Position.Absolute);
+            if (Side != null) SideDock.Current?.ShowDropHint(true);
             return;
+        }
+
+        var side = Side != null ? SideDock.Current : null;
+        if (side != null)
+        {
+            side.ShowDropHint(true);
+            if (side.Wants(_dragger.PointerPosition, _overSide))
+            {
+                RemoveGhost();
+                if (!_overSide) { _overSide = true; _card.style.opacity = 0.55f; }   // the ghost shows where it will slot in
+                side.ShowGhost(this, _dragger.PointerPosition.y);
+                return;
+            }
+            if (_overSide) { _overSide = false; _card.style.opacity = StyleKeyword.Null; side.HideGhost(); }
         }
 
         var tray = Tray;
         if (tray == null || !tray.worldBound.Overlaps(_card.worldBound))
         {
             RemoveGhost();
-            if (_lookDocked)
-            {
-                _applyLayout(false);
-                _lookDocked = false;
-            }
+            if (_lookDocked) Look(HudPlace.Floating);
             return;
         }
 
@@ -237,6 +351,21 @@ public sealed class DockableHudCard
 
     private void OnDragEnd()
     {
+        var side = SideDock.Current;
+        side?.ShowDropHint(false);
+        if (_overSide)
+        {
+            _overSide = false; _card.style.opacity = StyleKeyword.Null;
+            if (side != null)
+            {
+                RemoveGhost();
+                side.DropGhost(this);
+                SettleInSide();
+                HudFx.Sound("UIClick");
+                Save(); DockChanged?.Invoke(true);
+                return;
+            }
+        }
         if (Docked)
         {
             // Never moved far enough to lift out: snap back into the slot.
@@ -261,11 +390,7 @@ public sealed class DockableHudCard
             return;
         }
 
-        if (_lookDocked)
-        {
-            _applyLayout(false);
-            _lookDocked = false;
-        }
+        if (_lookDocked) Look(HudPlace.Floating);
         _card.schedule.Execute(() => { ClampOnScreen(); Save(); }).ExecuteLater(30);
         KeepPickable();
         DockChanged?.Invoke(false);
@@ -273,9 +398,10 @@ public sealed class DockableHudCard
 
     private void Save()
     {
-        PlayerPrefs.SetInt(_prefKey + "_Floating", Docked ? 0 : 1);
+        PlayerPrefs.SetInt(_prefKey + "_Place", (int)Place);
+        PlayerPrefs.SetInt(_prefKey + "_Floating", Place == HudPlace.Floating ? 1 : 0);
         PlayerPrefs.SetInt(_prefKey + "_Zone", Zone);
-        if (!Docked && _card.style.left.keyword == StyleKeyword.Undefined && _card.style.top.keyword == StyleKeyword.Undefined)
+        if (Place == HudPlace.Floating && _card.style.left.keyword == StyleKeyword.Undefined && _card.style.top.keyword == StyleKeyword.Undefined)
         {
             PlayerPrefs.SetFloat(_prefKey + "_X", _card.style.left.value.value);
             PlayerPrefs.SetFloat(_prefKey + "_Y", _card.style.top.value.value);

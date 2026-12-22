@@ -50,7 +50,7 @@ This was created with the help of Assistant, a Unity Artificial Intelligence pro
 .topbar-time,
 .topbar-fps,
 .topbar-cell {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 17px;
     -unity-font-style: normal;
     -unity-text-align: middle-center;
@@ -112,7 +112,7 @@ This was created with the help of Assistant, a Unity Artificial Intelligence pro
 }
 
 .topbar-speed-btn {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 26px;
     color: rgb(150, 190, 220);
     background-color: transparent;
@@ -167,7 +167,7 @@ This was created with the help of Assistant, a Unity Artificial Intelligence pro
 }
 
 .topbar-button-label {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 12px;
     color: rgb(240, 230, 211);
     margin-left: 6px;
@@ -197,7 +197,7 @@ This was created with the help of Assistant, a Unity Artificial Intelligence pro
 }
 
 .topbar-mainmenu-btn {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
     font-size: 25px;
     color: rgb(240, 126, 45);
     border-width: 1px;
@@ -216,7 +216,7 @@ This was created with the help of Assistant, a Unity Artificial Intelligence pro
     border-color: rgb(240, 126, 45);
 }
 
-/* Shared LilitaOne font class for programmatic UI (FinancialBreakdownPanel, etc.) */
+/* Shared display font class (Work Sans; the class name is historical) for programmatic UI (FinancialBreakdownPanel, etc.) */
 .fin-lilita {
-    -unity-font-definition: url("project://database/Assets/6.%20Art/UI%20Packs/Farm%20Game%20UI%20-%20Simple%202D%20UI/Font/LilitaOne-Regular.ttf?fileID=12800000&guid=b0b25c7081699704f917d02e28f31692&type=3#LilitaOne-Regular");
+    -unity-font-definition: resource("Resource_Fonts/WorkSans-Bold");
 }

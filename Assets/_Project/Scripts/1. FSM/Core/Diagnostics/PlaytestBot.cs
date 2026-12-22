@@ -2406,7 +2406,7 @@ namespace GameCore.Diagnostics
 
         void OnGUI()
         {
-            if (S == null) return;
+            if (S == null || !BuildMenuUI.DevOverlayOn) return;   // a developer line: it printed over the dock schedule
             GUI.Label(new Rect(8, Screen.height - 24, 600, 20), $"[PlaytestBot] {_status}  day {CurrentDay()}  incidents {_incidents.Values.Sum()}  errors {_errors}");
         }
     }

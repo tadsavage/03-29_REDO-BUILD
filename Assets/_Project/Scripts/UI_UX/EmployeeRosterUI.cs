@@ -231,7 +231,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
 
         if (people.Count == 0)
         {
-            _list.Add(MakeEmpty("Nobody on the property right now. Everyone on staff is in Staff Files (key 4)."));
+            _list.Add(MakeEmpty("Nobody on the property right now. Everyone on staff is under Staff > Staff files."));
         }
         else
         {

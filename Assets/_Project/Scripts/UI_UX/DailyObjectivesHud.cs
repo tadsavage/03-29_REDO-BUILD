@@ -276,8 +276,7 @@ public static class DailyObjectivesHud
         l.style.unityTextAlign = align;
         l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
         l.style.paddingTop = l.style.paddingBottom = l.style.paddingLeft = l.style.paddingRight = 0;
-        if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (HalDevTabs.HalFont != null) l.style.unityFontDefinition = FontDefinition.FromFont(HalDevTabs.HalFont);
+        ReadableFont.Apply(l, bold);   // Work Sans (easy to read with glasses)
         return l;
     }
 
@@ -298,11 +297,11 @@ public static class DailyObjectivesHud
     static float _scale = 1f;
     static bool _pinned;   // false until the player moves or resizes it: until then it hugs the right edge
 
-    /// <summary>Dark outline so the text reads over any part of the warehouse with no box behind it (the reference look).</summary>
+    /// <summary>A thin dark edge: the card behind is slightly see-through.</summary>
     static Label Out(Label l)
     {
-        l.style.unityTextOutlineWidth = 0.22f;
-        l.style.unityTextOutlineColor = new Color(0.02f, 0.03f, 0.06f, 0.95f);
+        l.style.unityTextOutlineWidth = 0.05f;
+        l.style.unityTextOutlineColor = new Color(0.02f, 0.03f, 0.06f, 0.9f);
         return l;
     }
 
@@ -335,13 +334,13 @@ public static class DailyObjectivesHud
         {
             _hud.style.left = PlayerPrefs.GetFloat(PosXKey); _hud.style.top = PlayerPrefs.GetFloat(PosYKey); _pinned = true;
         }
-        else { _hud.style.left = 14; _hud.style.top = 66; _pinned = true; }   // top left, under the money plate
+        else { _hud.style.left = GameCore.Hud.SideDock.OpenRight + 14f; _hud.style.top = 66; _pinned = true; }   // top left, beside the side dock's widgets
 
         var head = new VisualElement { pickingMode = PickingMode.Position };
         head.style.flexDirection = FlexDirection.Row; head.style.alignItems = Align.Center; head.style.height = 34; head.style.flexShrink = 0;
         _fold = Out(L(18, Orange, true, TextAnchor.MiddleCenter)); _fold.style.width = 22; _fold.style.height = 34; _fold.text = _collapsed ? "+" : "-";
         head.Add(_fold);
-        var title = Out(L(26, Orange, true)); title.text = "TODAY'S GOALS"; title.style.flexGrow = 1; title.style.height = 34;
+        var title = Out(L(18, Orange, true)); title.text = "TODAY'S GOALS"; title.style.flexGrow = 1; title.style.height = 34;
         _dayLabel = Out(L(13, Soft, true, TextAnchor.MiddleRight)); _dayLabel.style.width = 104; _dayLabel.style.height = 34; _dayLabel.style.marginRight = 6;
         _count = Out(L(15, Gold, true, TextAnchor.MiddleRight)); _count.style.width = 52; _count.style.height = 34;
         head.Add(title); head.Add(_dayLabel); head.Add(_count);
@@ -377,7 +376,7 @@ public static class DailyObjectivesHud
             {
                 _collapsed = !_collapsed;
                 try { PlayerPrefs.SetInt(CollapsedKey, _collapsed ? 1 : 0); } catch { }
-                if (_rowsHost != null) _rowsHost.style.display = _collapsed ? DisplayStyle.None : DisplayStyle.Flex;
+                GameCore.Hud.HudFx.Fold(_rowsHost, !_collapsed);
                 if (_fold != null) _fold.text = _collapsed ? "+" : "-";
             }
             e.StopPropagation();
@@ -420,7 +419,7 @@ public static class DailyObjectivesHud
         if (float.IsNaN(lw) || float.IsNaN(lh) || lw < 50f) return;
         float w = HudWidth * _scale, h = Mathf.Max(40f, _hud.resolvedStyle.height * _scale);
         // The STYLE value, not resolvedStyle: resolved lags a layout pass behind, so reading it here undid every drag step.
-        float x = Mathf.Clamp(StyleOr(_hud.style.left, _hud.resolvedStyle.left), 0f, Mathf.Max(0f, lw - w - 4f));
+        float x = Mathf.Clamp(StyleOr(_hud.style.left, _hud.resolvedStyle.left), GameCore.Hud.SideDock.StripWidth + 4f, Mathf.Max(0f, lw - w - 4f));
         float y = Mathf.Clamp(StyleOr(_hud.style.top, _hud.resolvedStyle.top), 0f, Mathf.Max(0f, lh - Mathf.Min(h, 60f)));
         _hud.style.left = x; _hud.style.top = y;
     }
@@ -560,7 +559,7 @@ public static class DailyObjectivesHud
         }) { text = "CONTINUE" };
         btn.style.height = 46; btn.style.width = 300; btn.style.marginTop = 12; btn.style.fontSize = 22; btn.style.unityFontStyleAndWeight = FontStyle.Bold;
         btn.style.backgroundColor = Orange; btn.style.color = Color.white; Round(btn, 8);
-        if (HalDevTabs.HalFont != null) btn.style.unityFontDefinition = FontDefinition.FromFont(HalDevTabs.HalFont);
+        ReadableFont.Apply(btn, true);
         card.Add(btn);
 
         layer.Add(_modal);

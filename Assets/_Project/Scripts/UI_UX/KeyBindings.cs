@@ -10,6 +10,7 @@ public enum GameAction
     CloseAllPanels, Quicksave, SaveWindow, Quickload,
     // HUD phase 1 (2026-12-20): one key per department of the dock, in core-loop order (GameCore.Hud.HudCatalog).
     DeptSales, DeptPurchasing, DeptDock, DeptInventory, DeptWork, DeptStaff, DeptReports, BuildMode, DevOverlay,
+    SideWidgets,   // left side dock: every widget in or out (2026-12-22)
 }
 
 /// <summary>
@@ -27,7 +28,8 @@ public static class KeyBindings
         // key and stay rebindable. The digits now open departments (HudCatalog); a department's first window is its main one.
         { GameAction.DeptSales, Key.Digit1 },      { GameAction.DeptPurchasing, Key.Digit2 }, { GameAction.DeptDock, Key.Digit3 },
         { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptWork, Key.Digit5 },       { GameAction.DeptStaff, Key.Digit6 },
-        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Backquote },
+        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit9 },
+        { GameAction.SideWidgets, Key.Q },
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
         { GameAction.Quickload, Key.F9 },
     };
@@ -199,6 +201,7 @@ public static class KeyBindings
             case GameAction.DeptReports: return "REPORTS";
             case GameAction.BuildMode: return "BUILD MODE";
             case GameAction.DevOverlay: return "DEV TOOLS";
+            case GameAction.SideWidgets: return "SIDE WIDGETS";
         }
         return a.ToString().ToUpper();
     }

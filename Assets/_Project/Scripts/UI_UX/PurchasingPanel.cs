@@ -228,8 +228,6 @@ public class PurchasingPanel : IUIPanel
     /// when that vendor's load dispatches (see CommitDispatchVendorOrder).</summary>
     private readonly Dictionary<string, float> _multiDealDiscountByKey = new();
 
-    private static Font _lilita;
-
     /// <summary>The VENDORS tab's builder — constructed once alongside every other tab's state so
     /// its own rows survive across Rebuild() calls the same way the Create tab's basket does. Moved
     /// here from ContractsPanel: vendors are suppliers, so browsing them belongs on the inbound
@@ -1827,26 +1825,9 @@ public class PurchasingPanel : IUIPanel
         }
     }
 
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        var guids = UnityEditor.AssetDatabase.FindAssets("Lilita t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(
-                UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#endif
-        if (_lilita == null) _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-        return _lilita;
-    }
+    
 
-    private static void ApplyFont(VisualElement element, bool bold = false, int size = 14)
-    {
-        var font = LilitaFont();
-        if (font != null) element.style.unityFont = new StyleFont(font);
-        element.style.fontSize = size;
-        element.style.unityFontStyleAndWeight = bold ? FontStyle.Bold : FontStyle.Normal;
-    }
+    private static void ApplyFont(VisualElement element, bool bold = false, int size = 14) => ReadableFont.Apply(element, bold, size);
 
     // ── INBOUND ORDER CREATION — multi-vendor deal-shopping tab ────────────────
     //
@@ -2593,7 +2574,7 @@ public class PurchasingPanel : IUIPanel
             requirementsBox.style.borderBottomLeftRadius = requirementsBox.style.borderBottomRightRadius = 6;
         statsRow.Add(requirementsBox);
 
-        var requirementsHeader = MakeText("Minimum Customer Requirements for Trailer Dispatch", 14, ColSkyBlueText, bold: true);
+        var requirementsHeader = MakeText("Minimum Customer Requirements for Trailer Dispatch", 12, ColSkyBlueText, bold: true);
         requirementsHeader.style.unityTextAlign = TextAnchor.MiddleCenter;
         requirementsHeader.style.whiteSpace = WhiteSpace.Normal;
         // Tightens the gap between this label's own two wrapped lines ("Minimum Dispatch" /
@@ -2617,7 +2598,7 @@ public class PurchasingPanel : IUIPanel
         requirementsRule.style.backgroundColor = new StyleColor(ColOrangeText);
         requirementsBox.Add(requirementsRule);
 
-        var requirementsMinLine = MakeText("", 14, ColOrangeText, bold: true);
+        var requirementsMinLine = MakeText("", 12, ColOrangeText, bold: true);
         requirementsMinLine.style.unityTextAlign = TextAnchor.MiddleCenter;
         requirementsMinLine.style.unityParagraphSpacing = -4;
         requirementsBox.Add(requirementsMinLine);
@@ -2626,16 +2607,16 @@ public class PurchasingPanel : IUIPanel
         // it reads as the one actionable number in the box. Hidden once the minimum is met (or there
         // is no case minimum), same "only show what's relevant" pattern requirementsMinLine's own
         // "No minimum purchase required" fallback uses.
-        var requirementsNeededLine = MakeText("", 14, ColBrightYellow, bold: true);
+        var requirementsNeededLine = MakeText("", 12, ColBrightYellow, bold: true);
         requirementsNeededLine.style.unityTextAlign = TextAnchor.MiddleCenter;
         requirementsNeededLine.style.marginTop = 4;
         requirementsNeededLine.style.unityParagraphSpacing = -4;
         requirementsBox.Add(requirementsNeededLine);
 
         // Pushed further down (marginTop 2 -> 10) to make room for requirementsNeededLine above it.
-        var requirementsPenaltyLine = MakeText("Penalties incurred at 2 hrs. or more", 14, ColOrangeText);
+        var requirementsPenaltyLine = MakeText("Penalties incurred at 2 hrs. or more", 12, ColOrangeText);
         requirementsPenaltyLine.style.unityTextAlign = TextAnchor.MiddleCenter;
-        requirementsPenaltyLine.style.marginTop = 10;
+        requirementsPenaltyLine.style.marginTop = 6;
         requirementsPenaltyLine.style.unityParagraphSpacing = -4;
         requirementsBox.Add(requirementsPenaltyLine);
 
@@ -3009,7 +2990,7 @@ public class PurchasingPanel : IUIPanel
     }
 
     /// <summary>Feedback for "a pallet just got added to this load": the qty field lerps up to 130%
-    /// of its normal size and back down to normal over a 1-second round trip, in the Lilita font this
+    /// of its normal size and back down to normal over a 1-second round trip, in the display font this
     /// whole panel already uses for its text (see ApplyFont) — per Tad's explicit request.</summary>
     private static void PulsePalletAdded(VisualElement field)
     {

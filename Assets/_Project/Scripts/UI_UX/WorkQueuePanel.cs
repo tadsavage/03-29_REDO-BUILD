@@ -13,7 +13,7 @@ using UnityEngine.UIElements;
 /// loading them onto a trailer — summoned automatically if one isn't already there), and close out
 /// Loaded orders once they're aboard (bills them and, once nothing else assigned to that door is
 /// still Loading/Loaded, releases the trailer to depart). Bound to the "7" key (see TopBarUI), same
-/// programmatic UIToolkit shape/aesthetic as SlotAssignmentPanel (Lilita font, navy/blue palette,
+/// programmatic UIToolkit shape/aesthetic as SlotAssignmentPanel (Work Sans, navy/blue palette,
 /// DraggableWindow).
 ///
 /// Rows are individual orders, grouped visually by customer (sorted by customer name). Each row's
@@ -55,7 +55,7 @@ public class WorkQueuePanel : IUIPanel
         private const float PaletteIdWidth = 92f;
         private const float ItemNumberWidth = 76f;
         private const float AreaWidth = 82f;
-        private const float PriorityWidth = 62f;
+        private const float PriorityWidth = 68f;
         private const float RoleWidth = 156f;
         private const float TaskWidth = 96f;
         private const float RoleTaskGap = 12f;
@@ -85,30 +85,12 @@ public class WorkQueuePanel : IUIPanel
         private const int PriorityStep = 100;
         private const int PriorityMin = 100;
         private const int PriorityMax = 900;
-    private static Font _lilita;
 
 
 
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
+    
 
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 
     // NoStock = a legacy Backorder record (that status is retired). Shown so the player can cancel it
     // instead of it sitting invisible while holding a stage.
@@ -2149,7 +2131,7 @@ public class WorkQueuePanel : IUIPanel
         if (phases[0] == RowPhase.Open)
         {
             SetBottomBar(ActionMode.None,
-                $"{checkedOrders.Count} order(s) not released yet. Release them from the Scheduler (key 0): open the trailer's tile and press RELEASE ORDERS. Use Cancel Selected here to call them off.",
+                $"{checkedOrders.Count} order(s) not released yet. Release them from the Scheduler (Dock > Appointments): open the trailer's tile and press RELEASE ORDERS. Use Cancel Selected here to call them off.",
                 new List<string> { "—" }, enableTarget: false, enableSubmit: false);
             return;
         }

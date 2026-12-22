@@ -49,8 +49,6 @@ public class OrderShortsPopup : IUIPanel
     private bool _dragging;
     private Vector2 _dragOffset;
 
-    private static Font _lilita;
-
     public OrderShortsPopup(VisualElement root)
     {
         _popup = Build(out _title, out _subtitle, out _list, out _footer);
@@ -347,24 +345,7 @@ public class OrderShortsPopup : IUIPanel
         return label;
     }
 
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
+    
 
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 }

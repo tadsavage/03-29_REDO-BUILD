@@ -10,10 +10,8 @@ using GameCore.Inventory;
 public static class ReleaseTrailerDialog
 {
     static VisualElement _card;
-    static Font _lilita;
     static float _speedBefore = 1f;
 
-    static Font Lilita => _lilita != null ? _lilita : (_lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular"));
 
     static Label L(float size, Color col)
     {
@@ -21,7 +19,7 @@ public static class ReleaseTrailerDialog
         l.pickingMode = PickingMode.Ignore;
         l.style.fontSize = size; l.style.color = col; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.Normal;
         l.style.marginTop = l.style.marginBottom = l.style.marginLeft = l.style.marginRight = 0;
-        if (Lilita != null) l.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) l.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         return l;
     }
 
@@ -30,7 +28,7 @@ public static class ReleaseTrailerDialog
         var b = new Button(onClick) { text = text };
         b.style.width = 200; b.style.height = 52; b.style.marginLeft = b.style.marginRight = 10;
         b.style.fontSize = 24; b.style.color = Color.white;
-        if (Lilita != null) b.style.unityFontDefinition = FontDefinition.FromFont(Lilita);
+        if (ReadableFont.Bold != null) b.style.unityFontDefinition = FontDefinition.FromFont(ReadableFont.Bold);
         b.style.backgroundColor = fill;
         b.style.borderTopWidth = b.style.borderBottomWidth = b.style.borderLeftWidth = b.style.borderRightWidth = 3;
         b.style.borderTopColor = b.style.borderBottomColor = b.style.borderLeftColor = b.style.borderRightColor = edge;

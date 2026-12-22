@@ -85,6 +85,7 @@ public class BuildMenuUI : MonoBehaviour
     public enum HudMode { Build, Play }
 
     private HudMode _mode = HudMode.Play;
+    private bool _hudSoundPrimed, _wasBuildMode;
 
     /// <summary>Fires after the visible bar has actually swapped, so listeners can read the new mode.</summary>
     public Action<HudMode> OnHudModeChanged;
@@ -135,7 +136,13 @@ public class BuildMenuUI : MonoBehaviour
         // the bottom bar. Checking the ACTUAL worldBound of every element RegisterBarPointerGuards was
         // ever called on (see OnEnable) makes this a ground-truth bounds check covering exactly the
         // same surface, rather than another event-order-dependent flag.
-        IsPointerOverBuildMenu =
+        bool overWidgets = false;
+        if (TryScreenToPanel(screenPos, out var panelPoint))
+        {
+            overWidgets = _sideDock != null && _sideDock.Covers(panelPoint);
+            foreach (var c in DockableHudCard.All) if (c.FloatsOver(panelPoint)) { overWidgets = true; break; }
+        }
+        IsPointerOverBuildMenu = overWidgets ||
             ElementContainsScreenPos(_buildBar, screenPos) ||
             ElementContainsScreenPos(_tray, screenPos) ||
             // The dock's card tray and build slot hang ABOVE the widget tray, outside its rect.
@@ -269,6 +276,7 @@ public class BuildMenuUI : MonoBehaviour
         BuildCategoryButtons();
         BuildUtilityButtons();
         BuildSubmenuContainer();
+        EnsureCatalogTray();
 
         // Automatically initialize your stationed item popup info card 
         VisualElement stationaryPopup = GetStationedPopup();
@@ -294,6 +302,7 @@ public class BuildMenuUI : MonoBehaviour
             CacheElements();
             BuildCategoryButtons();
             BuildUtilityButtons();
+            EnsureCatalogTray();
         }
     }
 
@@ -307,6 +316,7 @@ public class BuildMenuUI : MonoBehaviour
 
         BuildTray();
         BuildDock();
+        BuildSideDock();
 
         // The build bar is Ignore in UXML (legacy reason) — override to Position so any click inside it is caught and doesn't
         // pass through to the game world. The full-screen root stays Ignore so it doesn't block clicks in open space.
@@ -369,6 +379,11 @@ public class BuildMenuUI : MonoBehaviour
         }
 
         UpdateDock();
+        if (_mode == HudMode.Build && _catalogTray != null)
+        {
+            _catalogTray.DevVisible = DevOverlayOn;
+            _catalogTray.Tick();
+        }
     }
 
     // ── Department dock (HUD phase 1, 2026-12-20) ────────────────────
@@ -412,6 +427,27 @@ public class BuildMenuUI : MonoBehaviour
         }
     }
 
+    // ── Left side dock (2026-12-22) ──────────────────────────────────
+
+    private GameCore.Hud.SideDock _sideDock;
+    private GameCore.Hud.HudWidget[] _widgets;
+
+    /// <summary>The strip of slide-out widgets on the left edge, or null before the HUD is built.</summary>
+    public GameCore.Hud.SideDock SideDock => _sideDock;
+
+    /// <summary>Builds the side strip and its own widgets (doors, shifts, morale) once per document. The schedule and the message log dock
+    /// themselves there (EnsureTimelineCard, SystemsLogWindow).</summary>
+    private void BuildSideDock()
+    {
+        if (_root == null || (_sideDock != null && _sideDock.Root.parent == _root)) return;
+        _sideDock = new GameCore.Hud.SideDock(_root);
+        _widgets = new GameCore.Hud.HudWidget[]
+        {
+            new GameCore.Hud.DoorsWidget(() => _root), new GameCore.Hud.ShiftWidget(() => _root), new GameCore.Hud.MoraleWidget(() => _root),
+        };
+        foreach (var w in _widgets) w.Restore();
+    }
+
     private void OnDockDepartmentChanged(string id)
     {
         if (id == "build") { SetHudMode(HudMode.Build); return; }
@@ -438,6 +474,7 @@ public class BuildMenuUI : MonoBehaviour
                 if (KeyBindings.Pressed(GameCore.Hud.DepartmentDockLayout.ActionFor(d.Id))) { _dock.PressDepartment(d.Id); break; }
             }
             if (KeyBindings.Pressed(GameAction.DevOverlay)) SetDevOverlay(!DevOverlayOn);
+            if (KeyBindings.Pressed(GameAction.SideWidgets)) _sideDock?.ToggleAll();
         }
 
         if (Time.unscaledTime < _nextDockTick) return;
@@ -445,6 +482,7 @@ public class BuildMenuUI : MonoBehaviour
         // Build mode ended some other way (Esc out of a tool does not change the HUD mode, but a mode switch elsewhere can).
         if (_dock.ActiveDepartment == "build" && _mode != HudMode.Build) _dock.CloseTray();
         _dock.Tick();
+        FitTray();
         // Report windows live in this same document and would cover the card tray: keep the tray on top while a
         // department is open (never while a world-blocking menu is up).
         if (_dock.ActiveDepartment != null && !UIModalGuard.IsBlockingWorld && _tray?.parent != null &&
@@ -456,8 +494,52 @@ public class BuildMenuUI : MonoBehaviour
     {
         if (DevOverlayOn == on) return;
         DevOverlayOn = on;
-        if (_dock != null) _dock.DevVisible = on;
+        if (_dock != null) { _dock.DevVisible = on; FitTray(); }
         DevOverlayChanged?.Invoke(on);
+    }
+
+    /// <summary>Picks the roomiest dock that still leaves the cards docked beside it on screen (a 4:3 screen or the DEV button
+    /// takes the smaller sizes); if even the smallest dock is too wide the message log gives up the rest.</summary>
+    private void FitTray()
+    {
+        if (_dock == null || _tray == null) return;
+        float room = _tray.contentRect.width;
+        if (float.IsNaN(room) || room < 100f) return;
+
+        float sides = 0f;
+        bool logDocked = false;
+        for (int z = 0; z < _trayZones.Length; z++)
+        {
+            if (_trayZones[z] == null) continue;
+            foreach (var card in _trayZones[z].Children())
+            {
+                if (card == _dock.Root || card.resolvedStyle.display == DisplayStyle.None ||
+                    card.resolvedStyle.position == Position.Absolute) continue;
+                // The log is counted at its full width, not its current one, so the answer cannot flip back and forth.
+                bool isLog = SystemsLogWindow.IsPanel(card);
+                logDocked |= isLog;
+                sides += (isLog ? SystemsLogWindow.DockedCardWidth : card.resolvedStyle.width)
+                         + card.resolvedStyle.marginLeft + card.resolvedStyle.marginRight;
+            }
+        }
+
+        int density = 0;
+        while (density < GameCore.Hud.DepartmentDockLayout.Densities - 1 &&
+               GameCore.Hud.DepartmentDockLayout.WidthAt(density, DevOverlayOn) + sides > room) density++;
+        _dock.SetDensity(density);
+
+        float over = GameCore.Hud.DepartmentDockLayout.WidthAt(density, DevOverlayOn) + sides - room;
+        if (logDocked) SystemsLogWindow.SetDockedWidth(SystemsLogWindow.DockedCardWidth - Mathf.Max(0f, over));
+
+        // Still too wide (4:3 with the developer cards up): the side cards are cut off at the dock, never the dock at the screen edge.
+        bool cut = over > (logDocked ? SystemsLogWindow.DockedCardWidth - SystemsLogWindow.DockedCardMinWidth : 0f) + 0.5f;
+        for (int z = 0; z < _trayZones.Length; z++)
+        {
+            if (z == DockableHudCard.ZoneCenter || _trayZones[z] == null) continue;
+            _trayZones[z].style.flexShrink = cut ? 1f : StyleKeyword.Null;
+            _trayZones[z].style.minWidth = cut ? 0f : StyleKeyword.Null;
+            _trayZones[z].style.overflow = cut ? Overflow.Hidden : StyleKeyword.Null;
+        }
     }
 
     private bool TextFieldHasFocus()
@@ -517,15 +599,36 @@ public class BuildMenuUI : MonoBehaviour
         // Grab it anywhere EXCEPT the timeline grid itself: dragging the grid still scrubs through time
         // (and double-clicking it still opens the Scheduler). Header, door column and border all drag.
         var grid = el.Q<VisualElement>("MiniTimelineGrid");
-        _timelineCard = new DockableHudCard(el, el, () => _root, TimelinePrefKey,
-            DockableHudCard.ZoneLeft, defaultDocked: true, defaultFloatPos: new Vector2(320f, 200f),
-            applyLayout: docked =>
+        var info = new GameCore.Hud.HudSideInfo
             {
+                Title = "Schedule", IconFile = "bar_order_scheduler", Order = 1, DefaultSide = true, Tip = "today's trucks, door by door",
+                MinHeight = 142f, PrefHeight = () => 32f + 22f + 28f * Mathf.Clamp(_miniTimeline != null ? _miniTimeline.RowCount : 3, 3, 5) + 6f,
+                OpenFull = () => UIKeyBindingManager.Instance?.ToggleUI(0), OpenFullTip = "Open the dock appointments",
+                Status = () => _miniTimeline != null ? _miniTimeline.Status() : default,
+            };
+        var header = new GameCore.Hud.HudCardHeader(info, () => _timelineCard);
+        el.Insert(0, header);
+        var sideSheet = Resources.Load<StyleSheet>("UI/SideDock");
+        if (sideSheet != null) el.styleSheets.Add(sideSheet);
+        var excluded = new List<VisualElement>(header.Buttons) { grid };
+        _timelineCard = new DockableHudCard(el, el, () => _root, TimelinePrefKey,
+            DockableHudCard.ZoneLeft, defaultDocked: true, defaultFloatPos: new Vector2(480f, 200f),
+            applyLayout: null, pickableWhenFloating: true, excluded.ToArray())
+        {
+            Side = info,
+            ApplyPlace = place =>
+            {
+                bool roomy = place != HudPlace.Tray, floating = place == HudPlace.Floating;
+                el.EnableInClassList("mini-timeline--side", roomy);
+                el.EnableInClassList("mini-timeline--float", floating);
+                header.Shown = floating;
+                _miniTimeline?.SetRoomy(roomy);
+                if (floating) { el.style.width = GameCore.Hud.SideDock.FrameWidth; el.style.height = info.Wanted; }
+                else if (place == HudPlace.Tray) el.style.width = el.style.height = StyleKeyword.Null;
                 // The USS gives it margin-left:auto (it used to push itself to the right of the old bar).
-                el.style.marginLeft = docked ? 8 : 0;
-                el.style.marginRight = docked ? 8 : 0;
+                el.style.marginLeft = el.style.marginRight = place == HudPlace.Tray ? 8 : 0;
             },
-            pickableWhenFloating: true, grid);
+        };
         _timelinePlaced = _timelineCard.Restore();
         if (!_timelinePlaced)
             el.schedule.Execute(() => { if (!_timelinePlaced) _timelinePlaced = _timelineCard.Restore(); })
@@ -598,6 +701,12 @@ public class BuildMenuUI : MonoBehaviour
     private void ApplyHudMode()
     {
         SetHidden(_buildBar, _mode != HudMode.Build);
+        bool nowBuild = _mode == HudMode.Build;
+        if (_hudSoundPrimed && nowBuild != _wasBuildMode) GameCore.Hud.HudFx.Sound(nowBuild ? "UI_Open" : "UI_Close");
+        _hudSoundPrimed = true; _wasBuildMode = nowBuild;
+        if (!nowBuild) _catalogTray?.ResetHighlights();
+        if (_tint == null && _mode == HudMode.Build && _uiDoc != null) _tint = GameCore.Hud.BuildModeTint.Create(_uiDoc.panelSettings);
+        _tint?.Show(_mode == HudMode.Build);
         DockMiniTimeline();
         OnActiveBarChanged?.Invoke(ActiveBar);
     }
@@ -620,6 +729,31 @@ public class BuildMenuUI : MonoBehaviour
         el?.EnableInClassList("buildmenu-bar-hidden", hidden);
     }
 
+
+    // ── Build catalogue (HUD phase 3, 2026-12-21) ────────────────────
+
+    private GameCore.Hud.BuildCatalogTray _catalogTray;
+    private VisualElement _catalogTrayBar;
+    private GameCore.Hud.BuildModeTint _tint;
+
+    /// <summary>Builds the catalogue (tool row + category chips + item grid) into the build bar once per bar element, and
+    /// refills it from the scene's category lists. The old category cards and their pop-up list are hidden by the
+    /// catalogue's USS and never opened.</summary>
+    private void EnsureCatalogTray()
+    {
+        if (_buildBar == null) return;
+        if (_catalogTray == null || _catalogTrayBar != _buildBar)
+        {
+            _catalogTray = new GameCore.Hud.BuildCatalogTray(_buildBar, _utilityRow,
+                item => OnBuildItemClicked?.Invoke(item),
+                () => moneyService != null ? moneyService.CurrentCapital : int.MaxValue);
+            _catalogTrayBar = _buildBar;
+        }
+        var lists = new List<(string, IEnumerable<ObjDataSO>)>();
+        foreach (var cat in categories) if (cat != null) lists.Add((cat.displayName, cat.items));
+        _catalogTray.DevVisible = DevOverlayOn;
+        _catalogTray.SetItems(lists);
+    }
 
     private void BuildCategoryButtons()
     {

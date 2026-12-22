@@ -340,7 +340,7 @@ public class NightSkipService : MonoBehaviour
         var wake = K.Primary("WAKE UP NOW", WakeByPlayer, 16);
         wake.style.marginTop = 26;
         _root.Add(wake);
-        var hint = K.Text("Turn the night skip off in the Shift Manager (key 5).", 13, K.Faint);
+        var hint = K.Text("Turn the night skip off in the Shift Manager (Staff > Shifts).", 13, K.Faint);
         hint.style.marginTop = 10;
         _root.Add(hint);
     }

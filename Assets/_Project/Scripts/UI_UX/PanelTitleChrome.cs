@@ -40,8 +40,6 @@ public static class PanelTitleChrome
     private static readonly Color CloseHot  = new Color(0.80f, 0.30f, 0.20f, 1f);
     private static readonly Color ClosePress= new Color(0.60f, 0.16f, 0.12f, 1f);
 
-    private static Font _lilita;
-
     /// <summary>
     /// Appends the resize and close buttons to <paramref name="titleBar"/> and wires them.
     /// </summary>
@@ -287,21 +285,5 @@ public static class PanelTitleChrome
         b.style.paddingTop = 0; b.style.paddingBottom = 0;
     }
 
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        if (_lilita == null)
-        {
-#if UNITY_EDITOR
-            string[] guids = UnityEditor.AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-            if (guids.Length > 0)
-                _lilita = UnityEditor.AssetDatabase.LoadAssetAtPath<Font>(
-                    UnityEditor.AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-            _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        }
-        if (_lilita != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(_lilita));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 }

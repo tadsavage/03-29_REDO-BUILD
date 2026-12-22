@@ -52,8 +52,6 @@ public class ItemCreatorPanel : IUIPanel
     private const float PreviewLayerGap = 0.01f; // vertical gap between case layers, preview-only — see ApplyDimensionScaleToPreview
     private const string IconFolderPath = "Assets/_Project/Prefabs/Inventory/Cases/Icons";
 
-    private static Font _lilita;
-
     // ── Chrome ───────────────────────────────────────────────────────────────
     private readonly VisualElement _overlay;
     private readonly VisualElement _modal;
@@ -2056,24 +2054,7 @@ public class ItemCreatorPanel : IUIPanel
         return label;
     }
 
-    private static Font LilitaFont()
-    {
-        if (_lilita != null) return _lilita;
-#if UNITY_EDITOR
-        string[] guids = AssetDatabase.FindAssets("LilitaOne-Regular t:Font");
-        if (guids.Length > 0)
-            _lilita = AssetDatabase.LoadAssetAtPath<Font>(AssetDatabase.GUIDToAssetPath(guids[0]));
-#else
-        _lilita = Resources.Load<Font>("Resource_Fonts/LilitaOne-Regular");
-#endif
-        return _lilita;
-    }
+    
 
-    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1)
-    {
-        var f = LilitaFont();
-        if (f != null) el.style.unityFontDefinition = new StyleFontDefinition(FontDefinition.FromFont(f));
-        if (bold) el.style.unityFontStyleAndWeight = FontStyle.Bold;
-        if (size > 0) el.style.fontSize = size;
-    }
+    private static void ApplyFont(VisualElement el, bool bold = false, int size = -1) => ReadableFont.Apply(el, bold, size);
 }

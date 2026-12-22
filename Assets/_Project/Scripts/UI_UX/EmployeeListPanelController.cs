@@ -430,7 +430,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _listScroll.Clear();
         if (_entries.Count == 0)
         {
-            var none = Txt(all.Count == 0 ? "Nobody on the payroll yet. Hire people on the Hiring Board (key 2)." : "Nobody matches these filters.", 14, Dim);
+            var none = Txt(all.Count == 0 ? "Nobody on the payroll yet. Hire people on the Hiring Board (Staff > Hiring)." : "Nobody matches these filters.", 14, Dim);
             none.style.whiteSpace = WhiteSpace.Normal;
             none.style.unityTextAlign = TextAnchor.MiddleCenter;
             none.style.marginTop = 30f;
@@ -579,7 +579,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         {
             var empty = new VisualElement { style = { alignItems = Align.Center, marginTop = 140f } };
             empty.Add(Txt("No one to show", 22, Soft, bold: true));
-            empty.Add(Txt("Change the filters on the left, or hire someone on the Hiring Board (key 2).", 14, Dim));
+            empty.Add(Txt("Change the filters on the left, or hire someone on the Hiring Board (Staff > Hiring).", 14, Dim));
             _profileScroll.Add(empty);
             return;
         }
@@ -894,7 +894,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         s.Add(week);
 
         string note = !scheduled
-            ? "No schedule yet: works around the clock. Set one in the Shift Manager (key 5)."
+            ? "No schedule yet: works around the clock. Set one in the Shift Manager (Staff > Shifts)."
             : $"{(plan.tenHour ? "10" : "8")} h shifts, {plan.WeeklyPaidHours:0} h a week.";
         if (scheduled && r.pendingEffectiveDay >= 0) note += $" New schedule from {GameWeek.Label(r.pendingEffectiveDay)}.";
         var n = Txt(note, 13, Soft);
