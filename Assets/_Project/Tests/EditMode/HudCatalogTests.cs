@@ -19,7 +19,7 @@ namespace GameCore.Tests
         public void Hotkeys_AreUnique()
         {
             var keys = HudCatalog.Departments.Select(d => d.HotkeyName).ToArray();
-            CollectionAssert.AreEqual(new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "B", "Backquote" }, keys);
+            CollectionAssert.AreEqual(new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "B", "Digit9" }, keys);
             Assert.AreEqual(keys.Length, keys.Distinct().Count());
         }
 

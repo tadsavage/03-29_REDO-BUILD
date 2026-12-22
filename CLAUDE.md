@@ -1,5 +1,14 @@
 # CLAUDE.md
 
+## 2026-12-21 (night): HUD redesign phase 3 - build catalogue + blueprint tint - compiled 0 errors, EditMode 66/66, checked in Play, NOT committed
+
+- Design `docs/superpowers/specs/2026-12-21-hud-phase3-build-design.md`, plan `docs/superpowers/plans/2026-12-21-hud-phase3-build.md`.
+- B = one catalogue panel above the dock (built into the old build bar in the dock's build slot): tool row (Delete / Lower / Raise / Roof / Move / Redo / Undo, the old utility buttons restyled) + hint, category chips (selected = yellow), scrolling grid of item cards (icon, name, price; red price + faded when you cannot afford it, still clickable). The old category cards and pop-up list are hidden (USS) and never opened. Last category in PlayerPrefs `BuildCatalog.Last`.
+- Categories are regrouped in code, display only (`Hud/BuildCatalog.cs`, tested by `BuildCatalogTests`): Racking, Docks & doors, Walls, Floors, Grounds (incl. Grounds 2.0), Parking, Equipment, Pallets & cases, Break room & offices, Safety, Decor (old Flavor), Waypoints (dev overlay only). Single items moved by NAME (dock doors out of Walls, vending / benches / chairs out of Flavor, Extinguisher to Safety). An unknown scene list lands in Decor. A new item in the scene's lists shows up by itself; add its name to `BuildCatalog.ByName` only to move it.
+- `Hud/BuildModeTint.cs`: blue wash + 48 px grid, own root UIDocument at sortingOrder -100 (under every HUD layer), 0.25 s fade, driven from `BuildMenuUI.ApplyHudMode`.
+- Seen in Play: tint, tray, Racking + Decor grids, a card click entered BuildState with the item, a department key left build (tray hidden, tint off), Waypoints chip only with the dev overlay. Not tested by hand: real mouse clicks / hover animations, the poor-card look with low cash.
+- Same day: dev overlay key moved ` -> F2 -> 9 (number row; Mr Savage's ` was taken). F1 = tooltips, F3/F4/F10-12 free.
+
 ## 2026-12-21: HUD redesign phase 2 - alerts, door board, floor feed, goals card - compiled 0 errors, EditMode 39/39, checked in Play, NOT committed
 
 - Plan `docs/superpowers/plans/2026-12-21-hud-phase2.md`. Code in `Scripts/UI_UX/Hud/`: `HudAlerts` (data + rules, tested by `HudAlertsTests`), `HudAlertsRuntime` (1 s checks), `HudPhase2View` (bell, stack, door board). All self-bootstrapping, on the top bar document.

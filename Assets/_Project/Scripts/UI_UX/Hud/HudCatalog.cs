@@ -72,7 +72,7 @@ namespace GameCore.Hud
             D("build", "Build", Key.B, "Hud", "tab_build"),
             new HudDepartment
             {
-                Id = "dev", Label = "Dev", Hotkey = Key.Backquote, IconFolder = "Hud", IconFile = "tab_devtools", DevOnly = true,
+                Id = "dev", Label = "Dev", Hotkey = Key.Digit9, IconFolder = "Hud", IconFile = "tab_devtools", DevOnly = true,
                 Actions = new[]
                 {
                     A("dev_console", "Dev console", "", "Tools", "dev_console"),

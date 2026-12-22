@@ -1,0 +1,156 @@
+/* Build catalogue (HUD phase 3, 2026-12-21). Built in code by GameCore.Hud.BuildCatalogTray into the build bar,
+   which sits in the dock's build slot. Overrides the old one-row build bar layout. */
+
+.hud-dock-build-slot .buildmenu-bottom-bar.bc-bar {
+    flex-direction: column;
+    align-items: stretch;
+    width: 1120px;
+    padding: 10px 14px 12px 14px;
+}
+
+.bc-bar .buildmenu-category-row {
+    display: none;
+}
+
+/* ---------- tool row ---------- */
+.bc-top {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+.hud-dock-build-slot .bc-bar .buildmenu-utility-row.bc-tools {
+    width: auto !important;
+    margin: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+}
+.bc-tools .buildmenu-utility-button {
+    width: 70px;
+    height: 62px;
+    padding: 4px 2px 3px 2px;
+    justify-content: space-between;
+    margin: 0 6px 0 0;
+    border-radius: 10px;
+    background-color: rgb(15, 34, 58);
+    border-width: 2px;
+    border-color: rgb(51, 85, 127);
+    transition-property: translate, border-color;
+    transition-duration: 0.12s;
+}
+.bc-tools .buildmenu-utility-button:hover {
+    translate: 0 -2px;
+    border-color: rgb(255, 201, 40);
+    background-color: rgb(24, 48, 78);
+}
+.bc-tools .buildmenu-utility-button.selected {
+    border-color: rgb(255, 201, 40);
+}
+.bc-tools .buildmenu-utility-icon {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 0;
+}
+.bc-tools .buildmenu-utility-label {
+    font-size: 10px;
+    color: rgb(200, 220, 240);
+}
+.bc-hint {
+    flex-grow: 1;
+    -unity-text-align: middle-right;
+    font-size: 13px;
+    color: rgb(157, 179, 204);
+}
+
+/* ---------- category chips ---------- */
+.bc-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    flex-shrink: 0;
+}
+.bc-chip {
+    margin: 0 6px 6px 0;
+    padding: 4px 14px;
+    height: 30px;
+    font-size: 14px;
+    border-radius: 15px;
+    border-width: 2px;
+    border-color: rgb(51, 85, 127);
+    background-color: rgb(15, 34, 58);
+    color: rgb(220, 232, 245);
+    transition-property: scale, border-color;
+    transition-duration: 0.12s;
+}
+.bc-chip:hover {
+    border-color: rgb(255, 201, 40);
+    scale: 1.05 1.05;
+}
+.bc-chip.bc-chip--on {
+    background-color: rgb(255, 201, 40) !important;
+    border-color: rgb(255, 242, 176) !important;
+    color: rgb(58, 35, 0) !important;
+}
+.bc-chip--dev {
+    border-color: rgb(170, 110, 220);
+}
+
+/* ---------- item grid ---------- */
+.bc-grid {
+    height: 236px;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+.bc-grid-content {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+.bc-card {
+    width: 124px;
+    height: 112px;
+    margin: 0 8px 8px 0;
+    padding: 6px 4px 4px 4px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    border-radius: 12px;
+    border-width: 2px;
+    border-color: rgb(51, 85, 127);
+    background-color: rgb(15, 34, 58);
+    transition-property: translate, border-color;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out-back;
+}
+.bc-card:hover {
+    translate: 0 -4px;
+    border-color: rgb(255, 201, 40);
+    background-color: rgb(24, 48, 78);
+}
+.bc-card-icon {
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+}
+.bc-card-name {
+    font-size: 12px;
+    color: rgb(235, 242, 250);
+    -unity-text-align: middle-center;
+    white-space: normal;
+    margin-top: 2px;
+    padding: 0;
+    height: 30px;
+}
+.bc-card-price {
+    font-size: 13px;
+    color: rgb(120, 220, 130);
+    -unity-text-align: middle-center;
+    padding: 0;
+}
+.bc-card--poor {
+    opacity: 0.45;
+}
+.bc-card--poor .bc-card-price {
+    color: rgb(240, 110, 100);
+}

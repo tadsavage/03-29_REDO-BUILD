@@ -27,7 +27,7 @@ public static class KeyBindings
         // key and stay rebindable. The digits now open departments (HudCatalog); a department's first window is its main one.
         { GameAction.DeptSales, Key.Digit1 },      { GameAction.DeptPurchasing, Key.Digit2 }, { GameAction.DeptDock, Key.Digit3 },
         { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptWork, Key.Digit5 },       { GameAction.DeptStaff, Key.Digit6 },
-        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Backquote },
+        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit9 },
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
         { GameAction.Quickload, Key.F9 },
     };

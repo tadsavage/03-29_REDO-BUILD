@@ -269,6 +269,7 @@ public class BuildMenuUI : MonoBehaviour
         BuildCategoryButtons();
         BuildUtilityButtons();
         BuildSubmenuContainer();
+        EnsureCatalogTray();
 
         // Automatically initialize your stationed item popup info card 
         VisualElement stationaryPopup = GetStationedPopup();
@@ -294,6 +295,7 @@ public class BuildMenuUI : MonoBehaviour
             CacheElements();
             BuildCategoryButtons();
             BuildUtilityButtons();
+            EnsureCatalogTray();
         }
     }
 
@@ -369,6 +371,11 @@ public class BuildMenuUI : MonoBehaviour
         }
 
         UpdateDock();
+        if (_mode == HudMode.Build && _catalogTray != null)
+        {
+            _catalogTray.DevVisible = DevOverlayOn;
+            _catalogTray.Tick();
+        }
     }
 
     // ── Department dock (HUD phase 1, 2026-12-20) ────────────────────
@@ -598,6 +605,8 @@ public class BuildMenuUI : MonoBehaviour
     private void ApplyHudMode()
     {
         SetHidden(_buildBar, _mode != HudMode.Build);
+        if (_tint == null && _mode == HudMode.Build && _uiDoc != null) _tint = GameCore.Hud.BuildModeTint.Create(_uiDoc.panelSettings);
+        _tint?.Show(_mode == HudMode.Build);
         DockMiniTimeline();
         OnActiveBarChanged?.Invoke(ActiveBar);
     }
@@ -620,6 +629,31 @@ public class BuildMenuUI : MonoBehaviour
         el?.EnableInClassList("buildmenu-bar-hidden", hidden);
     }
 
+
+    // ── Build catalogue (HUD phase 3, 2026-12-21) ────────────────────
+
+    private GameCore.Hud.BuildCatalogTray _catalogTray;
+    private VisualElement _catalogTrayBar;
+    private GameCore.Hud.BuildModeTint _tint;
+
+    /// <summary>Builds the catalogue (tool row + category chips + item grid) into the build bar once per bar element, and
+    /// refills it from the scene's category lists. The old category cards and their pop-up list are hidden by the
+    /// catalogue's USS and never opened.</summary>
+    private void EnsureCatalogTray()
+    {
+        if (_buildBar == null) return;
+        if (_catalogTray == null || _catalogTrayBar != _buildBar)
+        {
+            _catalogTray = new GameCore.Hud.BuildCatalogTray(_buildBar, _utilityRow,
+                item => OnBuildItemClicked?.Invoke(item),
+                () => moneyService != null ? moneyService.CurrentCapital : int.MaxValue);
+            _catalogTrayBar = _buildBar;
+        }
+        var lists = new List<(string, IEnumerable<ObjDataSO>)>();
+        foreach (var cat in categories) if (cat != null) lists.Add((cat.displayName, cat.items));
+        _catalogTray.DevVisible = DevOverlayOn;
+        _catalogTray.SetItems(lists);
+    }
 
     private void BuildCategoryButtons()
     {
