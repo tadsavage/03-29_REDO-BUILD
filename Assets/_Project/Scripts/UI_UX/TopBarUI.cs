@@ -18,6 +18,9 @@ public class TopBarUI : MonoBehaviour
     private Label _spent;
     private Label _time;
     private Label _reputation;
+    private Label _fps;
+    private int _fpsFrames;
+    private float _fpsSince;
 
     private Button _saveButton;
     private Button _loadButton;
@@ -146,9 +149,8 @@ public class TopBarUI : MonoBehaviour
         RegisterPanelHoverTracking(_reputation, _reputationPanel);
         root.schedule.Execute(PollPanelAutoClose).Every(100);
 
-        // FPS moved to the draggable DevHudWindow (F8). The freed top-bar slot now holds
-        // the game-speed control (Pause / 1× / 2× / 3×).
         WireSpeedControl(topBar);
+        BuildFps(topBar);
 
         // HUD phase 1 (2026-12-20): one money plate (capital + today's profit). The "Today | Yesterday" spend box goes;
         // its breakdown is still in the capital and expense panels.
@@ -209,8 +211,36 @@ public class TopBarUI : MonoBehaviour
         _newItemPanel?.ShowWithSku(skuId);
     }
 
+    /// <summary>The frame rate, last box on the right of the top bar. Fixed width: the number changes all the time and must not push its neighbours.</summary>
+    private void BuildFps(VisualElement topBar)
+    {
+        var box = new VisualElement { name = "FpsBox", pickingMode = PickingMode.Ignore };
+        box.AddToClassList("topbar-box");
+        box.style.flexGrow = 0; box.style.flexShrink = 0; box.style.width = 104;
+        _fps = new Label("-- FPS") { name = "FpsLabel", pickingMode = PickingMode.Ignore };
+        _fps.AddToClassList("topbar-fps");
+        ReadableFont.Apply(_fps, true, 18);
+        box.Add(_fps);
+        topBar.Add(box);
+        _fpsFrames = 0; _fpsSince = Time.unscaledTime;
+    }
+
+    /// <summary>Average over half a second of real time, so it also works while the game is paused.</summary>
+    private void TickFps()
+    {
+        if (_fps == null) return;
+        _fpsFrames++;
+        float span = Time.unscaledTime - _fpsSince;
+        if (span < 0.5f) return;
+        int fps = Mathf.RoundToInt(_fpsFrames / span);
+        _fpsFrames = 0; _fpsSince = Time.unscaledTime;
+        _fps.text = $"{fps} FPS";
+        _fps.style.color = fps >= 60 ? new Color(0.45f, 0.90f, 0.50f) : fps >= 30 ? new Color(0.95f, 0.85f, 0.35f) : new Color(0.95f, 0.40f, 0.40f);
+    }
+
     private void Update()
     {
+        TickFps();
         // Update panels that need periodic refresh
         _newItemPanel?.Update();
         if (_devSpeedsShown != BuildMenuUI.DevOverlayOn) ApplyDevSpeeds(BuildMenuUI.DevOverlayOn);
@@ -679,7 +709,7 @@ public class TopBarUI : MonoBehaviour
             _lastMinute = _timeService.Minute;
             _lastHour   = _timeService.Hour;
             _lastDay    = _timeService.Day;
-            _time.text  = $"{GameWeek.Label(_lastDay)}  Time: {_lastHour:00}:{_lastMinute:00}";
+            _time.text  = $"{GameWeek.Label(_lastDay)}  {_lastHour:00}:{_lastMinute:00}";
             _shiftStatusPanel?.RefreshIfVisible();
         }
     }

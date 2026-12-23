@@ -1,5 +1,10 @@
 # CLAUDE.md
 
+## 2026-12-22 (evening): FPS on the top bar, "Time:" gone from the clock - compiled 0 errors, seen in Play at 16:9 and 4:3, committed
+
+- `TopBarUI.BuildFps` / `TickFps`: last box on the right, after MENU, always on, fixed 104 px wide, half-second average on unscaled time (also right while paused). Green 60+, yellow 30+, red below. The dev overlay FPS card (`DevHudWindow`) is unchanged.
+- Dock badges: Dock = orders not booked on a door yet; Work = `WorkQueuePanel.LiveWorkCount()`: the rows of the Work Queue window from Open up to Loading (no Loaded / cancelled / no-stock, column filters ignored). Window and badge share `ListedTasks` / `ListedOrders` / `OrderRowPlan`, so change row rules there. Unreleased orders do not count (Mr Savage). Checked in Play: 0 with an empty queue, 2 after releasing two orders, still 2 with one being picked, 1 with one Loaded (last two states forced by hand).
+
 ## 2026-12-22: left SIDE DOCK with slide-out widgets - compiled 0 errors, EditMode 72/72, checked in Play at 16:9 and 4:3, committed
 
 - What: a strip on the left edge (`Hud/SideDock.cs`, style `Resources/UI/SideDock.uss`) with one tab per widget: Doors, Schedule, Shifts, Morale, Message log. Click a tab = slides in / out; Q (`GameAction.SideWidgets`) or the top button = all in / out. Drag a widget or its tab up / down to reorder, right to take it into the game, onto the bottom bar to dock it there, and any card back onto the strip.

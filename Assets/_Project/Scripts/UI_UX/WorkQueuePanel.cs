@@ -796,11 +796,7 @@ public class WorkQueuePanel : IUIPanel
         // hasn't actually been received yet (no item number to show — see GetTaskItemNumber) is also
         // excluded per Tad's explicit call: it clutters the queue with a row nobody can act on until
         // receiving actually finishes, at which point it reappears with real data on its own.
-        var taskRows = workQueue?.Tasks
-            .Where(t => t.Type != WorkTaskType.OrderSelect && t.Type != WorkTaskType.PalletPick
-                     && t.Status != WorkTaskStatus.Complete
-                     && (t.Type != WorkTaskType.Putaway || GetTaskItemNumber(t) != "—"))
-            .ToList() ?? new List<WorkTask>();
+        var taskRows = ListedTasks(workQueue).ToList();
         taskRows = SortTasks(taskRows);
         taskRows = ApplyTaskFilters(taskRows);
 
@@ -840,92 +836,8 @@ public class WorkQueuePanel : IUIPanel
         void AddOrderRows()
         {
             foreach (var (order, phase, task) in rows)
-            {
-                // Every released order lists ALL of its pallets from release until close-out (Tad, 2026-10-23): built
-                // pallets (each with its own stage), pallet picks not yet delivered, and the loose pallets a selector
-                // has yet to build. Rows never appear out of nowhere and never vanish while work is outstanding.
-                if (workQueue != null && phase != RowPhase.Returns && phase != RowPhase.NoStock && phase != RowPhase.Open)
-                {
-                    AddUnifiedOrderRows(order, phase, task, workQueue);
-                    continue;
-                }
-                // Pre-staging, an order with several live pick tasks (a bulk order's PalletPick per pallet,
-                // plus any leftover case pick) gets ONE ROW PER TASK -- the player expects to see the six
-                // pallets going to the door as six jobs, not a single summary row. Phases per row come from
-                // that row's own task, so a claimed pick and a still-held one read differently.
-                if (workQueue != null
-                    && phase != RowPhase.Staged && phase != RowPhase.Loading && phase != RowPhase.Loaded)
-                {
-                    var livePicks = workQueue.Tasks
-                        .Where(t => t.OrderId == order.OrderId
-                                 && (t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.OrderSelect)
-                                 && t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled)
-                        .OrderBy(t => t.Type == WorkTaskType.PalletPick ? 0 : 1)
-                        .ToList();
-                    if (livePicks.Count > 1)
-                    {
-                        foreach (var pick in livePicks)
-                        {
-                            var pickPhase = DeterminePhase(order, pick) ?? phase;
-                            string pickPalletId = string.IsNullOrEmpty(pick.PalletId) ? "—" : GetPalletLoadId(pick.PalletId);
-                            _rowScroll.Add(BuildRow(order, pickPhase, pick, _rowScroll.childCount, pickPalletId));
-                        }
-                        continue;
-                    }
-                }
-
-                // Staged / Loading / Loaded orders can STILL owe work: the first load pass marks an order Loaded while
-                // selectors are mid-trip or later trips are unclaimed. That work used to vanish from the queue (order
-                // status wins), so show every live pick task as its own row above the pallet rows.
-                if (workQueue != null && (phase == RowPhase.Staged || phase == RowPhase.Loading || phase == RowPhase.Loaded))
-                {
-                    foreach (var pick in workQueue.Tasks
-                        .Where(t => t.OrderId == order.OrderId
-                                 && (t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.OrderSelect)
-                                 && t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled)
-                        .OrderBy(t => t.Type == WorkTaskType.PalletPick ? 0 : 1).ToList())
-                    {
-                        var pickPhase = pick.Status switch
-                        {
-                            WorkTaskStatus.Assigned => pick.Type == WorkTaskType.OrderSelect ? RowPhase.Picking : RowPhase.Assigned,
-                            WorkTaskStatus.Open => order.ReleasedToFloor ? RowPhase.Available : RowPhase.Open,
-                            _ => RowPhase.Available,
-                        };
-                        string pickPalletId = string.IsNullOrEmpty(pick.PalletId) ? "—" : GetPalletLoadId(pick.PalletId);
-                        _rowScroll.Add(BuildRow(order, pickPhase, pick, _rowScroll.childCount, pickPalletId));
-                    }
-                }
-
-                // A live picking task's PalletId is only known once the selector actually builds one --
-                // while that's still the case there's exactly one row. Once the task is gone (Staged/
-                // Loading/Loaded), the order may have several OutboundPalletBuilder instances; each now
-                // gets its own row instead of one row listing "Pallets 1, 2, 3" together, per Tad's
-                // explicit call.
-                if (!string.IsNullOrEmpty(task?.PalletId))
-                {
-                    _rowScroll.Add(BuildRow(order, phase, task, _rowScroll.childCount, GetPalletLoadId(task.PalletId)));
-                    continue;
-                }
-
-                // Staged / Loading / Loaded: one row per pallet, and each row's STATUS is that pallet's own
-                // stage (Staged -> Loading while the dock stocker has it lifted -> Loaded once it is in the
-                // trailer), not the order's. Pallets that already shipped are gone from the queue.
-                var palletsOfOrder = GetOrderPallets(order);
-                if (palletsOfOrder.Count == 0)
-                {
-                    _rowScroll.Add(BuildRow(order, phase, task, _rowScroll.childCount, "—"));
-                    continue;
-                }
-                bool perPallet = phase == RowPhase.Staged || phase == RowPhase.Loading || phase == RowPhase.Loaded;
-                for (int i = 0; i < palletsOfOrder.Count; i++)
-                {
-                    var rowPhase = perPallet ? PhaseForPalletStage(palletsOfOrder[i].Stage, phase) : phase;
-                    // Still riding a selector's jack (not on the floor yet): it is being built, not staged.
-                    if (perPallet && palletsOfOrder[i].Stage == OutboundPalletBuilder.PalletStage.Staged && !palletsOfOrder[i].IsOnFloor)
-                        rowPhase = RowPhase.Picking;
-                    _rowScroll.Add(BuildRow(order, rowPhase, task, _rowScroll.childCount, $"Pallet {i + 1}"));
-                }
-            }
+                foreach (var r in OrderRowPlan(order, phase, task, workQueue))
+                    _rowScroll.Add(BuildRow(order, r.phase, r.task, _rowScroll.childCount, r.palletId));
         }
 
         if (rows.Count == 0 && taskRows.Count == 0)
@@ -975,6 +887,10 @@ public class WorkQueuePanel : IUIPanel
     /// <summary>The order rows the panel is currently showing — sorted, and narrowed by whatever
     /// column autofilters are active. Single source of truth for both the row list and Select All.</summary>
     private List<(OrderData order, RowPhase phase, WorkTask task)> BuildVisibleOrderRows()
+        => ApplyOrderFilters(SortOrders(ListedOrders()));
+
+    /// <summary>Every order that has rows here, unsorted and unfiltered.</summary>
+    private List<(OrderData order, RowPhase phase, WorkTask task)> ListedOrders()
     {
         var rows = new List<(OrderData order, RowPhase phase, WorkTask task)>();
         if (!ServiceLocator.TryGet<OrderService>(out var orderService) || orderService == null) return rows;
@@ -990,7 +906,7 @@ public class WorkQueuePanel : IUIPanel
             if (phase == RowPhase.Open) continue;
             if (phase.HasValue) rows.Add((order, phase.Value, task));
         }
-        return ApplyOrderFilters(SortOrders(rows));
+        return rows;
     }
 
     /// <summary>Order ids for every row on screen right now that can be selected, in on-screen
@@ -1586,7 +1502,7 @@ public class WorkQueuePanel : IUIPanel
     /// <summary>One row per pallet of a released order: pallets that exist (own stage; riding a jack = PICKING), then
     /// pallet picks still outstanding, then the loose pallets still to be built (shown against the selector task
     /// that will build them). Total is at least the order's planned pallet count.</summary>
-    private void AddUnifiedOrderRows(OrderData order, RowPhase orderPhase, WorkTask repTask, WorkQueueSystem workQueue)
+    private IEnumerable<(RowPhase phase, WorkTask task, string palletId)> UnifiedOrderRows(OrderData order, RowPhase orderPhase, WorkTask repTask, WorkQueueSystem workQueue)
     {
         RowPhase TaskPhase(WorkTask t) => t.Status switch
         {
@@ -1607,13 +1523,13 @@ public class WorkQueuePanel : IUIPanel
             var ph = PhaseForPalletStage(pallets[i].Stage, orderPhase);
             if (pallets[i].Stage == OutboundPalletBuilder.PalletStage.Staged && !pallets[i].IsOnFloor) ph = RowPhase.Picking;
             n++;
-            _rowScroll.Add(BuildRow(order, ph, repTask, _rowScroll.childCount, $"Pallet {n}"));
+            yield return (ph, repTask, $"Pallet {n}");
         }
         foreach (var pick in picks)
         {
             n++;
             string id = string.IsNullOrEmpty(pick.PalletId) ? "—" : GetPalletLoadId(pick.PalletId);
-            _rowScroll.Add(BuildRow(order, TaskPhase(pick), pick, _rowScroll.childCount, id));
+            yield return (TaskPhase(pick), pick, id);
         }
         if (selects.Count > 0 && selects.All(t => t.HasPlan))
         {
@@ -1625,7 +1541,7 @@ public class WorkQueuePanel : IUIPanel
             foreach (var sel in assigned.Skip(building).Concat(queued))
             {
                 n++;
-                _rowScroll.Add(BuildRow(order, TaskPhase(sel), sel, _rowScroll.childCount, $"Pallet {n}"));
+                yield return (TaskPhase(sel), sel, $"Pallet {n}");
             }
         }
         else if (selects.Count > 0)
@@ -1637,10 +1553,118 @@ public class WorkQueuePanel : IUIPanel
             {
                 var sel = selects[i % selects.Count];
                 n++;
-                _rowScroll.Add(BuildRow(order, TaskPhase(sel), sel, _rowScroll.childCount, $"Pallet {n}"));
+                yield return (TaskPhase(sel), sel, $"Pallet {n}");
             }
         }
-        if (n == 0) _rowScroll.Add(BuildRow(order, orderPhase, repTask, _rowScroll.childCount, "—"));
+        if (n == 0) yield return (orderPhase, repTask, "—");
+    }
+
+    /// <summary>Tasks that get a row of their own: everything but order picking (the order rows show that), finished work, and
+    /// putaways whose pallet has not been received yet.</summary>
+    private static IEnumerable<WorkTask> ListedTasks(WorkQueueSystem workQueue)
+        => workQueue == null ? Enumerable.Empty<WorkTask>() : workQueue.Tasks
+            .Where(t => t.Type != WorkTaskType.OrderSelect && t.Type != WorkTaskType.PalletPick
+                     && t.Status != WorkTaskStatus.Complete
+                     && (t.Type != WorkTaskType.Putaway || GetTaskItemNumber(t) != "—"));
+
+    /// <summary>The number on the dock's Work button: the rows of this window that somebody still has to work on, from Open up to
+    /// Loading. Loaded, cancelled and no-stock rows are left out, and column filters are ignored. Works while the window is shut.</summary>
+    public int LiveWorkCount()
+    {
+        ServiceLocator.TryGet<WorkQueueSystem>(out var workQueue);
+        int n = ListedTasks(workQueue).Count(t => t.Status != WorkTaskStatus.Cancelled);
+        foreach (var (order, phase, task) in ListedOrders())
+            n += OrderRowPlan(order, phase, task, workQueue).Count(r => r.phase != RowPhase.Loaded && r.phase != RowPhase.NoStock);
+        return n;
+    }
+
+    /// <summary>Every row one order takes in the window. The window draws these and <see cref="LiveWorkCount"/> counts them.</summary>
+    private IEnumerable<(RowPhase phase, WorkTask task, string palletId)> OrderRowPlan(OrderData order, RowPhase phase, WorkTask task, WorkQueueSystem workQueue)
+    {
+        // Every released order lists ALL of its pallets from release until close-out (Tad, 2026-10-23): built
+        // pallets (each with its own stage), pallet picks not yet delivered, and the loose pallets a selector
+        // has yet to build. Rows never appear out of nowhere and never vanish while work is outstanding.
+        if (workQueue != null && phase != RowPhase.Returns && phase != RowPhase.NoStock && phase != RowPhase.Open)
+        {
+            foreach (var r in UnifiedOrderRows(order, phase, task, workQueue)) yield return r;
+            yield break;
+        }
+        // Pre-staging, an order with several live pick tasks (a bulk order's PalletPick per pallet,
+        // plus any leftover case pick) gets ONE ROW PER TASK -- the player expects to see the six
+        // pallets going to the door as six jobs, not a single summary row. Phases per row come from
+        // that row's own task, so a claimed pick and a still-held one read differently.
+        if (workQueue != null
+            && phase != RowPhase.Staged && phase != RowPhase.Loading && phase != RowPhase.Loaded)
+        {
+            var livePicks = workQueue.Tasks
+                .Where(t => t.OrderId == order.OrderId
+                         && (t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.OrderSelect)
+                         && t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled)
+                .OrderBy(t => t.Type == WorkTaskType.PalletPick ? 0 : 1)
+                .ToList();
+            if (livePicks.Count > 1)
+            {
+                foreach (var pick in livePicks)
+                {
+                    var pickPhase = DeterminePhase(order, pick) ?? phase;
+                    string pickPalletId = string.IsNullOrEmpty(pick.PalletId) ? "—" : GetPalletLoadId(pick.PalletId);
+                    yield return (pickPhase, pick, pickPalletId);
+                }
+                yield break;
+            }
+        }
+
+        // Staged / Loading / Loaded orders can STILL owe work: the first load pass marks an order Loaded while
+        // selectors are mid-trip or later trips are unclaimed. That work used to vanish from the queue (order
+        // status wins), so show every live pick task as its own row above the pallet rows.
+        if (workQueue != null && (phase == RowPhase.Staged || phase == RowPhase.Loading || phase == RowPhase.Loaded))
+        {
+            foreach (var pick in workQueue.Tasks
+                .Where(t => t.OrderId == order.OrderId
+                         && (t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.OrderSelect)
+                         && t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled)
+                .OrderBy(t => t.Type == WorkTaskType.PalletPick ? 0 : 1).ToList())
+            {
+                var pickPhase = pick.Status switch
+                {
+                    WorkTaskStatus.Assigned => pick.Type == WorkTaskType.OrderSelect ? RowPhase.Picking : RowPhase.Assigned,
+                    WorkTaskStatus.Open => order.ReleasedToFloor ? RowPhase.Available : RowPhase.Open,
+                    _ => RowPhase.Available,
+                };
+                string pickPalletId = string.IsNullOrEmpty(pick.PalletId) ? "—" : GetPalletLoadId(pick.PalletId);
+                yield return (pickPhase, pick, pickPalletId);
+            }
+        }
+
+        // A live picking task's PalletId is only known once the selector actually builds one --
+        // while that's still the case there's exactly one row. Once the task is gone (Staged/
+        // Loading/Loaded), the order may have several OutboundPalletBuilder instances; each now
+        // gets its own row instead of one row listing "Pallets 1, 2, 3" together, per Tad's
+        // explicit call.
+        if (!string.IsNullOrEmpty(task?.PalletId))
+        {
+            yield return (phase, task, GetPalletLoadId(task.PalletId));
+            yield break;
+        }
+
+        // Staged / Loading / Loaded: one row per pallet, and each row's STATUS is that pallet's own
+        // stage (Staged -> Loading while the dock stocker has it lifted -> Loaded once it is in the
+        // trailer), not the order's. Pallets that already shipped are gone from the queue.
+        var palletsOfOrder = GetOrderPallets(order);
+        if (palletsOfOrder.Count == 0)
+        {
+            yield return (phase, task, "—");
+            yield break;
+        }
+        bool perPallet = phase == RowPhase.Staged || phase == RowPhase.Loading || phase == RowPhase.Loaded;
+        for (int i = 0; i < palletsOfOrder.Count; i++)
+        {
+            var rowPhase = perPallet ? PhaseForPalletStage(palletsOfOrder[i].Stage, phase) : phase;
+            // Still riding a selector's jack (not on the floor yet): it is being built, not staged.
+            if (perPallet && palletsOfOrder[i].Stage == OutboundPalletBuilder.PalletStage.Staged && !palletsOfOrder[i].IsOnFloor)
+                rowPhase = RowPhase.Picking;
+            yield return (rowPhase, task, $"Pallet {i + 1}");
+        }
     }
 
     private VisualElement BuildTaskRow(WorkTask task, int rowIndex)

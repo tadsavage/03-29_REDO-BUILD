@@ -107,8 +107,7 @@ namespace GameCore.Hud
                     return ServiceLocator.TryGet(out DockScheduleService schedule) && schedule != null
                         ? schedule.UnscheduledGroups().Count : 0;
                 case "work_queue":
-                    return ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null
-                        ? queue.Tasks.Count(t => t != null && (t.Status == WorkTaskStatus.Open || t.Status == WorkTaskStatus.Available)) : 0;
+                    return TopBar()?.WorkQueuePanel?.LiveWorkCount() ?? 0;   // same rows as the window, minus Loaded / cancelled / no stock
             }
             return 0;
         }
