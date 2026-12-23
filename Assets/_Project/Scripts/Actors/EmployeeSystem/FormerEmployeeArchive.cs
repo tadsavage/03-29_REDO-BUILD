@@ -92,7 +92,7 @@ public class FormerEmployeeArchive : MonoBehaviour
     {
         if (record == null || string.IsNullOrEmpty(record.employeeGuid)) return;
         if (_former.Find(e => e.employeeGuid == record.employeeGuid) == null)
-            EmployeeCareer.Note(record, separationStatus == EmploymentStatus.Terminated ? "Let go" : separationStatus == EmploymentStatus.Resigned ? "Quit" : $"Left ({separationStatus})", 2);
+            EmployeeCareer.Note(record, separationStatus == EmploymentStatus.Terminated ? "Let go" : separationStatus == EmploymentStatus.Resigned ? "Quit" : separationStatus == EmploymentStatus.Deceased ? "Died on the job" : separationStatus == EmploymentStatus.MedicallyRetired ? "Left: hurt too badly to work again" : $"Left ({separationStatus})", 2);
 
         var clone = record.Clone();
         clone.status = separationStatus;

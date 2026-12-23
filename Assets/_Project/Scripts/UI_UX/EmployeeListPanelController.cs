@@ -231,7 +231,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     private static Group GroupOf(Entry e)
     {
         var r = e.Record;
-        if (e.Former || r.status == EmploymentStatus.Terminated || r.status == EmploymentStatus.Resigned || r.status == EmploymentStatus.Deceased) return Group.Former;
+        if (e.Former || r.status == EmploymentStatus.Terminated || r.status == EmploymentStatus.Resigned || r.status == EmploymentStatus.Deceased || r.status == EmploymentStatus.MedicallyRetired) return Group.Former;
         if (r.isInjured || r.status == EmploymentStatus.Injured || r.status == EmploymentStatus.Suspended || r.status == EmploymentStatus.OnLeave) return Group.Away;
         if (e.Identity == null || ShiftDutyService.IsHome(e.Identity)) return Group.OffShift;
         return Group.OnSite;
@@ -246,8 +246,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             case Group.Former:
                 return r.status == EmploymentStatus.Resigned ? ("Quit", OffC)
                      : r.status == EmploymentStatus.Deceased ? ("Deceased", OffC)
+                     : r.status == EmploymentStatus.MedicallyRetired ? ("Disabled", OffC)
                      : ("Let go", BadC);
             case Group.Away:
+                if (r.injuryFate == InjuryFate.Died) return ("Deceased", BadC);
                 if (r.isInjured || r.status == EmploymentStatus.Injured) return ("Injured", BadC);
                 if (r.status == EmploymentStatus.Suspended) return ("Suspended", WarnC);
                 return ("On leave", AwayC);
@@ -267,11 +269,14 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         {
             case Group.Former:
                 var lastDay = LastEventDay(r);
+                string on = lastDay > 0 ? " on " + GameWeek.Label(lastDay) : "";
+                if (r.status == EmploymentStatus.Deceased) return $"Died on the job{on}: {r.injuryDescription.ToLowerInvariant()}. Records kept on file.";
+                if (r.status == EmploymentStatus.MedicallyRetired) return $"Left{on}, hurt too badly to work again: {r.injuryDescription.ToLowerInvariant()}. Records kept on file.";
                 return r.status == EmploymentStatus.Resigned
                     ? $"Quit{(lastDay > 0 ? " on " + GameWeek.Label(lastDay) : "")}. Records kept on file."
                     : $"No longer with the company{(lastDay > 0 ? " (since " + GameWeek.Label(lastDay) + ")" : "")}. Records kept on file.";
             case Group.Away:
-                if (r.isInjured) return $"Recovering: {r.injuryDescription}. {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")} to go.";
+                if (r.isInjured) return $"{r.injuryDescription}. {r.RecoveryText}";
                 if (r.status == EmploymentStatus.Suspended) return "Suspended: not coming in until you bring them back.";
                 return "On leave: not coming in until you bring them back.";
         }
@@ -757,7 +762,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 
         if (r.isInjured)
         {
-            var box = Txt($"Injury: {r.injuryDescription}. Back in {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")}.", 13, BadC, bold: true);
+            var box = Txt($"Injury: {r.injuryDescription}. {r.RecoveryText}", 13, BadC, bold: true);
             box.style.whiteSpace = WhiteSpace.Normal;
             box.style.marginTop = 8f;
             box.style.backgroundColor = new Color(0.86f, 0.24f, 0.24f, 0.15f);
@@ -1036,6 +1041,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             bar.Add(ActionBtn("Send on leave", () => SetStatus(r, EmploymentStatus.OnLeave), "sf-btn"));
             bar.Add(ActionBtn("Suspend", () => SetStatus(r, EmploymentStatus.Suspended), "sf-btn"));
         }
+        else if (r.injuryFate != InjuryFate.Recovers) return bar;   // on their way out for good: nothing to decide
         else if (r.isInjured)
         {
             bar.Add(ActionBtn("Mark as recovered", () => { EmployeeLifecycleService.Instance?.Recover(r.employeeGuid); RebuildList(); }, "sf-btn"));

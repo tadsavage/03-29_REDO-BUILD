@@ -84,34 +84,34 @@ Assert.AreEqual(2.8f, AccidentRules.HourGain(0, 60, 100, false, false), 0.01f);
 - [ ] RISK bar under SAFETY on all four cards, amber at 70, red at 90. Alerts `risk:<guid>`: Warning at 70, Danger at 90, text says the main cause.
 - [ ] Check in Play: set someone to 65 by code, let hours pass, see bar and alert; a coffee and a lie-down bring it down; save, reload, same value.
 
-### Task 4: The accident, going home, coming back
+### Task 4: The accident, going home, coming back - BUILT 2026-12-22
 **Files:** Modify `AccidentService.cs`, `EmployeeStatSystem.cs` (daily recovery calls `EmployeeLifecycleService.Recover`, which raises `OnRecovered`), `CrewReactions.cs`.
 
 **Interfaces:** Produces: `AccidentService.Force(EmployeeIdentity e, AccidentSeverity s)` (used for testing), `AccidentService.IsDown(EmployeeIdentity e)`.
 
-- [ ] Roll once per hour worked. A hit only sets `pending`. It happens when `BreakService.IsBetweenJobs(e)`; a driver goes through `BreakService.StepOffMachine` first.
+- [x] Roll once per hour worked. A hit only sets `pending`. It happens when `BreakService.IsBetweenJobs(e)`; a driver goes through `BreakService.StepOffMachine` first.
   Dropped if the shift ends or they leave.
-- [ ] While down: no new work, no break, no patrol (check how `BreakService` keeps the claim loops away and use the same gate).
-- [ ] Play the clips by NAME through `MoodClipPlayer` (`Tripping` or `Fall Flat`, then `Laying Breathless` / `Fallen Idle` looped). Never `Pick(MoodClipKind.Hurt)`: that kind also holds zombie walks and a headshot.
-- [ ] Moderate and serious: `FreeLookCamera.ZoomOnto`, pause, `ConfirmationModal.ShowNotice` with who, what, days out and causes; OK restores the speed. Minor: `HudAlerts.Raise` only.
-- [ ] Apply `Outcome`: `Injure`, `MoneyService.Deduct` (new category, add its case in `FinanceCategory.ForGLLine`; read the `finance-system` skill), morale for everyone on site, risk 0 for them, `-CrewCareful` for the rest.
-- [ ] Minor: after the lie-down, limp (`Injured Walk`) to a 30 min break. Moderate and serious: `EmployeeOvertimeService.SendHome` path to their car, or on foot. An injured person is off duty until recovered.
-- [ ] `OnRecovered`: at their next arrival, +10 for them, +5 for everyone on site, "Welcome back!", `CrewReactions` cheer.
-- [ ] Check in Play with `Force`, one of each severity, on foot and on a reach truck; then save and load while injured; then recovery and return.
+- [x] While down: no new work, no break, no patrol (check how `BreakService` keeps the claim loops away and use the same gate).
+- [x] Play the clips by NAME through `MoodClipPlayer` (`Tripping` or `Fall Flat`, then `Laying Breathless` / `Fallen Idle` looped). Never `Pick(MoodClipKind.Hurt)`: that kind also holds zombie walks and a headshot.
+- [x] Moderate and serious: `FreeLookCamera.ZoomOnto`, pause, `ConfirmationModal.ShowNotice` with who, what, days out and causes; OK restores the speed. Minor: `HudAlerts.Raise` only.
+- [x] Apply `Outcome`: `Injure`, `MoneyService.Deduct` (new category, add its case in `FinanceCategory.ForGLLine`; read the `finance-system` skill), morale for everyone on site, risk 0 for them, `-CrewCareful` for the rest.
+- [x] Minor: after the lie-down, limp (`Injured Walk`) to a 30 min break. Moderate and serious: `EmployeeOvertimeService.SendHome` path to their car, or on foot. An injured person is off duty until recovered.
+- [x] `OnRecovered`: at their next arrival, +10 for them, +5 for everyone on site, "Welcome back!", `CrewReactions` cheer.
+- [x] Check in Play with `Force`, one of each severity, on foot and on a reach truck; then save and load while injured; then recovery and return.
 
-### Task 5: Bystanders and the party
+### Task 5: Bystanders and the party - BUILT 2026-12-22
 **Files:** Modify `AccidentService.cs`.
-- [ ] Up to 2 people who are `IsBetweenJobs` within 25 m walk over, face them, and leave when the scene ends. Walk through `AiNavigation`, never by hand.
-- [ ] Party: on a return, send whoever is free on a 15 min break; in the room they play `MoodClipKind.Happy` clips. No break room: just the cheer.
-- [ ] Check in Play that nobody drops a task to attend.
+- [x] Up to 2 people who are `IsBetweenJobs` within 25 m walk over, face them, and leave when the scene ends. Walk through `AiNavigation`, never by hand.
+- [x] Party: on a return, send whoever is free on a 15 min break; in the room they play `MoodClipKind.Happy` clips. No break room: just the cheer.
+- [x] Check in Play that nobody drops a task to attend.
 
-### Task 6: Ambulance (last; leave it out if anything above is shaky)
+### Task 6: Ambulance (last; leave it out if anything above is shaky) - BUILT 2026-12-22
 **Files:** Create `AmbulanceService.cs`; look at `Gameplay/Parking/EmployeeCar.cs`, `EmployeeCarService.cs` for the gate route.
-- [ ] First check that the paramedic prefabs' rigs are Humanoid and play a walk clip. If not, use our own avatars in white.
-- [ ] A white `EmployeeCar` with a red stripe and blinking lights drives in, waits, two paramedics walk to the patient, stretcher (simple shapes) back to the car, out through the gate.
-- [ ] Hard limit 60 game minutes for the whole thing: fade the patient out, mark them home, remove car and paramedics. Never hold the gate against trucks.
+- [x] First check that the paramedic prefabs' rigs are Humanoid and play a walk clip. If not, use our own avatars in white.
+- [x] A white `EmployeeCar` with a red stripe and blinking lights drives in, waits, two paramedics walk to the patient, stretcher (simple shapes) back to the car, out through the gate.
+- [x] Hard limit 60 game minutes for the whole thing: fade the patient out, mark them home, remove car and paramedics. Never hold the gate against trucks.
 - [ ] Check in Play with trucks queued at the gate, and with no gate at all.
 
 ### Final check
 - [ ] All EditMode tests pass. A full 3-day player block with normal hours: orders ship, no accidents. One with daily overtime ignored: alerts come first, then accidents.
-- [ ] Update `Docs/Shifts_Morale_Traits_Design.md` and add a CLAUDE.md section with what was and was not seen.
+- [x] Update `Docs/Shifts_Morale_Traits_Design.md` and add a CLAUDE.md section with what was and was not seen.

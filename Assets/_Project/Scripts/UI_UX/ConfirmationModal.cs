@@ -203,6 +203,7 @@ public class ConfirmationModal : MonoBehaviour
         _message = new Label("");
         _message.style.color = new StyleColor(ColBlueText);
         _message.style.fontSize = 30; // 2x the previous 15
+        ReadableFont.Apply(_message);
         _message.style.whiteSpace = WhiteSpace.Normal;
         _message.style.unityTextAlign = TextAnchor.MiddleLeft;
         _message.style.marginBottom = 16;

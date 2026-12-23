@@ -335,6 +335,11 @@ public class TopBarUI : MonoBehaviour
                 // element backing out before the pause menu), just a different owner.
                 BuildMenuUI.Instance.CloseReports();
             }
+            // The build menu is open: Escape closes it, an item in hand stays. The next one drops the item, the one after opens the pause menu (Mr Savage, 2026-12-22).
+            else if (!_menuOpen && BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsBuildOpen)
+            {
+                BuildMenuUI.Instance.CloseBuildMenu();
+            }
             else if (keys.AnyPanelOpen)
             {
                 // Any other non-modal UI (Shift Manager, Work Queue, Orders, Purchasing, Scheduler,
@@ -342,6 +347,10 @@ public class TopBarUI : MonoBehaviour
                 // Escape closes it and returns to the game screen instead of opening the pause menu
                 // on top of it.
                 keys.CloseAll();
+            }
+            else if (!_menuOpen && ToolOwnsEscape())
+            {
+                // PlacementStateMachine drops the item in hand on this press.
             }
             else
             {
@@ -363,6 +372,13 @@ public class TopBarUI : MonoBehaviour
     }
 
     // ── Menu popup ────────────────────────────────────────────────
+
+    private PlacementStateMachine _tools;
+    private bool ToolOwnsEscape()
+    {
+        if (_tools == null) _tools = FindAnyObjectByType<PlacementStateMachine>();
+        return _tools != null && _tools.OwnsEscape;
+    }
 
     /// <summary>True if the employee info card is currently open (cached lookup).</summary>
     private bool EmployeeCardOpen()

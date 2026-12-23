@@ -13,8 +13,12 @@ public enum EmploymentStatus
     Suspended,    // Disciplinary hold
     Terminated,   // Fired
     Resigned,     // Quit
-    Deceased      // Gone for good
+    Deceased,     // Gone for good
+    MedicallyRetired   // Hurt too badly to work again
 }
+
+/// <summary>How an injury ends when they will not be back. Set at the accident; they leave the staff list once they are off the property.</summary>
+public enum InjuryFate { Recovers, OutForGood, Died }
 
 // ─── Work schedule ────────────────────────────────────────────────────────────
 public enum WorkShift
@@ -57,6 +61,8 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public float accidentRisk;
     /// <summary>Coffees the player sent them for since they came in: each helps less.</summary>
     public int   coffeesThisShift;
+    /// <summary>Recovered from an injury and not greeted yet: the crew does when they are back at work.</summary>
+    public bool  welcomeBack;
 
     // ─── Asset keys ───────────────────────────────────────────────────────────
     public string avatarResourceKey;
@@ -93,6 +99,11 @@ public class EmployeeRecord : ISerializationCallbackReceiver
 
     /// <summary>Number of in-game days remaining before the employee can return to work.</summary>
     public int   injuryRecoveryDaysLeft;
+    public InjuryFate injuryFate;
+
+    /// <summary>"Back in 2 days." and so on, for cards and the log.</summary>
+    public string RecoveryText => injuryFate == InjuryFate.Died ? "Died on the job." : injuryFate == InjuryFate.OutForGood ? "Will never work again."
+        : $"Back in {Mathf.Max(1, injuryRecoveryDaysLeft)} day{(injuryRecoveryDaysLeft > 1 ? "s" : "")}.";
 
     // ─── Work Schedule ────────────────────────────────────────────────────────
     /// <summary>Weekly schedule defining shifts, overtime, and availability.</summary>

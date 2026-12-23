@@ -12,7 +12,7 @@ Files: `Assets/_Project/Scripts/Core/Managers/TimeAndMoney/` (`MoneyService`, `F
 1. **Object hourly costs** — `EconomyService`, from `ObjDataSO.hourlyCost`, pooled per **`GL_Line`** (not per object).
 2. **Employee wages** — `PayrollService`, from `EmployeeRecord.hourlyWage`, paid once per in-game hour. Never double-charged: `EconomyService.IsWageTracked` excludes `category == "Worker" || "Staff"` (employee bodies carry a `PlacedObject`).
 3. **One-time costs** — `PlaceCommand`/`MoveCommand`/`DeleteCommand` via `MoneyService.Deduct(amount, category)`.
-4. **Income** — `AddCapital(amount, reason)`; goods → Case Pick, handling fees → Handling, plus Sales/Revenue categories. Fees/fines are expenses.
+4. **Income** — `AddCapital(amount, reason)`; goods → Case Pick, handling fees → Handling, plus Sales/Revenue categories. Fees/fines are expenses. Accidents = `FinanceCategory.Medical` (`AccidentService.Bill`, amounts in `AccidentRules.Outcome`).
 Money is whole dollars (int). Time: 1 real second = 1 in-game minute (`SimulationTimeService`, `GameEvents.Time.*`).
 
 ## MoneyService (plain class via `GameContext`/`ServiceLocator`)

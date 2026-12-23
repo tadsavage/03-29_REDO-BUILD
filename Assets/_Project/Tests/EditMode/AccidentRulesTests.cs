@@ -16,14 +16,17 @@ public class AccidentRulesTests
     public void Chance(float risk, float expected) => Assert.AreEqual(expected, AccidentRules.ChancePerHour(risk), 0.0001f);
 
     [TestCase(0f, AccidentSeverity.Minor)] [TestCase(.599f, AccidentSeverity.Minor)] [TestCase(.6f, AccidentSeverity.Moderate)]
-    [TestCase(.899f, AccidentSeverity.Moderate)] [TestCase(.9f, AccidentSeverity.Serious)] [TestCase(1f, AccidentSeverity.Serious)]
+    [TestCase(.889f, AccidentSeverity.Moderate)] [TestCase(.9f, AccidentSeverity.Serious)] [TestCase(.979f, AccidentSeverity.Serious)]
+    [TestCase(.981f, AccidentSeverity.LostLimb)] [TestCase(.994f, AccidentSeverity.LostLimb)] [TestCase(.996f, AccidentSeverity.Fatal)] [TestCase(1f, AccidentSeverity.Fatal)]
     public void Severity(float roll, AccidentSeverity expected) => Assert.AreEqual(expected, AccidentRules.Pick(roll));
 
     [Test] public void Outcomes()
     {
-        Assert.AreEqual((0, 0, -2f), AccidentRules.Outcome(AccidentSeverity.Minor));
-        Assert.AreEqual((2, 500, -4f), AccidentRules.Outcome(AccidentSeverity.Moderate));
-        Assert.AreEqual((4, 2500, -8f), AccidentRules.Outcome(AccidentSeverity.Serious));
+        Assert.AreEqual((0, 500, -2f), AccidentRules.Outcome(AccidentSeverity.Minor));
+        Assert.AreEqual((2, 2500, -4f), AccidentRules.Outcome(AccidentSeverity.Moderate));
+        Assert.AreEqual((4, 10000, -8f), AccidentRules.Outcome(AccidentSeverity.Serious));
+        Assert.AreEqual((10, 25000, -12f), AccidentRules.Outcome(AccidentSeverity.LostLimb));
+        Assert.AreEqual((1, 150000, -15f), AccidentRules.Outcome(AccidentSeverity.Fatal));
     }
 
     [TestCase(0, 15f)] [TestCase(1, 8f)] [TestCase(2, 0f)] [TestCase(9, 0f)]

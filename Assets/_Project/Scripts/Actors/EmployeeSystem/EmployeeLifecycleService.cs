@@ -121,7 +121,7 @@ public class EmployeeLifecycleService : MonoBehaviour
         record.isInjured              = true;
         record.injuryDescription      = description ?? string.Empty;
         record.injuryRecoveryDaysLeft = Mathf.Max(recoveryDays, 1);
-        EmployeeCareer.Note(record, $"Injured: {(string.IsNullOrEmpty(description) ? "hurt on the job" : description)} ({record.injuryRecoveryDaysLeft} days to recover)", 2);
+        EmployeeCareer.Note(record, $"Injured: {(string.IsNullOrEmpty(description) ? "hurt on the job" : description)} ({(record.injuryFate == InjuryFate.Recovers ? $"{record.injuryRecoveryDaysLeft} days to recover" : record.injuryFate == InjuryFate.Died ? "died" : "will never work again")})", 2);
 
         OnInjured?.Invoke(record);
         OnStatusChanged?.Invoke(record);
@@ -136,12 +136,12 @@ public class EmployeeLifecycleService : MonoBehaviour
     {
         var record = GetRecord(employeeGuid);
         if (record == null) return;
-        if (!record.isInjured) return;
+        if (!record.isInjured || record.injuryFate != InjuryFate.Recovers) return;
 
         record.isInjured              = false;
         record.injuryDescription      = string.Empty;
         record.injuryRecoveryDaysLeft = 0;
-        record.status                 = EmploymentStatus.Active;
+        if (record.status == EmploymentStatus.Injured) record.status = EmploymentStatus.Active;   // someone on leave or suspended stays that
         EmployeeCareer.Note(record, "Recovered and back to work", 1);
 
         OnRecovered?.Invoke(record);

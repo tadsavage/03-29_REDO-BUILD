@@ -118,11 +118,12 @@ public class EmployeeStatSystem : MonoBehaviour
         EmployeeMorale.DailyMood(record, worked);
 
         // ─── Injury recovery ──────────────────────────────────────────────────
-        if (record.isInjured && record.injuryRecoveryDaysLeft > 0)
+        if (record.isInjured && record.injuryFate == InjuryFate.Recovers && record.injuryRecoveryDaysLeft > 0)
         {
             record.injuryRecoveryDaysLeft--;
             if (record.injuryRecoveryDaysLeft <= 0)
             {
+                if (EmployeeLifecycleService.Instance != null) EmployeeLifecycleService.Instance.Recover(record.employeeGuid);   // raises OnRecovered
                 record.isInjured = false;
                 record.injuryDescription = string.Empty;
             }

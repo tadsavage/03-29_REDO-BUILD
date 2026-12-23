@@ -60,6 +60,9 @@ public class MoodClipPlayer : MonoBehaviour
         if (quick) _fadeOut = 0.12f;
     }
 
+    /// <summary>Fades it out over this many game seconds.</summary>
+    public void Stop(float fadeSeconds) { _playing = false; _fadeOut = Mathf.Max(0.05f, fadeSeconds); }
+
     void Update()
     {
         if (!_graph.IsValid()) return;

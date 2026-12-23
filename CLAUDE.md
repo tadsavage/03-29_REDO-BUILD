@@ -2,14 +2,38 @@
 
 ## NEXT SESSION: people systems (approved by Mr Savage 2026-12-22; fatigue fix + risk gauge built)
 
-- **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Tasks 2 and 3 (risk gauge) are built, see the section below. Next: finish its open checks, then Task 4.
+- **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Tasks 2 to 6 are built, see the sections below. Left: the 3-day block checks at the end of the plan.
 - **Before the accidents if he still wants that order:** skill affecting speed (today only guards use `skillLevel`), and unhappy people warning then quitting (`EmployeeLifecycleService.Resign` has no caller). Both need a short design and his OK first.
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-22 (night): lowered shipping doors level with the walls - compiled 0 errors, EditMode 131/131, seen in Play, NOT committed
+
+- `WallVisibilityManager` measured a wall's top with hidden renderers included; the ShippingDoor's invisible TruckPivot spheres are 25 cm higher, so doors dropped 25 cm too far. Now `VisibleTopY` (visible parts only). All wall pieces measured equal at Full 10.112 / Mid 6.611 / Lowered 3.110.
+
+## 2026-12-22 (night, last): ACCIDENTS happen on the floor - compiled 0 errors, EditMode 129/129, watched in Play, NOT committed
+
+- One roll per hour worked (`AccidentRules.HourWorked` + `ChancePerHour`; a skipped night never rolls). A hit marks the person: no new work, the job in hand is finished, then they fall. Scene code = `AccidentService.Scene.cs`; `HurtBody` takes over the body (fall clips `Tripping` / `Fall Flat` keep their last pose, so no lying clip is needed) and gives it back. `AccidentService.IsHeld` gates new work, `IsDown` takes them out of the floor crew.
+- Small ($500): limps to the break room for 30 min, alert only. Medium ($2,500): camera + pause + window, limps to the car, 2 days. Serious ($10,000): same window, stays down for the ambulance, 4 days. Lost limb ($25,000): ambulance, half never return, else 10 days. Death ($150,000). Money line "Medical", charged when the window is closed (so the out-of-cash prompt never comes first).
+- Injury and cause always belong together: `AccidentInjuries.All` (one line per way to get hurt, picked by what is around: own machine, rack, coworker driving close by, who is then named). Food poisoning has its own roll per break (`AccidentService.Rested`), not the risk gauge.
+- Gone for good = `EmployeeRecord.injuryFate` (saved). `AccidentService.LeaveForGood` moves them to the former staff (`Deceased` / new `MedicallyRetired`) once they and their car are off the property. `Recover` and Let go refuse them. Up to 2 free people on foot come and stand with them. Back at work = morale up and a 15 min party (waits up to an hour for company).
+- The camera aims beside the window and looks down at 74 degrees (`ZoomOnto(..., minPitch)`), otherwise the window or the racks hide them. ConfirmationModal's message is Work Sans now.
+- Test: `Tools > Employees > Test Accident` (all sizes + food poisoning) in Play.
+- Seen in Play: all three, on foot and off a reach truck, helpers, limp, home by car, recovery -> drives in -> party; save + load while down (person is at home). All were triggered by hand. NOT seen: one that came from the roll itself, a 3-day block, trucks at the gate at the same time, people without a car.
+- Simulated (rules only, not the game), per person per 5-day week: normal 8 h days 0; 4 h overtime a day with breaks 0.15; the same at 90 fatigue with no breaks about 5, coffee hardly helps. If that is too harsh, change `ChancePerHour` / `HourGain`.
+- Rule: someone who just stepped off a machine must fall AWAY from it (machines are not in the NavMesh, so `LieRoom` sees free floor there).
+
+## 2026-12-22 (late night): AMBULANCE picks up injured workers - compiled 0 errors, EditMode 116/116, watched in Play, NOT committed
+
+- Trigger = `EmployeeLifecycleService.OnInjured` -> `AmbulanceService`: finish the job, lie down (`BreakActivity.LieHurt`), ambulance in (`EmployeeCar.EmergencyRun`), two paramedics + stretcher, out, then `ShiftDutyService.SendHomeInjured` (home until recovered, then drives in as usual). Off in HAL blocks. Limit 60 game min, then taken home without the scene. Only SERIOUS accidents (and injuries set by other code) use it. Test: `Tools > Employees > Test Accident > Serious` in Play.
+- Prefab `_Project/Resources/Prefabs/Ambulance.prefab`; parts FBX, palette texture (was packed inside the .blend, so Unity never got it), lamp + stretcher materials in `_Project/Models/Ambulance/`. Mr Savage's own .blend / FBX are untouched. Strobe, siren (synthesised, `Audio/SoundClips/AmbulanceSiren.wav`), wheels = `AmbulanceVehicle`.
+- Seen in Play: two full pickups, a save + load during one (person is at home), recovery -> drives back in and punches in. Not seen: a person hurt while driving a machine carried all the way out, trucks at the gate at the same time, the 60 min fallback; the siren was not judged by ear.
+- Known: paramedics and stretcher walk through machines / chairs in their way. The model has red crosses (a protected symbol): change before release.
+- Rule: a pose set in LateUpdate needs the Animator on AlwaysAnimate; an off-screen one writes the raw clip pose for a frame when it comes into view.
+
 ## 2026-12-22 (night): RISK gauge, coffee, lie-down - compiled 0 errors, EditMode 114/114, checked in Play, committed
 
-- `EmployeeRecord.accidentRisk` (0-100) + `coffeesThisShift`. Numbers in `AccidentRules` (tested), runtime in `AccidentService` (floor crew only, off in HAL blocks). NO accidents happen yet.
+- `EmployeeRecord.accidentRisk` (0-100) + `coffeesThisShift`. Numbers in `AccidentRules` (tested), runtime in `AccidentService` (floor crew only, off in HAL blocks). The accidents: section above.
 - Fills per minute worked (not while driving in, at the time clock, resting). Down: break 25, coffee 15 / 8 / 0, lie-down 50, going home 60, a whole day off = 0 (`DayEnded`, called from `ShiftDutyService.OnNewDay`). Missed break +5.
 - Actions menus (info card, Roster): "Get a Coffee", "Lie Down (1 h)" -> `AccidentService.TryAction` -> `BreakService.SendOnBreak(e, BreakKind, out why)`. RISK bar (live) on info card, Roster, Staff Files, hover card; alerts at 70 (amber) and 90 (red) in `HudAlertsRuntime`.
 - The cards now also say when someone is on a break / coming in / leaving (`BreakService.Describe ?? ShiftDutyService.Describe`).
@@ -26,7 +50,7 @@
 
 ## 2026-12-22: left SIDE DOCK with slide-out widgets - compiled 0 errors, EditMode 72/72, checked in Play at 16:9 and 4:3, committed
 
-- What: a strip on the left edge (`Hud/SideDock.cs`, style `Resources/UI/SideDock.uss`) with one tab per widget: Doors, Schedule, Shifts, Morale, Message log. Click a tab = slides in / out; Q (`GameAction.SideWidgets`) or the top button = all in / out. Drag a widget or its tab up / down to reorder, right to take it into the game, onto the bottom bar to dock it there, and any card back onto the strip.
+- What: a strip on the left edge (`Hud/SideDock.cs`, style `Resources/UI/SideDock.uss`) with one tab per widget: Doors, Schedule, Shifts, Morale, Message log. Click a tab = slides in / out; the top button = all in / out (`GameAction.SideWidgets` has no default key since 2026-12-22: Q turns the camera). Esc: closes the build menu but keeps an item being placed / moved on the mouse (`BuildMenuUI.CloseBuildMenu`; Delete is put away), the next Esc or any right click drops it to Idle, then Esc = pause menu. TopBarUI and PlacementStateMachine both read Esc in either order: `ClosedByEscapeFrame` / `OwnsEscape` keep one press to one step. Drag a widget or its tab up / down to reorder, right to take it into the game, onto the bottom bar to dock it there, and any card back onto the strip.
 - One card class for all of it: `DockableHudCard` now has `Place` (Floating / Tray / Side), `Side` (a `HudSideInfo`: title, icon, heights, status, full window) and `ApplyPlace`. Saved in PlayerPrefs `<key>_Place`, `_SideOrder`, `_SideY`, `_SideOpen`. `SideDockLayout` = pure height / position maths (tested): widgets shrink to their minimum to fit, then the longest-open one closes.
 - New widget = subclass `HudWidget` (`Collect` always runs, for the tab number; `Refresh` only while on screen; `Build(place)`) + one line in `BuildMenuUI.BuildSideDock`. Floating cards share `HudCardHeader`. Drawn icons: `HudIcon` (the morale face follows the score), `HudGlyph`.
 - The DOORS board of phase 2 is gone (`HudPhase2View` = alerts only). The old log title bar is hidden; its floating size is 420 x 380. Roster, Hiring, Staff files, New item and the employee card now open at x = 476, beside the widgets; the Roster is shorter so the Staff tray stays visible.

@@ -4,15 +4,15 @@ using GameCore.Services;
 using UnityEngine;
 
 /// <summary>Why someone is off the floor: the normal break, or something the player sent them for (2026-12-22).</summary>
-public enum BreakKind { Normal, Coffee, LieDown }
+public enum BreakKind { Normal, Coffee, LieDown, FirstAid, Party }
 
 /// <summary>
 /// The RISK gauge (Mr Savage, 2026-12-22): <see cref="EmployeeRecord.accidentRisk"/>, 0-100. Working fills it (faster when worn out, unhappy,
 /// on a machine or in overtime; a careful person slower), rest empties it. Numbers: <see cref="AccidentRules"/>.
-/// Accidents themselves are NOT built yet (plan: docs/superpowers/plans/2026-12-22-accidents.md, Task 4).
+/// The accidents themselves: AccidentService.Scene.cs.
 /// Floor crew only, and off in HAL blocks, like breaks.
 /// </summary>
-public class AccidentService : MonoBehaviour
+public partial class AccidentService : MonoBehaviour
 {
     public const string ActionCoffee = "Get a Coffee";
     public const string ActionLieDown = "Lie Down (1 h)";
@@ -24,7 +24,7 @@ public class AccidentService : MonoBehaviour
     private float _tick;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => s_instance = null;
+    private static void ResetStatics() { s_instance = null; s_scenes.Clear(); s_limping.Clear(); s_cam = null; s_greet = null; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -35,7 +35,7 @@ public class AccidentService : MonoBehaviour
         s_instance = go.AddComponent<AccidentService>();
     }
 
-    private void OnDestroy() { if (s_instance == this) s_instance = null; }
+    private void OnDestroy() { if (_life != null) _life.OnRecovered -= Recovered; if (s_instance == this) s_instance = null; }
 
     public static bool Active
     {
@@ -58,11 +58,12 @@ public class AccidentService : MonoBehaviour
         _tick -= Time.unscaledDeltaTime;
         if (_tick > 0f) return;
         _tick = 0.25f;
+        TickScenes();
 
         ServiceLocator.TryGet(out SimulationTimeService clock);
         if (clock == null || EmployeeRegistry.Instance == null) return;
         long now = clock.TotalMinutesElapsed;
-        if (_lastMinute < 0 || now < _lastMinute || now - _lastMinute > 24 * 60) { _lastMinute = now; _atWork.Clear(); }   // first tick / loaded save
+        if (_lastMinute < 0 || now < _lastMinute || now - _lastMinute > 24 * 60) { _lastMinute = now; _atWork.Clear(); _workedSinceRoll.Clear(); }   // first tick / loaded save
         long from = _lastMinute;
         _lastMinute = now;
         if (!Active || now == from) return;
@@ -90,6 +91,7 @@ public class AccidentService : MonoBehaviour
             if (minutes > 0) gain += minutes / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, false);
             if (overtime > 0) gain += overtime / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, true);
             if (gain > 0f) AddRisk(r, gain);
+            if (minutes + overtime > 0) RollFor(e, minutes + overtime, now - from);
         }
     }
 
@@ -110,6 +112,8 @@ public class AccidentService : MonoBehaviour
                      : kind == BreakKind.LieDown ? AccidentRules.LieDown : AccidentRules.Break;
         int shown = Mathf.RoundToInt(Mathf.Min(relief, r.accidentRisk));
         AddRisk(r, -relief);
+        if (kind is BreakKind.Normal or BreakKind.Coffee or BreakKind.Party && Random.value < AccidentRules.FoodChance(kind == BreakKind.Party))
+            Force(e, AccidentRules.PickFood(Random.value), food: true);
         if (kind != BreakKind.Normal && shown > 0) EmployeeMorale.Float(e, $"-{shown} risk", EmployeeMorale.UpColor);
     }
 

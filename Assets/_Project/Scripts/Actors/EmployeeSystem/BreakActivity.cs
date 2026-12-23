@@ -29,7 +29,7 @@ public class BreakActivity : MonoBehaviour
     public const float CoffeeChance = 0.8f;
 
     private enum Mode { None, Break, Desk }
-    private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug, Lying }
+    private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug, Lying, Dancing }
     private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach }
 
     private EmployeeIdentity _e;
@@ -97,6 +97,7 @@ public class BreakActivity : MonoBehaviour
     private bool _handAtMouth;
     private float _handAtMouthFor;
     /// <summary>Flat out on the floor for an hour (the player sent them, 2026-12-22): a looping clip owns the body.</summary>
+    public bool Dancing => _mode == Mode.Break && _step == Step.Dancing;
     public bool Lying => _mode == Mode.Break && _step == Step.Lying;
     public bool AtDesk => _mode == Mode.Desk;
 
@@ -122,6 +123,7 @@ public class BreakActivity : MonoBehaviour
 
         if (kind == BreakKind.LieDown && TryLieDown()) return;
         if (kind == BreakKind.Coffee) { FetchMugOrSit(1f); return; }
+        if (kind == BreakKind.Party) { StandStill(); _step = Step.Dancing; return; }
         if (kind == BreakKind.Normal && IsSmoker(_e))
         {
             _cig = BreakProps.MakeCigarette();
@@ -147,6 +149,19 @@ public class BreakActivity : MonoBehaviour
         if (_cig != null) _cig.gameObject.SetActive(false);
         return true;
     }
+
+    /// <summary>Hurt: down on their back where they are until <see cref="Abort"/> (<see cref="AmbulanceService"/>).</summary>
+    public bool LieHurt()
+    {
+        Abort();
+        _mode = Mode.Break;
+        if (TryLieDown()) return true;
+        _mode = Mode.None;
+        return false;
+    }
+
+    /// <summary>Which way the feet point while lying (turned along with a stretcher).</summary>
+    public void PointToes(Vector3 dir) { dir.y = 0f; if (Lying && dir.sqrMagnitude > 0.001f) _lieToes = dir.normalized; }
 
     private bool TryLieDown()
     {
@@ -202,7 +217,7 @@ public class BreakActivity : MonoBehaviour
     /// <summary>Ends everything at once: cigarette gone, mug snapped home, chair freed, standing, desk screen off.</summary>
     public void Abort()
     {
-        if (_step == Step.LightUp || _step == Step.Lying) { var clips = GetComponent<MoodClipPlayer>(); if (clips != null) clips.Stop(true); }
+        if (_step == Step.LightUp || _step == Step.Lying || _step == Step.Dancing) { var clips = GetComponent<MoodClipPlayer>(); if (clips != null) clips.Stop(true); }
         PutOutCigarette();
         if (_mug != null) { _mug.SnapHome(); _mug = null; }
         if (_office != null) { _office.SetScreen(false); _office = null; }
@@ -304,6 +319,12 @@ public class BreakActivity : MonoBehaviour
             case Step.Lying:
                 if (!MoodClipPlayer.For(this).IsPlaying) PlayLying();   // something cut it: down again
                 break;
+            case Step.Dancing:
+                var player = MoodClipPlayer.For(this);
+                if (player.IsPlaying) break;
+                var moves = MoodClipLibrary.Pick(UnityEngine.Random.value < 0.75f ? MoodClipKind.Happy : MoodClipKind.Celebrate);
+                if (moves != null && !moves.name.Contains("Sitting")) player.Play(moves, moves.isLooping ? UnityEngine.Random.Range(5f, 9f) : moves.length);
+                break;
             case Step.ToMug:
                 if (_mug == null) { GoToChair(); break; }
                 if (Arrived(_walkTarget, 1.3f)) { _nav?.CancelSeekPosition(); _step = Step.ReachMug; _reachLeft = 0.6f; }
@@ -334,7 +355,7 @@ public class BreakActivity : MonoBehaviour
                 break;
         }
 
-        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug && _step != Step.LightUp && _step != Step.Lying) TickBreakHabits(now);
+        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug && _step != Step.LightUp && _step != Step.Lying && _step != Step.Dancing) TickBreakHabits(now);
         if (_mode == Mode.Desk) TickDesk(now);
     }
 
@@ -571,6 +592,19 @@ public class BreakActivity : MonoBehaviour
     };
     private const float LyingBodyHalf = 0.12f;   // middle of the body to its back
     private bool _wasLying;
+    private AnimatorCullingMode? _culling;   // the visible Animator's own setting, put back when they are up again
+
+    /// <summary>Where the hips lie relative to this object, flat, in its own directions (the clip's feet are near the pivot, not the hips).</summary>
+    public Vector3 LyingHips
+    {
+        get
+        {
+            var hips = _visible != null ? _visible.GetBoneTransform(HumanBodyBones.Hips) : null;
+            if (hips == null) return Vector3.zero;
+            Vector3 d = Quaternion.Inverse(transform.rotation) * (hips.position - transform.position); d.y = 0f;
+            return d;
+        }
+    }
     private Vector3 _lieToes = Vector3.forward;   // the way the feet point: along the clearest floor
 
     /// <summary>The lying clip came in upright and more than a metre up: a straight body that never tips over (2026-12-22: people "slept" in
@@ -581,10 +615,17 @@ public class BreakActivity : MonoBehaviour
         if (!_wasLying) return;
         var clips = GetComponent<MoodClipPlayer>();
         float w = clips != null ? clips.Weight : 0f;
-        if (w <= 0.01f) { if (!Lying) _wasLying = false; return; }
+        if (w <= 0.01f)
+        {
+            if (!Lying) { _wasLying = false; if (_culling.HasValue && _visible != null) _visible.cullingMode = _culling.Value; _culling = null; }
+            return;
+        }
 
         CollectAnimators();
         if (_visible == null) return;
+        // An Animator that was off screen writes the raw (upright) clip pose at the moment it comes into view, after this ran: they stood
+        // up for a frame (seen on the stretcher, 2026-12-22). Keep it animating while they lie.
+        if (!_culling.HasValue) { _culling = _visible.cullingMode; _visible.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
         var hips = _visible.GetBoneTransform(HumanBodyBones.Hips);
         var head = _visible.GetBoneTransform(HumanBodyBones.Head);
         if (hips == null || head == null) return;

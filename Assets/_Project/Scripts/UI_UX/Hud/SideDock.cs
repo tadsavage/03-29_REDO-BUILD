@@ -36,7 +36,7 @@ namespace GameCore.Hud
     /// The LEFT SIDE DOCK (Mr Savage, 2026-12-22): a slim strip down the left edge with one tab per widget. A click on a tab slides its
     /// widget out from behind the strip; drag a widget (or its tab) up and down to rearrange, pull it to the right to take it into the
     /// game view (it goes on as a normal floating <see cref="DockableHudCard"/>, which can also be dropped on the bottom bar), and drop any
-    /// card on the strip to dock it here. The button at the top, or the key (Q), hides / shows them all.
+    /// card on the strip to dock it here. The button at the top, or a key if the player binds one, hides / shows them all.
     /// Positions come from <see cref="SideDockLayout"/>; motion is a small spring that sleeps when everything has settled.
     /// </summary>
     public sealed class SideDock
@@ -95,7 +95,7 @@ namespace GameCore.Hud
             master.AddToClassList("sd-master");
             _masterGlyph = new HudGlyph(HudGlyph.Kind.DoubleLeft, 20f, new Color(0.75f, 0.86f, 0.97f));
             master.Add(_masterGlyph);
-            RuntimeTooltip.Attach(master, "Hide or show all side widgets (" + KeyBindings.KeyName(KeyBindings.Get(GameAction.SideWidgets)) + ")");
+            RuntimeTooltip.Attach(master, "Hide or show all side widgets" + (KeyBindings.Get(GameAction.SideWidgets) == UnityEngine.InputSystem.Key.None ? "" : " (" + KeyBindings.KeyName(KeyBindings.Get(GameAction.SideWidgets)) + ")"));
             _strip.Add(master);
             _hint = new VisualElement { pickingMode = PickingMode.Ignore }; _hint.AddToClassList("sd-hint");
             _hint.Add(new HudGlyph(HudGlyph.Kind.Plus, 22f, new Color(0.62f, 0.84f, 1f)));

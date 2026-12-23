@@ -678,6 +678,21 @@ public class BuildMenuUI : MonoBehaviour
     /// <summary>Closes every report window (Escape).</summary>
     public void CloseReports() => _reportsController?.CloseAll();
 
+    public bool IsBuildOpen => _mode == HudMode.Build;
+
+    /// <summary>The frame Escape closed the build menu, so the same press does not also drop the item in hand.</summary>
+    public int ClosedByEscapeFrame { get; private set; } = -1;
+
+    /// <summary>Escape: closes the build menu. An item in hand stays on the mouse, so the player can go on placing.</summary>
+    public void CloseBuildMenu()
+    {
+        var tools = FindAnyObjectByType<PlacementStateMachine>();
+        if (tools != null) tools.BuildMenuClosed();
+        ClosedByEscapeFrame = Time.frameCount;
+        if (_dock != null && _dock.ActiveDepartment == "build") _dock.CloseTray();   // also leaves build mode
+        SetHudMode(HudMode.Play);
+    }
+
     /// <summary>Switches between Build and Play. No-ops if already in that mode.</summary>
     public void SetHudMode(HudMode mode)
     {

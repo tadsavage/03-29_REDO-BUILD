@@ -88,12 +88,12 @@ public class BreakService : MonoBehaviour
     /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.
     /// ALSO true while the worker is clocking out or off duty (<see cref="ShiftDutyService"/>): every place that hands out work
     /// already asks this, and "not here to take work" is exactly what it means there.</summary>
-    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e));
+    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e) || AmbulanceService.IsPatient(e) || AccidentService.IsHeld(e));
 
     public static bool IsOnBreak(string employeeGuid)
     {
         if (string.IsNullOrEmpty(employeeGuid)) return false;
-        if (ShiftDutyService.IsOffDuty(employeeGuid)) return true;
+        if (ShiftDutyService.IsOffDuty(employeeGuid) || AmbulanceService.IsPatient(employeeGuid) || AccidentService.IsHeld(employeeGuid)) return true;
         if (s_states.Count == 0) return false;
         foreach (var e in s_states.Keys)
             if (e != null && e.Record != null && e.Record.employeeGuid == employeeGuid) return true;
@@ -118,6 +118,9 @@ public class BreakService : MonoBehaviour
         minute = s.restUntil;
         return true;
     }
+
+    /// <summary>Called to a break and not in the room yet.</summary>
+    public static bool IsOnTheWayToRest(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && (s.phase == Phase.Due || s.phase == Phase.Walking);
 
     /// <summary>Between jobs: no live task, not on a pick run, not receiving, a driver's machine parked and empty.</summary>
     public static bool IsBetweenJobs(EmployeeIdentity e) => e != null && s_instance != null && s_instance.IsFree(e);
@@ -152,6 +155,8 @@ public class BreakService : MonoBehaviour
             Phase.Due when s.kind == BreakKind.LieDown => "Going to lie down after this job",
             Phase.Due => "Break called: finishing current job",
             Phase.Walking => "Walking to the break room",
+            Phase.Resting when s.kind == BreakKind.FirstAid => $"Getting over it in the break room ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
+            Phase.Resting when s.kind == BreakKind.Party => "Welcome-back party",
             Phase.WrappingUp => "Putting the coffee mug back",
             _ when s.kind == BreakKind.Coffee => $"Having a coffee ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
             _ when s.kind == BreakKind.LieDown => $"Lying down ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
@@ -173,7 +178,7 @@ public class BreakService : MonoBehaviour
         s_states[e] = new BreakState
         {
             phase = Phase.Due, kind = kind, since = s_instance._clock.TotalMinutesElapsed,
-            length = kind == BreakKind.LieDown ? AccidentRules.LieDownMinutes : AccidentRules.CoffeeMinutes
+            length = kind switch { BreakKind.LieDown => AccidentRules.LieDownMinutes, BreakKind.FirstAid => AccidentService.FirstAidMinutes, BreakKind.Party => AccidentService.PartyMinutes, _ => AccidentRules.CoffeeMinutes }
         };
         return true;
     }
@@ -250,12 +255,12 @@ public class BreakService : MonoBehaviour
     {
         if (e == null || !e.isActiveAndEnabled || e.Record == null || !e.Record.IsAvailableForWork) return false;
         if (!e.name.StartsWith("Employee_")) return false;   // not the portrait-booth clone
-        if (e.GetComponent<EmployeeTerminationWalk>() != null) return false;
+        if (e.GetComponent<EmployeeTerminationWalk>() != null || AccidentService.IsDown(e)) return false;
         return IsFloorRole(e.Record.role);
     }
 
     /// <summary>The jobs that take breaks in the break room and carry accident risk.</summary>
-    internal static bool IsFloorRole(EmployeeRole role)
+    public static bool IsFloorRole(EmployeeRole role)
     {
         var r = role.Normalize();
         return r == EmployeeRole.OrderSelector || r == EmployeeRole.Receiver
@@ -312,7 +317,7 @@ public class BreakService : MonoBehaviour
                 if (now - s.since > GiveUpWaitingMinutes)   // busy all break long: skipped
                 {
                     if (s.kind == BreakKind.Normal) AccidentService.AddRisk(e.Record, AccidentRules.MissedBreak);
-                    else SystemsLogWindow.Log($"{e.Record.employeeName} was too busy to {(s.kind == BreakKind.Coffee ? "get that coffee" : "go and lie down")}.");
+                    else if (s.kind == BreakKind.Coffee || s.kind == BreakKind.LieDown) SystemsLogWindow.Log($"{e.Record.employeeName} was too busy to {(s.kind == BreakKind.Coffee ? "get that coffee" : "go and lie down")}.");
                     Finish(e, s, back: false);
                     return;
                 }
