@@ -24,7 +24,7 @@ named constant in the file named next to it, so a retune is a one-line edit.
 - Pay: only on-duty hours are paid; overtime hours (asked OT or past the plan) at 1.5x. Unscheduled: old rule.
 
 ## Daily tick (`EmployeeStatSystem.TickDay`, at every game midnight, from `ShiftDutyService`)
-- Fatigue +15 per 8.5 h worked (scaled by hours), overtime hours count double; a day off recovers 20.
+- Fatigue +15 per 8.5 h worked (scaled by hours), overtime hours count double; the night at home gives 10 back (scheduled people only, 2026-12-22); a day off recovers 20.
 - Skill / safety / injury as before. The old flat "-1 morale per work day" is replaced by the mood rules below.
 
 ## Morale changes you can see (`EmployeeMorale.Change`)

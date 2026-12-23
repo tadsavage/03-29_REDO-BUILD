@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## NEXT SESSION: people systems (approved by Mr Savage 2026-12-22, only the fatigue fix is built)
+
+- **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Start with Task 2.
+- **Before the accidents if he still wants that order:** skill affecting speed (today only guards use `skillLevel`), and unhappy people warning then quitting (`EmployeeLifecycleService.Resign` has no caller). Both need a short design and his OK first.
+- **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
+- First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
+
 ## 2026-12-22 (evening): FPS on the top bar, "Time:" gone from the clock - compiled 0 errors, seen in Play at 16:9 and 4:3, committed
 
 - `TopBarUI.BuildFps` / `TickFps`: last box on the right, after MENU, always on, fixed 104 px wide, half-second average on unscaled time (also right while paused). Green 60+, yellow 30+, red below. The dev overlay FPS card (`DevHudWindow`) is unchanged.

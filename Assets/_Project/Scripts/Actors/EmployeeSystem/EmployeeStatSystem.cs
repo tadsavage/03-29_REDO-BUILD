@@ -43,6 +43,10 @@ public class EmployeeStatSystem : MonoBehaviour
     [SerializeField]
     private float _fatigueReplenishPerRestDay = 20f;
 
+    /// <summary>Fatigue a night at home gives back after a worked day. Without it a normal week (5 x 15 up, 2 x 20 down) climbed
+    /// to 100 and stayed there (Mr Savage, 2026-12-22). Only people with a schedule go home, so only they get it.</summary>
+    public const float NightRest = 10f;
+
     /// <summary>Skill points gained per work day (when not on leave).</summary>
     [SerializeField]
     private float _skillPointsPerWorkDay = 0.5f;
@@ -69,7 +73,7 @@ public class EmployeeStatSystem : MonoBehaviour
     /// <summary>
     /// The daily tick, run at every game midnight by <see cref="ShiftDutyService"/> for the day that just ended (2026-12-10:
     /// it used to have no caller and read the real-world weekday). Fatigue scales with the hours actually worked (overtime
-    /// hours count double, Tireless / Tires Easily scale it); a day off recovers. Morale is no longer a flat -1 per work
+    /// hours count double, Tireless / Tires Easily scale it), less a night of rest for scheduled people; a day off recovers more. Morale is no longer a flat -1 per work
     /// day: the day feeds the slow mood meter instead (<see cref="EmployeeMorale.DailyMood"/>).
     /// Unscheduled workers (no shift plan, on the floor around the clock) are counted as one standard shift a day.
     /// </summary>
@@ -93,7 +97,7 @@ public class EmployeeStatSystem : MonoBehaviour
         if (worked)
         {
             float shifts = scheduled ? (workedMinutes - overtimeMinutes) / Block + overtimeMinutes / Block * otMult : 1f;
-            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record), 0f, 100f);
+            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record) - (scheduled ? NightRest : 0f), 0f, 100f);
         }
         else
             record.fatigue = Mathf.Clamp(record.fatigue - rest, 0f, 100f);
