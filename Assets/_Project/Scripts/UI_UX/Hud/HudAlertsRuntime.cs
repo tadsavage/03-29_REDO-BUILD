@@ -147,6 +147,19 @@ namespace GameCore.Hud
                         $"{why}Out for {Mathf.Max(1, rec.injuryRecoveryDaysLeft)} day(s).", id.transform.position);
                 }
 
+            // People about to have an accident. Two keys, so waving the amber one away does not hide the red one.
+            if (reg != null && AccidentService.Active)
+                foreach (var id in reg.All)
+                {
+                    var rec = id != null ? id.Record : null;
+                    if (rec == null || rec.accidentRisk < AccidentRules.Amber || !BreakService.IsFloorCrew(id)) continue;
+                    if (ShiftDutyService.IsHome(id) || BreakService.IsOnRealBreak(id)) continue;   // already getting their rest
+                    bool red = rec.accidentRisk >= AccidentRules.Red;
+                    HudAlerts.Keep((red ? "risk90:" : "risk:") + rec.employeeGuid, red ? HudAlertLevel.Danger : HudAlertLevel.Warning,
+                        red ? $"{rec.employeeName} is about to get hurt" : $"{rec.employeeName} needs a rest",
+                        $"{AccidentService.Causes(id)}. Try a coffee, a lie-down or sending them home.", id.transform.position);
+                }
+
             // Cash below the floor.
             if (money != null && HudAlerts.CashLow(money.CurrentCapital))
                 HudAlerts.Keep("cash", HudAlertLevel.Danger, "Cash is low",

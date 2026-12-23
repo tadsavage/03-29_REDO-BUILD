@@ -244,6 +244,11 @@
     background-color: rgba(220, 80, 70, 0.16);
     border-color: rgba(220, 80, 70, 0.55);
 }
+.hb-chip-careless {
+    color: rgb(255, 205, 140);
+    background-color: rgba(255, 153, 41, 0.16);
+    border-color: rgba(255, 153, 41, 0.55);
+}
 
 /* The applicant's pitch, in their own words */
 .hb-quote {

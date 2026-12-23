@@ -55,13 +55,18 @@ public static class HiringCandidateGenerator
         float ambition = Random.Range(0.95f, 1.18f);
         float asking = Mathf.Clamp(fair * ambition, min, max * 1.10f);
 
+        string strength = HiringTraitLoader.RandomStrength(), weakness = HiringTraitLoader.RandomWeakness();
+        record.safety = AccidentRules.SafetyFor(strength, record.safety);
+        // Nobody is "Safety First" and "Cuts Corners" at once.
+        for (int i = 0; i < 10 && strength == AccidentRules.SafetyFirst && weakness == AccidentRules.CutsCorners; i++) weakness = HiringTraitLoader.RandomWeakness();
+
         return new HiringCandidate
         {
             record = record,
             role = role,
             yearsExperience = years,
-            strength = HiringTraitLoader.RandomStrength(),
-            weakness = HiringTraitLoader.RandomWeakness(),
+            strength = strength,
+            weakness = weakness,
             minWage = min,
             maxWage = max,
             askingSalary = Round2(asking),

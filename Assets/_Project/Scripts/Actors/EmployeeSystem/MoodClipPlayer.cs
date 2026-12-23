@@ -31,7 +31,7 @@ public class MoodClipPlayer : MonoBehaviour
     }
 
     /// <summary>Plays <paramref name="clip"/> for <paramref name="seconds"/> real game seconds (looped if it is a looping clip).</summary>
-    public bool Play(AnimationClip clip, float seconds)
+    public bool Play(AnimationClip clip, float seconds, bool footIK = true)
     {
         if (clip == null) return false;
         var anim = VisibleAnimator();
@@ -41,7 +41,7 @@ public class MoodClipPlayer : MonoBehaviour
 
         var old = _output.GetSourcePlayable();
         var p = AnimationClipPlayable.Create(_graph, clip);
-        p.SetApplyFootIK(true);
+        p.SetApplyFootIK(footIK);
         p.SetTime(0);
         _output.SetSourcePlayable(p);
         if (old.IsValid()) old.Destroy();

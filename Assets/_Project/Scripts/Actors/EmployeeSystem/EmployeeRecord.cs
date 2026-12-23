@@ -53,6 +53,10 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public float morale;
     public float skill;
     public int   skillLevel;
+    /// <summary>Accident risk 0-100: work fills it, rest empties it (AccidentService, 2026-12-22).</summary>
+    public float accidentRisk;
+    /// <summary>Coffees the player sent them for since they came in: each helps less.</summary>
+    public int   coffeesThisShift;
 
     // ─── Asset keys ───────────────────────────────────────────────────────────
     public string avatarResourceKey;

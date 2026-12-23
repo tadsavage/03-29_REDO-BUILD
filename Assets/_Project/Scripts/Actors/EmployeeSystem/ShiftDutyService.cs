@@ -781,6 +781,7 @@ public class ShiftDutyService : MonoBehaviour
                 bool scheduled = ShiftClock.IsScheduled(r);
                 EmployeeStatSystem.DailyTick(r, r.minutesWorkedToday, r.overtimeMinutesToday, scheduled);
                 EmployeeTraits.DailyGrowth(r, e);
+                AccidentService.DayEnded(r, scheduled);
             }
             EmployeeCareer.EndOfDay(r, r.minutesWorkedToday, r.overtimeMinutesToday);
             r.minutesWorkedToday = 0;

@@ -84,9 +84,10 @@ public class EmployeeBodyLanguage : MonoBehaviour
 
         // ── Mixamo clips (2026-12-15) ───────────────────────────────────────────────────────────────
         var ba = BreakActivity.Get(_identity);
-        bool bodyBusy = ba != null && ba.Busy && !ba.LightingUp;   // break chair / mug / cigarette / desk: BreakActivity poses the body (its light-up clip excepted)
+        bool bodyBusy = ba != null && ba.Busy && !ba.LightingUp && !ba.Lying;   // break chair / mug / cigarette / desk: BreakActivity poses the body (its light-up clip excepted)
         bool clipOn = _clips != null && _clips.IsPlaying;
-        if (clipOn && (walking || carrying || bodyBusy)) { _clips.Stop(true); }
+        bool lying = ba != null && ba.Lying;   // a nudge from someone passing is not walking (it stood them up, 2026-12-22)
+        if (clipOn && !lying && (walking || carrying || bodyBusy)) { _clips.Stop(true); }
         bool clipShowing = _clips != null && _clips.Weight > 0.5f;
 
         if (!clipShowing) Posture(walking, t);

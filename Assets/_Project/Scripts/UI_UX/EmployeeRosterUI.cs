@@ -317,6 +317,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         public VisualElement Dot;
         public Label Status;
         public bool Working;
+        public VisualElement Risk;   // its RISK row, kept live
     }
     private readonly List<LiveCard> _live = new List<LiveCard>();
     private MHEOperatorSlot[] _mheSlots = new MHEOperatorSlot[0];
@@ -417,7 +418,11 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         var stats = new VisualElement();
         stats.AddToClassList("er-stats");
         stats.Add(StatRow("Fatigue", r.fatigue, "er-fatigue", "er-fatigue-fill"));
-        stats.Add(StatRow("Safety",  r.safety,  "er-safety",  "er-safety-fill"));
+        var risk = StatRow("Risk", r.accidentRisk, "er-risk", "er-risk-fill");
+        RuntimeTooltip.Attach(risk, "Chance of an accident. Work fills it; breaks, a coffee, lying down or going home bring it down.");
+        stats.Add(risk);
+        live.Risk = risk;
+        RefreshRisk(live);
         stats.Add(StatRow("Morale",  r.morale,  "er-morale",  "er-morale-fill"));
         stats.Add(StatRow("Skill",   r.skill,   "er-skill",   "er-skill-fill"));
         card.Add(stats);
@@ -439,6 +444,16 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         moodChip.AddToClassList("er-chip");
         moodChip.AddToClassList(moodClass);
         chips.Add(moodChip);
+
+        string care = AccidentService.CareTag(r);
+        if (care != null)
+        {
+            var careChip = new Label(care);
+            careChip.AddToClassList("er-chip");
+            careChip.AddToClassList(care == "Careless" ? "er-chip-warn" : "er-chip-good");
+            RuntimeTooltip.Attach(careChip, care == "Careless" ? AccidentRules.CarelessTip : AccidentRules.CarefulTip);
+            chips.Add(careChip);
+        }
 
         if (r.fatigue >= 75f)
         {
@@ -466,6 +481,8 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         var roleAssignment = r.role.RoleSpecificAssignment();
         if (roleAssignment.HasValue)
             choices.Add(roleAssignment.Value.DisplayName());
+        choices.Add(AccidentService.ActionCoffee);
+        choices.Add(AccidentService.ActionLieDown);
         choices.Add("Ask to Work OT");
         choices.Add("Send Home");
         choices.Add("Terminate");
@@ -492,11 +509,29 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
     {
         if (l?.Id == null || l.Id.Record == null) return;
         string text = GetCurrentActionText(l.Id.Record, slots ?? new MHEOperatorSlot[0]);
-        l.Working = text != "Patrolling";
+        string away = BreakService.Describe(l.Id) ?? ShiftDutyService.Describe(l.Id);
+        if (away != null) text = away;
+        l.Working = away == null && text != "Patrolling";
         l.Status.text = text;
         l.Status.style.color = l.Working ? (Color)new Color32(190, 240, 200, 255) : (Color)new Color32(150, 170, 190, 255);
         l.Dot.style.backgroundColor = l.Working ? WorkingDot : IdleDot;
         if (!l.Working) l.Dot.style.opacity = 1f;
+        RefreshRisk(l);
+    }
+
+    private static void RefreshRisk(LiveCard l)
+    {
+        if (l.Risk == null) return;
+        float risk = l.Id.Record.accidentRisk;
+        var c = AccidentService.RiskColor(risk);
+        var fill = l.Risk.Q(className: "er-bar-fill");
+        fill.userData = risk;
+        fill.style.width = Length.Percent(risk);
+        fill.style.backgroundColor = c;
+        l.Risk.Q<Label>(className: "er-stat-name").style.color = c;
+        var v = l.Risk.Q<Label>(className: "er-stat-val");
+        v.text = $"{Mathf.RoundToInt(risk)}%";
+        v.style.color = c;
     }
 
     /// <summary>While the roster is open: statuses refresh every second, working dots pulse.</summary>
@@ -594,7 +629,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         bg.Add(fill);
 
         // A worrying number glows: fatigue high or morale / safety low.
-        bool alarm = (fillClass == "er-fatigue-fill" && pct >= 80f) || (fillClass == "er-morale-fill" && pct < 25f) || (fillClass == "er-safety-fill" && pct < 25f);
+        bool alarm = (fillClass == "er-fatigue-fill" && pct >= 80f) || (fillClass == "er-morale-fill" && pct < 25f);
         if (alarm) valLbl.AddToClassList("er-stat-alarm");
 
         row.Add(nameLbl);
@@ -619,6 +654,8 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             EmployeeAssignmentService.Assign(identity, EmployeeAssignment.Patrol);
             return;
         }
+
+        if (AccidentService.TryAction(action, identity)) return;
 
         if (action == "Ask to Work OT")
         {

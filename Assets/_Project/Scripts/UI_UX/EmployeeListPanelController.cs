@@ -58,6 +58,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 
     // live bits of the open profile
     private Label _liveLine, _liveBadge;
+    private VisualElement _riskRow;   // the RISK bar of the open file, kept live
     private IVisualElementScheduledItem _ticker;
     private float _fireArmedUntil;
 
@@ -274,7 +275,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
                 if (r.status == EmploymentStatus.Suspended) return "Suspended: not coming in until you bring them back.";
                 return "On leave: not coming in until you bring them back.";
         }
-        string duty = e.Identity != null ? ShiftDutyService.Describe(e.Identity) : null;
+        string duty = e.Identity != null ? BreakService.Describe(e.Identity) ?? ShiftDutyService.Describe(e.Identity) : null;
         if (!string.IsNullOrEmpty(duty)) return duty;
         return "At work: " + (r.currentAssignment switch
         {
@@ -546,8 +547,22 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         if (_selected != null)
         {
             if (_liveLine != null) _liveLine.text = LiveLine(_selected);
+            RefreshRisk();
             if (_liveBadge != null) { var (w, c) = StatusOf(_selected); _liveBadge.text = w.ToUpper(); Badge(_liveBadge, c); }
         }
+    }
+
+    /// <summary>Children of a StatBar: name, track (with the fill in it), value.</summary>
+    private void RefreshRisk()
+    {
+        if (_riskRow == null || _selected?.Record == null) return;
+        float risk = _selected.Record.accidentRisk;
+        var c = AccidentService.RiskColor(risk);
+        _riskRow[0].style.color = c;
+        _riskRow[1][0].style.backgroundColor = c;
+        _riskRow[1][0].style.width = Length.Percent(risk);
+        ((Label)_riskRow[2]).text = $"{risk:0}%";
+        _riskRow[2].style.color = risk >= AccidentRules.Red ? BadC : Ink;
     }
 
     // ─── Profile ──────────────────────────────────────────────────────────────────────────────────────
@@ -715,7 +730,9 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     {
         var s = Section(g == Group.Former ? "CONDITION WHEN THEY LEFT" : "HOW THEY'RE DOING");
         s.Add(StatBar("Fatigue", r.fatigue, new Color32(220, 60, 60, 255), r.fatigue >= 80f));
-        s.Add(StatBar("Safety", r.safety, new Color32(236, 201, 40, 255), r.safety < 25f));
+        _riskRow = null;
+        if (g != Group.Former)
+            s.Add(_riskRow = StatBar("Risk", r.accidentRisk, AccidentService.RiskColor(r.accidentRisk), r.accidentRisk >= AccidentRules.Red));
         s.Add(StatBar("Morale", r.morale, new Color32(80, 200, 100, 255), r.morale < 25f));
         s.Add(StatBar("Skill", r.skill, new Color32(230, 238, 246, 255), false));
         if (r.role == EmployeeRole.Security)   // the two guard stats (GuardStats, 2026-12-17), 1-10 shown as 10-100
@@ -946,6 +963,22 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         ends.Add(mw);
         ends.Add(Txt("happy", 11, Dim));
         s.Add(ends);
+
+        string care = AccidentService.CareTag(r);
+        if (care != null)
+        {
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill(care, care == "Careless" ? WarnC : GoodC);
+            chip.style.minWidth = 130f;
+            chip.style.flexShrink = 0f;
+            row.Add(chip);
+            var d = Txt(care == "Careless" ? "Their risk of an accident fills faster while they work." : "Their risk of an accident fills slower while they work.", 12, Soft);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            d.style.flexShrink = 1f;
+            d.style.marginLeft = 8f;
+            row.Add(d);
+            s.Add(row);
+        }
 
         for (int i = 0; i < (r.traits?.Count ?? 0); i++)
         {

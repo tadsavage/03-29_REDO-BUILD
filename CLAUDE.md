@@ -1,11 +1,23 @@
 # CLAUDE.md
 
-## NEXT SESSION: people systems (approved by Mr Savage 2026-12-22, only the fatigue fix is built)
+## NEXT SESSION: people systems (approved by Mr Savage 2026-12-22; fatigue fix + risk gauge built)
 
-- **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Start with Task 2.
+- **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Tasks 2 and 3 (risk gauge) are built, see the section below. Next: finish its open checks, then Task 4.
 - **Before the accidents if he still wants that order:** skill affecting speed (today only guards use `skillLevel`), and unhappy people warning then quitting (`EmployeeLifecycleService.Resign` has no caller). Both need a short design and his OK first.
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
+
+## 2026-12-22 (night): RISK gauge, coffee, lie-down - compiled 0 errors, EditMode 114/114, checked in Play, committed
+
+- `EmployeeRecord.accidentRisk` (0-100) + `coffeesThisShift`. Numbers in `AccidentRules` (tested), runtime in `AccidentService` (floor crew only, off in HAL blocks). NO accidents happen yet.
+- Fills per minute worked (not while driving in, at the time clock, resting). Down: break 25, coffee 15 / 8 / 0, lie-down 50, going home 60, a whole day off = 0 (`DayEnded`, called from `ShiftDutyService.OnNewDay`). Missed break +5.
+- Actions menus (info card, Roster): "Get a Coffee", "Lie Down (1 h)" -> `AccidentService.TryAction` -> `BreakService.SendOnBreak(e, BreakKind, out why)`. RISK bar (live) on info card, Roster, Staff Files, hover card; alerts at 70 (amber) and 90 (red) in `HudAlertsRuntime`.
+- The cards now also say when someone is on a break / coming in / leaving (`BreakService.Describe ?? ShiftDutyService.Describe`).
+- Seen in Play: filling, coffee -15 then -8, break -25, lie-down -50, lying pose held, going home -60, both alerts, break / duty texts, info card, Roster, Staff Files; both fields are in the save data. NOT seen: a real load of a save with risk in it, the third coffee.
+- FIXED (EditMode 105/105): new hires jammed at the shipping door by the break room (30 to 100+ game minutes). The ShippingDoor prefab keeps the NavMesh block for its LEFT FRAME on the rolling panel (`Door.001`, two RollupDoorControllers share it). While the panel moved the block stopped carving, so paths cut through the frame, but it still held people back, and a worker standing there kept the door moving. `RollupDoorController.PinObstacle` moves the block to a still object `DoorFrameNavBlock`. Five hires then walked straight through and punched in 08:35-08:56. Rule: never put a carving obstacle for a fixed thing on a part that moves.
+- SAFETY is a tag now, not a bar (Mr Savage): `AccidentRules.CareTag` = "Careless" under 40, "Careful" from 75, nothing between; only for floor jobs (`BreakService.IsFloorRole`). Shown on the Hiring Board, info card (role line), hover card (LVL line), Roster chip, Staff Files > Personality. The stat (`record.safety`) still scales how fast risk fills. The "Safety First" strength now sets it to 80-95 when the applicant is made (strengths are not kept after hiring), never together with "Cuts Corners". Morale widget: "Highest risk" replaced the Safety meter.
+- Lying down: the "Laying Idle" clip imports UPRIGHT and 1.2 m up (so do the other lying clips: Sleeping Idle, Laying Breathless, Fallen Idle). `BreakActivity.LayOnFloor` tips the body onto its back and sets it on the floor; foot IK must be off for it (`MoodClipPlayer.Play(footIK: false)`). `BreakRoom.TryTakeFloorSpot` picks the clearest floor, 2 m+ from the time clock. Task 4 (the hurt person on the floor) needs the same treatment. Check poses with a screenshot: the clip name and weight looked right while the body floated.
+- The one "no progress toward task target ... 23 m short, path PathComplete" per person on that walk is a false alarm: the route loops round the building; they never stop.
 
 ## 2026-12-22 (evening): FPS on the top bar, "Time:" gone from the clock - compiled 0 errors, seen in Play at 16:9 and 4:3, committed
 

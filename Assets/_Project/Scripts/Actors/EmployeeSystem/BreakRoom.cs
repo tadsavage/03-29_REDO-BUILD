@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.AI;
 
 /// <summary>
 /// A placed break room. Workers on break (<see cref="BreakService"/>) walk to one of its spots, wait out the break and go back to work.
@@ -103,6 +104,48 @@ public class BreakRoom : MonoBehaviour
         if (!_taken.ContainsKey(spot)) _taken[spot] = who;
         return true;
     }
+
+    /// <summary>A free spot to lie down on: the one with the most clear floor head to toe, never within 2 m of the time clock (people queue
+    /// there). False if there is none; the caller then takes any spot.</summary>
+    public bool TryTakeFloorSpot(EmployeeIdentity who, NavMeshQueryFilter filter, out Transform spot)
+    {
+        spot = null;
+        Release(who);
+        float best = 0.3f;   // less than this either way is no place to lie
+        foreach (var s in _spots)
+        {
+            if (s == null || _taken.ContainsKey(s)) continue;
+            var clock = TimeClock.Nearest(s.position);
+            if (clock != null && clock.IsUsable)
+            {
+                Vector3 d = clock.PunchSpot - s.position; d.y = 0f;
+                if (d.magnitude < 2f) continue;
+            }
+            float room = LieRoom(s.position, filter, out _);
+            if (room > best) { best = room; spot = s; }
+        }
+        if (spot == null) return false;
+        _taken[spot] = who;
+        return true;
+    }
+
+    /// <summary>Clear floor (metres, at most 1) both ways from <paramref name="p"/> along the best direction to lie in.</summary>
+    public static float LieRoom(Vector3 p, NavMeshQueryFilter filter, out Vector3 toes)
+    {
+        toes = Vector3.forward;
+        if (!NavMesh.SamplePosition(p, out var at, 0.6f, filter)) return 0f;
+        float best = -1f;
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 dir = Quaternion.Euler(0f, i * 22.5f, 0f) * Vector3.forward;
+            float a = Clear(at.position, dir, filter), b = Clear(at.position, -dir, filter);
+            if (Mathf.Min(a, b) > best) { best = Mathf.Min(a, b); toes = dir; }
+        }
+        return Mathf.Max(0f, best);
+    }
+
+    private static float Clear(Vector3 p, Vector3 dir, NavMeshQueryFilter filter)
+        => NavMesh.Raycast(p, p + dir, out var hit, filter) ? hit.distance : 1f;
 
     public void Release(EmployeeIdentity who)
     {

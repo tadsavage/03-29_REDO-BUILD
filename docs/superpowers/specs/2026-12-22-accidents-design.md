@@ -7,7 +7,7 @@ maintenance shop) stays a later, separate project; see `FUTURE_IDEAS.md` and the
 Overworking people should have a cost you can see coming and prevent. A well-run warehouse should almost never have an accident.
 
 ## The gauge: RISK (0 to 100)
-A new number on `EmployeeRecord`, filling up while someone works. The existing SAFETY stat (high = careful) stays and slows the filling,
+A new number on `EmployeeRecord`, filling up while someone works. The existing SAFETY stat (high = careful; shown since 2026-12-22 as a Careful / Careless tag, not a bar) stays and slows the filling,
 so the two bars never mean opposite things under one name.
 
 Per hour worked:

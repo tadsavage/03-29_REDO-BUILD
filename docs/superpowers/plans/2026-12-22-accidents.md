@@ -47,7 +47,7 @@ Assert.AreEqual(30f, After(50f, 0, 0, true), 0.01f);
 ```
 - [x] Run them, expect the first two and the last to fail. Subtract `NightRest` after a worked, scheduled day. Run again: all pass.
 
-### Task 2: Risk maths
+### Task 2: Risk maths - DONE 2026-12-22
 **Files:** Create `AccidentRules.cs`. Test: `Tests/EditMode/AccidentRulesTests.cs`
 
 **Interfaces:** Produces:
@@ -70,12 +70,12 @@ Assert.AreEqual(2.8f, AccidentRules.HourGain(0, 60, 100, false, false), 0.01f);
 ```
 - [ ] Run, see them fail to compile, implement from the spec tables, run: all pass.
 
-### Task 3: The gauge in the game
+### Task 3: The gauge in the game - BUILT 2026-12-22, open checks listed in CLAUDE.md
 **Files:** Modify `EmployeeRecord.cs` (`public float accidentRisk; public int coffeesThisShift;`), `BreakService.cs`, `EmployeeInfoUI.cs`,
 `EmployeeRosterUI.cs`, `EmployeeListPanelController.cs`, `EmployeeWorldBanners.cs`, `Hud/HudAlertsRuntime.cs`. Create `AccidentService.cs`.
 
 **Interfaces:** Consumes Task 2. Produces: `AccidentService.AddRisk(EmployeeRecord r, float delta)` (clamped 0..100),
-`BreakService.SendOnBreak(EmployeeIdentity e, int minutes)` (false with no break room or already on break), `event Action<EmployeeIdentity,int> BreakService.OnBreakRested`.
+`BreakService.SendOnBreak(EmployeeIdentity e, BreakKind kind, out string why)` (false + a reason), `AccidentService.Rested(e, kind)` when a break is taken to its end.
 
 - [ ] `AccidentService` (self-bootstrapping, 0.25 s tick): for every game hour a person worked (same test as `ShiftDutyService`:
   `ShiftClock.ShouldBeWorking` and not home) add `HourGain`. A clock jump of more than 2 h adds risk but rolls nothing.
