@@ -4,7 +4,7 @@ using GameCore.Services;
 using UnityEngine;
 
 /// <summary>Why someone is off the floor: the normal break, or something the player sent them for (2026-12-22).</summary>
-public enum BreakKind { Normal, Coffee, LieDown, FirstAid, Party }
+public enum BreakKind { Normal, Coffee, LieDown, FirstAid, Party, Pizza }
 
 /// <summary>
 /// The RISK gauge (Mr Savage, 2026-12-22): <see cref="EmployeeRecord.accidentRisk"/>, 0-100. Working fills it (faster when worn out, unhappy,
@@ -110,9 +110,11 @@ public partial class AccidentService : MonoBehaviour
         if (r == null || !Active) return;
         float relief = kind == BreakKind.Coffee ? AccidentRules.CoffeeRelief(r.coffeesThisShift++)
                      : kind == BreakKind.LieDown ? AccidentRules.LieDown : AccidentRules.Break;
+        if (kind == BreakKind.Coffee && r.coffeesThisShift == 1) EmployeeFeelings.Add(r, Feeling.Appreciated, 4f);   // the boss got them a coffee
+        if (kind == BreakKind.Party) EmployeeFeelings.Add(r, Feeling.Fun, 6f);
         int shown = Mathf.RoundToInt(Mathf.Min(relief, r.accidentRisk));
         AddRisk(r, -relief);
-        if (kind is BreakKind.Normal or BreakKind.Coffee or BreakKind.Party && Random.value < AccidentRules.FoodChance(kind == BreakKind.Party))
+        if (kind is BreakKind.Normal or BreakKind.Coffee or BreakKind.Party or BreakKind.Pizza && Random.value < AccidentRules.FoodChance(kind is BreakKind.Party or BreakKind.Pizza))
             Force(e, AccidentRules.PickFood(Random.value), food: true);
         if (kind != BreakKind.Normal && shown > 0) EmployeeMorale.Float(e, $"-{shown} risk", EmployeeMorale.UpColor);
     }

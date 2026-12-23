@@ -29,7 +29,7 @@ public static class WorkPace
         float mt = m < 50f ? Mathf.Lerp(MoraleFloor, 1f, m / 50f) : Mathf.Lerp(1f, MoraleTop, (m - 50f) / 50f);
         float f = Mathf.Clamp(r.fatigue, 0f, 100f);
         float ft = f <= FatigueStart ? 1f : Mathf.Lerp(1f, FatigueFloor, (f - FatigueStart) / (100f - FatigueStart));
-        float p = mt * ft;
+        float p = mt * ft * (JobTalkService.IsSulking(r) ? JobTalkRules.SulkPace : 1f) * SurveyService.PaceFactor(r) * RomanceService.PaceFactor(r);
         return float.IsNaN(p) ? 1f : Mathf.Clamp(p, Min, Max);
     }
 
@@ -46,6 +46,8 @@ public static class WorkPace
         if (pct == 100 || r == null) return null;
         var why = new System.Collections.Generic.List<string>();
         if (r.fatigue >= 85f) why.Add("exhausted"); else if (r.fatigue > FatigueStart + 10f) why.Add("tired");
+        if (JobTalkService.IsSulking(r)) why.Add("sulking");
+        if (SurveyService.PaceFactor(r) > 1f) why.Add("scared of you");
         if (r.morale <= 25f) why.Add("miserable"); else if (r.morale < 40f) why.Add("fed up");
         else if (r.morale >= 80f) why.Add("fired up"); else if (r.morale >= 65f) why.Add("happy");
         return why.Count > 0 ? $"Work pace {pct}% ({string.Join(", ", why)})" : $"Work pace {pct}%";

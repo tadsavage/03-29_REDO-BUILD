@@ -26,6 +26,7 @@ public static class FinanceCategory
     public const string Taxes          = "Taxes";
     public const string Fines          = "Fines";
     public const string Medical        = "Medical";
+    public const string CrewTreats     = "Crew Treats";   // donuts, pizza, family day (TreatService)
     public const string Shrink         = "Shrink";
     public const string AdminMarketing = "Admin-Marketing";
     public const string RentalEquip    = "Rental Equip";
@@ -59,7 +60,7 @@ public static class FinanceCategory
         LeaseMortgage, Wages, ContractLabor, LossPrevention, Sanitation, Maintenance,
         MHECosts, PalletLeaseRepair, Transportation,
         Bribes, Insurance, Electricity, Garbage, Groundskeeping,
-        Taxes, Fines, Medical, Shrink, AdminMarketing, RentalEquip
+        Taxes, Fines, Medical, CrewTreats, Shrink, AdminMarketing, RentalEquip
     };
 
     // Maps an ObjDataSO.category string to the correct finance expense category
@@ -94,6 +95,7 @@ public static class FinanceCategory
         ContractLabor      => ContractLabor,
         Wages              => Wages,
         Medical            => Medical,
+        CrewTreats         => CrewTreats,
         _                  => Maintenance,
     };
 

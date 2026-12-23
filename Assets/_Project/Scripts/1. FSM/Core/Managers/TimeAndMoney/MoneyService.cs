@@ -83,7 +83,7 @@ namespace GameCore.Economy
         {
             _buildSpend = spend; _initialBuildCost = initialBuildCost; _buildPhaseOver = buildPhaseOver;
         }
-        private static bool IsBuildCategory(string c) => c != "Inventory" && c != FinanceCategory.Transportation && c != FinanceCategory.Medical;
+        private static bool IsBuildCategory(string c) => c != "Inventory" && c != FinanceCategory.Transportation && c != FinanceCategory.Medical && c != FinanceCategory.CrewTreats;
 
         // Today's RECURRING hourly-cost spending split into two categories:
         // - _spentTodayUpkeep: object maintenance costs only (from EconomyService)
@@ -259,9 +259,7 @@ namespace GameCore.Economy
                 Debug.Log($"[MoneyService] Player recovered from bankruptcy. Capital: ${_currentCapital:N0}");
             }
 
-            PublishMoneyChanged(reason, amount);
-
-            // Track lifetime income
+            // Track lifetime income (before the event: listeners read today's totals, which used to lag one change behind)
             if (!_lifetimeIncome.ContainsKey(reason)) _lifetimeIncome[reason] = 0;
             _lifetimeIncome[reason] += amount;
 
@@ -269,6 +267,8 @@ namespace GameCore.Economy
             _revenueThisHour += amount;
             _revenueToday += amount;
             _revenueThisWeek += amount;
+
+            PublishMoneyChanged(reason, amount);
         }
 
         public void RemoveCapital(int amount, string reason = "Expense")
@@ -322,14 +322,7 @@ namespace GameCore.Economy
                 Debug.LogWarning($"[MoneyService] Player is now bankrupt! Capital: ${_currentCapital:N0}");
             }
 
-            PublishMoneyChanged(reason, -amount);
-
-            if (!wasBankrupt && _isBankrupt)
-            {
-                _eventManager?.Publish(GameEvents.Economy.OnBankrupt);
-            }
-
-            // Track lifetime expenses
+            // Track lifetime expenses (before the events, see AddCapital)
             if (!_lifetimeExpenses.ContainsKey(reason)) _lifetimeExpenses[reason] = 0;
             _lifetimeExpenses[reason] += amount;
 
@@ -337,6 +330,13 @@ namespace GameCore.Economy
             _expensesThisHour += amount;
             _expensesToday += amount;
             _expensesThisWeek += amount;
+
+            PublishMoneyChanged(reason, -amount);
+
+            if (!wasBankrupt && _isBankrupt)
+            {
+                _eventManager?.Publish(GameEvents.Economy.OnBankrupt);
+            }
 
             return true;
         }

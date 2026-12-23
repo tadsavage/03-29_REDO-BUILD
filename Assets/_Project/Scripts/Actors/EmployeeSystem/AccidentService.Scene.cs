@@ -83,10 +83,13 @@ public partial class AccidentService
     public static bool IsLimping(EmployeeIdentity e) => s_limping.Count > 0 && s_limping.Contains(e);
 
     /// <summary>An accident for this person at their next free moment. False when they can't have one now.</summary>
-    public static bool Force(EmployeeIdentity e, AccidentSeverity sev, bool food = false)
+    public static bool Force(EmployeeIdentity e, AccidentSeverity sev, bool food = false) => Force(e, sev, null, null, food);
+
+    /// <summary>The same with a given injury and cause (a fist fight, a shot): no accident, so nobody blames the floor.</summary>
+    public static bool Force(EmployeeIdentity e, AccidentSeverity sev, string what, string how, bool food = false)
     {
         if (!Active || !BreakService.IsFloorCrew(e) || ShiftDutyService.IsOffDuty(e) || IsHeld(e)) return false;
-        s_scenes.Add(new Scene { e = e, sev = sev, food = food, since = GameWeek.NowMinute });
+        s_scenes.Add(new Scene { e = e, sev = sev, food = food, what = what, how = how, since = GameWeek.NowMinute });
         return true;
     }
 
@@ -251,19 +254,21 @@ public partial class AccidentService
     private void Begin(Scene s, long now)
     {
         var r = s.e.Record;
-        s.why = Causes(s.e);
+        bool given = s.what != null;
+        s.why = given ? "Heartbroken" : Causes(s.e);
         var around = Around(s.e, out var driver);
         var injury = AccidentInjuries.Pick(s.sev, s.food ? InjuryNeed.Food : around, Random.value);
-        s.what = injury.what;
-        s.how = AccidentInjuries.Fill(injury.how, MachineOf(s.e), driver != null ? driver.Record.employeeName : null, MachineOf(driver));
+        if (!given) s.what = injury.what;
+        if (!given) s.how = AccidentInjuries.Fill(injury.how, MachineOf(s.e), driver != null ? driver.Record.employeeName : null, MachineOf(driver));
         r.injuryFate = s.sev == AccidentSeverity.Fatal ? InjuryFate.Died
             : s.sev == AccidentSeverity.LostLimb && Random.value < AccidentRules.OutForGoodChance ? InjuryFate.OutForGood : InjuryFate.Recovers;
+        if (!given && injury.need == InjuryNeed.NearDriver && driver != null) HrService.File(driver, Infraction.HurtCoworker, $"Drove into {r.employeeName}: {Low(s.what)}.", r.employeeName);
         s.step = Step.Down; s.since = now; s.at = Time.time;
         s.body = HurtBody.Take(s.e);
         s.body.Fall();
 
         var (days, cost, crewMorale) = AccidentRules.Outcome(s.sev);
-        if (!s.food) r.accidentRisk = 0f;
+        if (!s.food && !given) { r.accidentRisk = 0f; EmployeeFeelings.AccidentHappened(s.sev); }
         foreach (var o in EmployeeRegistry.Instance.All)
         {
             if (s.sev == AccidentSeverity.Fatal && o != s.e && o != null && !o.SystemManaged)   // everyone hears about it, at home too
@@ -451,6 +456,7 @@ public partial class AccidentService
         s_greet = null;
         back.Record.welcomeBack = false;
         EmployeeMorale.Change(back, ReturnMorale, "back at work after an injury");
+        EmployeeFeelings.Add(back, Feeling.Appreciated, 12f);
         int party = 0;
         foreach (var o in EmployeeRegistry.Instance.All)
         {

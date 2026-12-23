@@ -480,6 +480,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
             _countLabel.text = _filterRole.HasValue
                 ? $"{display.Count} {noun} · filtered from {roster.Count}"
                 : $"{display.Count} {noun}";
+            if (SurveyService.HiringNote != null) _countLabel.text += "  ·  " + SurveyService.HiringNote;
         }
 
         UpdateHeaderArrows();

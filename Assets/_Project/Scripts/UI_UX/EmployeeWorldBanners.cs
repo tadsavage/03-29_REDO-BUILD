@@ -404,7 +404,7 @@ public static class EmployeeTaskText
         var rec = id != null ? id.Record : null;
         if (rec == null) return "";
         if (rec.status == EmploymentStatus.Suspended || rec.status == EmploymentStatus.Terminated) return "Being walked out";
-        string away = BreakService.Describe(id) ?? ShiftDutyService.Describe(id);
+        string away = BreakService.Describe(id) ?? ShiftDutyService.Describe(id) ?? CrewStage.Describe(id) ?? HrService.Describe(id);
         if (away != null) return away;
 
         if (ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null && !string.IsNullOrEmpty(rec.employeeGuid))

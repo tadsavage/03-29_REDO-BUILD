@@ -188,6 +188,7 @@ public static class ShiftClock
     public static bool ShouldBeWorking(EmployeeRecord r, long minute)
     {
         if (r == null) return false;
+        if (r.jobTalk != null && r.jobTalk.quitAtMinute > 0 && minute >= r.jobTalk.quitAtMinute) return false;   // quit: never again
         if (r.sentHomeUntilMinute > minute) return false;
         if (r.overtimeUntilMinute > minute && minute >= r.overtimeFromMinute) return true;
         if (!IsScheduled(r)) return true;
@@ -198,7 +199,9 @@ public static class ShiftClock
     public static string Describe(EmployeeRecord r, long minute)
     {
         if (r == null) return "";
+        if (r.jobTalk != null && r.jobTalk.quitAtMinute > 0 && minute >= r.jobTalk.quitAtMinute) return "Quit";
         if (!IsScheduled(r)) return "No schedule (works around the clock)";
+        if (r.sentHomeUntilMinute > minute && HrService.AwayWord(r) is string word) return word;
         if (r.sentHomeUntilMinute > minute) return $"Sent home until {GameWeek.Clock((int)(r.sentHomeUntilMinute % 1440))}";
         if (InOvertime(r, minute)) return $"Overtime until {GameWeek.Clock((int)(r.overtimeUntilMinute % 1440))}";
         if (ScheduledWindowAt(r, minute, out _, out long to))

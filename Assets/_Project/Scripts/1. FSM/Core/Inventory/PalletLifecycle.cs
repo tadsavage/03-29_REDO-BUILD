@@ -52,7 +52,7 @@ namespace GameCore.Inventory
             if (pallet.GetComponentInParent<TruckController>() != null) return PalletLifecycle.Unknown;
 
             // Riding any vehicle or person.
-            if (!OutboundPalletBuilder.IsOnFloorTransform(pallet.transform)) return PalletLifecycle.InTransit;
+            if (!IsAtRest(pallet.transform)) return PalletLifecycle.InTransit;
 
             var link = pallet.GetComponent<PalletMasterLink>();
             ServiceLocator.TryGet<InventoryService>(out var inv);
@@ -60,6 +60,11 @@ namespace GameCore.Inventory
             if (record == null) return PalletLifecycle.Unknown;
             return ForRecord(record);
         }
+
+        /// <summary>A stock pallet that nothing is carrying. A reach truck files what it racks under the scene folder "Inventory", which
+        /// OutboundPalletBuilder.IsOnFloorTransform does not know: those pallets read IN TRANSIT until the next load (2026-12-23).</summary>
+        public static bool IsAtRest(Transform t)
+            => OutboundPalletBuilder.IsOnFloorTransform(t) || (t != null && t.parent != null && t.parent.name == "Inventory");
 
         /// <summary>Status of a pallet that is standing still (rack, lane) with an inventory record.</summary>
         public static PalletLifecycle ForRecord(PalletMasterRecord record)

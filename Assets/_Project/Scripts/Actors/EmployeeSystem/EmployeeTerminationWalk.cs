@@ -34,6 +34,11 @@ public class EmployeeTerminationWalk : MonoBehaviour
     [SerializeField] private float arriveDist = 0.5f;
     [SerializeField] private float legTimeout = 30f;   // safety: never stall forever
 
+    private bool _watched;
+
+    /// <summary>The crew is lining up to watch: they take their time packing up and walk out slowly.</summary>
+    public void WalkOfShame() { _watched = true; marchSpeed = FiringCrowd.WalkSpeed; }
+
     private Animator    _animator;
     private EmoteBubble _bubble;
     private Rigidbody   _rb;
@@ -81,6 +86,7 @@ public class EmployeeTerminationWalk : MonoBehaviour
 
         if (_bubble != null) _bubble.ClearPriority();
         SetAnim(walking: false, waving: false);
+        yield return PackUp();
 
         // NOW leave: walk to the dock edge and jump down if elevated (the SAME climb/jump arc
         // every other agent uses), then march to the yard exit and despawn. Every remaining
@@ -119,6 +125,7 @@ public class EmployeeTerminationWalk : MonoBehaviour
         if (_bubble != null && _angry != null) _bubble.SetPriority(_angry);
         yield return PlayAngryClip("Banging Fist", 2.5f);
         if (_bubble != null) _bubble.ClearPriority();
+        yield return PackUp();
 
         yield return JumpDownFromDockIfElevated();
         if (car == null) { Destroy(gameObject); yield break; }
@@ -135,6 +142,15 @@ public class EmployeeTerminationWalk : MonoBehaviour
         }
         while (car != null) yield return null;   // the car vanishes at the exit
         Destroy(gameObject);
+    }
+
+    private IEnumerator PackUp()
+    {
+        if (!_watched) yield break;
+        float t0 = Time.time;
+        string[] clips = { "Defeated", "Yelling", "Standing Arguing", "Banging Fist" };
+        for (int i = 0; Time.time - t0 < FiringCrowd.PackUpMax && (Time.time - t0 < FiringCrowd.PackUpMin || !FiringCrowd.Gathered); i++)
+            yield return PlayAngryClip(clips[i % clips.Length], 2.5f);
     }
 
     /// <summary>Played by the car, stopped at the gate: out of the car, face the guard, let them have it, back in.</summary>

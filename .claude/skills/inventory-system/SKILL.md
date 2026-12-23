@@ -50,6 +50,9 @@ Code: `Assets/_Project/Scripts/1. FSM/Core/Inventory/` (data + services), `.../C
 - **Slot Assignment** `SlotAssignmentPanel`; **Pallet Builder** `PalletBuilderUI` (shift-click spawns; keep raycasts non-competing); **Purchasing (9)** stock/`WAREHOUSE:` line reads `LocationStatusRegistry`; **Work Queue (7)** pallet id / item / area / from / to columns; **Reports** for fill rate (`FulfillmentStatsService`, `OrderShortsPopup`).
 - All are programmatic UI Toolkit panels with inline styles, house palette (navy `#141C26`/`#121A24`, blue `#5C9BC4`, orange `#B5743A`), Lilita One. Use `flexShrink = 0` on fixed-height rows and fixed widths on per-frame text. Preview directional lights (AOD, item creator) must stay OFF except while rendering.
 
+## Pallet card + vendor on the pallet (2026-12-23)
+Clicking a stock pallet opens `PalletCard` (wording in `PalletCardText`, tested). `PalletMasterRecord.VendorId` (saved) is stamped at offload; null = not recorded, never guess it from the SKU. Racked pallets put away in this session sit under the scene folder "Inventory": use `PalletLifecycleResolver.IsAtRest` to ask "is nothing carrying this stock pallet?".
+
 ## Gotchas that already cost time
 - Two stores for slot state; always trust the registry.
 - `PalletBuilder.GetPrefabDimensions` is public static; case prefab dimensions drive heights.

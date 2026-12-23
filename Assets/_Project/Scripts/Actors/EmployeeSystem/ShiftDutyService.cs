@@ -80,7 +80,7 @@ public class ShiftDutyService : MonoBehaviour
         ServiceLocator.TryGet(out SimulationTimeService c) && c != null && c.TotalMinutesElapsed <= GameStartMinute;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_instance = null; s_states.Clear(); s_loadHold = false; }
+    private static void ResetStatics() { s_instance = null; s_states.Clear(); s_cameIn.Clear(); s_loadHold = false; }
 
     // ── save / load (2026-12-15) ──────────────────────────────────────────────────────────────────────────
 
@@ -109,7 +109,7 @@ public class ShiftDutyService : MonoBehaviour
     /// <summary>A load is about to destroy every employee: forget their states and hold the shift rules until <see cref="RestoreDuty"/>.</summary>
     public static void BeginLoad()
     {
-        s_states.Clear();
+        s_states.Clear(); s_cameIn.Clear();
         s_loadHold = true;
         s_loadHoldUntil = Time.unscaledTime + 20f;   // never hold for ever (a load that fails half way)
     }
@@ -118,7 +118,7 @@ public class ShiftDutyService : MonoBehaviour
     /// Run after the employees are respawned and before the cars (which need the Arriving drivers).</summary>
     public static void RestoreDuty(List<DutySnapshot> saved)
     {
-        s_states.Clear();
+        s_states.Clear(); s_cameIn.Clear();
         if (saved != null && saved.Count > 0 && EmployeeRegistry.Instance != null)
         {
             var byGuid = new Dictionary<string, EmployeeIdentity>();
@@ -156,7 +156,7 @@ public class ShiftDutyService : MonoBehaviour
         DontDestroyOnLoad(go);
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) =>
         {
-            s_states.Clear();
+            s_states.Clear(); s_cameIn.Clear();
             if (s_instance != null) { s_instance._lastMinute = -1; s_instance._lastDay = -1; s_instance._lastHour = -1; s_instance._startArrivalsDone = false; }
         };
         s_instance = go.AddComponent<ShiftDutyService>();
@@ -165,12 +165,19 @@ public class ShiftDutyService : MonoBehaviour
     private void OnDestroy()
     {
         if (s_instance == this) s_instance = null;
-        s_states.Clear();
+        s_states.Clear(); s_cameIn.Clear();
     }
 
     // ── queries ───────────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>The jobs that come and go by the Shift Manager: the floor, the Buyer, and since 2026-12-23 HR and the supervisors.</summary>
+    public static bool HasShifts(EmployeeRole role) => BreakService.IsFloorRole(role) || role == EmployeeRole.HR || role == EmployeeRole.Supervisor;
+    private static bool OnShifts(EmployeeIdentity e) => BreakService.IsFit(e) && HasShifts(e.Record.role);
+
     /// <summary>Clocking out, walking out or at home: takes no new work.</summary>
+    /// <summary>When and where people last came in: a husband or wife gets out of the same car.</summary>
+    private static readonly Dictionary<EmployeeIdentity, (long at, Vector3 where)> s_cameIn = new();
+
     public static bool IsOffDuty(EmployeeIdentity e) => e != null && s_states.ContainsKey(e);
 
     public static bool IsOffDuty(string employeeGuid)
@@ -204,7 +211,7 @@ public class ShiftDutyService : MonoBehaviour
 
     /// <summary>Where someone leaves: their parked car, else the yard entrance.</summary>
     public static Vector3 WayOut(EmployeeIdentity e) =>
-        EmployeeCarService.TryGetParkedCar(e, out var car) ? car.DoorPoint() : s_instance != null ? s_instance.Exit() : e.transform.position;
+        EmployeeCarService.TryGetParkedCar(e, out var car) || (RomanceService.RidesWith(e, out var driver) && IsOffDuty(driver) && EmployeeCarService.TryGetParkedCar(driver, out car)) ? car.DoorPoint() : s_instance != null ? s_instance.Exit() : e.transform.position;
 
     /// <summary>A load is putting everyone back: nobody else may move them.</summary>
     public static bool Loading => s_loadHold;
@@ -268,9 +275,9 @@ public class ShiftDutyService : MonoBehaviour
         int firstDay = Mathf.Abs((r.employeeGuid ?? r.employeeName ?? "").GetHashCode()) % 7;
         for (int d = 0; d < 7; d++) plan.SetStart(d, ((d - firstDay + 7) % 7) < days ? start : ShiftPlan.Off);
         // The Buyer keeps office hours (Tad, 2026-12-12): in at 9:00, Monday to Friday. Change it in the Shift Manager like anyone else's.
-        if (r.role == EmployeeRole.Buyer)
+        if (r.role == EmployeeRole.Buyer || r.role == EmployeeRole.HR)
         {
-            start = 9 * 60;
+            start = r.role == EmployeeRole.HR ? 8 * 60 : 9 * 60;
             for (int d = 0; d < 7; d++) plan.SetStart(d, d >= 1 && d <= 5 ? start : ShiftPlan.Off);
         }
         r.shiftPlan = plan;
@@ -376,7 +383,7 @@ public class ShiftDutyService : MonoBehaviour
         {
             foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
             {
-                if (!BreakService.IsFloorCrew(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
+                if (!OnShifts(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
                 if (ShiftClock.ShouldBeWorking(e.Record, now)) continue;
                 var off = new DutyState { phase = Phase.Home, since = now };
                 s_states[e] = off;
@@ -393,7 +400,7 @@ public class ShiftDutyService : MonoBehaviour
         int clockedOut = 0, clockedIn = 0;
         foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
         {
-            if (!BreakService.IsFloorCrew(e))
+            if (!OnShifts(e))
             {
                 if (e != null && e.Record != null && e.Record.isInjured && IsHome(e)) continue;   // hurt: stays home until recovered, then drives in as usual
                 if (e != null && s_states.TryGetValue(e, out var stale)) { Return(e, stale); s_states.Remove(e); }
@@ -413,8 +420,20 @@ public class ShiftDutyService : MonoBehaviour
                     clockedOut++;
                 }
             }
-            else if (st.phase == Phase.Home && soon)
+            else if (st.phase == Phase.Home && soon && !HrService.StaysAway(e, now))
             {
+                // Married to a coworker: they come in one car, the driver's. No driver on the way = their own car as usual.
+                if (RomanceService.RidesWith(e, out var driver))
+                {
+                    s_states.TryGetValue(driver, out var ds);
+                    if (s_cameIn.TryGetValue(driver, out var came) && now - came.at >= 0 && now - came.at < 15 && !IsHome(driver))
+                    {
+                        clockedIn++;
+                        ShowUpAt(e, st, EmployeeCarService.TryGetParkedCar(driver, out var ride) ? ride.DoorPoint() : came.where, now);
+                        continue;
+                    }
+                    if (ds != null && (ds.phase == Phase.Arriving || (!should && ds.phase == Phase.Home && ShiftClock.ShouldBeWorking(driver.Record, now + ArriveLeadMinutes)))) continue;   // waits for the driver
+                }
                 clockedIn++;
                 // Their shift is coming up: they drive in. The car parks (or drops them at the lot entrance) and calls back.
                 var who = e;
@@ -433,6 +452,7 @@ public class ShiftDutyService : MonoBehaviour
         if (clockedIn > 0) SystemsLogWindow.Log($"Shift change: {clockedIn} worker(s) on their way in for their shift.");
 
         foreach (var e in new List<EmployeeIdentity>(s_states.Keys)) Advance(e, now);
+        JobTalkService.Tick(now);
     }
 
     private static bool HalIsPlaying()
@@ -501,7 +521,7 @@ public class ShiftDutyService : MonoBehaviour
         nav.SetTaskBusy(true);   // no patrol hijack on the way out
         var who = e;
         // Drivers walk to their car; everyone else to the yard entrance.
-        Vector3 target = EmployeeCarService.TryGetParkedCar(e, out var car) ? car.DoorPoint() : Exit();
+        Vector3 target = WayOut(e);
         nav.SeekPosition(target, () =>
         {
             if (who == null || !s_states.TryGetValue(who, out var st) || st.phase != Phase.WalkingOut) return;
@@ -521,7 +541,7 @@ public class ShiftDutyService : MonoBehaviour
     {
         foreach (var e in new List<EmployeeIdentity>(EmployeeRegistry.Instance.All))
         {
-            if (!BreakService.IsFloorCrew(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
+            if (!OnShifts(e) || e.SystemManaged || s_states.ContainsKey(e)) continue;
             if (!ShiftClock.ShouldBeWorking(e.Record, now)) continue;
             if (e.AssignedSlot != null) BreakService.StepOffMachine(e);
             var st = new DutyState { phase = Phase.Home, since = now };
@@ -588,7 +608,7 @@ public class ShiftDutyService : MonoBehaviour
         if (agent != null && agent.isActiveAndEnabled) agent.Warp(at);
     }
 
-    private static void GoToWork(EmployeeIdentity e)
+    internal static void GoToWork(EmployeeIdentity e)
     {
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) return;
@@ -610,6 +630,7 @@ public class ShiftDutyService : MonoBehaviour
     private static void ShowUpAt(EmployeeIdentity e, DutyState st, Vector3 at, long now)
     {
         st.arrivalPoint = at;
+        s_cameIn[e] = (now, at);
         Unhide(e, st);
         WalkOnFoot(e);
         WarpTo(e, at);
@@ -772,7 +793,7 @@ public class ShiftDutyService : MonoBehaviour
     {
         Debug.Log($"[ShiftDutyService] Everyone back to work: {why}.");
         foreach (var kv in new List<KeyValuePair<EmployeeIdentity, DutyState>>(s_states)) Return(kv.Key, kv.Value);
-        s_states.Clear();
+        s_states.Clear(); s_cameIn.Clear();
     }
 
     /// <summary>A shift outside the person's preferred day/night costs -2 morale (Flexible 0, Creature of Habit -4), once, as it starts.</summary>
@@ -807,6 +828,7 @@ public class ShiftDutyService : MonoBehaviour
                 bool scheduled = ShiftClock.IsScheduled(r);
                 EmployeeStatSystem.DailyTick(r, r.minutesWorkedToday, r.overtimeMinutesToday, scheduled);
                 EmployeeTraits.DailyGrowth(r, e);
+                EmployeeFeelings.EndOfDay(r);   // before DayEnded: a day off clears the risk it reads
                 AccidentService.DayEnded(r, scheduled);
             }
             EmployeeCareer.EndOfDay(r, r.minutesWorkedToday, r.overtimeMinutesToday);
@@ -821,5 +843,8 @@ public class ShiftDutyService : MonoBehaviour
                 SystemsLogWindow.Log($"{r.employeeName}'s new schedule starts today.");
             }
         }
+        JobTalkService.NewDay(day);   // raises and quitting, on the morale the day ended with
+        HrService.NewDay(day);
+        SurveyService.NewDay(day);    // promises fall due, forms are filled in
     }
 }

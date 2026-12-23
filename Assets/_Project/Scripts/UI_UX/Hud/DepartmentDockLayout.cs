@@ -30,13 +30,14 @@ namespace GameCore.Hud
         private int _density = -1;
 
         /// <summary>Button sizes, roomiest first (reference px). The one place the dock's width comes from.</summary>
-        private struct Size { public float Dept, Build, Gap, SepGap, Icon, Label; }
+        private struct Size { public float Dept, Build, Quad, Gap, SepGap, Icon, Label; }
         private static readonly Size[] Sizes =
         {
-            new Size { Dept = 104, Build = 116, Gap = 3, SepGap = 8, Icon = 64, Label = 16 },
-            new Size { Dept = 90,  Build = 98,  Gap = 2, SepGap = 5, Icon = 60, Label = 14.5f },
-            new Size { Dept = 76,  Build = 80,  Gap = 2, SepGap = 4, Icon = 52, Label = 12 },
+            new Size { Dept = 104, Build = 116, Quad = 104, Gap = 3, SepGap = 8, Icon = 64, Label = 16 },
+            new Size { Dept = 90,  Build = 98,  Quad = 90,  Gap = 2, SepGap = 5, Icon = 60, Label = 14.5f },
+            new Size { Dept = 76,  Build = 80,  Quad = 72,  Gap = 2, SepGap = 4, Icon = 52, Label = 12 },
         };
+        private const int QuadCount = 3;
         private const float SepWidth = 3f, RowEdges = 2f * (12f + 3f);   // .hud-dock-sep width; .hud-dock-row padding + border
 
         public static int Densities => Sizes.Length;
@@ -45,7 +46,7 @@ namespace GameCore.Hud
         public static float WidthAt(int density, bool dev)
         {
             var z = Sizes[density];
-            float w = RowEdges;
+            float w = RowEdges + QuadCount * (z.Quad + 2f * z.Gap);   // the quads beside BUILD
             foreach (var d in HudCatalog.Departments)
             {
                 if (d.DevOnly && !dev) continue;
@@ -68,9 +69,27 @@ namespace GameCore.Hud
                 v.Icon.style.width = v.Icon.style.height = z.Icon;
                 v.Label.style.fontSize = z.Label;
             }
+            foreach (var quad in _quads)
+            {
+                quad.style.width = z.Quad;
+                quad.style.marginLeft = quad.style.marginRight = z.Gap;
+            }
             foreach (var sep in _seps) sep.style.marginLeft = sep.style.marginRight = z.SepGap;
         }
         private float _nextBadgePoll;
+
+        private readonly VisualElement[] _recentCells = new VisualElement[RecentBuilds.Count];
+        private readonly VisualElement[] _recentIcons = new VisualElement[RecentBuilds.Count];
+        private readonly ObjDataSO[] _recentItems = new ObjDataSO[RecentBuilds.Count];
+
+        /// <summary>A filled quarter of the recent-builds quad was clicked.</summary>
+        public event Action<ObjDataSO> RecentPicked;
+
+        private readonly List<VisualElement> _quads = new List<VisualElement>();   // recent builds, then the two tool quads
+        private readonly Dictionary<string, VisualElement> _toolCells = new Dictionary<string, VisualElement>();
+
+        /// <summary>A tool quarter was clicked: move, delete, undo, redo, raise, lower, roof or cancel.</summary>
+        public event Action<string> ToolPicked;
 
         public string ActiveDepartment { get; private set; }
         public VisualElement Root => _dock;
@@ -117,6 +136,7 @@ namespace GameCore.Hud
             _buildSlot = new VisualElement { name = "HudDockBuildSlot", pickingMode = PickingMode.Position };
             _buildSlot.AddToClassList("hud-dock-build-slot");
             _buildSlot.style.display = DisplayStyle.None;
+            CloseBuildOnRightClick(_buildSlot);
 
             _row = new VisualElement { name = "HudDockRow", pickingMode = PickingMode.Ignore };
             _row.AddToClassList("hud-dock-row");
@@ -133,6 +153,13 @@ namespace GameCore.Hud
                     if (d.DevOnly) { var view0 = MakeDept(d); view0.Button.style.display = DisplayStyle.None; view0.Button.userData = sep; continue; }
                 }
                 MakeDept(d);
+                if (d.Id != "build") continue;
+                _quads.Add(MakeRecentQuad());
+                _quads.Add(MakeToolQuad("HudEditTools",
+                    ("move", "Move an object"), ("delete", "Delete objects"), ("undo", "Undo"), ("redo", "Redo")));
+                _quads.Add(MakeToolQuad("HudViewTools",
+                    ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", "Show or hide the roof"), ("cancel", "Cancel: put everything down")));
+                foreach (var quad in _quads) _row.Add(quad);
             }
 
             _dock.Add(_tray);
@@ -140,6 +167,30 @@ namespace GameCore.Hud
             _dock.Add(_row);
             host.Add(_dock);
             SetDensity(0);
+        }
+
+        /// <summary>A right-click anywhere on the build menu, buttons included, is the same as pressing BUILD again
+        /// (Mr Savage, 2026-12-23). Caught on the way down, so what is under the cursor never sees it. It closes on release:
+        /// closing on the press would leave the release to land on the world behind the menu.</summary>
+        private void CloseBuildOnRightClick(VisualElement menu)
+        {
+            const float maxMove = 8f;   // a right-drag (turning the camera) is not a click
+            Vector2 down = default;
+            bool armed = false;
+            menu.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != (int)MouseButton.RightMouse) return;
+                down = e.position; armed = true;
+                e.StopImmediatePropagation();
+            }, TrickleDown.TrickleDown);
+            menu.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (e.button != (int)MouseButton.RightMouse) return;
+                bool click = armed && ((Vector2)e.position - down).sqrMagnitude <= maxMove * maxMove;
+                armed = false;
+                e.StopImmediatePropagation();
+                if (click && ActiveDepartment == "build") PressDepartment("build");
+            }, TrickleDown.TrickleDown);
         }
 
         private DeptView MakeDept(HudDepartment d)
@@ -167,6 +218,92 @@ namespace GameCore.Hud
             var view = new DeptView { Dept = d, Button = b, Icon = icon, Label = label, Badge = badge };
             _depts.Add(view);
             return view;
+        }
+
+        /// <summary>Four quarter buttons: the last four items placed, newest top left, then right, then the row below.</summary>
+        private VisualElement MakeRecentQuad()
+        {
+            var quad = new VisualElement { name = "HudRecentBuilds", pickingMode = PickingMode.Position };
+            quad.AddToClassList("hud-recent");
+            for (int i = 0; i < RecentBuilds.Count; i++)
+            {
+                int slot = i;
+                var cell = new VisualElement { name = "HudRecent_" + i, pickingMode = PickingMode.Position };
+                cell.AddToClassList("hud-recent-cell");
+                cell.AddToClassList("hud-recent-cell--empty");
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList("hud-recent-icon");
+                cell.Add(icon);
+                cell.RegisterCallback<ClickEvent>(_ => { if (_recentItems[slot] != null) RecentPicked?.Invoke(_recentItems[slot]); });
+                // Built on each hover: the item in a quarter changes as the list rotates.
+                RuntimeTooltip.AttachRich(cell, () => RecentTip(_recentItems[slot]));
+                quad.Add(cell);
+                _recentCells[i] = cell;
+                _recentIcons[i] = icon;
+            }
+            return quad;
+        }
+
+        /// <summary>Four tools in the same quarters as the recent quad. What they do is up to the caller (<see cref="ToolPicked"/>).</summary>
+        private VisualElement MakeToolQuad(string name, params (string id, string tip)[] tools)
+        {
+            var quad = new VisualElement { name = name, pickingMode = PickingMode.Position };
+            quad.AddToClassList("hud-recent");
+            foreach (var (id, tip) in tools)
+            {
+                var cell = new VisualElement { name = "HudTool_" + id, pickingMode = PickingMode.Position };
+                cell.AddToClassList("hud-recent-cell");
+                if (id == "cancel")
+                {
+                    cell.AddToClassList("hud-tool--cancel");
+                    var x = new Label("X") { pickingMode = PickingMode.Ignore };
+                    x.AddToClassList("hud-tool-x");
+                    ReadableFont.Apply(x, bold: true);
+                    cell.Add(x);
+                }
+                else
+                {
+                    var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                    icon.AddToClassList("hud-recent-icon");
+                    var tex = IconSkin.Tool(id);
+                    if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+                    cell.Add(icon);
+                }
+                cell.RegisterCallback<ClickEvent>(_ => { HudFx.Sound("UIClick"); HudFx.Pop(cell, 1.15f, 200); ToolPicked?.Invoke(id); });
+                RuntimeTooltip.Attach(cell, tip);
+                quad.Add(cell);
+                _toolCells[id] = cell;
+            }
+            return quad;
+        }
+
+        /// <summary>Lights a tool quarter while its mode or setting is on.</summary>
+        public void SetToolLit(string id, bool on)
+        {
+            if (_toolCells.TryGetValue(id, out var cell)) cell.EnableInClassList("hud-tool--on", on);
+        }
+
+        private static VisualElement RecentTip(ObjDataSO item)
+        {
+            var label = new Label(item != null ? item.objName : "Recent builds: items you place show up here") { pickingMode = PickingMode.Ignore };
+            label.style.color = new Color(0.81f, 0.89f, 0.94f);
+            label.style.fontSize = 16;
+            ReadableFont.Apply(label, bold: true);
+            return label;
+        }
+
+        /// <summary>Fills the quad, newest first; quarters past the end of the list are dimmed.</summary>
+        public void SetRecent(IReadOnlyList<ObjDataSO> items)
+        {
+            for (int i = 0; i < RecentBuilds.Count; i++)
+            {
+                var item = i < items.Count ? items[i] : null;
+                bool changed = item != _recentItems[i];
+                _recentItems[i] = item;
+                _recentIcons[i].style.backgroundImage = item != null && item.icon != null ? new StyleBackground(item.icon) : new StyleBackground(StyleKeyword.None);
+                _recentCells[i].EnableInClassList("hud-recent-cell--empty", item == null);
+                if (changed && item != null) HudFx.Pop(_recentCells[i], 1.15f, 220);
+            }
         }
 
         /// <summary>The rebindable action behind each department key (KeyBindings defaults equal HudCatalog's hotkeys; a test checks it).</summary>
@@ -271,6 +408,7 @@ namespace GameCore.Hud
             {
                 var card = new VisualElement { name = "HudCard_" + a.Id, pickingMode = PickingMode.Position };
                 card.AddToClassList("hud-card");
+                if (dept.Actions.Count > 6) card.style.width = 126f;   // seven cards take the room of six
                 var icon = new VisualElement { pickingMode = PickingMode.Ignore };
                 icon.AddToClassList("hud-card-icon");
                 IconSkin.Set(icon, a.IconFolder, a.IconFile);

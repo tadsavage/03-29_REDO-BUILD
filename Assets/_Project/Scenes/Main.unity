@@ -205,6 +205,7 @@ MonoBehaviour:
     items:
     - {fileID: 11400000, guid: cef9247dad8528146a356dccd192281c, type: 2}
     - {fileID: 11400000, guid: d9f773acc18a2b74f90bb7c827053525, type: 2}
+    - {fileID: 11400000, guid: 55e7d3e41d7d47b4081f1fda2c7aa499, type: 2}
   - id: Barriers
     displayName: Barriers
     icon: {fileID: 2800000, guid: 6170b02f5485ee440a98c80d23893cd9, type: 3}
@@ -1343,13 +1344,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 540118886}
-  - {fileID: 2093522049}
-  - {fileID: 368639915}
-  - {fileID: 1785583475}
-  - {fileID: 539984214}
-  m_Father: {fileID: 383231993}
+  m_Children: []
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &631152861
 GameObject:
@@ -1382,7 +1378,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 794349614}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &631152863
 MonoBehaviour:
@@ -1509,7 +1505,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 1457175828}
+  m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &646262621
 MonoBehaviour:
@@ -1605,7 +1601,6 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
-
 --- !u!1 &674214093
 GameObject:
   m_ObjectHideFlags: 0
@@ -5902,3 +5897,6 @@ SceneRoots:
   - {fileID: 1636985265}
   - {fileID: 1635529926}
   - {fileID: 7567546578817730577}
+  - {fileID: 618863191}
+  - {fileID: 631152862}
+  - {fileID: 646262620}

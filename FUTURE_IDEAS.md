@@ -94,6 +94,9 @@ Claude's thoughts for when this is built (not a decision): the static/dynamic sw
 - Ready to build on: the accident scene, the ambulance, deaths and the former staff files (`AccidentService`, `AccidentInjuries`), traits, the guard and Loss Prevention.
 - Needs its own design first: who sells, how the player finds out (guard, tips, searches), what they can do about it (fire, test, police), and how dark the tone may get.
 
+## 7c. Unions `[post]` (Mr Savage, 2026-12-23: "too complicated, save that for later")
+The crew organises, protests together and bargains. Builds on likability and the walk-outs in the HR / discipline design.
+
 ## 8. Smaller notes
 
 - Co-op: ruled out as too late; revisit only if the game succeeds.

@@ -102,6 +102,7 @@ public static class EmployeeOvertimeService
         float delta = r.morale < 35f ? 4f : r.morale > 75f ? -1f : 0f;
         delta += EmployeeTraits.SendHomeBonus(r);
         SendHomeNow(r, now);
+        if (delta > 0f) EmployeeFeelings.Add(r, Feeling.Appreciated, 6f);   // "you noticed I was done for"
         if (!Mathf.Approximately(delta, 0f)) EmployeeMorale.Change(identity, delta, "sent home early");
         else EmployeeMorale.Float(identity, "Heading home", new Color(0.85f, 0.90f, 0.95f));
         string back = GameWeek.Clock((int)(r.sentHomeUntilMinute % 1440));
@@ -110,7 +111,7 @@ public static class EmployeeOvertimeService
     }
 
     /// <summary>Off until the end of the shift or overtime they are on (unscheduled: 8 h); any asked overtime is dropped.</summary>
-    private static void SendHomeNow(EmployeeRecord r, long now)
+    internal static void SendHomeNow(EmployeeRecord r, long now)
     {
         long until = now + UnscheduledSendHomeMinutes;
         if (ShiftClock.ScheduledWindowAt(r, now, out _, out long to)) until = to;

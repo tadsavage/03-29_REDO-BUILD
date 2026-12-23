@@ -76,6 +76,7 @@ public class WorldSpeechBubbles : MonoBehaviour
         var label = new Label(text) { pickingMode = PickingMode.Ignore };
         label.style.color = new Color(0.14f, 0.19f, 0.24f, 1f);
         label.style.whiteSpace = WhiteSpace.NoWrap;
+        if (text.Length > 34) { label.style.whiteSpace = WhiteSpace.Normal; label.style.width = 380f; label.style.unityTextAlign = TextAnchor.MiddleCenter; }   // long lines wrap
         label.style.marginLeft = label.style.marginRight = label.style.marginTop = label.style.marginBottom = 0;
         ApplyReadable(label, 22);
         box.Add(label);
@@ -113,6 +114,13 @@ public class WorldSpeechBubbles : MonoBehaviour
         }
     }
 
+    /// <summary>Would a bubble over this world point be hidden by a widget or window?</summary>
+    public static bool IsCovered(Vector3 world, Camera cam)
+    {
+        var panel = Instance.HudRoot()?.panel;
+        return panel == null || UIInputGuard.IsCovered(panel, RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, cam));
+    }
+
     private void OnDestroy()
     {
         foreach (var b in _bubbles) b.Root?.RemoveFromHierarchy();
@@ -141,6 +149,7 @@ public class WorldSpeechBubbles : MonoBehaviour
         if (!visible) return;
 
         var p = RuntimePanelUtils.CameraTransformWorldToPanel(panel, world, _cam);
+        if (UIInputGuard.IsCovered(panel, p)) { b.Root.style.display = DisplayStyle.None; return; }   // the person is behind a widget or window
         float s = Mathf.Clamp(RefDistance / Mathf.Max(vp.z, 0.01f), MinScale, MaxScale);
         float w = b.Root.resolvedStyle.width; if (float.IsNaN(w) || w < 1f) w = 260f;
         float h = b.Root.resolvedStyle.height; if (float.IsNaN(h) || h < 1f) h = 60f;

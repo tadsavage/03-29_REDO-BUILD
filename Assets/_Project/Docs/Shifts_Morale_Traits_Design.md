@@ -30,13 +30,84 @@ named constant in the file named next to it, so a retune is a one-line edit.
 ## Morale changes you can see (`EmployeeMorale.Change`)
 - Every per-person change of 1 point or more floats "+2 morale" (green) / "-2 morale" (red) over the head and plays
   `MoraleUp` (Kenney confirmation_002) / `MoraleDown` (Kenney minimize_004).
-- Silent drift: every game hour morale moves 0.4 toward `50 + 0.35 x mood` (so 15..85).
+- Silent drift: every game hour morale moves 0.4 toward the average of the five feelings (next section). HAL blocks keep the old rule: `50 + 0.35 x mood` (15..85).
 
 ## Background mood (`moodBalance`, -100..+100, starts near 0)
 - Daily: worked day with morale >= 70: +3; 55-70: +1; 30-45: -1; < 30: -3. Day off with morale >= 40: +1.
 - Event hooks, not wired to anything yet (future): raise +15, promotion +20, pizza party +6, coworker death -25,
   discipline / suspension -12 (`EmployeeMorale.MoodEvent`).
 - Shown as a centre-zero meter on the Employee List (key 4).
+
+## The five feelings (built 2026-12-23, step 1 of the morale design)
+Numbers: `MoraleRules` (pure, tested by `MoraleRulesTests`). Runtime: `EmployeeFeelings`. Saved in `EmployeeRecord.feelings`. Off in HAL blocks.
+Resting morale = average of the five, +5 Upbeat / -5 Grumpy, + 0.1 x mood. One-off `EmployeeMorale.Change` hits are still quick jolts on top. Each midnight a feeling closes 15% of the gap to its target.
+
+| Feeling | Rests at | Moves it |
+|---|---|---|
+| Safe | 50, 60 after 10 days without an accident, -15 when risk is 70+ at day end | crew accident -4 / -10 / -20 / -30 / -40 by size, missed break -3 |
+| Paid | 45 at the going rate, +/-25 per 10% (never stored, read from the wage) | wage, skill level |
+| Schedule | 40, +10 two days off in a row, +5 the shift they like; 20 with no schedule | wrong half of the clock -12 (x2 Creature of Habit), 6 days -12, 7 days -25, starts more than 2 h apart -10, under 40 h -10, overtime -2.5 an hour |
+| Appreciated | fades 3 a day down to 20 | first coffee of the shift +4, sent home when worn out +6, back from an injury +12 |
+| Fun | 25, 35 with a break room | order on time +0.5, late -2, party +6, backlog in their job -3, a death -15 |
+
+- Lifts shrink above 40 (`MoraleRules.Add`). Older saves and new hires: the four stored feelings are filled in so that the average is the morale they already have.
+- Shown in Staff Files ("Why they feel this way", reasons as tooltips) and as one line on the employee info card.
+- Simulated (rules only, 500 people, wages 95-115% of the going rate, median morale on day 60): left alone 52, attentive (coffee every shift, 6 orders out a day) 62, that plus pay 10% over 65, 6-day week 47, 4 h overtime every workday 31, no break room and three missed breaks a shift 13.
+- A new way to please or annoy people = one `EmployeeFeelings.Add(record, Feeling.X, amount)` call.
+
+## Raises and quitting (built 2026-12-23, step 2 of the morale design)
+Rules: `JobTalkRules` (pure, tested). Runtime: `JobTalkService` (every midnight, from `ShiftDutyService.OnNewDay`). Window: `JobTalkUI`. Saved in `EmployeeRecord.jobTalk`. Off in HAL blocks.
+
+**Raises.** Someone asks after 5 days here if Paid is under 35 (more than 4% below the going rate), then again after 7 days or a new skill level. One request at a time in the crew, the worst paid first. They want 2% over the going rate, at least 5% more than now.
+
+| Answer | Appreciated | After it |
+|---|---|---|
+| Yes | +15, mood +15, morale +5 | every quitting stage is cleared |
+| Halfway | +5 | |
+| Ask me in 3 days | 0 | they come back; then only yes, halfway or no. Not keeping it: -25 |
+| No | -15 | Thick Skinned shrugs; most sulk (pace x0.9 for 2 days); Sensitive / Grumpy, or a second no, go to stage 2 and stay angry 4 days |
+| No answer by the next midnight | -7.5 | as a no |
+
+"Give a Raise" (info card and Roster Actions, Staff Files) offers one to anybody at any time.
+
+**Quitting.** 1 Grumbling: morale under 35 at midnight. 2 Looking around: under 28 for 2 midnights (amber alert). 3 Notice: at stage 2, 20% a midnight (10% if morale is 35+), last day = tomorrow (red alert, a full raise keeps them). Under 10: 10% a midnight to walk out. At most one notice or walk-out every 2 days in the crew. Morale 40+ clears every stage.
+Someone who quits gets `jobTalk.quitAtMinute`; `ShiftClock.ShouldBeWorking` is false from then on, so they finish the job (a night shift is finished first), walk out and leave the staff list once gone. Guards and office staff use the let-go walk. Coworkers lose 3 Fun.
+
+Simulated, 10 people, 30 days, 200 crews each (quits per crew): left alone and always yes 0, left alone and always no 0.2, 4 h overtime every workday 0.8 (yes) / 1.3 (no), paid 10% under the going rate and always no 2.1, no break room and missed breaks 5.4 + 0.4 walk-outs.
+
+## Remarks and treats (built 2026-12-23, step 3 of the morale design)
+**Remarks.** `RemarkLines` = every line (tested: unique, 100 letters at most), `CrewRemarks` = when. Every 35 to 75 real seconds one person who is at work, on screen and not behind a window says something; not while paused, the same person at most every 3 minutes, no repeats while there is a choice. Unhappy people talk twice as often. Mood: stage 2+ = job hunting, sulking, stage 1 or morale under 45 = unhappy (about the feeling that bothers them most, or their job), 65+ = happy, else neutral. A new line = one string in `RemarkLines`.
+
+**Treats.** `TreatRules` (tested) / `TreatService` / `TreatsUI` (Staff > Treats), saved in `SaveData.treats`, money line "Crew Treats".
+
+| Treat | Cost | Who | Appreciated | Fun | Morale / mood at once |
+|---|---|---|---|---|---|
+| Donuts and coffee | $60 | at work now | +5 | | +1 / 0 |
+| Pizza party (needs a break room) | $250 | at work now; floor crew 15 min in the break room after the job in hand | +8 | +10 | +2 / +3 |
+| Family day | $2,000 | everyone on staff | +15 | +20 | +5 / +10 |
+
+The same treat again within 3 days: half, then a tenth, then next to nothing; each one restarts the 3 days. Pizza counts half for someone whose Paid is under 30.
+Simulated (200 people, average morale day 30 to 60): nothing 49, donuts every 3 days 50, pizza weekly 55, both 57, both + family day monthly 61, everything every day 55. 4 h overtime every workday 36, with donuts + pizza 45. Paid 10% under 39, with donuts + pizza 44.
+
+## The Associate Insight Survey (built 2026-12-23, step 4 of the morale design)
+`SurveyRules` (numbers, tested) / `SurveyLines` (every comment, tested) / `SurveyService` (runtime) / `SurveyUI` (Staff > Survey). Saved in `SaveData.survey` and `EmployeeRecord.surveyTalk`. Off in HAL blocks.
+
+- **When:** needs an HR person on staff and 5 people who have been here a day. At most every 7 days. HR offers it with an alert; Not now = asks again in 7 days, no penalty.
+- **Forms:** filled in at midnight, on the desk at 07:00. A feeling of 55+ = agree, under 40 = disagree (give or take 5). HR and injured people do not fill one in. The comment is about the worst feeling (or the best, for happy people); 3 in 4 let slip the job, shift, days here or a trait. Everything a comment claims about the person is checked first.
+- **Follow up, 3 days:** Actions > Talk about the Survey, once per person per survey. The player puts the form they think is theirs on top, then:
+
+| Answer | Effect |
+|---|---|
+| Listen | Appreciated +15, right form +30, and they say what bothers them most |
+| Praise | Appreciated +10, Fun +5, right form double. Nothing if their worst feeling is under 25 |
+| Promise to fix it | Appreciated +20. Three midnights later that feeling must be 5 better (or 45+), else Appreciated -30. For Appreciated itself the bar is 15 above the start: donuts are enough, nothing is not |
+| Crack down | works 10% faster for a day, Appreciated -25, next form is all "Agree". With the right form, the whole crew's next forms give less away |
+
+- **Score** = all answers averaged (agree 100, not sure 50, disagree 0). 60+: the Hiring Board holds 25% more people, fills 25% faster, applicants have 2 more years; "Share the good news" = crew Appreciated +5. Under 40: the opposite. Lasts 14 days or until the next survey.
+
+Simulated (200 crews of 16, weekly survey, 60 days; middle score, average morale): nothing done 39 / 41, listen to everybody with the right form 54 / 50, praise 43 / 45, crack down on everybody 100 / 39, a good boss 76 / 59, 4 h overtime a day and 10% low pay 23 / 30. Promises kept when nothing is done (4,000 tries): Safe and Schedule about 97% (they recover by themselves in a crew that is treated normally), Fun 30%, Appreciated 5%, Paid 0%.
+
+**Flirting (2026-12-23, talk only):** 33% of people are flirts. When one of them speaks there is a 40% chance they try it on with the nearest coworker within 12 m; 40% of pairs click. No effect on any number yet.
 
 ## Traits (3 per person, rolled at hire or the first time an old save sees them)
 | Good | Bad | Effect |
@@ -96,3 +167,14 @@ for a while, and the hurt person starts again at 0. When they return: +10 morale
 The injury always fits its cause and the spot (their own machine, a rack within 3.5 m, a coworker driving within 10 m): the list is `AccidentInjuries.All`.
 Food poisoning is separate from the risk gauge: 0.3% per break or coffee, 1% per party; 60% small, 40% medium.
 Code: `AccidentRules`, `AccidentInjuries`, `AccidentService` (+ `.Scene`), `HurtBody`, `AmbulanceService`.
+
+## HR, firing and romance (built 2026-12-23)
+
+- **Write-ups:** Verbal > Written > Final > fired. Late, no-show, slacking, fighting, harassment, careless driving. Simulated: a normal crew gives 1.86 write-ups a week and
+  0.01 fired in ten weeks, an unhappy crew 9.64 a week, a happy one 1.73. At most one small write-up a day (not in the simulation, so the real numbers are a bit lower).
+- **Likability** 0-100: under 35 the crew cheers when they are fired, then it watches, gets angry, and protests for the most popular (up to two friends go home).
+- **Romance**, once a day per pair (`RomanceRules`): crush > affair > couple > engaged > married. Simulated per 100 days: 10.5 affairs, 4.8 found out, 0.9 fist fights, 0.08 shootings,
+  0.76 weddings; about 1 affair in 10 becomes official.
+- An affair: pace x0.95. A break-up: Fun -15 for both, and for 7 days up to 25% more chance to stay home when the ex works the same shift.
+- Married: one car, half as many raise requests, 0.08 x the chance to quit; 30% walk out when you fire the other one.
+- A fist fight sends both to HR and hurts one (70% black eye, 30% broken nose). A shooting: ambulance ($10,000), 1 in 5 is fatal ($150,000), the shooter is gone, crew Safe -20 and mood -12.

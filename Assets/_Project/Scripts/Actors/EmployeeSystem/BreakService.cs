@@ -88,12 +88,12 @@ public class BreakService : MonoBehaviour
     /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.
     /// ALSO true while the worker is clocking out or off duty (<see cref="ShiftDutyService"/>): every place that hands out work
     /// already asks this, and "not here to take work" is exactly what it means there.</summary>
-    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e) || AmbulanceService.IsPatient(e) || AccidentService.IsHeld(e));
+    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e) || AmbulanceService.IsPatient(e) || AccidentService.IsHeld(e) || HrService.IsHeld(e) || CrewStage.IsHeld(e));
 
     public static bool IsOnBreak(string employeeGuid)
     {
         if (string.IsNullOrEmpty(employeeGuid)) return false;
-        if (ShiftDutyService.IsOffDuty(employeeGuid) || AmbulanceService.IsPatient(employeeGuid) || AccidentService.IsHeld(employeeGuid)) return true;
+        if (ShiftDutyService.IsOffDuty(employeeGuid) || AmbulanceService.IsPatient(employeeGuid) || AccidentService.IsHeld(employeeGuid) || HrService.IsHeld(employeeGuid) || CrewStage.IsHeld(employeeGuid)) return true;
         if (s_states.Count == 0) return false;
         foreach (var e in s_states.Keys)
             if (e != null && e.Record != null && e.Record.employeeGuid == employeeGuid) return true;
@@ -153,10 +153,12 @@ public class BreakService : MonoBehaviour
         {
             Phase.Due when s.kind == BreakKind.Coffee => "Going for a coffee after this job",
             Phase.Due when s.kind == BreakKind.LieDown => "Going to lie down after this job",
+            Phase.Due when s.kind == BreakKind.Pizza => "Going for pizza after this job",
             Phase.Due => "Break called: finishing current job",
             Phase.Walking => "Walking to the break room",
             Phase.Resting when s.kind == BreakKind.FirstAid => $"Getting over it in the break room ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
             Phase.Resting when s.kind == BreakKind.Party => "Welcome-back party",
+            Phase.Resting when s.kind == BreakKind.Pizza => $"Having pizza ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
             Phase.WrappingUp => "Putting the coffee mug back",
             _ when s.kind == BreakKind.Coffee => $"Having a coffee ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
             _ when s.kind == BreakKind.LieDown => $"Lying down ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
@@ -178,12 +180,12 @@ public class BreakService : MonoBehaviour
         s_states[e] = new BreakState
         {
             phase = Phase.Due, kind = kind, since = s_instance._clock.TotalMinutesElapsed,
-            length = kind switch { BreakKind.LieDown => AccidentRules.LieDownMinutes, BreakKind.FirstAid => AccidentService.FirstAidMinutes, BreakKind.Party => AccidentService.PartyMinutes, _ => AccidentRules.CoffeeMinutes }
+            length = kind switch { BreakKind.LieDown => AccidentRules.LieDownMinutes, BreakKind.FirstAid => AccidentService.FirstAidMinutes, BreakKind.Party or BreakKind.Pizza => AccidentService.PartyMinutes, _ => AccidentRules.CoffeeMinutes }
         };
         return true;
     }
 
-    private static bool AnyRoom()
+    public static bool AnyRoom()
     {
         foreach (var r in BreakRoom.All) if (r != null && r.HasSpots) return true;
         return false;
@@ -251,12 +253,15 @@ public class BreakService : MonoBehaviour
         if (lunches != null) CallBreak(30, m, lunches);
     }
 
-    internal static bool IsFloorCrew(EmployeeIdentity e)
+    internal static bool IsFloorCrew(EmployeeIdentity e) => IsFit(e) && IsFloorRole(e.Record.role);
+
+    /// <summary>A real, healthy employee who is not on the way out (any job).</summary>
+    internal static bool IsFit(EmployeeIdentity e)
     {
         if (e == null || !e.isActiveAndEnabled || e.Record == null || !e.Record.IsAvailableForWork) return false;
         if (!e.name.StartsWith("Employee_")) return false;   // not the portrait-booth clone
         if (e.GetComponent<EmployeeTerminationWalk>() != null || AccidentService.IsDown(e)) return false;
-        return IsFloorRole(e.Record.role);
+        return true;
     }
 
     /// <summary>The jobs that take breaks in the break room and carry accident risk.</summary>
@@ -286,6 +291,7 @@ public class BreakService : MonoBehaviour
             {
                 EmployeeMorale.Change(e, -MissedBreakMorale, "missed break: no break room");
                 AccidentService.AddRisk(e.Record, AccidentRules.MissedBreak);
+                EmployeeFeelings.Add(e, Feeling.Safe, -MoraleRules.MissedBreakHit);
             }
             SystemsLogWindow.LogWarning($"Break time, but there is no break room: {crew.Count} worker(s) kept working and lost {MissedBreakMorale:0} morale. Place a Break Room (Build > Flavor).");
             return;

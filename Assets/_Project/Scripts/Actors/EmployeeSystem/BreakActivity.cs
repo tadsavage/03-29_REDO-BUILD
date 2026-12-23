@@ -28,7 +28,7 @@ public class BreakActivity : MonoBehaviour
     public const float SmokerShare = 0.4f;
     public const float CoffeeChance = 0.8f;
 
-    private enum Mode { None, Break, Desk }
+    private enum Mode { None, Break, Desk, Guest }
     private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug, Lying, Dancing }
     private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach }
 
@@ -123,7 +123,7 @@ public class BreakActivity : MonoBehaviour
 
         if (kind == BreakKind.LieDown && TryLieDown()) return;
         if (kind == BreakKind.Coffee) { FetchMugOrSit(1f); return; }
-        if (kind == BreakKind.Party) { StandStill(); _step = Step.Dancing; return; }
+        if (kind == BreakKind.Party || (kind == BreakKind.Pizza && UnityEngine.Random.value < 0.35f)) { StandStill(); _step = Step.Dancing; return; }
         if (kind == BreakKind.Normal && IsSmoker(_e))
         {
             _cig = BreakProps.MakeCigarette();
@@ -243,6 +243,24 @@ public class BreakActivity : MonoBehaviour
         _nextMouse = Time.time + UnityEngine.Random.Range(2f, 5f);
         return true;
     }
+
+    /// <summary>Across the desk from HR (2026-12-23): sits in this chair, hands free for the talking clips, until <see cref="Abort"/>.</summary>
+    public bool SitAcross(Seat seat)
+    {
+        if (seat == null) return false;
+        if (_mode == Mode.Guest && _seat == seat) return true;
+        Abort();
+        if (!seat.TryClaim(_e)) return false;
+        _mode = Mode.Guest;
+        _seat = seat;
+        SitDown();
+        return true;
+    }
+
+    public bool IsGuest => _mode == Mode.Guest;
+    /// <summary>At the desk, but talking to somebody: hands off the keyboard.</summary>
+    public bool Talking { get; set; }
+    private bool Casual => _mode == Mode.Break || _mode == Mode.Guest;
 
     public void LeaveDesk() { if (_mode == Mode.Desk) Abort(); }
 
@@ -414,6 +432,7 @@ public class BreakActivity : MonoBehaviour
 
     private void TickDesk(float now)
     {
+        if (Talking) { _right = _left = Hand.None; _mouseLeft = 0f; return; }
         if (_mouseLeft > 0f)
         {
             _mouseLeft -= Time.deltaTime;
@@ -496,7 +515,7 @@ public class BreakActivity : MonoBehaviour
         // A real departure takes them well past 2 m; a nudge from another agent or a settling path does not.
         if (_wantSit && Flat(transform.position, _sitRootPos) > 2.0f)
         {
-            if (_mode == Mode.Desk) Abort(); else StandUp();
+            if (_mode == Mode.Desk || _mode == Mode.Guest) Abort(); else StandUp();
         }
 
         _sit = Mathf.MoveTowards(_sit, _wantSit && _seat != null ? 1f : 0f, dt * 2.2f);
@@ -516,7 +535,7 @@ public class BreakActivity : MonoBehaviour
             Quaternion face = Quaternion.LookRotation(seat.Forward, Vector3.up);
             transform.rotation = Quaternion.Slerp(transform.rotation, face, 1f - Mathf.Exp(-10f * dt));
             // A worker on a break sits a touch higher than the Buyer: their pelvis was sinking into the cushion (2026-12-13).
-            Vector3 hipsAt = seat.SeatPoint + Vector3.up * (_mode == Mode.Break ? 0.15f : 0.1f) - seat.Forward * (0.06f + (_mode == Mode.Desk ? DeskBackOff : 0f));
+            Vector3 hipsAt = seat.SeatPoint + Vector3.up * (Casual ? 0.15f : 0.1f) - seat.Forward * (0.06f + (_mode == Mode.Desk ? DeskBackOff : 0f));
             foreach (var a in _anims)
             {
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
@@ -567,7 +586,7 @@ public class BreakActivity : MonoBehaviour
                 var hips = a.GetBoneTransform(HumanBodyBones.Hips);
                 if (hips == null) continue;
                 // At the desk only a rig whose legs would hang through the floor gets this; the others keep the pose they had.
-                if (_mode != Mode.Break)
+                if (!Casual)
                 {
                     var lf = a.GetBoneTransform(HumanBodyBones.LeftFoot);
                     if (lf == null || lf.position.y >= floorY - 0.05f) continue;

@@ -368,6 +368,8 @@ namespace GameCore.Labor
             UIToast.Show(msg, 5f);
             SystemsLogWindow.LogWarning(msg);
 
+            foreach (var e in staff) EmployeeFeelings.Add(e, Feeling.Fun, -3f);   // buried in work
+
             // One worker speaks for the crew instead of every worker complaining at once.
             string line = Grumbles.TryGetValue(role, out var own) ? own : DefaultGrumble;
             var speaker = staff[UnityEngine.Random.Range(0, staff.Count)];

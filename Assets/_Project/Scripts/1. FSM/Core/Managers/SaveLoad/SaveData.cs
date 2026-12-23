@@ -125,6 +125,14 @@ public class SaveData
     // Where each worker is in getting to / leaving work (at home, in their car, in line at the time clock ...): ShiftDutyService.Capture.
     public List<ShiftDutyService.DutySnapshot> dutyStates = new();
 
+    // When donuts, pizza and family day were last bought (TreatService).
+    public TreatLog treats = new();
+
+    // The Associate Insight Survey: forms, score, when the next may run (SurveyService).
+    public SurveyState survey = new();
+    // HR: when the next meeting may start (the files themselves are on the employee records).
+    public HrState hr = new();
+
     // ── MHE OPERATOR CARRIED-PALLET PERSISTENCE ──────────────────────────────
     // Any pallet physically riding an MHE operator's forks/anchor at save time (mid-putaway on a
     // Reach Truck, or the rare late-stage Dock Stocker carry after the pallet already has an
@@ -244,6 +252,7 @@ public class PalletSnapshot
 
     // Inventory Data
     public string skuId;                     // Product SKU
+    public string vendorId;                  // Supplier; empty on older saves
     public int quantity;                     // Case count
     public int receivedDayNumber;            // In-game day received
     public int expirationDayNumber;          // -1 if non-perishable

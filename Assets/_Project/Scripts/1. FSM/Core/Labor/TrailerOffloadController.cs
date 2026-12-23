@@ -1233,6 +1233,7 @@ namespace GameCore.Labor
             int quantity = pdata.CaseQuantity;
 
             var data = inv.RegisterPhysicalPallet(cell, skuId, quantity);
+            data.VendorId = truck.AssignedShipment?.SupplierId;   // the pallet card names who sent it
 
             // BUG FIX: ShipmentReceivingCoordinator.LinkPalletToShipment was never called anywhere in
             // the codebase, so its _palletToShipmentMap was permanently empty and OnPalletReceived's

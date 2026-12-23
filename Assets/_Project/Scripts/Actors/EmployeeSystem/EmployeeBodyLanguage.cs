@@ -87,7 +87,7 @@ public class EmployeeBodyLanguage : MonoBehaviour
         bool bodyBusy = ba != null && ba.Busy && !ba.LightingUp && !ba.Lying && !ba.Dancing;   // break chair / mug / cigarette / desk: BreakActivity poses the body (its light-up clip excepted)
         bool clipOn = _clips != null && _clips.IsPlaying;
         bool lying = ba != null && (ba.Lying || ba.Dancing);   // a nudge from someone passing is not walking (it stood them up, 2026-12-22)
-        if (clipOn && !lying && !AccidentService.IsLimping(_identity) && (walking || carrying || bodyBusy)) { _clips.Stop(true); }
+        if (clipOn && !lying && !HrService.OwnsBody(_identity) && !CrewStage.OwnsBody(_identity) && !AccidentService.IsLimping(_identity) && (walking || carrying || bodyBusy)) { _clips.Stop(true); }
         bool clipShowing = _clips != null && _clips.Weight > 0.5f;
 
         if (!clipShowing) Posture(walking, t);

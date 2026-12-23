@@ -24,6 +24,14 @@ public class MoodClipPlayer : MonoBehaviour
     public float Weight => _weight;
     public AnimationClip Clip => _clip;
 
+    /// <summary>Runs in real time, so also while the game is paused (the HR meeting, 2026-12-23).</summary>
+    public bool Unscaled
+    {
+        get => _unscaled;
+        set { _unscaled = value; if (_graph.IsValid()) _graph.SetTimeUpdateMode(value ? DirectorUpdateMode.UnscaledGameTime : DirectorUpdateMode.GameTime); }
+    }
+    bool _unscaled;
+
     public static MoodClipPlayer For(Component c)
     {
         var p = c.GetComponent<MoodClipPlayer>();   // not ??: a missing component is Unity's fake null
@@ -66,7 +74,7 @@ public class MoodClipPlayer : MonoBehaviour
     void Update()
     {
         if (!_graph.IsValid()) return;
-        float dt = Time.deltaTime;
+        float dt = _unscaled ? Mathf.Min(Time.unscaledDeltaTime, 0.1f) : Time.deltaTime;
         if (_playing)
         {
             _left -= dt;
@@ -86,7 +94,7 @@ public class MoodClipPlayer : MonoBehaviour
         Teardown();
         _target = anim;
         _graph = PlayableGraph.Create($"Mood_{name}");
-        _graph.SetTimeUpdateMode(DirectorUpdateMode.GameTime);
+        _graph.SetTimeUpdateMode(_unscaled ? DirectorUpdateMode.UnscaledGameTime : DirectorUpdateMode.GameTime);
         _output = AnimationPlayableOutput.Create(_graph, "Mood", anim);
         _output.SetWeight(0f);
         _weight = 0f;

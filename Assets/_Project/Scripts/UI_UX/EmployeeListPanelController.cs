@@ -257,7 +257,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
                 return ("Off shift", OffC);
         }
         if (ShiftDutyService.IsOffDuty(e.Identity)) return ("Coming / going", AwayC);
-        if (r.sentHomeUntilMinute > GameWeek.NowMinute) return ("Sent home", WarnC);
+        if (r.sentHomeUntilMinute > GameWeek.NowMinute) return (HrService.AwayWord(r) ?? "Sent home", WarnC);
         return ("On the floor", GoodC);
     }
 
@@ -280,7 +280,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
                 if (r.status == EmploymentStatus.Suspended) return "Suspended: not coming in until you bring them back.";
                 return "On leave: not coming in until you bring them back.";
         }
-        string duty = e.Identity != null ? BreakService.Describe(e.Identity) ?? ShiftDutyService.Describe(e.Identity) : null;
+        string duty = e.Identity != null ? BreakService.Describe(e.Identity) ?? ShiftDutyService.Describe(e.Identity) ?? CrewStage.Describe(e.Identity) ?? HrService.Describe(e.Identity) : null;
         if (!string.IsNullOrEmpty(duty)) return duty;
         return "At work: " + (r.currentAssignment switch
         {
@@ -693,6 +693,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         left.Add(PersonalitySection(r));
         right.Add(ScheduleSection(r, group));
         right.Add(PaySection(r, c));
+        if (HrService.Active || r.hr?.sheets?.Count > 0) right.Add(HrSection(r));
         right.Add(HistorySection(r, c));
 
         if (group != Group.Former) _profileScroll.Add(ActionsSection(e));
@@ -757,7 +758,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             if (r.fatigue >= 75f) chips.Add(Pill("Exhausted", BadC));
             if (r.morale < 25f) chips.Add(Pill("Miserable", BadC));
             else if (r.morale >= 75f) chips.Add(Pill("Happy", GoodC));
+            string talk = JobTalkService.Describe(r);
+            if (talk != null) chips.Add(Pill(talk.TrimEnd('.'), r.jobTalk.stage >= 2 || r.jobTalk.quitAtMinute != 0 ? BadC : WarnC));
             s.Add(chips);
+            AddFeelings(s, r);
         }
 
         if (r.isInjured)
@@ -771,6 +775,27 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             s.Add(box);
         }
         return s;
+    }
+
+    /// <summary>Why their morale is where it is: the five feelings it follows, each with its reason as a tooltip (2026-12-23).</summary>
+    private void AddFeelings(VisualElement s, EmployeeRecord r)
+    {
+        string summary = EmployeeFeelings.Describe(r);
+        if (summary == null) return;   // HAL block: morale follows the old rule
+        var head = Txt("WHY THEY FEEL THIS WAY", 12, Dim, bold: true);
+        head.style.marginTop = 12f;
+        s.Add(head);
+        foreach (var f in EmployeeFeelings.All)
+        {
+            float v = EmployeeFeelings.Get(r, f);
+            var row = StatBar(EmployeeFeelings.Name(f), v, EmployeeFeelings.ColorFor(v), v < 35f);
+            RuntimeTooltip.Attach(row, EmployeeFeelings.Why(r, f));
+            s.Add(row);
+        }
+        var line = Txt(summary, 13, Soft);
+        line.style.whiteSpace = WhiteSpace.Normal;
+        line.style.marginTop = 8f;
+        s.Add(line);
     }
 
     private VisualElement StatBar(string label, float value, Color col, bool alarm)
@@ -1005,6 +1030,27 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         return s;
     }
 
+    /// <summary>How much the crew likes them, where they stand on the ladder, and every sheet (click = read it).</summary>
+    private VisualElement HrSection(EmployeeRecord r)
+    {
+        var f = HrService.Of(r);
+        var s = Section("HR FILE", HrRules.Name(f.step));
+        s.Add(StatBar("Popular", f.liked, f.liked < 35f ? BadC : f.liked <= 65f ? WarnC : GoodC, false));
+        s.Add(Txt(HrRules.LikedWord(f.liked), 13, Dim));
+        string rumor = RomanceService.Rumor(r);
+        if (rumor != null) s.Add(Txt(rumor, 13, Dim));
+        for (int i = f.sheets.Count - 1; i >= 0; i--)
+        {
+            var w = f.sheets[i];
+            string how = w.open ? "waiting for HR" : w.letOff ? "torn up" : HrRules.Name(w.step).ToLowerInvariant();
+            var b = ActionBtn($"{GameWeek.Label(w.day)}  ·  {HrRules.Name(w.what)}: {how}", () => { if (!w.open) HrMeetingUI.ShowSheet(r, w); else UIToast.Show("Not signed yet. HR will call them in.", 3f); }, "sf-btn");
+            b.style.marginTop = 6f; b.style.marginLeft = 0f; b.style.unityTextAlign = TextAnchor.MiddleLeft; b.style.whiteSpace = WhiteSpace.Normal; b.style.height = StyleKeyword.Auto;
+            s.Add(b);
+        }
+        if (f.sheets.Count == 0) s.Add(Txt("Nothing in here. Yet.", 13, Dim));
+        return s;
+    }
+
     private VisualElement HistorySection(EmployeeRecord r, EmployeeCareer c)
     {
         var s = Section("HISTORY");
@@ -1038,6 +1084,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         bool active = r.status == EmploymentStatus.Active && !r.isInjured;
         if (active)
         {
+            if (e.Identity != null && JobTalkService.Active && !JobTalkService.HasQuit(r))
+                bar.Add(ActionBtn(JobTalkService.ActionRaise, () => JobTalkService.TryAction(JobTalkService.ActionRaise, e.Identity), "sf-btn sf-btn-good"));
+            if (SurveyService.WhyNoTalk(e.Identity) == null)
+                bar.Add(ActionBtn(SurveyService.ActionTalk, () => SurveyService.TryAction(SurveyService.ActionTalk, e.Identity), "sf-btn sf-btn-good"));
             bar.Add(ActionBtn("Send on leave", () => SetStatus(r, EmploymentStatus.OnLeave), "sf-btn"));
             bar.Add(ActionBtn("Suspend", () => SetStatus(r, EmploymentStatus.Suspended), "sf-btn"));
         }

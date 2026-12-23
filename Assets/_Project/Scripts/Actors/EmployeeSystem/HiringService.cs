@@ -75,7 +75,7 @@ public class HiringService : MonoBehaviour
     public IReadOnlyList<HiringCandidate> Roster => _roster;
 
     /// <summary>Maximum candidates the board can hold (difficulty-based).</summary>
-    public int Cap => _cap;
+    public int Cap => Mathf.Max(1, Mathf.RoundToInt(_cap * SurveyRules.ApplicantFactor(SurveyService.Reputation)));   // the survey score moves it
 
     /// <summary>Fired whenever the roster changes (start, replenish, hire, counter result).</summary>
     public event Action OnRosterChanged;
@@ -158,8 +158,9 @@ public class HiringService : MonoBehaviour
         bool changed = false;
         _tier1Accum += 1f;
         _tier2Accum += 1f;
-        changed |= Replenish(ref _tier1Accum, _tier1Interval, _rolePoolConfig.tier1Roles);
-        changed |= Replenish(ref _tier2Accum, _tier2Interval, _rolePoolConfig.tier2Roles);
+        float keen = SurveyRules.ApplicantFactor(SurveyService.Reputation);   // a good survey score brings them in faster, a bad one slower
+        changed |= Replenish(ref _tier1Accum, _tier1Interval / keen, _rolePoolConfig.tier1Roles);
+        changed |= Replenish(ref _tier2Accum, _tier2Interval / keen, _rolePoolConfig.tier2Roles);
         if (changed) OnRosterChanged?.Invoke();
     }
 
@@ -167,7 +168,7 @@ public class HiringService : MonoBehaviour
     {
         if (interval <= 0f) return false;
         bool added = false;
-        while (accum >= interval && _roster.Count < _cap)
+        while (accum >= interval && _roster.Count < Cap)
         {
             accum -= interval;
             EmployeeRole role = pool[UnityEngine.Random.Range(0, pool.Length)];
@@ -189,7 +190,7 @@ public class HiringService : MonoBehaviour
         }
         // At cap: hold a single interval's worth ready so a freed slot fills promptly,
         // but don't bank an unbounded backlog.
-        if (_roster.Count >= _cap && accum > interval) accum = interval;
+        if (_roster.Count >= Cap && accum > interval) accum = interval;
         return added;
     }
 
@@ -298,6 +299,7 @@ public class HiringService : MonoBehaviour
         // easily never appear on a small starting board — guarantee at least one of each.
         EnsureMinimumRole(EmployeeRole.Exterminator, 1);
         EnsureMinimumRole(EmployeeRole.HR, 1);
+        EnsureMinimumRole(EmployeeRole.Supervisor, 1);
         // The Buyer (Tad, 2026-12-12): one is always on the board from the start; Buyer II comes from experience, not the board.
         EnsureMinimumRole(EmployeeRole.Buyer, 1);
 

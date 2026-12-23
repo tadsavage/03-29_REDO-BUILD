@@ -120,8 +120,16 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>Game day this person started (set the first time traits are rolled). Seniority and trait growth read it.</summary>
     public int hireGameDay = -1;
     public List<TraitSlot> traits = new();
-    /// <summary>The slow background mood, -100..+100. Base morale drifts toward 50 + 0.35 x this.</summary>
+    /// <summary>The slow background mood, -100..+100. Shifts where morale settles by a tenth of this.</summary>
     public float moodBalance;
+    /// <summary>Safe, schedule, appreciated, fun (2026-12-23). Base morale drifts toward their average: read them through EmployeeFeelings.</summary>
+    public FeelingState feelings = new FeelingState();
+    /// <summary>Raise requests and how close they are to quitting (JobTalkService, 2026-12-23).</summary>
+    public JobTalk jobTalk = new JobTalk();
+    /// <summary>Talks, promises and fear after a survey (SurveyService).</summary>
+    public SurveyTalk surveyTalk = new SurveyTalk();
+    /// <summary>Write-ups, where they stand on the ladder, and how much the crew likes them (HrService, 2026-12-23).</summary>
+    public HrFile hr = new HrFile();
     /// <summary>Asked overtime: at work from .. until these absolute game minutes (TotalMinutesElapsed).</summary>
     public long overtimeFromMinute = -1;
     public long overtimeUntilMinute = -1;

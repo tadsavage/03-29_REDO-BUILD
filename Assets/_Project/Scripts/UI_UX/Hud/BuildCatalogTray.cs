@@ -41,7 +41,7 @@ namespace GameCore.Hud
             var top = new VisualElement { name = "BuildCatalogTop", pickingMode = PickingMode.Ignore };
             top.AddToClassList("bc-top");
             if (toolRow != null) { toolRow.RemoveFromHierarchy(); toolRow.AddToClassList("bc-tools"); top.Add(toolRow); _toolRow = toolRow; ReadableFont.ApplyAll(toolRow); }
-            var hint = new Label("Build mode  ·  Esc to leave  ·  Right-click to cancel") { pickingMode = PickingMode.Ignore };
+            var hint = new Label("Right-click to close this menu  ·  Esc to cancel build") { pickingMode = PickingMode.Ignore };
             hint.AddToClassList("bc-hint");
             ReadableFont.Apply(hint);
             top.Add(hint);
@@ -111,6 +111,14 @@ namespace GameCore.Hud
         {
             _pickedItem = null;
             foreach (var (c, item) in _cardItems) { bool on = c == card; c.EnableInClassList("bc-card--on", on); if (on) _pickedItem = item; }
+        }
+
+        /// <summary>An item picked from outside the catalogue (the dock's recent-builds quad): its tab opens with its card lit.</summary>
+        public void ShowPicked(ObjDataSO item)
+        {
+            _pickedItem = item;
+            foreach (var g in BuildCatalog.Groups)
+                if (IsShown(g.Id) && _byGroup[g.Id].Contains(item)) { Select(g.Id); return; }
         }
 
         /// <summary>Build panel closed: nothing stays lit, and the catalogue goes back to its first tab.</summary>

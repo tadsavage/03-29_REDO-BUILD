@@ -9,6 +9,8 @@ using UnityEngine;
 public class BuyerOffice : MonoBehaviour
 {
     private static readonly List<BuyerOffice> s_all = new();
+    /// <summary>The list this kind of office is on (<see cref="HrOffice"/> has its own).</summary>
+    protected virtual List<BuyerOffice> Registry => s_all;
     public static IReadOnlyList<BuyerOffice> All => s_all;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -23,11 +25,11 @@ public class BuyerOffice : MonoBehaviour
     private Light _screenLight;
     private float _screenFlicker;
 
-    private void Awake()
+    protected virtual void Awake()
     {
         _seat = transform.Find("BuyerSeat");
         _door = transform.Find("BuyerDoor");
-        _chair = GetComponentInChildren<Seat>(true);
+        foreach (var s in GetComponentsInChildren<Seat>(true)) if (!IsVisitorSeat(s)) { _chair = s; break; }
         foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
         {
             if (r.name == "Keyboard") _keyboard = r;
@@ -37,8 +39,11 @@ public class BuyerOffice : MonoBehaviour
         if (_mouse != null) { _mouseT = _mouse.transform; _mouseHome = _mouseT.localPosition; }
     }
 
-    private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); }
-    private void OnDisable() { s_all.Remove(this); SetScreen(false); }
+    /// <summary>The chair across the desk (HR only).</summary>
+    protected virtual bool IsVisitorSeat(Seat s) => false;
+
+    private void OnEnable() { if (!Registry.Contains(this)) Registry.Add(this); }
+    private void OnDisable() { Registry.Remove(this); SetScreen(false); }
 
     /// <summary>Her office chair (buyer-only), or null on an office built before chairs could be sat in.</summary>
     public Seat Chair => _chair;
@@ -111,10 +116,12 @@ public class BuyerOffice : MonoBehaviour
     public Vector3 DoorPoint => _door != null ? _door.position : transform.position;
 
     /// <summary>The office nearest <paramref name="from"/>, or null when none is placed.</summary>
-    public static BuyerOffice Nearest(Vector3 from)
+    public static BuyerOffice Nearest(Vector3 from) => Nearest(s_all, from);
+
+    protected static BuyerOffice Nearest(List<BuyerOffice> all, Vector3 from)
     {
         BuyerOffice best = null; float bestD = float.MaxValue;
-        foreach (var o in s_all)
+        foreach (var o in all)
         {
             if (o == null) continue;
             float d = (o.transform.position - from).sqrMagnitude;

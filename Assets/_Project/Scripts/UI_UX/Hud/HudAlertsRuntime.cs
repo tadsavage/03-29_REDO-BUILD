@@ -160,6 +160,10 @@ namespace GameCore.Hud
                         $"{AccidentService.Causes(id)}. Try a coffee, a lie-down or sending them home.", id.transform.position);
                 }
 
+            // People who want a raise, look for another job or gave notice.
+            JobTalkService.KeepAlerts();
+            SurveyService.KeepAlerts();
+
             // Cash below the floor.
             if (money != null && HudAlerts.CashLow(money.CurrentCapital))
                 HudAlerts.Keep("cash", HudAlertLevel.Danger, "Cash is low",

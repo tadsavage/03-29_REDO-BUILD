@@ -450,6 +450,8 @@ public class EmployeeInfoUI : MonoBehaviour
         choices.Add(AccidentService.ActionLieDown);
         choices.Add(ActionAskOvertime);
         choices.Add(ActionSendHome);
+        choices.Add(JobTalkService.ActionRaise);
+        if (SurveyService.WhyNoTalk(_currentIdentity) == null) choices.Add(SurveyService.ActionTalk);
         choices.Add(ActionPimpEmployee);
         choices.Add(ActionTerminate);
 
@@ -508,7 +510,7 @@ public class EmployeeInfoUI : MonoBehaviour
             return;
         }
 
-        if (AccidentService.TryAction(selected, id)) return;
+        if (AccidentService.TryAction(selected, id) || JobTalkService.TryAction(selected, id) || SurveyService.TryAction(selected, id)) return;
 
         if (selected == ActionAskOvertime)
         {
@@ -716,7 +718,7 @@ public class EmployeeInfoUI : MonoBehaviour
     }
 
     // ── Role line (under the ID, above the picture) and work-pace line (bottom), 2026-12-16 ───────────────
-    private Label _roleLabel, _paceLabel;
+    private Label _roleLabel, _paceLabel, _feelingLabel;
 
     private void BuildExtraLines()
     {
@@ -740,6 +742,17 @@ public class EmployeeInfoUI : MonoBehaviour
             _paceLabel.style.marginTop = 2f;
             _paceLabel.pickingMode = PickingMode.Ignore;
             _statusLabel.parent.Insert(_statusLabel.parent.IndexOf(_statusLabel) + 1, _paceLabel);
+        }
+        _feelingLabel = _panel.Q<Label>("employee-feeling");
+        if (_feelingLabel == null && _paceLabel != null)
+        {
+            _feelingLabel = new Label { name = "employee-feeling" };
+            _feelingLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
+            _feelingLabel.style.whiteSpace = WhiteSpace.Normal;
+            _feelingLabel.style.marginTop = 2f;
+            _feelingLabel.style.color = new Color(0.86f, 0.90f, 0.95f);
+            _feelingLabel.pickingMode = PickingMode.Ignore;
+            _paceLabel.parent.Insert(_paceLabel.parent.IndexOf(_paceLabel) + 1, _feelingLabel);
         }
         ApplyReadableFonts();
     }
@@ -773,6 +786,7 @@ public class EmployeeInfoUI : MonoBehaviour
         ReadableFont.Apply(_skillLevelLabel, bold: true, size: 28);
         ReadableFont.Apply(_statusLabel, size: 20);
         ReadableFont.Apply(_paceLabel, size: 18);
+        ReadableFont.Apply(_feelingLabel, size: 14);
         HudDropdownStyle.Apply(_actionsDropdown);
     }
 
@@ -794,6 +808,13 @@ public class EmployeeInfoUI : MonoBehaviour
     {
         var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
         if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record);
+        if (_feelingLabel != null)
+        {
+            string why = EmployeeFeelings.Describe(_currentIdentity != null ? _currentIdentity.Record : null);
+            if (why != null && _currentIdentity != null) why += $"\nCrew: {HrRules.LikedWord(HrService.Liked(_currentIdentity.Record)).ToLowerInvariant()}";
+            _feelingLabel.text = why ?? "";
+            _feelingLabel.style.display = why != null ? DisplayStyle.Flex : DisplayStyle.None;
+        }
         if (_paceLabel == null) return;
         string pace = record != null ? WorkPace.Describe(record) : null;
         _paceLabel.text = pace ?? "";
@@ -821,7 +842,7 @@ public class EmployeeInfoUI : MonoBehaviour
         {
             statusText = "Being walked out boohoo!";
         }
-        else if ((statusText = BreakService.Describe(_currentIdentity) ?? ShiftDutyService.Describe(_currentIdentity)) == null)
+        else if ((statusText = BreakService.Describe(_currentIdentity) ?? ShiftDutyService.Describe(_currentIdentity) ?? CrewStage.Describe(_currentIdentity) ?? HrService.Describe(_currentIdentity)) == null)
         {
             statusText = record.currentAssignment switch
             {

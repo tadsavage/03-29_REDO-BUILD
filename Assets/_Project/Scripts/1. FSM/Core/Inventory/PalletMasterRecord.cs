@@ -19,6 +19,8 @@ namespace GameCore.Inventory
 /// Load IDs existed (e.g. hand-placed in the Editor) or created outside ReceivePalletWithLoadId.</summary>
         public string LoadId { get; set; }
         public string SkuId { get; set; }
+        /// <summary>Who supplied it (VendorData.VendorId), stamped when it comes off the truck. Null on pallets from before 2026-12-23 and ones not bought from a vendor.</summary>
+        public string VendorId { get; set; }
         public int Quantity { get; set; }
         public Vector2Int CurrentLocation { get; set; } // Grid cell where pallet is stored
         public float WorldHeightY { get; set; } // World Y position (height); used to restore pallet at correct elevation on load

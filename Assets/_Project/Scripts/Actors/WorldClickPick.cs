@@ -64,20 +64,25 @@ public static class WorldClickPick
             {
                 var h = hits[i];
                 if (h.collider == null || h.distance > limit || h.distance >= palletDist) continue;
-                var ob = h.collider.GetComponentInParent<OutboundPalletBuilder>();
-                if (ob == null || string.IsNullOrEmpty(ob.OrderId)) continue;
+                if (!HasOwnCard(h.collider)) continue;
                 palletDist = h.distance; best = h;
             }
         }
         return found;
     }
 
-    /// <summary>True when the hit is an order pallet (it opens its own card, not the machine's or the driver's).</summary>
+    /// <summary>True when the hit is an order pallet, or a stock pallet riding a machine (it opens its own card, not the machine's or the driver's).</summary>
     public static bool IsOrderPallet(RaycastHit hit)
     {
-        if (hit.collider == null) return false;
-        var ob = hit.collider.GetComponentInParent<OutboundPalletBuilder>();
-        return ob != null && !string.IsNullOrEmpty(ob.OrderId);
+        return hit.collider != null && HasOwnCard(hit.collider);
+    }
+
+    private static bool HasOwnCard(Collider c)
+    {
+        var ob = c.GetComponentInParent<OutboundPalletBuilder>();
+        if (ob != null && !string.IsNullOrEmpty(ob.OrderId)) return true;
+        var stock = c.GetComponentInParent<PalletBuilder>();
+        return stock != null && stock.GetComponentInParent<MHEOperatorSlot>() != null;   // PalletCard
     }
 
     /// <summary>A trigger collider counts only when it belongs to something the player clicks: a person or a machine.

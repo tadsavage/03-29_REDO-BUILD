@@ -25,6 +25,7 @@ public static class HiringCandidateGenerator
         EmployeeRole.TruckDriver,
         EmployeeRole.HR,
         EmployeeRole.Buyer,
+        EmployeeRole.Supervisor,   // walks the floor and writes people up (HrService, 2026-12-23)
     };
 
     public static HiringCandidate Generate(EmployeeRole? forcedRole = null)
@@ -42,7 +43,7 @@ public static class HiringCandidateGenerator
 
         EmployeeRecord record = EmployeeGenerator.Generate(gender, prefix, role);
 
-        int years = Random.Range(1, 11); // 1..10 inclusive
+        int years = Mathf.Clamp(Random.Range(1, 11) + SurveyRules.ExtraYears(SurveyService.Reputation), 1, 10); // 1..10, better people after a good survey score
 
         // Starting skill scales with experience, dampened by difficulty.
         record.skill = ComputeStartingSkill(years);

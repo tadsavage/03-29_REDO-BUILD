@@ -348,6 +348,10 @@ public class TopBarUI : MonoBehaviour
                 // on top of it.
                 keys.CloseAll();
             }
+            else if (!_menuOpen && PalletCard.IsOpen)
+            {
+                PalletCard.Close();
+            }
             else if (!_menuOpen && ToolOwnsEscape())
             {
                 // PlacementStateMachine drops the item in hand on this press.

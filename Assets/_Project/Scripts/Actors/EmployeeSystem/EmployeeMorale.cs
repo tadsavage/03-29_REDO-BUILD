@@ -120,10 +120,11 @@ public static class EmployeeMorale
         if (!Mathf.Approximately(step, 0f)) AddMood(r, step);
     }
 
-    /// <summary>Base morale where the mood meter pulls it: 50 + 0.35 x mood (15..85).</summary>
-    public static float DriftTarget(EmployeeRecord r) => Mathf.Clamp(DriftCentre + DriftMoodWeight * (r?.moodBalance ?? 0f), 0f, 100f);
+    /// <summary>Where base morale settles: the average of the five feelings (<see cref="EmployeeFeelings"/>). HAL blocks keep the old
+    /// rule, 50 + 0.35 x mood (15..85).</summary>
+    public static float DriftTarget(EmployeeRecord r) => r != null && EmployeeFeelings.Active ? EmployeeFeelings.Target(r) : Mathf.Clamp(DriftCentre + DriftMoodWeight * (r?.moodBalance ?? 0f), 0f, 100f);
 
-    /// <summary>Once a game hour, silently: morale moves 0.4 toward the mood's target.</summary>
+    /// <summary>Once a game hour, silently: morale moves 0.4 toward <see cref="DriftTarget"/>.</summary>
     public static void HourlyDrift(EmployeeRecord r)
     {
         if (r == null) return;

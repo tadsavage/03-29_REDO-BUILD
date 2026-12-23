@@ -10,6 +10,8 @@ namespace GameCore.Hud
     {
         public string Key, Title, Detail;
         public HudAlertLevel Level;
+        public Action Click;        // what a click does instead of flying there (open a window)
+        public string ClickHint;
         public Vector3? Where;      // where the camera flies when the card is clicked; null = nowhere to go
         public bool OneShot;       // a one-off event (a fine): stays until dismissed or its life runs out
         public float RaisedAt;     // unscaled seconds
@@ -96,18 +98,18 @@ namespace GameCore.Hud
         }
 
         /// <summary>A state condition holds: create the alert, or keep (and update) the one already there. A dismissed one stays hidden.</summary>
-        public static void Keep(string key, HudAlertLevel level, string title, string detail, Vector3? where)
+        public static void Keep(string key, HudAlertLevel level, string title, string detail, Vector3? where, Action click = null, string clickHint = null)
         {
             if (string.IsNullOrEmpty(key)) return;
             if (_all.TryGetValue(key, out var a) && !a.OneShot)
             {
                 a.Seen = true;
                 bool changed = a.Level != level || a.Title != title || a.Detail != detail;
-                a.Level = level; a.Title = title; a.Detail = detail; a.Where = where;
+                a.Level = level; a.Title = title; a.Detail = detail; a.Where = where; a.Click = click; a.ClickHint = clickHint;
                 if (changed && !a.Dismissed) Touch();
                 return;
             }
-            _all[key] = new HudAlert { Key = key, Level = level, Title = title, Detail = detail, Where = where, RaisedAt = Time.unscaledTime, Seen = true };
+            _all[key] = new HudAlert { Key = key, Level = level, Title = title, Detail = detail, Where = where, Click = click, ClickHint = clickHint, RaisedAt = Time.unscaledTime, Seen = true };
             Touch();
         }
 

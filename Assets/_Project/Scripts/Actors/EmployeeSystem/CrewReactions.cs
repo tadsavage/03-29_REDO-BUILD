@@ -12,6 +12,7 @@ public static class CrewReactions
 {
     public static bool Enabled = true;
     public const float OnTimeMorale = 1f;
+    public const float OnTimeFun = 0.5f, LateFun = -2f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Hook()
@@ -34,6 +35,7 @@ public static class CrewReactions
             if (r == null || e.SystemManaged || r.status != EmploymentStatus.Active || ShiftDutyService.IsHome(e)) continue;
             var body = e.GetComponent<EmployeeBodyLanguage>();
 
+            EmployeeFeelings.Add(e, Feeling.Fun, late ? LateFun : OnTimeFun);
             if (!late)
             {
                 EmployeeMorale.Change(e, OnTimeMorale, $"{id} shipped on time", show: false);   // one log line instead of a "+1 morale" over every head

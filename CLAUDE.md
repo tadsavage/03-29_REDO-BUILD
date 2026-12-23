@@ -7,6 +7,65 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-23: PALLET CARD (click a stock pallet) - compiled 0 errors, EditMode 200/200, checked in Play on an old save, NOT committed
+
+- Look A, picked by Mr Savage: the pallet's own label (item art on a pallet, vendor badge, rubber-stamp status, here -> going to, order strip, barcode). `UI_UX/PalletCard.cs` = drawing + live facts (4x a second), `UI_UX/PalletCardText.cs` = all the wording (tested). Opened from `PlacementStateMachine.HandleIdleHover`; one card at a time. Order freight keeps `OrderPalletCard`, Ctrl+click keeps the Pallet Builder; the hover box hides while the card is open.
+- NEW saved field: who supplied a pallet (`PalletMasterRecord.VendorId`, `PalletSnapshot.vendorId`), stamped in `TrailerOffloadController` when it comes off the truck. Older pallets say "Not recorded".
+- FIXED: a pallet a reach truck had just racked read IN TRANSIT until the next load (it goes under the scene folder "Inventory"). Use `PalletLifecycleResolver.IsAtRest` for stock pallets; `IsOnFloorTransform` still does not know that folder.
+- Seen in Play with simulated mouse and keys: rack, lane with a live putaway, on the forks, not received, reserved for an order (that job was made by hand), item without art (picture taken off for the test), a real truck's vendor, save + load, X / Esc / Tab / same pallet / elsewhere. Also seen: the switch to the order card once a pick makes the pallet order freight, and "In stock" right after racking. NOT seen: his own mouse, dragging the card, 4:3.
+
+## 2026-12-23 (late): HR, WRITE-UPS, FIRING CROWDS, ROMANCE - all 4 steps built, compiled 0 errors, EditMode 193/193, checked in Play, NOT committed
+
+- Design (approved: "Just build everything"): `docs/superpowers/specs/2026-12-23-hr-discipline-romance-design.md`. Numbers + simulation: `Shifts_Morale_Traits_Design.md`. All off in HAL blocks. Unions stay parked. The TUTORIAL has to explain it (Mr Savage).
+- HR: `HrRules` (tested) / `HrLines` / `HrService` (+ `.Meeting`) / `HrMeetingUI`, HR Office placeable id 943 (Build > Break room & offices; rebuild with `Tools > Back Office > Build HR Office`). Needs the office, an HR person and (to catch people) a Supervisor; without them nothing happens. Per person `EmployeeRecord.hr`, company `SaveData.hr` (`HrState`, romances too).
+- `CrewStage` = people joining a scene (step off the machine, walk, look, clips, lines, back to work). Use it for any new scene; `IsHeld` keeps work off them, `Leave` gives them back.
+- Firing: `FiringCrowd`; the fired person packs up until the crowd is there (5 to 25 s), then walks out. Cheers / watches / angry / protests by likability.
+- Romance: `RomanceRules` (tested) / `RomanceLines` / `RomanceService` (+ `.Scenes`) / `WeddingSet`. Test in Play: `RomanceService.Test(0 tryst, 1 yelling, 2 fists, 3 shooting, 4 wedding, a, b, jealous)`. A shooting needs the victim's parked car, else it is a fist fight.
+- One small write-up per day (my addition, `HrState.smallDay`): the second one that day is only "Hey. Knock it off."
+- Seen in Play: meetings with all three answers, a wedding from start to married, a fist fight with a broken nose, a shooting (ambulance came, shooter gone), a tryst behind a trailer, cheering and protesting crowds, a couple arriving in one car, save + load with open sheets and romances, HR file in Staff Files. All romance scenes were started by hand. NOT seen: a romance growing by itself over days, a real mouse click on the meeting buttons, placing the office by hand, the couple going home in one car, 4:3.
+- Testing gotchas: a test session in Play can write `autosave_a` (back up `Assets/_Saves` first, it happened here and was put back). Scripts can be locked for some seconds after leaving Play: retry the write.
+
+## 2026-12-23 (night): RUDER CREW, crumpled survey forms, flirting - compiled 0 errors, EditMode 182/182, seen in Play, NOT committed
+
+- Mr Savage wants warehouse humour: swearing and innuendo are fine in crew lines. `SurveyLines` 167, `RemarkLines` 186.
+- Forms: `SurveyUI.DrawPaper` = low-poly crumpled sheet as a flat-shaded mesh (angrier = rougher), `SurveyDoodles` = pen drawings as text (a new one = one line), pen colours, scribbles, coffee rings. All from the form's own seed, nothing extra saved.
+- `FlirtLines`: about 1 in 3 people (fixed by their guid) flirt with the nearest coworker, who answers 3 s later; whether a pair clicks is fixed too. Talk only, no effect on the numbers.
+- Found, not fixed: the NavMesh bake reports the break room walls (`Breakroom_Compilation.blend`) as not readable, "will work in the editor but not in player": in a BUILD people could walk through those walls. Needs Read/Write on in its import settings.
+
+## 2026-12-23 (end of day): THE SURVEY (step 4, the last step of the morale design) - compiled 0 errors, EditMode 180/180, checked in Play on an old save, NOT committed
+
+- `SurveyRules` / `SurveyLines` / `SurveyService` / `SurveyUI` = Staff > Survey, saved in `SaveData.survey` + `EmployeeRecord.surveyTalk`. Rules + simulation: `Shifts_Morale_Traits_Design.md`. HR has a job now. The score moves `HiringService.Cap`, refill speed and applicants' experience. Off in HAL blocks.
+- Handwriting = `Resource_Fonts/Grandstander-Medium.ttf` (OFL), only on the forms. A dock tray with more than 6 cards uses narrower ones.
+- Seen in Play: an HR person hired from the board, the offer, the forms through a real midnight and 07:00, all four answers, right and wrong guesses, a page turned, promise kept / broken, the lying form, save + load, applicants at score 75 / 44 / 20. Also the first accident that came from the roll itself (medium, exhausted crew). NOT seen: a real mouse click on the forms, a second survey by itself after 7 days, 4:3 screens.
+- Test gotcha: check `EditorApplication.isPlaying` in every `execute_code` meant for Play. A failed compile keeps Unity out of Play and the calls then run on the open scene.
+
+## 2026-12-23 (last): REMARKS AND TREATS (step 3 of the morale design) - compiled 0 errors, EditMode 173/173, checked in Play on an old save, NOT committed
+
+- `RemarkLines` (all the lines) / `CrewRemarks` (when); `TreatRules` / `TreatService` / `TreatsUI` = Staff > Treats, saved in `SaveData.treats`, money line `FinanceCategory.CrewTreats`, new `BreakKind.Pizza`, icon `bar_treats.png`. Rules + simulation: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
+- Speech bubbles wrap long lines and hide while a widget or window is over them (`UIInputGuard.IsCovered`).
+- FIXED: the top bar's "Today" was always one change behind: `MoneyService` raised its events before adding to today's totals.
+- Seen in Play: buying all three, the money, 16 people called to pizza, eating / dancing / mugs back, repeats shown in the window, save + load, remarks by mood, the Staff menu. NOT seen: a real mouse click on the buttons, a week of natural remarks, pizza with shift schedules, 4:3 screens.
+
+## 2026-12-23 (later): RAISES AND QUITTING (step 2 of the morale design) - compiled 0 errors, EditMode 165/165, checked in Play on an old save, NOT committed
+
+- `JobTalkRules` (tested) / `JobTalkService` / `JobTalkUI`, saved in `EmployeeRecord.jobTalk`. Rules + simulation: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
+- HUD alerts can open a window now: `HudAlerts.Keep(..., click, clickHint)`.
+- Seen in Play (days pushed on by hand): the three alerts, the asking window, "Ask me in 3 days" pressed, the promise falling due and broken, a raise cancelling a notice, save + load in between, a quitter finishing the job and leaving, a guard quitting. NOT seen: real midnights over a week, a quitter driving off in their own car, a click on an alert card, the notice and offer windows on screen.
+
+## 2026-12-23: FIVE FEELINGS drive morale (step 1 of the morale design) - compiled 0 errors, EditMode 153/153, checked in Play on an old save, NOT committed
+
+- Design `docs/superpowers/specs/2026-12-23-morale-survey-design.md`. All four steps are built.
+- Morale drifts toward the average of Safe / Paid / Schedule / Appreciated / Fun instead of toward 50. `MoraleRules` = numbers (tested), `EmployeeFeelings` = runtime + the texts, `EmployeeRecord.feelings` = saved. Off in HAL blocks (old rule there). Rules table + simulation: `Shifts_Morale_Traits_Design.md`.
+- Seen in Play: `autosave_b` loads with everyone's morale unchanged; an order, an accident, a midnight and a save + load (all triggered by hand) moved and kept the numbers; Staff Files bars and the info card line. NOT seen: a week of real play, the tooltips with a mouse, coffee / party / backlog / send-home hooks firing.
+
+## 2026-12-23: recent-builds quad beside BUILD in the dock - compiled 0 errors, EditMode 135/135, checked in Play at 16:9 and 4:3, NOT committed
+
+- Four quarter buttons = last four items PLACED (top left newest, then right, then the row below); a listed item moves to the front. `Hud/RecentBuilds.cs` (ids in PlayerPrefs `BuildCatalog.Recent`, tested by `RecentBuildsTests`), recorded only in `BuildState` (so HAL, loads, Move and undo / redo do not count). Drawn by `DepartmentDockLayout` (`Quad` width per dock density); a click = `BuildMenuUI.PickRecent` = enter build + `BuildCatalogTray.ShowPicked` + the card pick.
+- Two tool quads sit to its right (same day): Move / Delete / Undo / Redo, then Raise / Lower / Roof / red X. They call `BuildMenuUI.RunTool`, the same path as the build bar tool row, work outside build mode, and MOVE / DELETE / ROOF are lit while on. X = `CancelEverything` (FSM `CancelAll` + leave build). Clicked every quarter in Play.
+- A right-click anywhere on the build menu (buttons included) closes it, same as pressing Build again: `DepartmentDockLayout.CloseBuildOnRightClick` (trickle-down on the build slot, closes on release, so the button under it never fires). Hint reads "Right-click to close this menu  ·  Esc to cancel build". Esc itself unchanged. Checked in Play.
+- Simulated input is dropped while the Unity window is unfocused; set `InputSystem.settings.backgroundBehavior = IgnoreFocus` for the test run and put it back.
+- Testing gotcha: `MouseState.WithButton` changes the struct it is called on; use a copy for the press or the release never goes out.
+
 ## 2026-12-22 (night): lowered shipping doors level with the walls - compiled 0 errors, EditMode 131/131, seen in Play, NOT committed
 
 - `WallVisibilityManager` measured a wall's top with hidden renderers included; the ShippingDoor's invisible TruckPivot spheres are 25 cm higher, so doors dropped 25 cm too far. Now `VisibleTopY` (visible parts only). All wall pieces measured equal at Full 10.112 / Mid 6.611 / Lowered 3.110.

@@ -448,6 +448,7 @@ public override bool IsPlacementState => true;
                     _currentRotation,
                     _money)
             );
+            GameCore.Hud.RecentBuilds.Record(_currentData);
         }
     }
 
@@ -697,6 +698,7 @@ public override bool IsPlacementState => true;
                 _currentRotation,
                 _money)
         );
+        GameCore.Hud.RecentBuilds.Record(_currentData);
 
         _preview.EndSelectionCells();
         _indicator.ClearAll();
@@ -769,6 +771,7 @@ public override bool IsPlacementState => true;
                 _money,
                 new Vector3(_wallPos.x, 0f, _wallPos.z))
         );
+        GameCore.Hud.RecentBuilds.Record(_currentData);
     }
 
     /// <summary>

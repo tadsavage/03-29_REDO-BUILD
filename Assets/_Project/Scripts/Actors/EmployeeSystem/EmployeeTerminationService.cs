@@ -20,21 +20,27 @@ using UnityEngine;
 /// </summary>
 public static class EmployeeTerminationService
 {
-    public static void Terminate(EmployeeIdentity identity, Sprite angryEmote = null, float waveSeconds = 3f)
+    public static void Terminate(EmployeeIdentity identity, Sprite angryEmote = null, float waveSeconds = 3f, bool quit = false, bool crowd = true)
     {
         if (identity == null || identity.Record == null) return;
-        if (identity.Record.status == EmploymentStatus.Terminated) return;
+        if (identity.Record.status == EmploymentStatus.Terminated || identity.Record.status == EmploymentStatus.Resigned) return;
+        var how = quit ? EmploymentStatus.Resigned : EmploymentStatus.Terminated;   // quit = they walked (JobTalkService), same way out
         if (identity.Record.injuryFate != InjuryFate.Recovers) { UIToast.Show($"{identity.Record.employeeName} is already leaving for good.", 3f); return; }
 
         AudioManager.Play("ButtonClick");
 
         // 1) HR / model change (also broadcasts OnFired). Guarantee the status even if the
         //    lifecycle service happens to be missing.
-        EmployeeLifecycleService.Instance?.Fire(identity.Record.employeeGuid);
-        identity.Record.status = EmploymentStatus.Terminated;
+        if (quit) EmployeeLifecycleService.Instance?.Resign(identity.Record.employeeGuid);
+        else EmployeeLifecycleService.Instance?.Fire(identity.Record.employeeGuid);
+        identity.Record.status = how;
 
         // 2) Keep the full record on file for rehire / union / history (dedup'd by GUID).
-        FormerEmployeeArchive.Instance?.Archive(identity.Record, EmploymentStatus.Terminated);
+        FormerEmployeeArchive.Instance?.Archive(identity.Record, how);
+
+        // 2.5) The crew has an opinion about it (2026-12-23), and so has whoever they were with.
+        bool watched = !quit && crowd && FiringCrowd.Begin(identity);
+        RomanceService.PartnerGone(identity, !quit);
 
         // 3) Drop them off the live roster now; the avatar keeps walking off.
         EmployeeRegistry.Instance?.Unregister(identity);
@@ -70,6 +76,7 @@ public static class EmployeeTerminationService
             ? yard.YardExit.Value : new Vector3(pos.x + fwd.x * 20f, 0f, pos.z + fwd.z * 20f);
 
         var walk = identity.gameObject.AddComponent<EmployeeTerminationWalk>();
+        if (watched) walk.WalkOfShame();
         // Car in the lot (2026-12-16, Mr Savage: "terminated people are a pain"): walk to it, drive to the gate, get out,
         // give the guard a piece of their mind, get back in and drive off the property.
         if (!ShiftDutyService.IsHome(identity) && EmployeeCarService.TryGetParkedCar(identity, out var car))

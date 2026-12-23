@@ -67,6 +67,27 @@ public static class UIInputGuard
         return false;
     }
 
+    /// <summary>Is a window, widget or bar drawn over this point of the panel? (Every HUD document shares the one panel.) Speech bubbles ask it.</summary>
+    public static bool IsCovered(IPanel panel, Vector2 panelPos)
+    {
+        if (panel == null || !panel.visualTree.worldBound.Contains(panelPos)) return true;   // off the screen
+        // The tip and both sides of the bubble: near a widget it would hang over it.
+        return CoveredAt(panel, panelPos) || CoveredAt(panel, panelPos + new Vector2(-BubbleReach, -30f)) || CoveredAt(panel, panelPos + new Vector2(BubbleReach, -30f));
+    }
+
+    private const float BubbleReach = 100f;
+
+    private static bool CoveredAt(IPanel panel, Vector2 panelPos)
+    {
+        for (var p = panel.Pick(panelPos); p != null; p = p.parent)
+        {
+            if (p.pickingMode == PickingMode.Ignore || p.parent == null || p.GetType().Name.Contains("TemplateContainer")) continue;
+            if (p.worldBound.width < panel.visualTree.worldBound.width * 0.95f) return true;   // not a full-screen root
+            if (p.resolvedStyle.backgroundColor.a > 0.05f) return true;                          // ... unless it is the shade behind a dialog
+        }
+        return false;
+    }
+
     /// <summary>Raises <paramref name="e"/> above everything in its document: BringToFront at every level up the tree, because z-order inside one
     /// UIDocument is sibling order and a card added later (the order-pallet cards, hover popups) otherwise draws over it.</summary>
     public static void RaiseToFront(VisualElement e)

@@ -142,6 +142,86 @@ public static class BackOfficeSetup
         return saved;
     }
 
+    /// <summary>The empty glass room both offices use (5 x 3 cells, door side -Z), with light and everything that makes it placeable.</summary>
+    internal static GameObject GlassRoom(string name, out float W, out float D, Color rug, string rugName)
+    {
+        var root = new GameObject(name);
+        var glass = MakeMaterial("OfficeGlass", new Color(0.65f, 0.85f, 0.95f, 0.22f), true);
+        var floorMat = MakeMaterial(rugName, rug, false);
+        var frameMat = MakeMaterial("OfficeFrame", new Color(0.15f, 0.17f, 0.2f, 1f), false);
+        var slabMat = MakeMaterial("OfficeFloor", new Color(0.80f, 0.80f, 0.82f, 1f), false);
+
+        W = CellsX * Cell; D = CellsZ * Cell;
+        const float H = 2.6f, T = 0.06f;
+
+        // Floor slab (so the room reads as one unit on the warehouse floor) and the rug.
+        Prim(root, PrimitiveType.Cube, "Floor", new Vector3(0, 0.005f, 0), new Vector3(W, 0.01f, D), slabMat);
+        Prim(root, PrimitiveType.Cube, "Rug", new Vector3(0, 0.015f, 0.4f), new Vector3(3.6f, 0.01f, 2.2f), floorMat);
+        // Entrance mat just outside the door. It is walkable ground (the nav mesh bakes it), so the Buyer can always reach her door even
+        // when the office is set a cell back from the warehouse floor (2026-12-14: she walked round to the back and through the wall).
+        Prim(root, PrimitiveType.Cube, "DoorMat", new Vector3(0, 0.02f, -D / 2 - 0.95f), new Vector3(2.6f, 0.01f, 1.9f), floorMat);
+
+        // Glass walls: back, left, right solid glass; front = glass either side of a door gap.
+        Prim(root, PrimitiveType.Cube, "GlassBack", new Vector3(0, H / 2, D / 2), new Vector3(W, H, T), glass);
+        Prim(root, PrimitiveType.Cube, "GlassLeft", new Vector3(-W / 2, H / 2, 0), new Vector3(T, H, D), glass);
+        Prim(root, PrimitiveType.Cube, "GlassRight", new Vector3(W / 2, H / 2, 0), new Vector3(T, H, D), glass);
+        const float doorW = 1.0f;
+        float sideW = (W - doorW) / 2f;
+        Prim(root, PrimitiveType.Cube, "GlassFrontL", new Vector3(-(doorW / 2 + sideW / 2), H / 2, -D / 2), new Vector3(sideW, H, T), glass);
+        Prim(root, PrimitiveType.Cube, "GlassFrontR", new Vector3(doorW / 2 + sideW / 2, H / 2, -D / 2), new Vector3(sideW, H, T), glass);
+        // Door: a glass leaf (standing open) with a dark frame and handle.
+        var door = new GameObject("GlassDoor");
+        door.transform.SetParent(root.transform, false);
+        door.transform.localPosition = new Vector3(-doorW / 2, 0, -D / 2);
+        door.transform.localRotation = Quaternion.Euler(0, -80f, 0);
+        Prim(door, PrimitiveType.Cube, "Leaf", new Vector3(doorW / 2, 1.05f, 0), new Vector3(doorW, 2.1f, 0.04f), glass);
+        Prim(door, PrimitiveType.Cube, "Handle", new Vector3(doorW - 0.1f, 1.0f, -0.05f), new Vector3(0.03f, 0.25f, 0.03f), frameMat);
+        Prim(root, PrimitiveType.Cube, "DoorHeader", new Vector3(0, 2.15f + (H - 2.15f) / 2, -D / 2), new Vector3(doorW, H - 2.15f, T), glass);
+        foreach (var x in new[] { -W / 2, W / 2 })
+            foreach (var z in new[] { -D / 2, D / 2 })
+                Prim(root, PrimitiveType.Cube, "Post", new Vector3(x, H / 2, z), new Vector3(0.09f, H, 0.09f), frameMat);
+        Prim(root, PrimitiveType.Cube, "TopRailBack", new Vector3(0, H, D / 2), new Vector3(W, 0.07f, 0.09f), frameMat);
+        Prim(root, PrimitiveType.Cube, "TopRailFront", new Vector3(0, H, -D / 2), new Vector3(W, 0.07f, 0.09f), frameMat);
+
+
+        var lightGo = new GameObject("OfficeLight");
+        lightGo.transform.SetParent(root.transform, false);
+        lightGo.transform.localPosition = new Vector3(0, 2.2f, 0.2f);
+        var light = lightGo.AddComponent<Light>();
+        light.type = LightType.Point; light.range = 5.5f; light.intensity = 0.8f; light.color = new Color(1f, 0.96f, 0.88f);
+        var trigger = root.AddComponent<BoxCollider>();
+        trigger.isTrigger = true;
+        trigger.center = new Vector3(0f, H * 0.5f, 0f);
+        trigger.size = new Vector3(W, H, D);
+        root.AddComponent<PlacedObject>();
+        root.AddComponent<BuildingData>();
+        root.AddComponent<BuildingHighlighter>();
+        return root;
+    }
+
+    /// <summary>The build item of another office: a copy of the Buyer's (same size and rules) with its own prefab, name, price and picture.</summary>
+    internal static ObjDataSO MakeOfficeSO(string path, string copyOf, string prefabPath, GameObject prefab, int id, string assetName, string title, int cost, int hourly, string icon)
+    {
+        var so = AssetDatabase.LoadAssetAtPath<ObjDataSO>(path);
+        if (so == null)
+        {
+            so = ScriptableObject.CreateInstance<ObjDataSO>();
+            EditorUtility.CopySerialized(AssetDatabase.LoadAssetAtPath<ObjDataSO>(copyOf), so);
+            AssetDatabase.CreateAsset(so, path);
+        }
+        so.name = assetName; so.id = id; so.objName = title; so.cost = cost; so.hourlyCost = hourly; so.prefab = prefab;
+        so.icon = RenderIcon(prefab, icon, new Color(0, 0, 0, 0));
+        EditorUtility.SetDirty(so);
+        var contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        SetRef(contents.GetComponent<BuildingData>(), "objDataSO", so);
+        SetRef(contents.GetComponent<PlacedObject>(), "data", so);
+        PrefabUtility.SaveAsPrefabAsset(contents, prefabPath);
+        PrefabUtility.UnloadPrefabContents(contents);
+        var registry = AssetDatabase.LoadAssetAtPath<ObjDataRegistry>(RegistryPath);
+        if (registry != null && !registry.buttonSOs.Contains(so)) { registry.buttonSOs.Add(so); EditorUtility.SetDirty(registry); }
+        return so;
+    }
+
     static ObjDataSO BuildSO(GameObject prefab)
     {
         var so = AssetDatabase.LoadAssetAtPath<ObjDataSO>(SoPath);
@@ -237,6 +317,8 @@ public static class BackOfficeSetup
         var items = new System.Collections.Generic.List<ObjDataSO>();
         if (breakRoom != null) items.Add(breakRoom);
         items.Add(office);
+        for (int i = 0; i < list.arraySize; i++)   // the other offices stay on it
+            if (list.GetArrayElementAtIndex(i).objectReferenceValue is ObjDataSO other && !items.Contains(other)) items.Add(other);
         list.arraySize = items.Count;
         for (int i = 0; i < items.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = items[i];
         s.ApplyModifiedProperties();
@@ -359,7 +441,7 @@ public static class BackOfficeSetup
         Prim(c, PrimitiveType.Cube, "Tap", new Vector3(0, 0.85f, -0.19f), new Vector3(0.1f, 0.06f, 0.04f), body);
     }
 
-    static GameObject Prim(GameObject parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material m)
+    internal static GameObject Prim(GameObject parent, PrimitiveType type, string name, Vector3 pos, Vector3 scale, Material m)
     {
         var g = GameObject.CreatePrimitive(type);
         g.name = name;
@@ -372,7 +454,7 @@ public static class BackOfficeSetup
         return g;
     }
 
-    static GameObject Spawn(string assetPath, GameObject parent, string name, Vector3 pos, float yaw)
+    internal static GameObject Spawn(string assetPath, GameObject parent, string name, Vector3 pos, float yaw)
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
         if (prefab == null) { Debug.LogWarning("[BackOfficeSetup] Missing asset " + assetPath); return null; }
@@ -383,7 +465,7 @@ public static class BackOfficeSetup
         return g;
     }
 
-    static Material MakeMaterial(string name, Color color, bool transparent)
+    internal static Material MakeMaterial(string name, Color color, bool transparent)
     {
         string p = OutDir + "/" + name + ".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(p);

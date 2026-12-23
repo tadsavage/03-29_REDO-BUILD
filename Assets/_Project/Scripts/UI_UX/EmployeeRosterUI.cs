@@ -485,6 +485,8 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         choices.Add(AccidentService.ActionLieDown);
         choices.Add("Ask to Work OT");
         choices.Add("Send Home");
+        choices.Add(JobTalkService.ActionRaise);
+        if (SurveyService.FollowUpLeft > 0) choices.Add(SurveyService.ActionTalk);
         choices.Add("Terminate");
 
         actions.choices = choices;
@@ -509,7 +511,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
     {
         if (l?.Id == null || l.Id.Record == null) return;
         string text = GetCurrentActionText(l.Id.Record, slots ?? new MHEOperatorSlot[0]);
-        string away = BreakService.Describe(l.Id) ?? ShiftDutyService.Describe(l.Id);
+        string away = BreakService.Describe(l.Id) ?? ShiftDutyService.Describe(l.Id) ?? CrewStage.Describe(l.Id) ?? HrService.Describe(l.Id);
         if (away != null) text = away;
         l.Working = away == null && text != "Patrolling";
         l.Status.text = text;
@@ -655,7 +657,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             return;
         }
 
-        if (AccidentService.TryAction(action, identity)) return;
+        if (AccidentService.TryAction(action, identity) || JobTalkService.TryAction(action, identity) || SurveyService.TryAction(action, identity)) return;
 
         if (action == "Ask to Work OT")
         {

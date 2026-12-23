@@ -181,7 +181,7 @@ namespace GameCore.Hud
             var body = new VisualElement { pickingMode = PickingMode.Ignore }; body.style.flexGrow = 1; body.style.flexShrink = 1;
             body.Add(Text(a.Title, 16, a.Level == HudAlertLevel.Danger ? new Color(1f, 0.62f, 0.58f) : Amber, true));
             if (!string.IsNullOrEmpty(a.Detail)) { var d = Text(a.Detail, 13, Ink); d.style.marginTop = 2; body.Add(d); }
-            if (a.Where.HasValue) { var go = Text("Click to go there", 11, Dim); go.style.marginTop = 3; body.Add(go); }
+            if (a.Where.HasValue || a.Click != null) { var go = Text(a.Click != null ? a.ClickHint ?? "Click to open" : "Click to go there", 11, Dim); go.style.marginTop = 3; body.Add(go); }
             card.Add(body);
             string key = a.Key;
             var x = new Button(() => { GameCore.Hud.HudFx.Sound("UI_Close"); HudAlerts.Dismiss(key); }) { text = "X" };
@@ -191,7 +191,7 @@ namespace GameCore.Hud
             x.tooltip = "Dismiss"; ReadableFont.Apply(x, true);
             card.Add(x);
             var where = a.Where;
-            card.RegisterCallback<ClickEvent>(e => { if (e.target == x) return; if (where.HasValue) HudWidget.FlyTo(where.Value); });
+            card.RegisterCallback<ClickEvent>(e => { if (e.target == x) return; if (a.Click != null) a.Click(); else if (where.HasValue) HudWidget.FlyTo(where.Value); });
             card.RegisterCallback<PointerEnterEvent>(_ => card.style.backgroundColor = new Color(0.12f, 0.17f, 0.24f, 0.95f));
             card.RegisterCallback<PointerLeaveEvent>(_ => card.style.backgroundColor = Navy);
             return card;

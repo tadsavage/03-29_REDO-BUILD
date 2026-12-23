@@ -379,6 +379,8 @@ public class BuildMenuUI : MonoBehaviour
         }
 
         UpdateDock();
+        SyncRecentBuilds();
+        SyncDockTools();
         if (_mode == HudMode.Build && _catalogTray != null)
         {
             _catalogTray.DevVisible = DevOverlayOn;
@@ -418,6 +420,9 @@ public class BuildMenuUI : MonoBehaviour
             _dock = new GameCore.Hud.DepartmentDockLayout(center, actions);
             _dock.Root.SendToBack();
             _dock.DepartmentChanged += OnDockDepartmentChanged;
+            _dock.RecentPicked += PickRecent;
+            _dock.ToolPicked += RunTool;
+            _recentVersion = -1;   // a new dock starts with an empty quad
             _dock.DevVisible = DevOverlayOn;
         }
         if (_buildBar != null && _buildBar.parent != _dock.BuildSlot)
@@ -425,6 +430,82 @@ public class BuildMenuUI : MonoBehaviour
             _buildBar.RemoveFromHierarchy();
             _dock.BuildSlot.Add(_buildBar);
         }
+    }
+
+    // ── Recent builds quad (2026-12-23) ─────────────────────────────
+
+    private int _recentVersion = -1;
+
+    /// <summary>Redraws the dock's quad when the list of recently placed items has changed.</summary>
+    private void SyncRecentBuilds()
+    {
+        if (_dock == null || _recentVersion == GameCore.Hud.RecentBuilds.Version) return;
+        _recentVersion = GameCore.Hud.RecentBuilds.Version;
+
+        var items = new List<ObjDataSO>();
+        foreach (var id in GameCore.Hud.RecentBuilds.Ids)
+        {
+            ObjDataSO found = null;
+            foreach (var cat in categories)
+            {
+                if (cat?.items == null) continue;
+                foreach (var item in cat.items) if (item != null && item.id == id) { found = item; break; }
+                if (found != null) break;
+            }
+            if (found != null) items.Add(found);   // an item no longer in the build lists is left out
+        }
+        _dock.SetRecent(items);
+    }
+
+    /// <summary>A click on a quarter: the same as opening BUILD and pressing that item's card.</summary>
+    private void PickRecent(ObjDataSO item)
+    {
+        if (_dock.ActiveDepartment != "build") _dock.PressDepartment("build");
+        else SetHudMode(HudMode.Build);
+        GameCore.Hud.HudFx.Sound(moneyService != null && item.cost > moneyService.CurrentCapital ? "InvalidPlace" : "UIClick");
+        _catalogTray?.ShowPicked(item);
+        OnBuildItemClicked?.Invoke(item);
+    }
+
+    // ── Tool quads (2026-12-23) ─────────────────────────────────────
+
+    private PlacementStateMachine _placement;
+
+    /// <summary>Lights MOVE / DELETE while that tool is armed (outside build mode nothing else shows it) and ROOF like the build bar's.</summary>
+    private void SyncDockTools()
+    {
+        if (_dock == null) return;
+        if (_placement == null) _placement = FindAnyObjectByType<PlacementStateMachine>();
+        var state = _placement != null ? _placement.CurrentState : null;
+        _dock.SetToolLit("move", state is MoveState);
+        _dock.SetToolLit("delete", state is DeleteState);
+        _dock.SetToolLit("roof", _lastRoofLit);
+    }
+
+    /// <summary>Every placement tool, pressed from the build bar's tool row or from the dock's quads.</summary>
+    private void RunTool(string id)
+    {
+        switch (id.ToLower())
+        {
+            case "lower": if (WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.StepDown(); break;
+            case "raise": if (WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.StepUp(); break;
+            case "roof":
+                var roof = GameCore.Building.Roof.RoofService.Instance;
+                if (roof == null) return;
+                roof.ShowRoof = !roof.ShowRoof;
+                AudioManager.Play("NewCell");
+                break;
+            case "cancel": CancelEverything(); break;
+            default: HandleGenericUtilityClick(id); break;
+        }
+    }
+
+    /// <summary>The red X: drops whatever is held or armed (item, move, delete) and leaves build mode.</summary>
+    private void CancelEverything()
+    {
+        if (_placement == null) _placement = FindAnyObjectByType<PlacementStateMachine>();
+        if (_placement != null) _placement.CancelAll();
+        if (IsBuildOpen) CloseBuildMenu();
     }
 
     // ── Left side dock (2026-12-22) ──────────────────────────────────
@@ -876,31 +957,19 @@ public class BuildMenuUI : MonoBehaviour
             {
                 button.name = "BtnLowerWall";
                 icon.AddToClassList("wall-lower-icon");
-                button.clicked += () =>
-                {
-                    if (WallVisibilityManager.Instance != null)
-                    {
-                        WallVisibilityManager.Instance.StepDown();
-                    }
-                };
+                button.clicked += () => RunTool("lower");
             }
             else if (util.id.ToLower() == "raise")
             {
                 button.name = "BtnRaiseWall";
                 icon.AddToClassList("wall-raise-icon");
-                button.clicked += () =>
-                {
-                    if (WallVisibilityManager.Instance != null)
-                    {
-                        WallVisibilityManager.Instance.StepUp();
-                    }
-                };
+                button.clicked += () => RunTool("raise");
             }
             else
             {
                 // General click mapping logic for standard buttons (Delete, Undo, etc.)
                 string btnId = util.id;
-                button.clicked += () => HandleGenericUtilityClick(btnId);
+                button.clicked += () => RunTool(btnId);
             }
             row.Add(ve);
 
@@ -921,13 +990,7 @@ public class BuildMenuUI : MonoBehaviour
         if (icon != null) { var tex = IconSkin.Tool("roof"); if (tex != null) { icon.style.backgroundImage = new StyleBackground(tex); icon.style.unityBackgroundImageTintColor = Color.white; } else if (like?.icon != null) icon.style.backgroundImage = new StyleBackground(like.icon); }
         button.name = "BtnRoof";
         button.tooltip = "Show or hide the roof";
-        button.clicked += () =>
-        {
-            var roof = GameCore.Building.Roof.RoofService.Instance;
-            if (roof == null) return;
-            roof.ShowRoof = !roof.ShowRoof;
-            AudioManager.Play("NewCell");
-        };
+        button.clicked += () => RunTool("roof");
         _btnRoof = button;
         row.Add(ve);
     }

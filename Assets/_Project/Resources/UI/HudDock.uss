@@ -237,3 +237,65 @@
     width: 360px !important;   /* 4 tools a row (Delete / Lower / Raise / Roof, Move / Redo / Undo) instead of a tall 2-wide stack */
     justify-content: flex-start;
 }
+
+/* ---------- recent builds quad, beside BUILD (2026-12-23) ---------- */
+.hud-recent {
+    width: 104px;
+    height: 104px;
+    margin: 0 3px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: space-between;
+    justify-content: space-between;
+    flex-shrink: 0;
+}
+.hud-recent-cell {
+    width: 48%;
+    height: 48%;
+    padding: 2px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: rgb(51, 85, 127);
+    background-color: rgb(15, 34, 58);
+    transition-property: scale, border-color, background-color;
+    transition-duration: 0.14s, 0.12s, 0.12s;
+}
+.hud-recent-cell:hover {
+    scale: 1.1 1.1;
+    border-color: rgb(255, 201, 40);
+    background-color: rgb(43, 108, 176);
+}
+.hud-recent-cell:active { scale: 0.94 0.94; }
+.hud-recent-cell--empty { opacity: 0.35; }
+.hud-recent-cell--empty:hover {
+    scale: 1 1;
+    border-color: rgb(51, 85, 127);
+    background-color: rgb(15, 34, 58);
+}
+.hud-recent-icon {
+    flex-grow: 1;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* tool quads (same quarters): lit while armed, red X = cancel */
+.hud-tool--on, .hud-tool--on:hover {
+    background-color: rgb(43, 108, 176);
+    border-color: rgb(143, 208, 255);
+}
+.hud-tool--cancel {
+    background-color: rgb(196, 52, 44);
+    border-color: rgb(255, 214, 208);
+    align-items: center;
+    justify-content: center;
+}
+.hud-tool--cancel:hover {
+    background-color: rgb(240, 80, 68);
+    border-color: rgb(255, 255, 255);
+}
+.hud-tool-x {
+    font-size: 26px;
+    color: rgb(255, 255, 255);
+    -unity-text-align: middle-center;
+    padding: 0;
+    margin: 0;
+}

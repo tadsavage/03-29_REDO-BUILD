@@ -84,6 +84,18 @@ public class BuyerService : MonoBehaviour
         e != null && e.isActiveAndEnabled && e.Record != null && e.Record.role == EmployeeRole.Buyer
         && e.Record.status == EmploymentStatus.Active && e.name.StartsWith("Employee_") && !e.SystemManaged;
 
+    /// <summary>Everyone who works at a desk: the Buyers, and HR once an HR office stands (without one HR walks about as before).</summary>
+    private static IEnumerable<EmployeeIdentity> DeskStaff()
+    {
+        foreach (var e in Buyers()) yield return e;
+        if (HrOffice.Any) foreach (var e in HrService.Staff()) yield return e;
+    }
+
+    private static BuyerOffice OfficeFor(EmployeeIdentity e) =>
+        e.Record.role == EmployeeRole.HR ? HrOffice.For(e) : BuyerOffice.Nearest(e.transform.position);
+
+    public static bool IsAtDesk(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var st) && st.mode == Mode.AtDesk;
+
     private static long Now()
     {
         ServiceLocator.TryGet(out SimulationTimeService clock);
@@ -91,7 +103,7 @@ public class BuyerService : MonoBehaviour
     }
 
     /// <summary>On shift (scheduled, asked overtime or unscheduled), not sent home, not clocking out and not on her break.</summary>
-    private static bool OnDuty(EmployeeIdentity e) =>
+    internal static bool OnDuty(EmployeeIdentity e) =>
         e.Record.IsAvailableForWork && !ShiftDutyService.IsOffDuty(e) && !BreakService.IsOnRealBreak(e)
         && ShiftClock.ShouldBeWorking(e.Record, Now());
 
@@ -163,7 +175,7 @@ public class BuyerService : MonoBehaviour
         if (EmployeeRegistry.Instance == null) return;
 
         var seen = new HashSet<EmployeeIdentity>();
-        foreach (var e in Buyers())
+        foreach (var e in new List<EmployeeIdentity>(DeskStaff()))
         {
             seen.Add(e);
             Drive(e);
@@ -192,7 +204,7 @@ public class BuyerService : MonoBehaviour
             return;
         }
 
-        var office = BuyerOffice.Nearest(e.transform.position);
+        var office = OfficeFor(e);
         if (!s_states.TryGetValue(e, out var st)) { st = new State { nextSpeech = Time.time + 20f }; s_states[e] = st; }
 
         if (office != null)

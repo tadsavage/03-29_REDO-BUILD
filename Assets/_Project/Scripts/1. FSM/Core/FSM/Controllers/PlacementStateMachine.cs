@@ -384,6 +384,8 @@ public class PlacementStateMachine : MonoBehaviour
             if (uiManager != null)
                 uiManager.CloseAll();
 
+            PalletCard.Close();
+
             // Close EmployeeInfoUI if open (opens when clicking an employee)
             var employeeInfoUI = FindAnyObjectByType<EmployeeInfoUI>();
             if (employeeInfoUI != null && employeeInfoUI.IsVisible)
@@ -499,13 +501,19 @@ private void HandleIdleHover(bool tickRaycast = true)
                 }
 
                 var palletData = go.GetComponentInParent<GameCore.Inventory.PalletData>();
+                var palletBuilder = go.GetComponentInParent<PalletBuilder>();
+                if (palletData != null || palletBuilder != null)
+                {
+                    var stockPallet = palletData != null ? palletData.gameObject : palletBuilder.gameObject;
+                    if (StockPalletClicked(stockPallet, outboundPallet, personInFront, i)) PalletCard.Click(stockPallet);
+                    if (PalletCard.IsOpen) { _hoverUI.HideImmediate(); return; }   // the card says it all: no second box beside it
+                }
                 if (palletData != null)
                 {
                     _hoverUI.TickHoverPallet(true, palletData, hitPoint, Camera.main);
                     return;
                 }
 
-                var palletBuilder = go.GetComponentInParent<PalletBuilder>();
                 if (palletBuilder != null)
                 {
                     _hoverUI.TickHoverPalletBuilder(true, palletBuilder, hitPoint, Camera.main);
@@ -582,6 +590,23 @@ private void HandleIdleHover(bool tickRaycast = true)
         _hoverUI.TickHover(false, null, 0, 0, Vector3.zero, null);
     }
 
+    /// <summary>A plain left click that lands on this stock pallet: not order freight (OrderPalletCard), not Ctrl (Pallet Builder) or Shift, and nobody
+    /// and no other machine in front of it.</summary>
+    private bool StockPalletClicked(GameObject pallet, OutboundPalletBuilder outbound, bool personInFront, int hitIndex)
+    {
+        if (!Mouse.current.leftButton.wasPressedThisFrame || _raycast.IsPointerOverUI || personInFront) return false;
+        if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) return false;
+        var kb = Keyboard.current;
+        if (kb != null && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed || kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) return false;
+        for (int j = 0; j < hitIndex; j++)
+        {
+            var c = _hoverHitsBuffer[j].collider;
+            var machine = c != null ? c.GetComponentInParent<MHEOperatorSlot>() : null;
+            if (machine != null && !pallet.transform.IsChildOf(machine.transform)) return false;
+        }
+        return true;
+    }
+
     /// <summary>True when the object directly under the cursor right now is something a click (or a
     /// Shift+click, for lights) actually acts on — the same set of components the click handlers just
     /// below this check (and EmployeeClickHandler/MHEOperatorSlot in their own Update()s) look for.
@@ -598,6 +623,7 @@ private void HandleIdleHover(bool tickRaycast = true)
         var hit = _raycast.HitObject;
 
         if (hit.GetComponentInParent<EmployeeClickHandler>() != null) return true;
+        if (hit.GetComponentInParent<PalletBuilder>() != null) return true;   // opens the pallet card
 
         var mheSlot = hit.GetComponentInParent<MHEOperatorSlot>();
         if (mheSlot != null && mheSlot.IsOccupied) return true;

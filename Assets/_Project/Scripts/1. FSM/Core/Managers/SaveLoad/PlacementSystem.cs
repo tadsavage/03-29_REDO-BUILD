@@ -545,6 +545,7 @@ public class PlacementSystem : MonoBehaviour
                     palletId = palletRecord.PalletId,
                     loadId = palletRecord.LoadId,
                     skuId = palletRecord.SkuId,
+                    vendorId = palletRecord.VendorId,
                     quantity = palletRecord.Quantity,
                     receivedDayNumber = palletRecord.ReceivedDayNumber,
                     expirationDayNumber = palletRecord.ExpirationDayNumber,
@@ -575,6 +576,9 @@ public class PlacementSystem : MonoBehaviour
         save.trucks = GameCore.Persistence.TruckPersistenceService.CaptureAll();
         save.parkedCars = EmployeeCarService.CaptureCars();
         save.dutyStates = ShiftDutyService.Capture();
+        save.treats = TreatService.Capture();
+        save.survey = SurveyService.Capture();
+        save.hr = HrService.Capture();
 
         foreach (var entry in PlacedObjectRegistry.All)
         {
@@ -790,6 +794,7 @@ public class PlacementSystem : MonoBehaviour
                     // Restore all fields (LoadId is the identifier, PalletId is preserved for tasks)
                     restored.PalletId = palletSnap.palletId;
                     restored.LoadId = palletSnap.loadId;  // **10-digit license plate**
+                    restored.VendorId = palletSnap.vendorId;
                     LoadIDGenerator.Seed(palletSnap.loadId); // prevent future collisions with this restored ID
                     restored.IsContaminated = palletSnap.isContaminated;
                     restored.WorldHeightY = palletSnap.worldHeightY;  // **XYZ: World height**
@@ -1110,6 +1115,9 @@ public class PlacementSystem : MonoBehaviour
                 Object.Destroy(ident.gameObject);
         }
 
+        TreatService.Restore(save.treats);
+        SurveyService.Restore(save.survey);
+        HrService.Restore(save.hr);
         EmployeeCarService.ClearAllCars();
         ShiftDutyService.BeginLoad();   // hold the shift rules until the saved duty states are back (end of the coroutine below)
         StartCoroutine(RespawnEmployeesAfterDestroyFlush(save.employeeRecords ?? new List<EmployeeRecord>(), save.carriedPallets, save.parkedCars, save.dutyStates));
