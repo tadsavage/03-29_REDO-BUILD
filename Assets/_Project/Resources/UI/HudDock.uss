@@ -277,25 +277,8 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 
-/* tool quads (same quarters): lit while armed, red X = cancel */
+/* tool quads (same quarters): lit while armed; corgi = dev tools */
 .hud-tool--on, .hud-tool--on:hover {
     background-color: rgb(43, 108, 176);
     border-color: rgb(143, 208, 255);
-}
-.hud-tool--cancel {
-    background-color: rgb(196, 52, 44);
-    border-color: rgb(255, 214, 208);
-    align-items: center;
-    justify-content: center;
-}
-.hud-tool--cancel:hover {
-    background-color: rgb(240, 80, 68);
-    border-color: rgb(255, 255, 255);
-}
-.hud-tool-x {
-    font-size: 26px;
-    color: rgb(255, 255, 255);
-    -unity-text-align: middle-center;
-    padding: 0;
-    margin: 0;
 }

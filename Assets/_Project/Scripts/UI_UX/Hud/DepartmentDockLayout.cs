@@ -88,7 +88,7 @@ namespace GameCore.Hud
         private readonly List<VisualElement> _quads = new List<VisualElement>();   // recent builds, then the two tool quads
         private readonly Dictionary<string, VisualElement> _toolCells = new Dictionary<string, VisualElement>();
 
-        /// <summary>A tool quarter was clicked: move, delete, undo, redo, raise, lower, roof or cancel.</summary>
+        /// <summary>A tool quarter was clicked: move, delete, undo, redo, raise, lower, roof or corgi (the dev tools).</summary>
         public event Action<string> ToolPicked;
 
         public string ActiveDepartment { get; private set; }
@@ -158,7 +158,7 @@ namespace GameCore.Hud
                 _quads.Add(MakeToolQuad("HudEditTools",
                     ("move", "Move an object"), ("delete", "Delete objects"), ("undo", "Undo"), ("redo", "Redo")));
                 _quads.Add(MakeToolQuad("HudViewTools",
-                    ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", "Show or hide the roof"), ("cancel", "Cancel: put everything down")));
+                    ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", "Show or hide the roof"), ("corgi", "Dev tools and dev settings")));
                 foreach (var quad in _quads) _row.Add(quad);
             }
 
@@ -253,22 +253,11 @@ namespace GameCore.Hud
             {
                 var cell = new VisualElement { name = "HudTool_" + id, pickingMode = PickingMode.Position };
                 cell.AddToClassList("hud-recent-cell");
-                if (id == "cancel")
-                {
-                    cell.AddToClassList("hud-tool--cancel");
-                    var x = new Label("X") { pickingMode = PickingMode.Ignore };
-                    x.AddToClassList("hud-tool-x");
-                    ReadableFont.Apply(x, bold: true);
-                    cell.Add(x);
-                }
-                else
-                {
-                    var icon = new VisualElement { pickingMode = PickingMode.Ignore };
-                    icon.AddToClassList("hud-recent-icon");
-                    var tex = IconSkin.Tool(id);
-                    if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
-                    cell.Add(icon);
-                }
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList("hud-recent-icon");
+                var tex = IconSkin.Tool(id);
+                if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
+                cell.Add(icon);
                 cell.RegisterCallback<ClickEvent>(_ => { HudFx.Sound("UIClick"); HudFx.Pop(cell, 1.15f, 200); ToolPicked?.Invoke(id); });
                 RuntimeTooltip.Attach(cell, tip);
                 quad.Add(cell);
@@ -345,10 +334,15 @@ namespace GameCore.Hud
         }
 
         /// <summary>What a department key or a click on its button does.</summary>
-        public void PressDepartment(string id)
+        public void PressDepartment(string id) => Press(id, false);
+
+        /// <summary>The corgi (Mr Savage, 2026-12-23): the Dev cards and the Dev Console, without needing the dev overlay. Again = closes them.</summary>
+        public void PressCorgi() => Press("dev", true);
+
+        private void Press(string id, bool viaCorgi)
         {
             var dept = HudCatalog.Find(id);
-            if (dept == null || (dept.DevOnly && !_devVisible)) return;
+            if (dept == null || (dept.DevOnly && !_devVisible && !viaCorgi)) return;
 
             if (ActiveDepartment == id)
             {
@@ -379,7 +373,7 @@ namespace GameCore.Hud
 
             bool anyOpen = false;
             foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) { anyOpen = true; break; }
-            if (!anyOpen && !dept.DevOnly && dept.Actions.Count > 0) _actions.Open(dept.Actions[0].Id);
+            if (!anyOpen && (!dept.DevOnly || viaCorgi) && dept.Actions.Count > 0) _actions.Open(dept.Actions[0].Id);
             _hadOpenWindow = false;   // set by Tick once a window of this department is seen open
             _pressedAt = Time.unscaledTime;
 
@@ -462,6 +456,7 @@ namespace GameCore.Hud
 
         private void SyncLit()
         {
+            SetToolLit("corgi", ActiveDepartment == "dev");
             foreach (var d in _depts)
             {
                 bool on = ActiveDepartment == d.Dept.Id;

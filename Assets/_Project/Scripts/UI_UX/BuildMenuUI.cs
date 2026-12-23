@@ -495,17 +495,9 @@ public class BuildMenuUI : MonoBehaviour
                 roof.ShowRoof = !roof.ShowRoof;
                 AudioManager.Play("NewCell");
                 break;
-            case "cancel": CancelEverything(); break;
+            case "corgi": _dock?.PressCorgi(); break;
             default: HandleGenericUtilityClick(id); break;
         }
-    }
-
-    /// <summary>The red X: drops whatever is held or armed (item, move, delete) and leaves build mode.</summary>
-    private void CancelEverything()
-    {
-        if (_placement == null) _placement = FindAnyObjectByType<PlacementStateMachine>();
-        if (_placement != null) _placement.CancelAll();
-        if (IsBuildOpen) CloseBuildMenu();
     }
 
     // ── Left side dock (2026-12-22) ──────────────────────────────────
