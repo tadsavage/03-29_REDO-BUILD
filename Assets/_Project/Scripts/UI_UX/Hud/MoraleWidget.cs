@@ -21,9 +21,9 @@ namespace GameCore.Hud
         /// <summary>What the face on the tab shows: the overall score, or -1 with no crew.</summary>
         static float s_face = -1f;
 
-        int _count; float _morale, _energy, _safety; readonly int[] _moods = new int[4];
+        int _count; float _morale, _energy, _risk; readonly int[] _moods = new int[4];
         EmployeeIdentity _lowest;
-        Gauge _gauge; Label _score, _mood, _trend, _low, _energyText, _safetyText; VisualElement _energyBar, _safetyBar; Spark _spark;
+        Gauge _gauge; Label _score, _mood, _trend, _low, _energyText, _riskText; VisualElement _energyBar, _riskBar; Spark _spark;
         readonly VisualElement[] _segs = new VisualElement[4]; readonly Label[] _segText = new Label[4];
 
         protected override float TrayWidth => 236f;
@@ -39,8 +39,8 @@ namespace GameCore.Hud
             var crew = Crew();
             _count = crew.Count; Array.Clear(_moods, 0, 4); _lowest = null;
             s_face = _count == 0 ? -1f : crew.Average(e => e.Record.morale);
-            if (_count == 0) { _morale = _energy = _safety = 0f; return; }
-            _morale = crew.Average(e => e.Record.morale); _energy = 100f - crew.Average(e => e.Record.fatigue); _safety = crew.Average(e => e.Record.safety);
+            if (_count == 0) { _morale = _energy = _risk = 0f; return; }
+            _morale = crew.Average(e => e.Record.morale); _energy = 100f - crew.Average(e => e.Record.fatigue); _risk = crew.Max(e => e.Record.accidentRisk);
             foreach (var e in crew) { _moods[MoodOf(e.Record.morale)]++; if (_lowest == null || e.Record.morale < _lowest.Record.morale) _lowest = e; }
             long now = GameWeek.NowMinute;
             if (s_history.Count > 0 && s_history[s_history.Count - 1].at > now) s_history.Clear();   // an older save was loaded
@@ -67,7 +67,7 @@ namespace GameCore.Hud
             _mood = Text(dial, tray ? 12f : 14f, Ink, true); _mood.style.marginTop = -4;
 
             var side = Box(null, top); side.style.flexGrow = 1; side.style.flexShrink = 1; side.style.marginLeft = 10;
-            (_energyBar, _energyText) = Meter(side, "Energy"); (_safetyBar, _safetyText) = Meter(side, "Safety");
+            (_energyBar, _energyText) = Meter(side, "Energy"); (_riskBar, _riskText) = Meter(side, "Highest risk");
             if (tray) return;
 
             var tr = Box("hw-row", side); tr.style.marginTop = 5; tr.style.height = 26;
@@ -106,7 +106,7 @@ namespace GameCore.Hud
             SetText(_score, _count == 0 ? "-" : Mathf.RoundToInt(_morale).ToString());
             SetText(_mood, _count == 0 ? "No crew" : Moods[m]); _mood.style.color = _count == 0 ? Dim : Color.Lerp(MoodColors[m], Color.white, 0.45f);
             SetBar(_energyBar, _energy / 100f, Grade(_energy)); SetText(_energyText, _count == 0 ? "-" : Mathf.RoundToInt(_energy).ToString());
-            SetBar(_safetyBar, _safety / 100f, Grade(_safety)); SetText(_safetyText, _count == 0 ? "-" : Mathf.RoundToInt(_safety).ToString());
+            SetBar(_riskBar, _risk / 100f, AccidentService.RiskColor(_risk)); SetText(_riskText, _count == 0 ? "-" : Mathf.RoundToInt(_risk).ToString());
             if (_low == null) return;
 
             _spark.Set(s_history.Select(h => h.v).ToList(), _morale);

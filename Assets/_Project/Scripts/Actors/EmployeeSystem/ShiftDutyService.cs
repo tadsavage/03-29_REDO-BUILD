@@ -202,6 +202,31 @@ public class ShiftDutyService : MonoBehaviour
         s_states.Remove(e);
     }
 
+    /// <summary>Where someone leaves: their parked car, else the yard entrance.</summary>
+    public static Vector3 WayOut(EmployeeIdentity e) =>
+        EmployeeCarService.TryGetParkedCar(e, out var car) ? car.DoorPoint() : s_instance != null ? s_instance.Exit() : e.transform.position;
+
+    /// <summary>A load is putting everyone back: nobody else may move them.</summary>
+    public static bool Loading => s_loadHold;
+
+    /// <summary>An injured worker leaves for home at once (picked up by the ambulance). They stay hidden there until they have recovered;
+    /// then the normal shift start drives them in. Their own car, if it is in the lot, goes home too.</summary>
+    public static void SendHomeInjured(EmployeeIdentity e)
+    {
+        if (e == null || s_instance == null || IsHome(e)) return;
+        if (s_states.TryGetValue(e, out var old))
+        {
+            if (old.punchUntil > 0f) ReleaseFromClock(e);
+            old.clock?.Leave(e);
+            old.room?.Release(e);
+            Unhide(e, old);
+        }
+        var st = new DutyState { since = GameWeek.NowMinute };
+        s_states[e] = st;
+        WarpTo(e, s_instance.Exit());
+        s_instance.GoHome(e, st);
+    }
+
     /// <summary>Gone home (hidden at the entrance).</summary>
     public static bool IsHome(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.Home;
 
@@ -370,6 +395,7 @@ public class ShiftDutyService : MonoBehaviour
         {
             if (!BreakService.IsFloorCrew(e))
             {
+                if (e != null && e.Record != null && e.Record.isInjured && IsHome(e)) continue;   // hurt: stays home until recovered, then drives in as usual
                 if (e != null && s_states.TryGetValue(e, out var stale)) { Return(e, stale); s_states.Remove(e); }
                 continue;
             }
@@ -781,6 +807,7 @@ public class ShiftDutyService : MonoBehaviour
                 bool scheduled = ShiftClock.IsScheduled(r);
                 EmployeeStatSystem.DailyTick(r, r.minutesWorkedToday, r.overtimeMinutesToday, scheduled);
                 EmployeeTraits.DailyGrowth(r, e);
+                AccidentService.DayEnded(r, scheduled);
             }
             EmployeeCareer.EndOfDay(r, r.minutesWorkedToday, r.overtimeMinutesToday);
             r.minutesWorkedToday = 0;

@@ -987,7 +987,7 @@ public class AODPanel : IUIPanel
 
     private static bool IsUsable(EmployeeIdentity id) =>
         id != null && id.Record != null
-        && id.Record.status != EmploymentStatus.Terminated && id.Record.status != EmploymentStatus.Resigned && id.Record.status != EmploymentStatus.Deceased;
+        && id.Record.status != EmploymentStatus.Terminated && id.Record.status != EmploymentStatus.Resigned && id.Record.status != EmploymentStatus.Deceased && id.Record.status != EmploymentStatus.MedicallyRetired;
 
     /// <summary>The employee to open on: the last one worked on, else the one saved from a previous session, else the first worker
     /// whose look is a modular avatar (so the box has something to edit), else anybody.</summary>

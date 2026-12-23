@@ -638,6 +638,15 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         weakChip.AddToClassList("hb-chip-weak");
         AttachTooltip(weakChip, HiringTraitLoader.GetDescription(c.weakness));
         info.Add(weakChip);
+        string care = AccidentService.CareTag(c.record);
+        if (care != null)
+        {
+            var careChip = new Label(care);
+            careChip.AddToClassList("hb-chip");
+            if (care == "Careless") careChip.AddToClassList("hb-chip-careless");
+            AttachTooltip(careChip, care == "Careless" ? AccidentRules.CarelessTip : AccidentRules.CarefulTip);
+            info.Add(careChip);
+        }
         body.Add(info);
         card.Add(body);
 

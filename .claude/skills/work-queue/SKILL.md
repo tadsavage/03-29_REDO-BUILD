@@ -109,3 +109,6 @@ Files: `Actors/AisleTraffic.cs` (shared: exit check, motion sampling, reach-truc
 5. **Reach trucks pass jacks** after 1 real s held, on the roomier side, unless another manned jack is within 2 bays (2 x 2.65 m) of that jack -> wait. Scripted pass checks solids AND jacks each step; stopped >2 s = abort, NavMesh leg re-issued.
 Geometry (three doors, measured live): bay pitch 2.65 m, aisles 18.55 m = 7 bays, half-width 3.31 m, right-lane offset 0.9 m. "4-5 bays" of passing = most of an aisle, so the pass is capped at the stop.
 Still open: the reach truck's 30 s "carrying on" after waiting on a jack still drives into it (pre-existing).
+
+## Dock badge = the window rows (2026-12-22)
+The red number on the dock Work button is `WorkQueuePanel.LiveWorkCount()`: every row from Open up to Loading, without Loaded / Cancelled / NoStock, ignoring column filters. `RebuildRows` and the badge share `ListedTasks` (task rows), `ListedOrders` (orders with a row) and `OrderRowPlan` / `UnifiedOrderRows` (the rows of one order). Change what gets a row there, never in only one of them. Unreleased orders have no row and do not count.

@@ -114,20 +114,25 @@ public class WallVisibilityManager : MonoBehaviour
         wall.originalPosition = wall.transform.position;
         wall.originalMaterials = new List<Material[]>();
 
-        Bounds b = new Bounds();
-        bool set = false;
         foreach (var r in wall.renderers)
         {
             if (r == null) continue;
 
             wall.originalMaterials.Add(r.sharedMaterials);
             if (!r.enabled || !r.gameObject.activeInHierarchy) wall.originallyHidden.Add(r);
-
-            if (!set) { b = r.bounds; set = true; }
-            else b.Encapsulate(r.bounds);
         }
-        wall.originalWorldTopY = set ? b.max.y : wall.transform.position.y;
+        wall.originalWorldTopY = VisibleTopY(wall.renderers, wall.transform.position.y);
         wall.isInitialized = true;
+    }
+
+    /// <summary>Top of what can be seen. The ShippingDoor's invisible TruckPivot spheres stick out 25 cm above its wall; counting them
+    /// lowered every door 25 cm further than the walls beside it (Mr Savage, 2026-12-22).</summary>
+    public static float VisibleTopY(List<Renderer> renderers, float fallback)
+    {
+        float top = float.MinValue;
+        foreach (var r in renderers)
+            if (r != null && r.enabled && r.gameObject.activeInHierarchy) top = Mathf.Max(top, r.bounds.max.y);
+        return top > float.MinValue ? top : fallback;
     }
 
     public void SetVisibilityMode(WallVisibilityMode mode)

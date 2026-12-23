@@ -70,6 +70,12 @@ namespace GameCore.Tests
         }
 
         [Test]
+        public void Q_BelongsToTheCameraOnly()
+        {
+            foreach (GameAction a in System.Enum.GetValues(typeof(GameAction))) Assert.AreNotEqual("Q", KeyBindings.DefaultKeyName(a), a.ToString());
+        }
+
+        [Test]
         public void KeyDefaults_HaveNoDuplicates()
         {
             var names = System.Enum.GetValues(typeof(GameAction)).Cast<GameAction>()

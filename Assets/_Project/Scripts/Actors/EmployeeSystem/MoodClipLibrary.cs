@@ -68,6 +68,16 @@ public class MoodClipLibrary : ScriptableObject
         return null;
     }
 
+    /// <summary>The clip whose name contains <paramref name="part"/>, or null.</summary>
+    public static AnimationClip Named(string part)
+    {
+        var lib = Instance;
+        if (lib == null) return null;
+        foreach (var e in lib.entries)
+            if (e != null && e.clip != null && e.clip.name.IndexOf(part, System.StringComparison.OrdinalIgnoreCase) >= 0) return e.clip;
+        return null;
+    }
+
     public static bool Has(MoodClipKind kind)
     {
         var lib = Instance;

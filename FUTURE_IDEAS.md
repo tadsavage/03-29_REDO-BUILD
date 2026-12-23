@@ -88,6 +88,12 @@ Claude's thoughts for when this is built (not a decision): the static/dynamic sw
 - Forklift rodeo / "muster" events (these are real events in the industry) and races against bots. Cheap once player driving exists; good for streamers and clips.
 - Employee-of-the-month, safety awards, audits, health inspector visits (tie to rats).
 
+## 7b. Crime at work: drugs and overdoses `[post]` (Mr Savage, 2026-12-22: "don't do that yet")
+
+- People sell drugs at work, others get high on shift (slower, careless, higher accident risk), and some overdose: the ambulance picks them up, some die.
+- Ready to build on: the accident scene, the ambulance, deaths and the former staff files (`AccidentService`, `AccidentInjuries`), traits, the guard and Loss Prevention.
+- Needs its own design first: who sells, how the player finds out (guard, tips, searches), what they can do about it (fire, test, police), and how dark the tone may get.
+
 ## 8. Smaller notes
 
 - Co-op: ruled out as too late; revisit only if the game succeeds.

@@ -46,6 +46,7 @@ public class BreakService : MonoBehaviour
     {
         public Phase phase;
         public int length;
+        public BreakKind kind;        // Coffee / LieDown = the player sent them (SendOnBreak)
         public long since;            // game minute the current phase began
         public long restUntil;
         public BreakRoom room;
@@ -87,12 +88,12 @@ public class BreakService : MonoBehaviour
     /// <summary>True from the moment a break is called for this worker until they are back at work: they take no new work.
     /// ALSO true while the worker is clocking out or off duty (<see cref="ShiftDutyService"/>): every place that hands out work
     /// already asks this, and "not here to take work" is exactly what it means there.</summary>
-    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e));
+    public static bool IsOnBreak(EmployeeIdentity e) => e != null && (s_states.ContainsKey(e) || ShiftDutyService.IsOffDuty(e) || AmbulanceService.IsPatient(e) || AccidentService.IsHeld(e));
 
     public static bool IsOnBreak(string employeeGuid)
     {
         if (string.IsNullOrEmpty(employeeGuid)) return false;
-        if (ShiftDutyService.IsOffDuty(employeeGuid)) return true;
+        if (ShiftDutyService.IsOffDuty(employeeGuid) || AmbulanceService.IsPatient(employeeGuid) || AccidentService.IsHeld(employeeGuid)) return true;
         if (s_states.Count == 0) return false;
         foreach (var e in s_states.Keys)
             if (e != null && e.Record != null && e.Record.employeeGuid == employeeGuid) return true;
@@ -117,6 +118,9 @@ public class BreakService : MonoBehaviour
         minute = s.restUntil;
         return true;
     }
+
+    /// <summary>Called to a break and not in the room yet.</summary>
+    public static bool IsOnTheWayToRest(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var s) && (s.phase == Phase.Due || s.phase == Phase.Walking);
 
     /// <summary>Between jobs: no live task, not on a pick run, not receiving, a driver's machine parked and empty.</summary>
     public static bool IsBetweenJobs(EmployeeIdentity e) => e != null && s_instance != null && s_instance.IsFree(e);
@@ -147,11 +151,42 @@ public class BreakService : MonoBehaviour
         long now = s_instance._clock.TotalMinutesElapsed;
         return s.phase switch
         {
+            Phase.Due when s.kind == BreakKind.Coffee => "Going for a coffee after this job",
+            Phase.Due when s.kind == BreakKind.LieDown => "Going to lie down after this job",
             Phase.Due => "Break called: finishing current job",
             Phase.Walking => "Walking to the break room",
+            Phase.Resting when s.kind == BreakKind.FirstAid => $"Getting over it in the break room ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
+            Phase.Resting when s.kind == BreakKind.Party => "Welcome-back party",
             Phase.WrappingUp => "Putting the coffee mug back",
+            _ when s.kind == BreakKind.Coffee => $"Having a coffee ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
+            _ when s.kind == BreakKind.LieDown => $"Lying down ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
             _ => $"On break ({Mathf.Max(0, (int)(s.restUntil - now))} min left)",
         };
+    }
+
+    /// <summary>The player sends one person to the break room: they finish the job in hand, go, and come back. False + a reason
+    /// that reads on after their name.</summary>
+    public static bool SendOnBreak(EmployeeIdentity e, BreakKind kind, out string why)
+    {
+        why = null;
+        if (s_instance == null || s_instance._clock == null || !Enabled || HalIsPlaying()) why = "can't take a break right now.";
+        else if (!IsFloorCrew(e)) why = "doesn't take breaks in the break room.";
+        else if (ShiftDutyService.IsOffDuty(e)) why = "is not on the clock.";
+        else if (s_states.ContainsKey(e)) why = "is already on a break.";
+        else if (!AnyRoom()) why = "has nowhere to rest. Place a Break Room first.";
+        if (why != null) return false;
+        s_states[e] = new BreakState
+        {
+            phase = Phase.Due, kind = kind, since = s_instance._clock.TotalMinutesElapsed,
+            length = kind switch { BreakKind.LieDown => AccidentRules.LieDownMinutes, BreakKind.FirstAid => AccidentService.FirstAidMinutes, BreakKind.Party => AccidentService.PartyMinutes, _ => AccidentRules.CoffeeMinutes }
+        };
+        return true;
+    }
+
+    private static bool AnyRoom()
+    {
+        foreach (var r in BreakRoom.All) if (r != null && r.HasSpots) return true;
+        return false;
     }
 
     // ── loop ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -220,8 +255,14 @@ public class BreakService : MonoBehaviour
     {
         if (e == null || !e.isActiveAndEnabled || e.Record == null || !e.Record.IsAvailableForWork) return false;
         if (!e.name.StartsWith("Employee_")) return false;   // not the portrait-booth clone
-        if (e.GetComponent<EmployeeTerminationWalk>() != null) return false;
-        var r = e.Record.role.Normalize();
+        if (e.GetComponent<EmployeeTerminationWalk>() != null || AccidentService.IsDown(e)) return false;
+        return IsFloorRole(e.Record.role);
+    }
+
+    /// <summary>The jobs that take breaks in the break room and carry accident risk.</summary>
+    public static bool IsFloorRole(EmployeeRole role)
+    {
+        var r = role.Normalize();
         return r == EmployeeRole.OrderSelector || r == EmployeeRole.Receiver
             || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator
             || r == EmployeeRole.Buyer;   // the Buyer takes her breaks in the break room like everyone else
@@ -239,11 +280,13 @@ public class BreakService : MonoBehaviour
         }
         if (crew.Count == 0) return;
 
-        bool anyRoom = false;
-        foreach (var r in BreakRoom.All) if (r != null && r.HasSpots) { anyRoom = true; break; }
-        if (!anyRoom)
+        if (!AnyRoom())
         {
-            foreach (var e in crew) EmployeeMorale.Change(e, -MissedBreakMorale, "missed break: no break room");
+            foreach (var e in crew)
+            {
+                EmployeeMorale.Change(e, -MissedBreakMorale, "missed break: no break room");
+                AccidentService.AddRisk(e.Record, AccidentRules.MissedBreak);
+            }
             SystemsLogWindow.LogWarning($"Break time, but there is no break room: {crew.Count} worker(s) kept working and lost {MissedBreakMorale:0} morale. Place a Break Room (Build > Flavor).");
             return;
         }
@@ -252,7 +295,7 @@ public class BreakService : MonoBehaviour
         {
             if (s_states.TryGetValue(e, out var old))
             {
-                if (old.phase == Phase.Due) { old.length = length; old.since = now; }   // still busy from the last one: this one replaces it
+                if (old.phase == Phase.Due && length >= old.length) { old.length = length; old.since = now; old.kind = BreakKind.Normal; }   // still busy from the last one: this one replaces it
                 continue;
             }
             s_states[e] = new BreakState { phase = Phase.Due, length = length, since = now };
@@ -271,7 +314,13 @@ public class BreakService : MonoBehaviour
         switch (s.phase)
         {
             case Phase.Due:
-                if (now - s.since > GiveUpWaitingMinutes) { Finish(e, s, back: false); return; }   // busy all break long: skipped
+                if (now - s.since > GiveUpWaitingMinutes)   // busy all break long: skipped
+                {
+                    if (s.kind == BreakKind.Normal) AccidentService.AddRisk(e.Record, AccidentRules.MissedBreak);
+                    else if (s.kind == BreakKind.Coffee || s.kind == BreakKind.LieDown) SystemsLogWindow.Log($"{e.Record.employeeName} was too busy to {(s.kind == BreakKind.Coffee ? "get that coffee" : "go and lie down")}.");
+                    Finish(e, s, back: false);
+                    return;
+                }
                 if (!IsFree(e)) return;
                 StartWalk(e, s, nav, now);
                 break;
@@ -295,6 +344,7 @@ public class BreakService : MonoBehaviour
             case Phase.Resting:
                 if (now >= s.restUntil)
                 {
+                    AccidentService.Rested(e, s.kind);
                     // Cigarette out, up from the chair, and the mug goes back where it came from before anyone returns to work.
                     var act = BreakActivity.Get(e);
                     var who = e;
@@ -369,7 +419,12 @@ public class BreakService : MonoBehaviour
             float d = (r.transform.position - e.transform.position).sqrMagnitude;
             if ((free && !bestFree) || (free == bestFree && d < bestD)) { best = r; bestD = d; bestFree = free; }
         }
-        if (best == null || !best.TryTakeSpot(e, e.transform.position, out var spot)) { Finish(e, s, back: true); return; }
+        Transform spot = null;
+        var body = e.GetComponent<NavMeshAgent>();
+        bool found = best != null && s.kind == BreakKind.LieDown && body != null
+            && best.TryTakeFloorSpot(e, new NavMeshQueryFilter { agentTypeID = body.agentTypeID, areaMask = body.areaMask }, out spot);
+        if (!found) found = best != null && best.TryTakeSpot(e, e.transform.position, out spot);
+        if (!found) { Finish(e, s, back: true); return; }
 
         s.room = best; s.spot = spot;
         s.phase = Phase.Walking; s.since = now; s.seekTries = 0;
@@ -401,7 +456,7 @@ public class BreakService : MonoBehaviour
         s.since = now;
         s.restUntil = now + s.length;
         // Coffee, a smoke, a chair (BreakActivity).
-        BreakActivity.For(e)?.BeginBreak(s.room, s.spot);
+        BreakActivity.For(e)?.BeginBreak(s.room, s.spot, s.kind);
     }
 
     private void Finish(EmployeeIdentity e, BreakState s, bool back)

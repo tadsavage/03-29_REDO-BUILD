@@ -117,6 +117,9 @@ public class EmployeeCar : MonoBehaviour
 
     private MaterialPropertyBlock _mpb;
     private float _speed;
+    private float _cruise = Cruise;
+    /// <summary>Metres per second right now (the ambulance turns its wheels by it).</summary>
+    public float Speed => _speed;
     private float _blockedFor;
 
     private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); AddNavBlock(); }
@@ -439,6 +442,84 @@ public class EmployeeCar : MonoBehaviour
         Vanish();
     }
 
+    // ── the ambulance (2026-12-22) ───────────────────────────────────────────────────────────────────
+
+    public const float EmergencyCruise = 10f;
+    private const float EmergencyStopShort = 4.5f;   // metres kept clear between the ambulance and the building
+
+    /// <summary>In through the gate without a stop for the guard, up to the building where people walk in to <paramref name="patient"/>,
+    /// <paramref name="onScene"/>, then out by the exit gate, taking its turn there like every car.</summary>
+    public IEnumerator EmergencyRun(Yard y, Vector3 patient, Func<IEnumerator> onScene)
+    {
+        transform.SetPositionAndRotation(y.spawn, y.spawnRot);
+        State = Mode.Arriving;
+        _ticket = ++s_tickets;
+        _cruise = EmergencyCruise;
+        Stage = Step.ToGate;
+        yield return Drive(new List<Vector3> { transform.position, y.gateStop }, true);
+        Stage = Step.ThroughGate;
+        if (y.arm != null) y.arm.RaiseArm();
+        yield return Wait(1.2f);
+        yield return Drive(new List<Vector3> { transform.position, y.enterNoTurn }, false);
+        if (y.arm != null) y.arm.LowerArm();
+        Stage = Step.DropOff;
+        var route = PlanEmergency(patient);
+        if (route != null) yield return Drive(route, true);
+        _speed = 0f;
+        yield return onScene();
+        _cruise = Cruise;
+        // the scene hook with nothing in it: no guard check on the way out
+        yield return LeaveFrom(y, Step.BackingOut, null, () => Wait(0.2f));
+    }
+
+    /// <summary>The way people walk in to <paramref name="patient"/>, cut off where the open yard ends. Null = no way, or already there.</summary>
+    private List<Vector3> PlanEmergency(Vector3 patient)
+    {
+        var filter = new NavMeshQueryFilter { agentTypeID = HumanAgent, areaMask = NavMesh.AllAreas };
+        if (!SampleAtLevel(transform.position, filter, out var a) || !NavMesh.SamplePosition(patient, out var b, 2f, filter)) return null;
+        var path = new NavMeshPath();
+        if (!NavMesh.CalculatePath(a.position, b.position, filter, path) || path.corners.Length < 2) return null;
+
+        var grid = SceneLookup.Grid;
+        var open = new List<Vector3> { transform.position };
+        bool blocked = false;
+        for (int i = 1; i < path.corners.Length && !blocked; i++)
+        {
+            Vector3 p = path.corners[i - 1], q = path.corners[i];
+            int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(p, q) / 0.5f));
+            Vector3 last = p;
+            for (int k = 1; k <= n; k++)
+            {
+                Vector3 c = Vector3.Lerp(p, q, k / (float)n);
+                if (Mathf.Abs(c.y - a.position.y) > 0.35f || !OpenYard(grid, c)) { blocked = true; break; }
+                last = c;
+            }
+            if ((last - open[open.Count - 1]).sqrMagnitude > 0.04f) open.Add(last);
+        }
+        float keep = Length(open) - EmergencyStopShort;
+        if (keep < 2f) return null;
+        CutBackFromEnd(open, new List<Vector3> { open[open.Count - 1] }, EmergencyStopShort);
+        for (int i = 0; i < open.Count; i++) open[i] = new Vector3(open[i].x, transform.position.y, open[i].z);
+        return Smooth(open);
+    }
+
+    /// <summary>Bare ground, paving or grounds: nothing a vehicle would hit.</summary>
+    private static bool OpenYard(PlacementGrid grid, Vector3 p)
+    {
+        if (grid == null) return true;
+        var cell = grid.WorldToCell(p);
+        if (!grid.IsInsideGrid(cell)) return true;
+        foreach (var o in grid.GetObjectsInCell(cell))
+        {
+            if (o.data == null || o.isBuffer) continue;
+            if (o.data.category == "Parking") continue;
+            if ((o.data.objName ?? "").StartsWith("Guard Shack")) continue;   // its squares cover the driveways; the walking route goes round the shack itself
+            if (o.data.category == "Grounds" && !o.data.name.StartsWith("Foundation") && !(o.data.objName ?? "").StartsWith("Foundation")) continue;
+            return false;
+        }
+        return true;
+    }
+
     // ── the turn at the gate ─────────────────────────────────────────────────────────────────────────
 
     /// <summary>Stops here until this car owns the merge + gate. First come, first served. A car that has owned it for
@@ -613,7 +694,7 @@ public class EmployeeCar : MonoBehaviour
             Vector3 tan = pts[seg + 1] - pts[seg]; tan.y = 0f;
             tan = tan.sqrMagnitude > 0.0001f ? tan.normalized : transform.forward;
 
-            float vmax = seg >= creepFrom || reverse ? (reverse ? 2.2f : Creep) : Cruise;
+            float vmax = seg >= creepFrom || reverse ? (reverse ? 2.2f : Creep) : _cruise;
             float remaining = total - s;
             if (stopAtEnd) vmax = Mathf.Min(vmax, Mathf.Sqrt(2f * Brake * remaining) + 0.35f);
 

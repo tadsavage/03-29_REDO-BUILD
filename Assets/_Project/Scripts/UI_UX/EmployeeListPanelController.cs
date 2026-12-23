@@ -58,6 +58,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 
     // live bits of the open profile
     private Label _liveLine, _liveBadge;
+    private VisualElement _riskRow;   // the RISK bar of the open file, kept live
     private IVisualElementScheduledItem _ticker;
     private float _fireArmedUntil;
 
@@ -230,7 +231,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     private static Group GroupOf(Entry e)
     {
         var r = e.Record;
-        if (e.Former || r.status == EmploymentStatus.Terminated || r.status == EmploymentStatus.Resigned || r.status == EmploymentStatus.Deceased) return Group.Former;
+        if (e.Former || r.status == EmploymentStatus.Terminated || r.status == EmploymentStatus.Resigned || r.status == EmploymentStatus.Deceased || r.status == EmploymentStatus.MedicallyRetired) return Group.Former;
         if (r.isInjured || r.status == EmploymentStatus.Injured || r.status == EmploymentStatus.Suspended || r.status == EmploymentStatus.OnLeave) return Group.Away;
         if (e.Identity == null || ShiftDutyService.IsHome(e.Identity)) return Group.OffShift;
         return Group.OnSite;
@@ -245,8 +246,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             case Group.Former:
                 return r.status == EmploymentStatus.Resigned ? ("Quit", OffC)
                      : r.status == EmploymentStatus.Deceased ? ("Deceased", OffC)
+                     : r.status == EmploymentStatus.MedicallyRetired ? ("Disabled", OffC)
                      : ("Let go", BadC);
             case Group.Away:
+                if (r.injuryFate == InjuryFate.Died) return ("Deceased", BadC);
                 if (r.isInjured || r.status == EmploymentStatus.Injured) return ("Injured", BadC);
                 if (r.status == EmploymentStatus.Suspended) return ("Suspended", WarnC);
                 return ("On leave", AwayC);
@@ -266,15 +269,18 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         {
             case Group.Former:
                 var lastDay = LastEventDay(r);
+                string on = lastDay > 0 ? " on " + GameWeek.Label(lastDay) : "";
+                if (r.status == EmploymentStatus.Deceased) return $"Died on the job{on}: {r.injuryDescription.ToLowerInvariant()}. Records kept on file.";
+                if (r.status == EmploymentStatus.MedicallyRetired) return $"Left{on}, hurt too badly to work again: {r.injuryDescription.ToLowerInvariant()}. Records kept on file.";
                 return r.status == EmploymentStatus.Resigned
                     ? $"Quit{(lastDay > 0 ? " on " + GameWeek.Label(lastDay) : "")}. Records kept on file."
                     : $"No longer with the company{(lastDay > 0 ? " (since " + GameWeek.Label(lastDay) + ")" : "")}. Records kept on file.";
             case Group.Away:
-                if (r.isInjured) return $"Recovering: {r.injuryDescription}. {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")} to go.";
+                if (r.isInjured) return $"{r.injuryDescription}. {r.RecoveryText}";
                 if (r.status == EmploymentStatus.Suspended) return "Suspended: not coming in until you bring them back.";
                 return "On leave: not coming in until you bring them back.";
         }
-        string duty = e.Identity != null ? ShiftDutyService.Describe(e.Identity) : null;
+        string duty = e.Identity != null ? BreakService.Describe(e.Identity) ?? ShiftDutyService.Describe(e.Identity) : null;
         if (!string.IsNullOrEmpty(duty)) return duty;
         return "At work: " + (r.currentAssignment switch
         {
@@ -546,8 +552,22 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         if (_selected != null)
         {
             if (_liveLine != null) _liveLine.text = LiveLine(_selected);
+            RefreshRisk();
             if (_liveBadge != null) { var (w, c) = StatusOf(_selected); _liveBadge.text = w.ToUpper(); Badge(_liveBadge, c); }
         }
+    }
+
+    /// <summary>Children of a StatBar: name, track (with the fill in it), value.</summary>
+    private void RefreshRisk()
+    {
+        if (_riskRow == null || _selected?.Record == null) return;
+        float risk = _selected.Record.accidentRisk;
+        var c = AccidentService.RiskColor(risk);
+        _riskRow[0].style.color = c;
+        _riskRow[1][0].style.backgroundColor = c;
+        _riskRow[1][0].style.width = Length.Percent(risk);
+        ((Label)_riskRow[2]).text = $"{risk:0}%";
+        _riskRow[2].style.color = risk >= AccidentRules.Red ? BadC : Ink;
     }
 
     // ─── Profile ──────────────────────────────────────────────────────────────────────────────────────
@@ -715,7 +735,9 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     {
         var s = Section(g == Group.Former ? "CONDITION WHEN THEY LEFT" : "HOW THEY'RE DOING");
         s.Add(StatBar("Fatigue", r.fatigue, new Color32(220, 60, 60, 255), r.fatigue >= 80f));
-        s.Add(StatBar("Safety", r.safety, new Color32(236, 201, 40, 255), r.safety < 25f));
+        _riskRow = null;
+        if (g != Group.Former)
+            s.Add(_riskRow = StatBar("Risk", r.accidentRisk, AccidentService.RiskColor(r.accidentRisk), r.accidentRisk >= AccidentRules.Red));
         s.Add(StatBar("Morale", r.morale, new Color32(80, 200, 100, 255), r.morale < 25f));
         s.Add(StatBar("Skill", r.skill, new Color32(230, 238, 246, 255), false));
         if (r.role == EmployeeRole.Security)   // the two guard stats (GuardStats, 2026-12-17), 1-10 shown as 10-100
@@ -740,7 +762,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 
         if (r.isInjured)
         {
-            var box = Txt($"Injury: {r.injuryDescription}. Back in {r.injuryRecoveryDaysLeft} day{(r.injuryRecoveryDaysLeft == 1 ? "" : "s")}.", 13, BadC, bold: true);
+            var box = Txt($"Injury: {r.injuryDescription}. {r.RecoveryText}", 13, BadC, bold: true);
             box.style.whiteSpace = WhiteSpace.Normal;
             box.style.marginTop = 8f;
             box.style.backgroundColor = new Color(0.86f, 0.24f, 0.24f, 0.15f);
@@ -947,6 +969,22 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         ends.Add(Txt("happy", 11, Dim));
         s.Add(ends);
 
+        string care = AccidentService.CareTag(r);
+        if (care != null)
+        {
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill(care, care == "Careless" ? WarnC : GoodC);
+            chip.style.minWidth = 130f;
+            chip.style.flexShrink = 0f;
+            row.Add(chip);
+            var d = Txt(care == "Careless" ? "Their risk of an accident fills faster while they work." : "Their risk of an accident fills slower while they work.", 12, Soft);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            d.style.flexShrink = 1f;
+            d.style.marginLeft = 8f;
+            row.Add(d);
+            s.Add(row);
+        }
+
         for (int i = 0; i < (r.traits?.Count ?? 0); i++)
         {
             var t = r.traits[i];
@@ -1003,6 +1041,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             bar.Add(ActionBtn("Send on leave", () => SetStatus(r, EmploymentStatus.OnLeave), "sf-btn"));
             bar.Add(ActionBtn("Suspend", () => SetStatus(r, EmploymentStatus.Suspended), "sf-btn"));
         }
+        else if (r.injuryFate != InjuryFate.Recovers) return bar;   // on their way out for good: nothing to decide
         else if (r.isInjured)
         {
             bar.Add(ActionBtn("Mark as recovered", () => { EmployeeLifecycleService.Instance?.Recover(r.employeeGuid); RebuildList(); }, "sf-btn"));

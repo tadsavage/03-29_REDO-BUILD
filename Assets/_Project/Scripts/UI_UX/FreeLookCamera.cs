@@ -574,9 +574,10 @@ public class FreeLookCamera : MonoBehaviour
         ApplyTransform();
     }
 
-    /// <summary>Glides in on a world position, keeping the current yaw and pitch and closing to at most <paramref name="distance"/> (never backing away).</summary>
-    public void ZoomOnto(Vector3 focus, float distance, float seconds = 0.8f)
-        => GlideTo(focus, _yaw, _pitch, Mathf.Min(_distance, distance), seconds);
+    /// <summary>Glides in on a world position, keeping the current yaw and pitch and closing to at most <paramref name="distance"/> (never backing away).
+    /// <paramref name="minPitch"/>: look down at least this steeply (into a rack aisle).</summary>
+    public void ZoomOnto(Vector3 focus, float distance, float seconds = 0.8f, float minPitch = 0f)
+        => GlideTo(focus, _yaw, Mathf.Max(_pitch, minPitch), Mathf.Min(_distance, distance), seconds);
 
     // Scripted glide state — see GlideTo.
     private bool _gliding;

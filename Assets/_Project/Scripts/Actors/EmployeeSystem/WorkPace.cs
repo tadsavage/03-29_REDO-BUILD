@@ -33,7 +33,7 @@ public static class WorkPace
         return float.IsNaN(p) ? 1f : Mathf.Clamp(p, Min, Max);
     }
 
-    public static float For(EmployeeIdentity e) => For(e != null ? e.Record : null);
+    public static float For(EmployeeIdentity e) => For(e != null ? e.Record : null) * (AccidentService.IsLimping(e) ? 0.55f : 1f);
 
     /// <summary>A wait that a pace of 1 would take <paramref name="seconds"/>: slower people take longer.</summary>
     public static float Scale(float seconds, EmployeeIdentity e) => seconds / For(e);

@@ -39,7 +39,6 @@ public class EmployeeWorldBanners : MonoBehaviour
     private static readonly Color ColTitle  = new Color(234 / 255f, 244 / 255f, 255 / 255f, 1f);
     private static readonly Color ColSub    = new Color(150 / 255f, 190 / 255f, 220 / 255f, 1f);
     private static readonly Color ColFatigue = new Color(220 / 255f, 60 / 255f, 60 / 255f, 1f);
-    private static readonly Color ColSafety  = new Color(236 / 255f, 200 / 255f, 56 / 255f, 1f);
     private static readonly Color ColMorale  = new Color(76 / 255f, 200 / 255f, 90 / 255f, 1f);
     private static readonly Color ColSkill   = new Color(240 / 255f, 240 / 255f, 240 / 255f, 1f);
 
@@ -48,6 +47,7 @@ public class EmployeeWorldBanners : MonoBehaviour
         public EmployeeIdentity Identity;
         public VisualElement Root;
         public Label Status;
+        public VisualElement Risk;   // the RISK row, kept live
         public readonly List<Renderer> Renderers = new();
         public float NextRendererRefresh;
         public float NextTaskRefresh;
@@ -263,6 +263,7 @@ public class EmployeeWorldBanners : MonoBehaviour
     {
         if (!force && Time.unscaledTime < b.NextTaskRefresh) return;
         b.NextTaskRefresh = Time.unscaledTime + TaskRefreshSeconds;
+        if (b.Risk != null && b.Identity != null && b.Identity.Record != null) SetRisk(b.Risk, b.Identity.Record.accidentRisk);
         string text = EmployeeTaskText.For(b.Identity);
         if (text == b.LastStatus) return;       // only touch the label when the words change
         b.LastStatus = text;
@@ -322,11 +323,12 @@ public class EmployeeWorldBanners : MonoBehaviour
 
         // stats (read once: placeholder)
         root.Add(StatRow("FATIGUE", ColFatigue, rec.fatigue, "~{0:F0}%"));
-        root.Add(StatRow("SAFETY", ColSafety, rec.safety, "~{0:F0}%"));
+        b.Risk = StatRow("RISK", AccidentService.RiskColor(rec.accidentRisk), rec.accidentRisk, "{0:F0}%");
+        root.Add(b.Risk);
         root.Add(StatRow("MORALE", ColMorale, rec.morale, "~{0:F0}%"));
         root.Add(StatRow("SKILL", ColSkill, rec.skill, "{0:F0}%"));
 
-        var lvl = MakeLabel($"LVL {rec.skillLevel}", 21, new Color(130 / 255f, 175 / 255f, 205 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
+        var lvl = MakeLabel($"LVL {rec.skillLevel}{AccidentService.CareSuffix(rec)}", 21, new Color(130 / 255f, 175 / 255f, 205 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
         lvl.style.marginTop = 6f; root.Add(lvl);
 
         // (The work-pace line moved to the employee info panel, 2026-12-16: the hover card stays short.)
@@ -357,6 +359,18 @@ public class EmployeeWorldBanners : MonoBehaviour
         track.Add(fill); row.Add(track);
         var v = MakeLabel(string.Format(format, pct), 12, col, TextAnchor.MiddleRight, wrap: false); v.style.width = 40f; v.style.flexShrink = 0f; row.Add(v);
         return row;
+    }
+
+    /// <summary>Children of a StatRow: swatch, name, track (with the fill in it), value.</summary>
+    private static void SetRisk(VisualElement row, float risk)
+    {
+        var c = AccidentService.RiskColor(risk);
+        row[0].style.backgroundColor = c;
+        row[1].style.color = c;
+        row[2][0].style.width = Length.Percent(risk);
+        row[2][0].style.backgroundColor = c;
+        ((Label)row[3]).text = $"{risk:F0}%";
+        row[3].style.color = c;
     }
 
     private static Label MakeLabel(string text, int size, Color col, TextAnchor align, bool wrap)
@@ -390,6 +404,8 @@ public static class EmployeeTaskText
         var rec = id != null ? id.Record : null;
         if (rec == null) return "";
         if (rec.status == EmploymentStatus.Suspended || rec.status == EmploymentStatus.Terminated) return "Being walked out";
+        string away = BreakService.Describe(id) ?? ShiftDutyService.Describe(id);
+        if (away != null) return away;
 
         if (ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null && !string.IsNullOrEmpty(rec.employeeGuid))
         {

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.AI;
 using System.Collections;
 using System.Collections.Generic;
 
@@ -87,6 +88,7 @@ public class RollupDoorController : MonoBehaviour
             _initialLocalPos = doorPanel.localPosition;
             // Ensure it starts at startY
             doorPanel.localPosition = new Vector3(_initialLocalPos.x, startY, _initialLocalPos.z);
+            PinObstacle(doorPanel);
         }
 
         // Make sure we have an AudioSource to play door sounds through.
@@ -96,6 +98,35 @@ public class RollupDoorController : MonoBehaviour
             audioSource = gameObject.AddComponent<AudioSource>();
 
         ConfigureSpatialAudio();
+    }
+
+    /// <summary>
+    /// The shipping door's prefab keeps the NavMesh block for its LEFT FRAME on the rolling panel. While the panel moved, the block
+    /// stopped carving (paths cut straight through the frame) but still held people back, and a worker standing there kept the door
+    /// moving: new hires stood at the door for hours (2026-12-22). The block belongs to the frame, so it moves to an object that stays put.
+    /// </summary>
+    public static NavMeshObstacle PinObstacle(Transform panel)
+    {
+        var moving = panel != null ? panel.GetComponent<NavMeshObstacle>() : null;
+        if (moving == null || !moving.enabled || panel.parent == null) return null;
+
+        var frame = new GameObject("DoorFrameNavBlock") { layer = panel.gameObject.layer };
+        frame.transform.SetParent(panel.parent, false);
+        frame.transform.localPosition = panel.localPosition;
+        frame.transform.localRotation = panel.localRotation;
+        frame.transform.localScale = panel.localScale;
+
+        var still = frame.AddComponent<NavMeshObstacle>();
+        still.shape = moving.shape;
+        still.center = moving.center;
+        still.size = moving.size;
+        still.carveOnlyStationary = moving.carveOnlyStationary;
+        still.carvingMoveThreshold = moving.carvingMoveThreshold;
+        still.carvingTimeToStationary = moving.carvingTimeToStationary;
+        still.carving = moving.carving;
+
+        moving.enabled = false;   // two controllers can share a panel: the second finds it off and leaves it alone
+        return still;
     }
 
     /// <summary>

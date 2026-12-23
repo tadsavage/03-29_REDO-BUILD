@@ -36,7 +36,7 @@ namespace GameCore.Hud
     /// The LEFT SIDE DOCK (Mr Savage, 2026-12-22): a slim strip down the left edge with one tab per widget. A click on a tab slides its
     /// widget out from behind the strip; drag a widget (or its tab) up and down to rearrange, pull it to the right to take it into the
     /// game view (it goes on as a normal floating <see cref="DockableHudCard"/>, which can also be dropped on the bottom bar), and drop any
-    /// card on the strip to dock it here. The button at the top, or the key (Q), hides / shows them all.
+    /// card on the strip to dock it here. The button at the top, or a key if the player binds one, hides / shows them all.
     /// Positions come from <see cref="SideDockLayout"/>; motion is a small spring that sleeps when everything has settled.
     /// </summary>
     public sealed class SideDock
@@ -95,7 +95,7 @@ namespace GameCore.Hud
             master.AddToClassList("sd-master");
             _masterGlyph = new HudGlyph(HudGlyph.Kind.DoubleLeft, 20f, new Color(0.75f, 0.86f, 0.97f));
             master.Add(_masterGlyph);
-            RuntimeTooltip.Attach(master, "Hide or show all side widgets (" + KeyBindings.KeyName(KeyBindings.Get(GameAction.SideWidgets)) + ")");
+            RuntimeTooltip.Attach(master, "Hide or show all side widgets" + (KeyBindings.Get(GameAction.SideWidgets) == UnityEngine.InputSystem.Key.None ? "" : " (" + KeyBindings.KeyName(KeyBindings.Get(GameAction.SideWidgets)) + ")"));
             _strip.Add(master);
             _hint = new VisualElement { pickingMode = PickingMode.Ignore }; _hint.AddToClassList("sd-hint");
             _hint.Add(new HudGlyph(HudGlyph.Kind.Plus, 22f, new Color(0.62f, 0.84f, 1f)));
@@ -202,6 +202,9 @@ namespace GameCore.Hud
             s.frame.Add(header); s.frame.Add(s.body);
             s.frame.style.display = DisplayStyle.None;
             s.frame.RegisterCallback<PointerDownEvent>(e => PressFrame(s, e));
+            // Once the frame has captured the pointer, ONLY the frame gets its events: the panel listeners (Listen) go deaf until it lets go.
+            s.frame.RegisterCallback<PointerMoveEvent>(e => { if (s.dragging) MoveFrame(s, e); });
+            s.frame.RegisterCallback<PointerUpEvent>(e => { if (s.dragging) EndFrameDrag(s); });
             s.frame.RegisterCallback<PointerCaptureOutEvent>(e => { if (e.target == s.frame) EndFrameDrag(s); });
             s.frame.RegisterCallback<WheelEvent>(e => e.StopPropagation());
             _clip.Add(s.frame);
@@ -237,7 +240,7 @@ namespace GameCore.Hud
         {
             var s = Find(card);
             if (s == null) return;
-            if (s.open) { s.open = false; s.delayUntil = 0f; HudFx.Sound("UI_Close"); }
+            if (s.open) { Close(s); s.delayUntil = 0f; HudFx.Sound("UI_Close"); }
             else { Open(s, 0f, evict: true); HudFx.Sound("UIClick"); HudFx.Pop(s.tabIcon, 1.18f); }
             Relayout(); SaveAll();
         }
@@ -249,7 +252,7 @@ namespace GameCore.Hud
             if (AnyOpen)
             {
                 _remembered.Clear();
-                foreach (var s in _slots) if (s.open) { _remembered.Add(s.card.PrefKey); s.open = false; s.delayUntil = now + d; d += 0.035f; }
+                foreach (var s in _slots) if (s.open) { _remembered.Add(s.card.PrefKey); Close(s); s.delayUntil = now + d; d += 0.035f; }
                 PlayerPrefs.SetString(RememberedKey, string.Join("|", _remembered));
                 HudFx.Sound("UI_Close");
             }
@@ -271,8 +274,15 @@ namespace GameCore.Hud
             {
                 var old = _slots.Where(o => o.open && o != s).OrderBy(o => o.openedAt).FirstOrDefault();
                 if (old == null) break;
-                old.open = false;
+                Close(old);
             }
+        }
+
+        /// <summary>Slides a widget in. One that is being dragged is let go first, or it would keep the mouse for itself while closed.</summary>
+        void Close(Slot s)
+        {
+            if (s.dragging) EndFrameDrag(s);
+            s.open = false;
         }
 
         // ── layout ───────────────────────────────────────────────────────────
@@ -381,9 +391,7 @@ namespace GameCore.Hud
         {
             var s = _press;
             if (s == null || !_pressFrame) return;
-            bool held = s.dragging && s.frame.HasPointerCapture(e.pointerId);
             EndFrameDrag(s);
-            if (held) s.frame.ReleasePointer(e.pointerId);
         }
 
         void PressFrame(Slot s, PointerDownEvent e)
@@ -432,6 +440,8 @@ namespace GameCore.Hud
             if (_press == s) _press = null;
             if (!s.dragging) return;
             s.dragging = false;
+            // Every way out of a drag lets go of the mouse: a capture left behind blocks the whole HUD and the camera.
+            if (s.frame.HasPointerCapture(PointerId.mousePointerId)) s.frame.ReleasePointer(PointerId.mousePointerId);
             s.frame.RemoveFromClassList("sd-frame--drag");
             ShowDropHint(false);
             // Let go near its packed place: it packs. Let go lower down: it stays parked at that height.
@@ -467,6 +477,12 @@ namespace GameCore.Hud
         void MoveTab(Slot s, PointerMoveEvent e)
         {
             if (_press != s || !s.tab.HasPointerCapture(e.pointerId)) return;
+            if ((e.pressedButtons & 1) == 0)   // the button came up outside the game window: let go, do not count it as a click
+            {
+                if (s.tabDragging) EndTabDrag(s);
+                _press = null; s.tab.ReleasePointer(e.pointerId);
+                return;
+            }
             Vector2 p = e.position, d = p - _pressPos;
             if (!s.tabDragging)
             {

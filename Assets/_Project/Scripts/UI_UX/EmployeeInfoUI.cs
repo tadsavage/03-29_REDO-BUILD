@@ -37,12 +37,12 @@ public class EmployeeInfoUI : MonoBehaviour
 
     // Stat bars
     private VisualElement _fatigueBar;
-    private VisualElement _safetyBar;
+    private VisualElement _riskBar, _riskSwatch;
+    private Label _riskValue, _riskName;
     private VisualElement _moraleBar;
     private VisualElement _skillBar;
 
     private Label _fatigueValue;
-    private Label _safetyValue;
     private Label _moraleValue;
     private Label _skillValue;
     private Label _skillLevelLabel;
@@ -116,12 +116,15 @@ public class EmployeeInfoUI : MonoBehaviour
         _jobIconElement = _panel.Q<VisualElement>("employee-job-icon");
 
         _fatigueBar = _panel.Q<VisualElement>("fatigue-bar-fill");
-        _safetyBar = _panel.Q<VisualElement>("safety-bar-fill");
+        _riskBar = _panel.Q<VisualElement>("risk-bar-fill");
+        _riskSwatch = _panel.Q<VisualElement>("risk-swatch");
+        _riskName = _panel.Q<Label>("risk-name");
+        _riskValue = _panel.Q<Label>("risk-value");
+        _panel.schedule.Execute(() => { if (_employeeData == null) return; RefreshRisk(); RefreshStatus(); }).Every(500);
         _moraleBar = _panel.Q<VisualElement>("morale-bar-fill");
         _skillBar = _panel.Q<VisualElement>("skill-bar-fill");
 
         _fatigueValue = _panel.Q<Label>("fatigue-value");
-        _safetyValue = _panel.Q<Label>("safety-value");
         _moraleValue = _panel.Q<Label>("morale-value");
         _skillValue = _panel.Q<Label>("skill-value");
         _skillLevelLabel = _panel.Q<Label>("skill-level");
@@ -443,6 +446,8 @@ public class EmployeeInfoUI : MonoBehaviour
         var driven = EquipmentBatteryPanels.BatteryOf(_currentIdentity);
         if (driven != null && driven.CanChangeBattery) choices.Add(ActionChangeBattery);
         if (driven != null && driven.CanSwitchMachines) choices.Add(ActionSwitchMachines);
+        choices.Add(AccidentService.ActionCoffee);
+        choices.Add(AccidentService.ActionLieDown);
         choices.Add(ActionAskOvertime);
         choices.Add(ActionSendHome);
         choices.Add(ActionPimpEmployee);
@@ -502,6 +507,8 @@ public class EmployeeInfoUI : MonoBehaviour
             RefreshActionsDropdown();
             return;
         }
+
+        if (AccidentService.TryAction(selected, id)) return;
 
         if (selected == ActionAskOvertime)
         {
@@ -695,13 +702,13 @@ public class EmployeeInfoUI : MonoBehaviour
         }
 
         SetBar(_fatigueBar, _fatigueValue, _employeeData.fatigue, "~{0:F0}%");
-        SetBar(_safetyBar, _safetyValue, _employeeData.safety, "~{0:F0}%");
         SetBar(_moraleBar, _moraleValue, _employeeData.morale, "~{0:F0}%");
         SetBar(_skillBar, _skillValue, _employeeData.skill, "{0:F0}%");
 
         if (_skillLevelLabel != null)
             _skillLevelLabel.text = $"LVL {_employeeData.skillLevel}";
 
+        RefreshRisk();
         RefreshStatus();
         RefreshRoleAndPace();
         RefreshActionsDropdown();
@@ -757,7 +764,7 @@ public class EmployeeInfoUI : MonoBehaviour
         if (_idLabel != null) _idLabel.style.marginTop = 1f;
         if (_roleLabel != null) _roleLabel.style.marginTop = 3f;
         // 25% bigger (2026-12-16): the bar values, LVL, the task line and the work pace. Whole pixel sizes; the text is SDF, so any size is crisp.
-        foreach (var v in new[] { _fatigueValue, _safetyValue, _moraleValue, _skillValue })
+        foreach (var v in new[] { _fatigueValue, _riskValue, _moraleValue, _skillValue })
         {
             if (v == null) continue;
             ReadableFont.Apply(v, size: 15);
@@ -769,10 +776,24 @@ public class EmployeeInfoUI : MonoBehaviour
         HudDropdownStyle.Apply(_actionsDropdown);
     }
 
+    /// <summary>The RISK bar moves while the card is open (the others are read when it opens).</summary>
+    private void RefreshRisk()
+    {
+        if (_riskBar == null || _panel == null) return;
+        var r = _currentIdentity != null ? _currentIdentity.Record : null;
+        float risk = r != null ? r.accidentRisk : 0f;
+        SetBar(_riskBar, _riskValue, risk, "{0:F0}%");
+        var c = AccidentService.RiskColor(risk);
+        _riskBar.style.backgroundColor = c;
+        if (_riskValue != null) _riskValue.style.color = c;
+        if (_riskName != null) _riskName.style.color = c;
+        if (_riskSwatch != null) _riskSwatch.style.backgroundColor = c;
+    }
+
     private void RefreshRoleAndPace()
     {
         var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
-        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName();
+        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record);
         if (_paceLabel == null) return;
         string pace = record != null ? WorkPace.Describe(record) : null;
         _paceLabel.text = pace ?? "";
@@ -800,7 +821,7 @@ public class EmployeeInfoUI : MonoBehaviour
         {
             statusText = "Being walked out boohoo!";
         }
-        else
+        else if ((statusText = BreakService.Describe(_currentIdentity) ?? ShiftDutyService.Describe(_currentIdentity)) == null)
         {
             statusText = record.currentAssignment switch
             {

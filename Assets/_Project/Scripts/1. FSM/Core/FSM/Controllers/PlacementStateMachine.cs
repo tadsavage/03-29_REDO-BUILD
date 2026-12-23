@@ -77,6 +77,16 @@ public class PlacementStateMachine : MonoBehaviour
 
     public int DebugStackDepth => _stateStack.Count;
 
+    private int _cancelFrame = -1;
+    /// <summary>A tool or item is in hand, or was dropped this very frame: Escape is about that, not about the pause menu.</summary>
+    public bool OwnsEscape => _currentState != _idleState || _cancelFrame == Time.frameCount;
+
+    /// <summary>Placing something new, or moving something: goes on without the build menu.</summary>
+    private bool IsPlacing => _currentState is BuildState || _currentState is MoveState;
+
+    /// <summary>The build menu is closed with Escape: Delete and the like are put away, an item in hand stays.</summary>
+    public void BuildMenuClosed() { if (!IsPlacing) CancelAll(); }
+
     // ---------------------------------------------------------
     // INITIALIZATION
     // ---------------------------------------------------------
@@ -344,9 +354,14 @@ public class PlacementStateMachine : MonoBehaviour
         }
         if (_currentState != _idleState)
         {
-            if (Keyboard.current.escapeKey.wasPressedThisFrame || rmbClick)
+            // Build menu open: this Escape only closes the menu and the item stays on the mouse, so the player can go on placing
+            // with a clear screen. The next Escape, or a right click at any time, drops it (Mr Savage, 2026-12-22).
+            bool esc = Keyboard.current.escapeKey.wasPressedThisFrame
+                && (_buildMenuUI == null || (!_buildMenuUI.IsBuildOpen && _buildMenuUI.ClosedByEscapeFrame != Time.frameCount));
+            if (esc || rmbClick)
             {
-                ReturnToPrevious();
+                CancelAll();
+                _cancelFrame = Time.frameCount;
             }
         }
 
@@ -639,6 +654,13 @@ private void HandleIdleHover(bool tickRaycast = true)
     // ---------------------------------------------------------
     // PUBLIC TRANSITION API
     // ---------------------------------------------------------
+    /// <summary>Puts everything down: whatever is held or armed is dropped, and so is the trail of tools behind it.</summary>
+    public void CancelAll()
+    {
+        EnterIdle();
+        _stateStack.Clear();
+    }
+
     public void EnterIdle() => SetState(_idleState, push: false);
     public void EnterRaycast() => SetState(_raycastState, push: false);
 

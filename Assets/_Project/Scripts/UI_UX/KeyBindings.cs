@@ -29,7 +29,7 @@ public static class KeyBindings
         { GameAction.DeptSales, Key.Digit1 },      { GameAction.DeptPurchasing, Key.Digit2 }, { GameAction.DeptDock, Key.Digit3 },
         { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptWork, Key.Digit5 },       { GameAction.DeptStaff, Key.Digit6 },
         { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit9 },
-        { GameAction.SideWidgets, Key.Q },
+        // SideWidgets has no key (Mr Savage, 2026-12-22): Q also turns the camera. The button on top of the strip does it; it can still be bound.
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
         { GameAction.Quickload, Key.F9 },
     };

@@ -24,7 +24,7 @@ named constant in the file named next to it, so a retune is a one-line edit.
 - Pay: only on-duty hours are paid; overtime hours (asked OT or past the plan) at 1.5x. Unscheduled: old rule.
 
 ## Daily tick (`EmployeeStatSystem.TickDay`, at every game midnight, from `ShiftDutyService`)
-- Fatigue +15 per 8.5 h worked (scaled by hours), overtime hours count double; a day off recovers 20.
+- Fatigue +15 per 8.5 h worked (scaled by hours), overtime hours count double; the night at home gives 10 back (scheduled people only, 2026-12-22); a day off recovers 20.
 - Skill / safety / injury as before. The old flat "-1 morale per work day" is replaced by the mood rules below.
 
 ## Morale changes you can see (`EmployeeMorale.Change`)
@@ -86,3 +86,13 @@ named constant in the file named next to it, so a retune is a one-line edit.
   ("*yawn*", "#@%!", "Woo!"). Walking emotes: "Zzz", "Ugh.", "La la la~". Not while carrying, riding a machine or on break.
 - Next (not built): crowd reactions (cheer / clap on an on-time ship, boo when a shift is short or someone is sent home), break-room dancing,
   Mixamo clips for these (Mr Savage is downloading), accident preview, fights.
+
+## Accidents (built 2026-12-22)
+
+Each hour worked with the risk gauge at 70 or more can end in an accident (3% at 70, 10% at 90, 25% at 100). 60% are small (30 min rest, $500), 29% medium
+(home for 2 days, $2,500), 9% serious (ambulance, 4 days, $10,000), 1.5% a lost limb (ambulance, $25,000; half never work again, the others are back in
+10 days), 0.5% death ($150,000). Crew morale drops 2 / 4 / 8 / 12 / 15 (a death also takes 25 off everyone's slow mood), everyone else's risk drops 30 because they are careful
+for a while, and the hurt person starts again at 0. When they return: +10 morale for them, +5 for the crew, a short party. Off in HAL blocks.
+The injury always fits its cause and the spot (their own machine, a rack within 3.5 m, a coworker driving within 10 m): the list is `AccidentInjuries.All`.
+Food poisoning is separate from the risk gauge: 0.3% per break or coffee, 1% per party; 60% small, 40% medium.
+Code: `AccidentRules`, `AccidentInjuries`, `AccidentService` (+ `.Scene`), `HurtBody`, `AmbulanceService`.

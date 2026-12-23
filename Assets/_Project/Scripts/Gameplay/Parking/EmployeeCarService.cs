@@ -114,6 +114,20 @@ public class EmployeeCarService : MonoBehaviour
         return yard.gateStop;
     }
 
+    /// <summary>There is a yard with a gate to drive in through.</summary>
+    public static bool HasYard => s_instance != null && s_instance.TryYard(out _);
+
+    /// <summary>Sends an ambulance in if the road at the gate is clear right now (null = not yet: ask again).</summary>
+    public static EmployeeCar TryDispatchAmbulance(GameObject prefab, Vector3 patient, Func<EmployeeCar, IEnumerator> onScene)
+    {
+        if (prefab == null || s_instance == null || !s_instance.TryYard(out var yard) || !s_instance.LaneClear(yard)) return null;
+        var car = Instantiate(prefab, yard.spawn, yard.spawnRot).GetComponent<EmployeeCar>();
+        car.name = "Ambulance";
+        car.StartCoroutine(car.EmergencyRun(yard, patient, () => onScene(car)));
+        s_instance._nextRelease = Time.time + ReleaseGapSeconds;
+        return car;
+    }
+
     /// <summary>The owner is in the car: it backs out and drives off.</summary>
     public static void Depart(EmployeeIdentity e)
     {

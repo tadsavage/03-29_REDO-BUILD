@@ -24,6 +24,7 @@ public static class EmployeeTerminationService
     {
         if (identity == null || identity.Record == null) return;
         if (identity.Record.status == EmploymentStatus.Terminated) return;
+        if (identity.Record.injuryFate != InjuryFate.Recovers) { UIToast.Show($"{identity.Record.employeeName} is already leaving for good.", 3f); return; }
 
         AudioManager.Play("ButtonClick");
 

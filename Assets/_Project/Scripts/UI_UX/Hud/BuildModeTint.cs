@@ -40,7 +40,7 @@ namespace GameCore.Hud
             var wash = new VisualElement { name = "BuildModeTintWash", pickingMode = PickingMode.Ignore };
             wash.style.position = Position.Absolute;
             wash.style.left = 0; wash.style.right = 0; wash.style.top = 0; wash.style.bottom = 0;
-            wash.style.backgroundColor = new Color(0.04f, 0.23f, 0.48f, 0.20f);
+            wash.style.backgroundColor = new Color(0.04f, 0.23f, 0.48f, 0.25f);   // was 0.20 (Mr Savage, 2026-12-22: 25% stronger)
             wash.style.backgroundImage = new StyleBackground(GridTexture());
             wash.style.backgroundRepeat = new BackgroundRepeat(Repeat.Repeat, Repeat.Repeat);
             wash.style.backgroundSize = new BackgroundSize(new Length(48, LengthUnit.Pixel), new Length(48, LengthUnit.Pixel));
