@@ -1536,6 +1536,7 @@ namespace GameCore.Actors
             if (task.Type == WorkTaskType.Replenish) NoteReplenishDone(task, toAddress);
             _workQueue?.CompleteTask(task.TaskId);
             Debug.Log($"[ReachTruckOperator] SUCCESS: {palletId} put away at {toAddress}");
+            if (Random.value < LitterRules.BoardChance) LitterService.Drop(TrashKind.Wood, transform.position - transform.forward * 1.5f);
 
             if (_forks != null)
             {
@@ -1544,6 +1545,7 @@ namespace GameCore.Actors
                 yield return LiftForks(_forks, _forkRestLocalY);
             }
 
+            yield return TossFilm();
             Restore();
         }
 

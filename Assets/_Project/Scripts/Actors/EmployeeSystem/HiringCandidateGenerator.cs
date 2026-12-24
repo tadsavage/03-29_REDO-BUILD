@@ -61,6 +61,8 @@ public static class HiringCandidateGenerator
         // Nobody is "Safety First" and "Cuts Corners" at once.
         for (int i = 0; i < 10 && strength == AccidentRules.SafetyFirst && weakness == AccidentRules.CutsCorners; i++) weakness = HiringTraitLoader.RandomWeakness();
 
+        record.strengthWord = strength; record.weaknessWord = weakness;   // kept after hiring (HireTraits)
+
         return new HiringCandidate
         {
             record = record,

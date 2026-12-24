@@ -30,6 +30,9 @@ public static class HiringTraitLoader
         return PickWord(_weaknesses, "Forgetful");
     }
 
+    public static IReadOnlyList<string> StrengthWords { get { EnsureLoaded(); return _strengths.ConvertAll(t => t.word); } }
+    public static IReadOnlyList<string> WeaknessWords { get { EnsureLoaded(); return _weaknesses.ConvertAll(t => t.word); } }
+
     /// <summary>Description for a trait word, or empty string if unknown.</summary>
     public static string GetDescription(string word)
     {

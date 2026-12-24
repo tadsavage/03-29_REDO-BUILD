@@ -48,6 +48,14 @@ public class CleanupService : MonoBehaviour
 
     public static bool IsCleaning(EmployeeIdentity e) { foreach (var j in s_jobs) if (j.e == e) return true; return false; }
 
+    /// <summary>A mess is waiting for sanitation and nobody is at it: porters park their jack.</summary>
+    public static bool Needs(EmployeeIdentity e)
+    {
+        foreach (var m in MessService.All) if (m.Order == MessOrder.Sanitation && !s_jobs.Exists(j => j.m == m)) return true;
+        return false;
+    }
+    public static bool Busy => s_jobs.Count > 0 || Needs(null);
+
     // ── ordering ──────────────────────────────────────────────────────────────────────────────────────────
 
     private static IEnumerable<EmployeeIdentity> Staff() => EmployeeRegistry.Instance == null ? Enumerable.Empty<EmployeeIdentity>()
@@ -125,7 +133,7 @@ public class CleanupService : MonoBehaviour
         var spot = CrewStage.Reachable(e, to, 1.6f);
         if (spot == null) return false;
         var j = new Job { m = m, e = e };
-        j.part = new CrewStage.Part { e = e, spot = spot.Value, look = () => MessService.Center(m.Source), what = "Cleaning up", minutes = 240, patience = 5 };
+        j.part = new CrewStage.Part { e = e, spot = spot.Value, look = () => MessService.Center(m.Source), what = "Cleaning up", minutes = 240, patience = 45 };
         if (!CrewStage.Join(j.part)) return false;
         j.tools = MakeTools();
         s_jobs.Add(j);

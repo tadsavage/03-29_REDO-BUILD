@@ -51,7 +51,7 @@ public static class EmployeeRoleExtensions
 		EmployeeRole.InventoryControl   => "Inventory Control",
 		EmployeeRole.HR                 => "HR",
 		EmployeeRole.Admin              => "Admin",
-		EmployeeRole.Sanitation         => "Sanitation",
+		EmployeeRole.Sanitation         => "Sanitation Porter",
 		EmployeeRole.TruckDriver        => "Truck Driver",
 		EmployeeRole.Exterminator       => "Exterminator",
 		EmployeeRole.Buyer              => "Buyer",

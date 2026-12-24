@@ -178,7 +178,7 @@ public static class ModularAvatarAssembler
                 if (bodyPick != null)
                 {
                     float bareW = EffectiveWeight(bare, role, gender);
-                    if (bareW > 0f)
+                    if (bareW > 0f && role != EmployeeRole.Sanitation)   // a porter never comes without the coveralls
                     {
                         float clothingW = 0f;
                         foreach (var w in wardrobe) clothingW += EffectiveWeight(w, role, gender);
@@ -1380,7 +1380,17 @@ public static class ModularAvatarAssembler
     /// <summary>Role is nullable everywhere in this file: null means "no role context" (used by the
     /// editor preview tool), in which case no role filtering is applied at all.</summary>
     private static List<IAvatarPart> FilterRole(List<IAvatarPart> candidates, EmployeeRole? role) =>
-        role.HasValue ? candidates.Where(p => p.AllowsRole(role.Value)).ToList() : candidates;
+        role.HasValue ? PorterLook(candidates.Where(p => p.AllowsRole(role.Value)).ToList(), role.Value) : candidates;
+
+    /// <summary>The porter (2026-12-24): always coveralls, never a hat, hard hat or vest. What the player picks by hand still wins.</summary>
+    private static List<IAvatarPart> PorterLook(List<IAvatarPart> parts, EmployeeRole role)
+    {
+        if (role != EmployeeRole.Sanitation || parts.Count == 0) return parts;
+        if (parts[0].Slot == "hat" || parts[0].Slot == "vest") return new List<IAvatarPart>();
+        if (!IsTorsoSlot(parts[0].Slot)) return parts;
+        var coveralls = parts.Where(p => p.ObjectName.IndexOf("coverall", System.StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+        return coveralls.Count > 0 ? coveralls : parts;
+    }
 
     /// <summary>Picks one part from a candidate list, biasing toward any not-yet-verified-in-game
     /// part so a freshly added AOD item surfaces in the hiring roster quickly instead of waiting on

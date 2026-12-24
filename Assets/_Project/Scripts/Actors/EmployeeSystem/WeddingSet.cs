@@ -69,8 +69,8 @@ public class WeddingSet : MonoBehaviour
     private void CopyJacks()
     {
         MHEOperatorSlot model = null;
-        foreach (var s in MHEOperatorSlot.All) if (s != null && s.IsPalletJack && !s.OperatorAboard) { model = s; break; }
-        if (model == null) foreach (var s in MHEOperatorSlot.All) if (s != null && s.IsPalletJack) { model = s; break; }
+        foreach (var s in MHEOperatorSlot.All) if (s != null && s.IsSelectorJack && !s.OperatorAboard) { model = s; break; }
+        if (model == null) foreach (var s in MHEOperatorSlot.All) if (s != null && s.IsSelectorJack) { model = s; break; }
         if (model == null) return;
         foreach (float x in new[] { -3.6f, 3.9f })
         {

@@ -68,6 +68,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2164064303787484740, guid: 0707015501939d54bbbd2825dfb04e86, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8850330716909345181}
+    - targetCorrespondingSourceObject: {fileID: 2164064303787484740, guid: 0707015501939d54bbbd2825dfb04e86, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6546733056905687944}
   m_SourcePrefab: {fileID: 100100000, guid: 0707015501939d54bbbd2825dfb04e86, type: 3}
 --- !u!1 &8321718772413008444 stripped
 GameObject:
@@ -91,6 +94,17 @@ MonoBehaviour:
   gridY: 0
   rotation: 0
   customData: 
+  worldSpaceYHeight: 0
+  hasSavedTransform: 0
+  savedWorldPos: {x: 0, y: 0, z: 0}
+  savedWorldRot: {x: 0, y: 0, z: 0, w: 0}
+  isRackLive: 0
+  rackAisle: -1
+  rackBay: -1
+  rackLevelIndex: -1
+  rackAisleFacing: {x: 0, y: 0, z: 0}
+  rackTravelDir: {x: 0, y: 0, z: 0}
+  rackLevelChar: 
 --- !u!114 &4472970861813247230
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -140,3 +154,21 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.69389284, y: 1.1111802, z: 0.69389284}
   m_Center: {x: 0.000041484833, y: 0.5555901, z: -0.00026988983}
+--- !u!114 &6546733056905687944
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8321718772413008444}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bece562e9e498144b9b4e38762b96af8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GameCore.Simulation::TrashBin
+  _capacity: 10
+  _dumpster: 0
+  _only: 0
+  _fills: []
+  _low: 0
+  _high: 0

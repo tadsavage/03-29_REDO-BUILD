@@ -38,10 +38,10 @@ namespace GameCore.Actors
                 // up high, one long sweep down to the bottom of the load, then let go
                 float lift = s < 0.35f ? Mathf.Lerp(-30f, 68f, Mathf.SmoothStep(0f, 1f, s / 0.35f)) : Mathf.Lerp(68f, -58f, Mathf.SmoothStep(0f, 1f, (s - 0.35f) / 0.65f));
                 WrapArms.For(who).Point(true, () => Quaternion.AngleAxis(-lift, t.right) * t.forward);
-                if (!cut && s > 0.65f) { cut = true; PalletWrap.Cut(pallet.gameObject, t.position); }
+                if (!cut && s > 0.65f) { cut = true; PalletWrap.Cut(pallet.gameObject, t.position); AddFilm(); }
                 yield return null;
             }
-            if (!cut && pallet != null) PalletWrap.Cut(pallet.gameObject, transform.position);
+            if (!cut && pallet != null) { PalletWrap.Cut(pallet.gameObject, transform.position); AddFilm(); }
 
             if (Mine()) yield return WrapActing.Walk(t, down, CutWalkSpeed, Mine);
             if (Mine()) yield return Hop(t, _operatorSlot.OperatorAnchor.position, Mine);

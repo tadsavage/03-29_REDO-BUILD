@@ -608,7 +608,7 @@ private void HandleIdleHover(bool tickRaycast = true)
                 var bd = fallbackBuildingHit.GetComponentInParent<BuildingData>();
                 _hoverUI.TickHover(
                     true,
-                    bd.Data.objName,
+                    bd.Data.objName + TrashBin.HoverLine(bd),
                     bd.Data.cost,
                     bd.Data.hourlyCost,
                     _raycast.RawHitPoint,

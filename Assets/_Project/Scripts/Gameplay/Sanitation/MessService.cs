@@ -33,7 +33,7 @@ public class MessService : MonoBehaviour
     public static bool Active => EmployeeFeelings.Active;
     public static IReadOnlyList<Mess> All => s_state.messes;
     public static Mess Get(int id) => s_state.messes.Find(m => m.id == id);
-    public static SanitationState Capture() => s_state;
+    public static SanitationState Capture() { LitterService.Capture(s_state); return s_state; }
 
     public static void Restore(SanitationState saved)
     {
@@ -46,6 +46,7 @@ public class MessService : MonoBehaviour
         s_state.messes ??= new List<Mess>();
         s_state.messes.RemoveAll(m => m == null || m.cells == null || (m.cells.Count == 0 && !m.leaking));
         foreach (var b in Bathroom.All) if (b != null) RoomBound(b);
+        LitterService.Restore(s_state);
     }
 
     // ── bathrooms ─────────────────────────────────────────────────────────────────────────────────────────
@@ -102,6 +103,7 @@ public class MessService : MonoBehaviour
     public static void KeepAlerts()
     {
         if (!Active) return;
+        LitterService.KeepAlerts();
         if (s_state.warnedDay > 0)
         {
             int left = DaysLeft;

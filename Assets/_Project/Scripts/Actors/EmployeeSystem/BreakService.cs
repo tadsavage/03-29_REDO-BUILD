@@ -147,6 +147,7 @@ public class BreakService : MonoBehaviour
     /// <summary>"On break (12 min left)" etc. for cards; null when working.</summary>
     public static string Describe(EmployeeIdentity e)
     {
+        if (e != null && !s_states.ContainsKey(e) && PorterService.Describe(e) is { } porter) return porter;
         if (e == null || !s_states.TryGetValue(e, out var s) || s_instance == null || s_instance._clock == null) return null;
         long now = s_instance._clock.TotalMinutesElapsed;
         return s.phase switch
@@ -270,6 +271,7 @@ public class BreakService : MonoBehaviour
         var r = role.Normalize();
         return r == EmployeeRole.OrderSelector || r == EmployeeRole.Receiver
             || r == EmployeeRole.ReachTruckOperator || r == EmployeeRole.DockStockerOperator
+            || r == EmployeeRole.Sanitation   // the porter drives a machine now (2026-12-24)
             || r == EmployeeRole.Buyer;   // the Buyer takes her breaks in the break room like everyone else
     }
 
@@ -392,6 +394,7 @@ public class BreakService : MonoBehaviour
             foreach (var t in _queue.GetAllTasks())
                 if (t != null && t.Status == WorkTaskStatus.Assigned && t.AssignedToEmployeeGuid == guid) return false;
 
+        if (PorterService.IsBusy(e)) return false;        // finishes the piece in hand and parks the jack first
         if (EquipmentBattery.IsHelper(e)) return false;   // taking a machine to / from a charger
 
         var selector = e.GetComponent<GameCore.Actors.OrderSelectionTaskDriver>();
@@ -474,6 +477,7 @@ public class BreakService : MonoBehaviour
         var nav = e.GetComponent<AiNavigation>();
         if (nav == null) return;
         if (s.phase == Phase.Due) return;   // never left their work: nothing to undo
+        if (back && s.phase != Phase.Walking) LitterService.Discard(e, TrashKind.Garbage);
 
         nav.CancelSeekPosition();
         nav.SetTaskBusy(false);

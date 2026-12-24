@@ -42,6 +42,9 @@ public class ObjDataSO : ScriptableObject
     [Tooltip("Highest allowed surface Y (metres) under a yardGroundOnly tile.")]
     public float yardMaxSurfaceY = 0.035f;
 
+    [Tooltip("With yardGroundOnly: a thing that stands in the yard (a dumpster), not something to drive on.")]
+    public bool standsInYard = false;
+
     [Tooltip("If true, this object behaves like a floor/lane: non-blocking, no height, can be under other objects.")]
     public bool isFloor = false;
 

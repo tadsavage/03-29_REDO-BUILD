@@ -159,7 +159,7 @@ namespace GameCore.Actors
             float bestD = float.MaxValue;
             foreach (var slot in MHEOperatorSlot.All)
             {
-                if (slot == null || !slot.isActiveAndEnabled || !slot.IsPalletJack || slot.IsOccupied) continue;
+                if (slot == null || !slot.isActiveAndEnabled || !slot.IsSelectorJack || slot.IsOccupied) continue;
                 if (slot.GetComponent<PlacedObject>() == null) continue;   // build-menu ghost
                 if (s_jackClaims.TryGetValue(slot, out var owner) && owner != null) { s_loadedIdleSince.Remove(slot); continue; }
 
@@ -278,7 +278,7 @@ namespace GameCore.Actors
         {
             bool anyJack = false;
             foreach (var s in MHEOperatorSlot.All)
-                if (s != null && s.isActiveAndEnabled && s.IsPalletJack && s.GetComponent<PlacedObject>() != null) { anyJack = true; break; }
+                if (s != null && s.isActiveAndEnabled && s.IsSelectorJack && s.GetComponent<PlacedObject>() != null) { anyJack = true; break; }
             if (!anyJack) { WarnNoJack(true); return true; }
             if (FindFreeJack() != null) return true;
             WarnNoJack(false);
@@ -336,7 +336,7 @@ namespace GameCore.Actors
             if (self == null) return null;
             foreach (var jack in MHEOperatorSlot.All)
             {
-                if (jack == null || !jack.isActiveAndEnabled || !jack.IsPalletJack || jack.CurrentOperator != self) continue;
+                if (jack == null || !jack.isActiveAndEnabled || !jack.IsSelectorJack || jack.CurrentOperator != self) continue;
                 if (s_jackClaims.TryGetValue(jack, out var holder) && holder != null && holder != this) continue;
                 foreach (var p in jack.GetComponentsInChildren<OutboundPalletBuilder>(true))
                     if (p != null && p.OrderId == _currentOrder.OrderId) return jack;
@@ -351,7 +351,7 @@ namespace GameCore.Actors
             var self = GetComponent<EmployeeIdentity>();
             if (self != null)
                 foreach (var own in MHEOperatorSlot.All)
-                    if (own != null && own.isActiveAndEnabled && own.IsPalletJack && own.CurrentOperator == self
+                    if (own != null && own.isActiveAndEnabled && own.IsSelectorJack && own.CurrentOperator == self
                         && !(s_jackClaims.TryGetValue(own, out var holder) && holder != null && holder != this))
                     {
                         // A flat jack is never claimed for a new pick, not even the one they are sitting on (2026-11-07, Jose King): it goes
@@ -366,7 +366,7 @@ namespace GameCore.Actors
             float bestD = float.MaxValue;
             foreach (var slot in MHEOperatorSlot.All)
             {
-                if (slot == null || !slot.isActiveAndEnabled || !slot.IsPalletJack) continue;
+                if (slot == null || !slot.isActiveAndEnabled || !slot.IsSelectorJack) continue;
                 // A jack can be left listing a selector as its operator long after they walked away (a run torn down without the vacate).
                 // Everyone then saw it as occupied, found no free jack and picked by hand with pallets on their back. If nobody claims it
                 // and its "operator" isn't physically on it, the link is stale: clear it and the jack is free again.
@@ -1279,7 +1279,7 @@ namespace GameCore.Actors
             if (!_taskInProgress || _jack != null) { _strandedSeconds = 0f; return; }
             var slot = GetComponentInParent<MHEOperatorSlot>();
             var identity = GetComponent<EmployeeIdentity>();
-            if (slot == null || !slot.IsPalletJack || identity == null || slot.CurrentOperator != identity) { _strandedSeconds = 0f; return; }
+            if (slot == null || !slot.IsSelectorJack || identity == null || slot.CurrentOperator != identity) { _strandedSeconds = 0f; return; }
             _strandedSeconds += Time.deltaTime;
             if (_strandedSeconds < 8f) return;
             _strandedSeconds = 0f;
@@ -1301,7 +1301,7 @@ namespace GameCore.Actors
             var identity = GetComponent<EmployeeIdentity>();
             var slot = GetComponentInParent<MHEOperatorSlot>();
             var batt = slot != null ? slot.GetComponent<EquipmentBattery>() : null;
-            if (identity == null || slot == null || !slot.IsPalletJack || slot.CurrentOperator != identity || batt == null
+            if (identity == null || slot == null || !slot.IsSelectorJack || slot.CurrentOperator != identity || batt == null
                 || !batt.NeedsCharge || batt.IsCharging)
             { _deadJackRiderSeconds = 0f; return; }
 

@@ -28,6 +28,7 @@ namespace GameCore.Hud
             new BuildGroup { Id = "pallets",   Label = "Pallets & cases" },
             new BuildGroup { Id = "breakroom", Label = "Break room & offices" },
             new BuildGroup { Id = "safety",    Label = "Safety" },
+            new BuildGroup { Id = "sanitation", Label = "Sanitation" },
             new BuildGroup { Id = "decor",     Label = "Decor" },
             new BuildGroup { Id = "waypoints", Label = "Waypoints", DevOnly = true },
         };
@@ -49,6 +50,7 @@ namespace GameCore.Hud
             { "Bench2", "breakroom" }, { "Computer Chair", "breakroom" }, { "Filing Cabinet", "breakroom" },
             { "Water Cooler", "breakroom" }, { "Work Station", "breakroom" },
             { "Extinguisher", "safety" },
+            { "Trash Can", "sanitation" }, { "Garbage Can", "sanitation" }, { "Plastic Dumpster", "sanitation" }, { "Wood Dumpster", "sanitation" }, { "Garbage Dumpster", "sanitation" },
         };
 
         /// <summary>The group an item from scene list <paramref name="sourceCategory"/> is shown in.</summary>

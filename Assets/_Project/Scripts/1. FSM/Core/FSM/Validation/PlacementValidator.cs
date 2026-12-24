@@ -142,7 +142,8 @@ public class PlacementValidator : MonoBehaviour
             foreach (var entry in list)
             {
                 if (entry.instance == ignore || entry.instance == null || !entry.instance.activeSelf || entry.data == null) continue;
-                if (entry.data.yardGroundOnly) continue;                        // another yard tile
+                if (entry.data.yardGroundOnly && !entry.data.standsInYard) continue;   // another yard tile
+                if (data.standsInYard && (entry.data.standsInYard || GameCore.Actors.MachineClearance.IsSolidData(entry.data))) return false;
                 bool surface = entry.data.isFloor || entry.data.category == "Foundation" || entry.data.category == "Grounds";
                 if (!surface) continue;
                 foreach (var r in entry.instance.GetComponentsInChildren<Renderer>())

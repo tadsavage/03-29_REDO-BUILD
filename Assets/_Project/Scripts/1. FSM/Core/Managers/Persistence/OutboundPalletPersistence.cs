@@ -60,7 +60,7 @@ namespace GameCore.Persistence
                 // Riding a pallet jack: remember which operator's jack, and the pose on its forks, so the pallet goes back
                 // on that same jack after load (SetDownCarried) instead of being set down in a lane.
                 var jack = p.GetComponentInParent<MHEOperatorSlot>();
-                if (snap.wasCarried && jack != null && jack.IsPalletJack && jack.CurrentOperator != null && jack.CurrentOperator.Record != null)
+                if (snap.wasCarried && jack != null && jack.IsSelectorJack && jack.CurrentOperator != null && jack.CurrentOperator.Record != null)
                 {
                     snap.carrierEmployeeGuid = jack.CurrentOperator.Record.employeeGuid ?? "";
                     snap.carrierLocalPosition = jack.transform.InverseTransformPoint(p.transform.position);
@@ -225,7 +225,7 @@ namespace GameCore.Persistence
         {
             var identity = EmployeeRegistry.Instance != null ? EmployeeRegistry.Instance.GetByGuid(guid) : null;
             var jack = identity != null ? identity.AssignedSlot : null;
-            if (jack == null || !jack.IsPalletJack) return false;
+            if (jack == null || !jack.IsSelectorJack) return false;
 
             p.transform.SetParent(jack.transform, false);
             p.transform.localPosition = localPos;

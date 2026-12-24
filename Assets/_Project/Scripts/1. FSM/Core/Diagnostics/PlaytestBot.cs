@@ -2070,7 +2070,7 @@ namespace GameCore.Diagnostics
                     if (batt != null && batt.StandingStillOnPurpose) { _vehicleTrack.Remove(slot); continue; }
                     // Only work this vehicle's OWN role can claim counts as "waiting" (Tad, 2026-10-27): a reach truck beside a pile of Load
                     // tasks, or a dock stocker beside cancelled putaways, is correctly idle. Idle machines park and take laps on purpose.
-                    int mine = wq.Tasks.Count(t => t.Status == WorkTaskStatus.Available && (slot.IsPalletJack
+                    int mine = wq.Tasks.Count(t => t.Status == WorkTaskStatus.Available && !slot.IsSanitationJack && (slot.IsPalletJack
                         ? t.Type == WorkTaskType.OrderSelect
                         : slot.GetComponent<GameCore.Actors.ReachTruckOperator>() != null
                             ? (t.Type == WorkTaskType.Putaway || t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.Replenish)

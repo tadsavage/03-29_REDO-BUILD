@@ -142,6 +142,13 @@ public class MHEOperatorSlot : MonoBehaviour
     /// <summary>True for a pallet jack (walk-behind / stand-on). Order selectors borrow these per order.</summary>
     public bool IsPalletJack => DriveStyle() == 2;
 
+    /// <summary>The porter's jack (2026-12-24): drives and parks like any pallet jack, but no selector ever takes it.</summary>
+    public bool IsSanitationJack => (_sanitation ??= GetComponent<SanitationJack>()) != null;
+    private SanitationJack _sanitation;
+
+    /// <summary>A pallet jack order selectors may take.</summary>
+    public bool IsSelectorJack => IsPalletJack && !IsSanitationJack;
+
     /// <summary>Where the rider stands while driving.</summary>
     public Transform OperatorAnchor => _operatorAnchor != null ? _operatorAnchor : transform;
 

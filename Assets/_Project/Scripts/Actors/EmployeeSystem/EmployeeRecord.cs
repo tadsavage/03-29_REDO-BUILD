@@ -120,6 +120,8 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>Game day this person started (set the first time traits are rolled). Seniority and trait growth read it.</summary>
     public int hireGameDay = -1;
     public List<TraitSlot> traits = new();
+    /// <summary>What the Hiring Board said about them ("Tidy", "Cuts Corners"), kept since 2026-12-24: read through HireTraits. Not <see cref="traits"/>.</summary>
+    public string strengthWord = "", weaknessWord = "";
     /// <summary>The slow background mood, -100..+100. Shifts where morale settles by a tenth of this.</summary>
     public float moodBalance;
     /// <summary>Safe, schedule, appreciated, fun (2026-12-23). Base morale drifts toward their average: read them through EmployeeFeelings.</summary>

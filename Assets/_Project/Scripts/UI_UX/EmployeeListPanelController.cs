@@ -1019,6 +1019,24 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             s.Add(row);
         }
 
+        // What the Hiring Board said about them (2026-12-24).
+        HireTraits.Ensure(r);
+        foreach (var (word, good) in new[] { (r.strengthWord, true), (r.weaknessWord, false) })
+        {
+            if (string.IsNullOrEmpty(word)) continue;
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill((good ? "+ " : "- ") + word, good ? GoodC : BadC);
+            chip.style.minWidth = 130f;
+            chip.style.flexShrink = 0f;
+            row.Add(chip);
+            var d = Txt(HiringTraitLoader.GetDescription(word), 12, Soft);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            d.style.flexShrink = 1f;
+            d.style.marginLeft = 8f;
+            row.Add(d);
+            s.Add(row);
+        }
+
         for (int i = 0; i < (r.traits?.Count ?? 0); i++)
         {
             var t = r.traits[i];

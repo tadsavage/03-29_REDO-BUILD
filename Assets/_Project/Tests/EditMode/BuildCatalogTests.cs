@@ -25,6 +25,12 @@ namespace GameCore.Tests
         [TestCase("Flavor", "Vending Machine (Red)", "breakroom")]
         [TestCase("Flavor", "Water Cooler", "breakroom")]
         [TestCase("Flavor", "Extinguisher", "safety")]
+        [TestCase("Flavor", "Trash Can", "sanitation")]
+        [TestCase("Flavor", "Garbage Can", "sanitation")]
+        [TestCase("Flavor", "Plastic Dumpster", "sanitation")]
+        [TestCase("Flavor", "Wood Dumpster", "sanitation")]
+        [TestCase("Flavor", "Garbage Dumpster", "sanitation")]
+        [TestCase("Vehicles", "Sanitation Jack", "equipment")]
         [TestCase("Flavor", "Fir Tree", "decor")]
         [TestCase("Flavor", "Light Wall", "decor")]
         [TestCase("Loss Prevention", "Guard Shack", "safety")]
@@ -42,7 +48,7 @@ namespace GameCore.Tests
             var ids = BuildCatalog.Groups.Select(g => g.Id).ToArray();
             CollectionAssert.AllItemsAreUnique(ids);
             CollectionAssert.AreEqual(new[] { "racking", "docks", "walls", "floors", "grounds", "parking", "equipment", "pallets",
-                                              "breakroom", "safety", "decor", "waypoints" }, ids);
+                                              "breakroom", "safety", "sanitation", "decor", "waypoints" }, ids);
         }
 
         [Test]

@@ -124,6 +124,7 @@ public class EquipmentBattery : MonoBehaviour
         get
         {
             if (Slot == null) return false;
+            if (Slot.IsSanitationJack) return PorterService.IsWorking(Slot);
             if (Slot.IsPalletJack) return OrderSelectionTaskDriver.IsJackClaimed(Slot);
             var rt = GetComponent<ReachTruckOperator>();
             if (rt != null && rt.IsBusy) return true;
@@ -135,6 +136,7 @@ public class EquipmentBattery : MonoBehaviour
     {
         get
         {
+            if (Slot != null && Slot.IsSanitationJack) return "SANITATION JACK";
             if (Slot != null && Slot.IsPalletJack) return "PALLET JACK";
             // Name-based on purpose-built prefabs ("RT_Full", "DS_FULL") AND the plain names a placed machine now carries
             // ("ReachTruck", "Dockstocker"). Matching only the old prefixes classified every placed machine as "EQUIPMENT", whose helper
@@ -1041,6 +1043,7 @@ public class EquipmentBattery : MonoBehaviour
 
     private EmployeeRole HelperRole => KindName == "REACH TRUCK" ? EmployeeRole.ReachTruckOperator
                                      : KindName == "DOCK STOCKER" ? EmployeeRole.DockStockerOperator
+                                     : KindName == "SANITATION JACK" ? EmployeeRole.Sanitation
                                      : EmployeeRole.OrderSelector;
 
     private static bool HasAssignedTask(EmployeeIdentity e)
@@ -1209,7 +1212,7 @@ public class EquipmentBattery : MonoBehaviour
     private bool IdleAndFree => Slot != null && !Slot.IsOccupied && !IsBusy;
 
     /// <summary>A selector's pick run holds this pallet jack. Nothing else may drive it to a charger or a bay while that is true.</summary>
-    private bool PickRunHasJack() => Slot != null && Slot.IsPalletJack && OrderSelectionTaskDriver.IsJackClaimed(Slot);
+    private bool PickRunHasJack() => Slot != null && (Slot.IsSanitationJack ? PorterService.IsWorking(Slot) : Slot.IsPalletJack && OrderSelectionTaskDriver.IsJackClaimed(Slot));
 
     private bool AnotherMachineWaiting()
     {

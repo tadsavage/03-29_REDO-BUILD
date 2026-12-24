@@ -239,6 +239,17 @@ namespace GameCore.Actors
         /// <summary>True while a <see cref="Leg"/> owns this machine's agent: anything that parks / idles / disables the agent must wait.</summary>
         public static bool IsTravelling(Component c) => c != null && s_active.Contains(c.transform);
 
+        /// <summary>The coroutine running a leg was stopped from outside: its own clean-up never runs, so do it here.</summary>
+        public static void Abandon(Component c)
+        {
+            if (c == null || !s_active.Remove(c.transform)) return;
+            ClearHeldBy(c.transform);
+            var agent = c.GetComponent<NavMeshAgent>();
+            if (agent != null) { if (agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); } agent.enabled = false; }
+            var nav = c.GetComponent<AiNavigation>();
+            if (nav != null) { nav.DriverOwnsMovement = false; nav.enabled = false; }
+        }
+
         public static IEnumerator Leg(Transform machine, Vector3 target, string phase, Action<bool> onDone, float arrive = DefaultArrive, Func<bool> abort = null)
         {
             if (machine == null) { onDone?.Invoke(false); yield break; }

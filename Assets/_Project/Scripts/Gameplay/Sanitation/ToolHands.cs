@@ -6,7 +6,7 @@ using UnityEngine;
 [DefaultExecutionOrder(1002)]
 public class ToolHands : MonoBehaviour
 {
-    private enum Job { None, Carry, Mop, Plunge, Rub, Wash }
+    private enum Job { None, Carry, Mop, Plunge, Rub, Wash, Sweep, Stoop, Haul }
     private Job _job;
     private Transform _tool, _rub;
     private readonly List<Animator> _bodies = new();
@@ -21,6 +21,12 @@ public class ToolHands : MonoBehaviour
     public void Rub(Transform shoes) { if (_rub == shoes && _job == (shoes != null ? Job.Rub : Job.None)) return; _rub = shoes; Begin(shoes != null ? Job.Rub : Job.None, null); }
     /// <summary>Hands under the running tap.</summary>
     public void Wash(Transform tap) { _rub = tap; Begin(Job.Wash, null); }
+    public void Sweep(Transform broom) => Begin(Job.Sweep, broom);
+    /// <summary>Bent down, both hands near the floor.</summary>
+    public void Stoop() => Begin(Job.Stoop, null);
+    /// <summary>A bag hanging from the right hand, or boards under the arm.</summary>
+    public void Haul(Transform load, bool underArm) { _under = underArm; Begin(Job.Haul, load); }
+    private bool _under;
     public void Done() => Begin(Job.None, null);
 
     private void Begin(Job job, Transform tool)
@@ -44,6 +50,9 @@ public class ToolHands : MonoBehaviour
             case Job.Mop:
                 float sweep = Mathf.Sin(_t * 3.4f), push = Mathf.Cos(_t * 6.8f);
                 foot = new Vector3(sweep * 0.34f, 0.03f, 0.85f + push * 0.10f); top = new Vector3(0.10f + sweep * 0.06f, 1.38f, 0.16f); break;
+            case Job.Sweep:
+                float s0 = Mathf.Sin(_t * 4.4f);
+                foot = new Vector3(s0 * 0.30f, 0.02f, 0.80f); top = new Vector3(0.14f + s0 * 0.05f, 1.36f, 0.14f); break;
             case Job.Plunge:
                 float pump = Mathf.Abs(Mathf.Sin(_t * 5f));
                 foot = new Vector3(0f, 0.42f + 0.13f * pump, 0.62f); top = new Vector3(0f, 0.95f + 0.13f * pump, 0.52f); break;
@@ -56,6 +65,12 @@ public class ToolHands : MonoBehaviour
             float s = Mathf.Sin(_t * 11f) * (wash ? 0.05f : 0.12f), apart = wash ? 0.05f : 0.12f;
             _hi = at + new Vector3(apart, 0.03f, s); _lo = at + new Vector3(-apart, 0.03f, -s);
         }
+        else if (_job == Job.Stoop) { _hi = new Vector3(0.14f, 0.22f, 0.55f); _lo = new Vector3(-0.14f, 0.22f, 0.55f); }
+        else if (_job == Job.Haul)
+        {
+            _hi = _under ? new Vector3(0.30f, 0.92f, 0.16f) : new Vector3(0.34f, 0.78f, 0.06f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(_hi), transform.rotation * Quaternion.Euler(0f, _under ? 90f : 0f, 0f));
+        }
         else if (_job != Job.None)
         {
             bool carry = _job == Job.Carry;
@@ -66,10 +81,11 @@ public class ToolHands : MonoBehaviour
         foreach (var a in _bodies)
         {
             if (a == null || !a.isActiveAndEnabled) continue;
-            float bow = _job == Job.Rub ? 20f : _job == Job.Plunge ? 28f : _job == Job.Mop ? 10f : 0f;
+            float bow = _job == Job.Rub ? 20f : _job == Job.Plunge ? 28f : _job is Job.Mop or Job.Sweep ? 10f : _job == Job.Stoop ? 48f : 0f;
             var spine = bow > 0f ? a.GetBoneTransform(HumanBodyBones.Spine) : null;
             if (spine != null) spine.rotation = Quaternion.AngleAxis(bow * _w, transform.right) * spine.rotation;
             Arm(a, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, _hi, 1f);
+            if (_job == Job.Haul) continue;   // the other arm swings
             Arm(a, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, _lo, -1f);
         }
     }
