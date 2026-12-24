@@ -91,7 +91,7 @@ public class WasteService : MonoBehaviour
         if (dock == null) return "That door is gone.";
         if (dock.IsOccupied) return "A truck is using it.";
         if (ServiceLocator.TryGet(out DockScheduleService book) && book != null &&
-            book.Appointments.Any(a => a.DoorNumber == dock.DoorNumber && !a.Parked && !a.ClosedOut && a.Day >= SpoilageService.Today)) return "It has a truck booked on it.";
+            !book.ClearDoor(dock.DoorNumber, SpoilageService.Today, false, out _, out string stuck)) return stuck;
         if (!ServiceLocator.TryGet(out MoneyService money) || money == null || !money.CanAfford(WasteRules.Price)) return "You can't afford it.";
         return null;
     }
@@ -100,6 +100,9 @@ public class WasteService : MonoBehaviour
     {
         if (WhyNot(dock) != null || !ServiceLocator.TryGet(out MoneyService money)) return false;
         money.Deduct(WasteRules.Price, FinanceCategory.Garbage);
+        if (ServiceLocator.TryGet(out DockScheduleService book) && book != null &&
+            book.ClearDoor(dock.DoorNumber, SpoilageService.Today, true, out int moved, out _) && moved > 0)
+            SystemsLogWindow.Log($"{moved} truck booking{(moved == 1 ? "" : "s")} moved off door {dock.DoorNumber} to make room for the dumpster.");
         s_state.Stage = DumpsterStage.Coming; s_state.door = dock.DoorNumber; s_state.fill = 0; s_state.seed = Random.Range(1, 100000);
         s_waited = 0f;
         dock.Claim();
@@ -138,6 +141,10 @@ public class WasteService : MonoBehaviour
         }
         _lost = 0f;
         if (!_dock.IsOccupied) _dock.Claim();
+        // A truck booked further out stayed on this door: move it once it is 12 hours away and the dumpster is still here.
+        if (ServiceLocator.TryGet(out DockScheduleService book) && book != null &&
+            book.ClearDoor(s_state.door, SpoilageService.Today, true, out int moved, out _) && moved > 0)
+            SystemsLogWindow.Log($"{moved} truck booking{(moved == 1 ? "" : "s")} moved off door {s_state.door}: the dumpster is still there.");
 
         if (s_state.Stage != DumpsterStage.Coming && _box == null) SetDown();
         if (_trip != null) return;

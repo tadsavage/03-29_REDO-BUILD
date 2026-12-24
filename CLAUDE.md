@@ -15,6 +15,8 @@
 - FIXED while testing: the flatbed's back wheels flew off. All wheels of `Truck_SavageDev` have their pivot at the truck's origin: turn them about the mesh centre (`RotateAround`), never `Rotate`.
 - Seen in Play: rot in racks and pick faces, delivery, 9 pallets thrown out (rack, pick face, lane), pickup and the door free again, card, window, alert, report row, green workers and their recovery, one rat, two save + loads (part-full box; a truck with a rotten pallet on its forks). Pallets were made to turn by setting their date back by hand.
 - NOT seen: a real mouse on the buttons, stock turning by itself over days, the day-before warning, the 10th pallet, a job for a rotten pallet with no dumpster, 4:3.
+- FIXED 2026-12-24 (Mr Savage could not order: recurring holds, not drawn on the Scheduler, sat on every door): only trucks due within 12 h count. They are moved to another door (same time, else the nearest open time that day), and later ones are moved when they get that close (`DoorClearing`, tested; `DockScheduleService.ClearDoor`). EditMode 311/311, the move seen in Play..
+- Test save: slot 3 "ROT TEST" (10 pallets turn at midnight).
 - Known: Broker pallets keep their own 4-day date; stock claimed by a job or already order freight does not turn; deleting a door with a dumpster loses the $5,000; the waste truck and freight trucks do not see each other at the gate; a trip under way starts over after a load.
 
 ## 2026-12-23: DRAG-OUT HR OFFICE + BREAK ROOM, HR INTERCOM - compiled 0 errors, EditMode 291/291, checked in Play by command, committed

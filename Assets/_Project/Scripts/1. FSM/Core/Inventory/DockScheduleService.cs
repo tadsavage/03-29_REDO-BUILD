@@ -1288,6 +1288,35 @@ namespace GameCore.Inventory
             Debug.Log($"[DockSchedule] {appt.CustomerName} moved Door {oldDoor} -> Door {newDoor}; {retargeted} load task(s) retargeted.");
         }
 
+        /// <summary>
+        /// Moves every booking off a door that is about to get a dumpster (the hidden holds of regular customers too). With
+        /// <paramref name="apply"/> false it only says whether that can be done. False = <paramref name="why"/> says which truck is stuck.
+        /// </summary>
+        public bool ClearDoor(int door, int today, bool apply, out int moved, out string why)
+        {
+            moved = 0; why = null;
+            var live = _appointments.Where(a => !a.Parked && !a.ClosedOut && a.DoorNumber > 0)
+                .Select(a => new DoorClearing.Booking { Id = a.Id, Day = a.Day, Block = a.BlockIndex, Span = a.SpanBlocks, Door = a.DoorNumber })
+                .ToList();
+            var plan = DoorClearing.Plan(live, OutboundDoors(), door, today, CurrentBlock, BlocksPerDay, out var stuck);
+            if (plan == null)
+            {
+                why = $"The truck on day {stuck.Day} at {BlockLabel(stuck.Block)} has no other door to go to.";
+                return false;
+            }
+            moved = plan.Count;
+            if (!apply) return true;
+            foreach (var m in plan)
+            {
+                var appt = FindById(m.Id);
+                int oldDoor = appt.DoorNumber;
+                appt.DoorNumber = m.Door;
+                appt.BlockIndex = m.Block;
+                if (appt.Kind != AppointmentKind.Inbound) PropagateDoorChange(appt, oldDoor, m.Door);
+            }
+            return true;
+        }
+
         public enum MoveVerdict
         {
             /// <summary>Allowed, and nothing is charged.</summary>
