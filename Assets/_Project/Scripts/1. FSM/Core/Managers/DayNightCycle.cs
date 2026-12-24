@@ -32,6 +32,10 @@ public class DayNightCycle : MonoBehaviour
     [Header("Sun Arc")]
     [Tooltip("Compass heading the sun arc swings along (degrees).")]
     [SerializeField] private float sunYaw = 170f;
+    [Tooltip("How far the midday sun leans away from straight overhead, so its rays reach in through windows (Mr Savage, 2026-12-24).")]
+    [Range(0f, 60f)] [SerializeField] private float sunTilt = 35f;
+    [Tooltip("Compass heading the tilted midday light travels toward. 30 lights the dock side and lets shadows fall to the back.")]
+    [SerializeField] private float sunTiltHeading = 30f;
     [Tooltip("Game hour the sun crosses the horizon at dawn.")]
     [Range(1f, 9f)] [SerializeField] private float sunriseHour = 3.5f;   // Tad 2026-10-17: sunrise 03-04, night 23-03
     [Tooltip("Game hour the sun crosses the horizon at dusk.")]
@@ -140,11 +144,14 @@ public class DayNightCycle : MonoBehaviour
         // horizon from 18:00 to 21:00 while still being lit (dayStrength > 0), lighting the warehouse from underneath and
         // throwing forklift/rack shadows UP the walls.
         float pitch = SunPitch(hour);
-        if (sun != null)
-            sun.transform.rotation = Quaternion.Euler(pitch, sunYaw, 0f);
-
         // Sun elevation 0..1 (1 = overhead, 0 = at/under horizon).
         float elevation = Mathf.Clamp01(Mathf.Sin(pitch * Mathf.Deg2Rad));
+
+        // The lean is full at noon and gone at the horizon, so sunrise and sunset stay where they were.
+        var leanAxis = Vector3.Cross(Vector3.down, Quaternion.Euler(0f, sunTiltHeading, 0f) * Vector3.forward);
+        var turned = Quaternion.AngleAxis(sunTilt * elevation, leanAxis) * Quaternion.Euler(pitch, sunYaw, 0f);
+        if (sun != null) sun.transform.rotation = turned;
+        SunDirection = turned * Vector3.forward;
 
         // Day strength: 1 in full daylight, 0 in full night, smooth twilight ramp.
         float dayStrength = DayStrength(hour);
@@ -159,6 +166,7 @@ public class DayNightCycle : MonoBehaviour
             sun.color = Color.Lerp(horizonSunColor, _sunDayColor, elevation);
             sun.enabled = dayStrength > 0.001f && aboveHorizon > 0.001f;
         }
+        SunPower = dayStrength * aboveHorizon;
 
         if (moon != null)
         {
@@ -185,6 +193,10 @@ public class DayNightCycle : MonoBehaviour
             RenderSettings.ambientLight = Color.Lerp(nightAmbient, _dayAmbientTarget * globalBrightness * PresetAmbientMultiplier, dayStrength);
         }
     }
+
+    /// <summary>The way the sunlight travels, and how strong it is (0 at night, 1 by day). Read by the light beams.</summary>
+    public static Vector3 SunDirection = Vector3.down;
+    public static float SunPower;
 
     /// <summary>The ambient this frame WITHOUT the graphics-preset boost. The photo booth renders portraits with it so
     /// they look the same on every profile (ambient is global, so the Good/Toaster boost would otherwise lighten them).</summary>

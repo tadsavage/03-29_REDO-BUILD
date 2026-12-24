@@ -15,7 +15,7 @@ namespace GameCore.Building.Roof
     /// rises onto the walls, and when everything has landed the panels are merged into the chunks in the same frame
     /// (same vertices, so nothing visibly changes). Removed roof lifts away and shrinks.
     ///
-    /// Visible only when ROOF is on AND the walls are fully raised. Renderers cast no shadows, have no colliders and
+    /// Visible only when ROOF is on AND the walls are fully raised. Renderers cast no shadows (SunShade does that, also while the roof is hidden), have no colliders and
     /// sit on Ignore Raycast, so the roof never takes a click.
     /// </summary>
     public class RoofService : MonoBehaviour
@@ -207,6 +207,20 @@ namespace GameCore.Building.Roof
         public int Version { get; private set; }
         public bool[,] Walls => _walls;
         public bool[,] Floor => _found;
+        public bool[,] RoofCells => _roof;
+        public bool AnyRoof { get { if (_roof != null) foreach (bool r in _roof) if (r) return true; return false; } }
+
+        /// <summary>Squares left open for a skylight (SkylightService). They still count as roof for everything else.</summary>
+        public HashSet<Vector2Int> Holes { get; private set; } = new HashSet<Vector2Int>();
+
+        public void SetHoles(HashSet<Vector2Int> holes)
+        {
+            var touched = new HashSet<Vector2Int>();
+            foreach (var c in Holes) if (!holes.Contains(c)) touched.Add(new Vector2Int(c.x / ChunkCells, c.y / ChunkCells));
+            foreach (var c in holes) if (!Holes.Contains(c)) touched.Add(new Vector2Int(c.x / ChunkCells, c.y / ChunkCells));
+            Holes = holes;
+            if (_built && _roof != null && touched.Count > 0) RebuildChunks(touched);
+        }
         public float DeckWorldY => (_grid != null ? _grid.Origin.y : 0f) + _deckY;
 
         public bool HasWallAt(Vector2Int cell) =>
@@ -449,7 +463,7 @@ namespace GameCore.Building.Roof
                     for (int y = key.y * ChunkCells; y < Mathf.Min(_h, (key.y + 1) * ChunkCells); y++)
                     {
                         var c = new Vector2Int(x, y);
-                        if (_roof[x, y] && !_animIn.Contains(c)) b.AddCell(c, _roof, _walls, parts);
+                        if (_roof[x, y] && !_animIn.Contains(c) && !Holes.Contains(c)) b.AddCell(c, _roof, _walls, parts);
                         if (NeedsCoping(_walls, _roof, x, y) && !_animCopingIn.Contains(c)) b.AddCoping(c, _roof, _walls, parts);
                     }
 

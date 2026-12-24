@@ -220,6 +220,13 @@ public class MoveState : PlacementStateBase
             return;
         }
 
+        if (Mouse.current.leftButton.wasPressedThisFrame && !_raycast.IsPointerOverUI && Skylight.UnderMouse() is { } skylight)
+        {
+            ClearHoverHighlight();
+            _fsm.EnterSkylight(skylight.Record.Size, skylight);
+            return;
+        }
+
         // Must hit an object and not be over UI
         if (_raycast.HitObject == null || _raycast.IsPointerOverUI)
             return;

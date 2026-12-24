@@ -39,6 +39,7 @@ public class DeleteState : PlacementStateBase
 
     private bool _isDragging;
     private CoolingUnit _pressedCooler;
+    private Skylight _pressedSkylight;
     private Vector3 _dragStartWorld;
     private Vector2Int _dragStartCell;
 
@@ -145,6 +146,24 @@ public class DeleteState : PlacementStateBase
             if (lmb.wasReleasedThisFrame && _pressedCooler == cooler)
             {
                 _fsm.History.Push(new SellCoolingCommand(_money, cooler.Record));
+                AudioManager.Play("Delete");
+            }
+            return;
+        }
+
+        // Neither do skylights.
+        var skylight = _isDragging ? null : Skylight.UnderMouse();
+        if (lmb.wasPressedThisFrame) _pressedSkylight = skylight;
+        if (skylight != null)
+        {
+            ClearHover();
+            _indicator.ClearAll();
+            skylight.Highlight();
+            var size = skylight.Record.Size;
+            hoverUI?.TickHover(true, SkylightRules.Name(size), SkylightRules.Price(size), 0, skylight.transform.position + Vector3.up * 1.6f, Camera.main);
+            if (lmb.wasReleasedThisFrame && _pressedSkylight == skylight)
+            {
+                _fsm.History.Push(new SellSkylightCommand(_money, skylight.Record));
                 AudioManager.Play("Delete");
             }
             return;

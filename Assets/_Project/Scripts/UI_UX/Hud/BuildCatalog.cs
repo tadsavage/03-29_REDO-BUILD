@@ -20,7 +20,7 @@ namespace GameCore.Hud
         {
             new BuildGroup { Id = "racking",   Label = "Racking" },
             new BuildGroup { Id = "docks",     Label = "Docks & doors" },
-            new BuildGroup { Id = "walls",     Label = "Walls" },
+            new BuildGroup { Id = "walls",     Label = "Walls & roof" },
             new BuildGroup { Id = "floors",    Label = "Floors" },
             new BuildGroup { Id = "grounds",   Label = "Grounds" },
             new BuildGroup { Id = "parking",   Label = "Parking" },

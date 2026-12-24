@@ -77,6 +77,7 @@ public class PlacementStateMachine : MonoBehaviour
 
     private RoomBuildState _roomState;
     private CoolingBuildState _coolingState;
+    private SkylightBuildState _skylightState;
 
     public int DebugStackDepth => _stateStack.Count;
 
@@ -203,6 +204,7 @@ public class PlacementStateMachine : MonoBehaviour
                 if (data != null && RoomRules.TypeOfItem(data.id) is { } room) EnterRoom(room);
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
                 else if (data != null && data.id == CoolingRules.ItemId) EnterCooling(null);
+                else if (data != null && SkylightRules.OfItem(data.id) is { } skylight) EnterSkylight(skylight, null);
                 else EnterBuild(data);
             };
             _buildMenuUI.OnDeleteClicked += () => EnterDelete();
@@ -765,6 +767,15 @@ private void HandleIdleHover(bool tickRaycast = true)
         _coolingState ??= new CoolingBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
         if (move != null) _coolingState.SetMove(move); else _coolingState.SetNew();
         SetState(_coolingState, push: move == null);
+    }
+
+    /// <summary>A skylight goes in the roof: a new one, or <paramref name="move"/> picked up again.</summary>
+    public void EnterSkylight(SkylightSize size, Skylight move)
+    {
+        if (_currentState == _skylightState) CancelAll();
+        _skylightState ??= new SkylightBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
+        if (move != null) _skylightState.SetMove(move); else _skylightState.SetNew(size);
+        SetState(_skylightState, push: move == null);
     }
 
     public void EnterDelete() => SetState(_deleteState);

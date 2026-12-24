@@ -581,6 +581,7 @@ public class PlacementSystem : MonoBehaviour
         save.vending = VendingService.Capture();
         save.sanitation = MessService.Capture();
         save.cooling = CoolingService.Capture();
+        save.skylights = SkylightService.Capture();
         save.survey = SurveyService.Capture();
         save.hr = HrService.Capture();
         save.rooms = RoomService.Capture();
@@ -714,6 +715,7 @@ public class PlacementSystem : MonoBehaviour
     {
         var tools = FindAnyObjectByType<PlacementStateMachine>();
         MessService.Restore(null);
+        SkylightService.Clear();
         CoolingService.Clear();   // back once the walls and the roof of the save stand
         if (tools != null) { tools.CancelAll(); tools.History?.Clear(); }   // nothing half drawn survives a load, and nothing from before it can be undone
         // Employee world banners belong to the session that opened them. A load rebuilds the HUD and the staff, so a card left
@@ -1156,6 +1158,7 @@ public class PlacementSystem : MonoBehaviour
         GameCore.Building.Roof.RoofCeiling.LogExistingViolations(grid);   // fire-marshal rule: report, never remove
         GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();     // roof is derived from the walls, never saved
         CoolingService.Restore(save.cooling);
+        SkylightService.Restore(save.skylights);
         MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────

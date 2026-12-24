@@ -271,6 +271,9 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 499b8d89537d60c47ad2914bceabdf7a, type: 2}
     - {fileID: 11400000, guid: 67962020c52f87848819e0194fcc20e7, type: 2}
     - {fileID: 11400000, guid: 88e7e109a99e137438fa79ebe10f5338, type: 2}
+    - {fileID: 11400000, guid: c92eb6dfc6c09fd42beaf19b87ec24aa, type: 2}
+    - {fileID: 11400000, guid: b48cb9408451e1645abd120ef141a815, type: 2}
+    - {fileID: 11400000, guid: 2353e8387b0e14f4daa0f9dd1eecc7d0, type: 2}
   - id: Racking
     displayName: Racking
     icon: {fileID: 2800000, guid: f9943425df89d9f4ea6a7e303fb443dc, type: 3}
@@ -4517,6 +4520,8 @@ MonoBehaviour:
   moon: {fileID: 0}
   skyboxBlendMaterial: {fileID: 2100000, guid: 1cf6f4c6e6e0518419839d3f5448dd99, type: 2}
   sunYaw: 170
+  sunTilt: 35
+  sunTiltHeading: 30
   sunriseHour: 5
   sunsetHour: 21
   twilightHours: 1.25

@@ -146,6 +146,9 @@ public class SaveData
     // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
     public CoolingState cooling = new();
 
+    // Skylights in the roof (SkylightService).
+    public SkylightState skylights = new();
+
     // The Associate Insight Survey: forms, score, when the next may run (SurveyService).
     public SurveyState survey = new();
     // HR: when the next meeting may start (the files themselves are on the employee records).

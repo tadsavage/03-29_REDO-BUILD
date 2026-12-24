@@ -7,6 +7,17 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24: SKYLIGHTS, SHADED ROOF, LIGHT SHAFTS - compiled 0 errors, EditMode 452/452, seen in Play, committed (branch `feat/skylights-roof-shade`)
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-skylights-roof-light*`. A roofed building is always in the shade, also with the roof hidden or the walls lowered, HAL blocks too (only a look). Skylights: Build > Walls & roof, small 1x1 $2,500 / medium 2x2 $5,000 / large 4x3 $12,500 (items 1002-1004), on the roof only, not over each other or a cooling unit.
+- `Scripts/Building/Light/`: `ShadeMesh` (pure, tested) + `SunShade` = one shadow-only copy of roof and walls with the skylights, windows and doors left out (glass is read from the wall PREFAB). `LightShafts` = all beams, floor patches (one mesh, `Resources/Light/LightShaft.shader`, exact thickness per pixel, no fog, no depth texture) and the dust, which copies the title screen's; Toaster gets 60% of the flecks. Strength: `_Density` / `_Patch` in `SkylightSetup`.
+- `SunShade.Reach` stretches the URP shadow distance to the part of the building on screen (35 m on Toaster left the zoomed-out floor in the sun) and puts the asset's own value back on preset change and on leaving Play.
+- Sun leans 35 degrees at noon (`DayNightCycle.sunTilt`, `sunTiltHeading` 30 = the dock side is sunny). Beams only come through windows on sunny walls. The lighting is still held at midday, so there are beams at night by the clock too.
+- `Scripts/Building/Skylights/`: same pattern as the cooling units (not grid objects; Delete and Move use `Skylight.UnderMouse()`). Saved in `SaveData.skylights`. Roof gone for 6 s = sold. Models, items, materials: `Tools > Skylights > Build Skylights` with Main.unity open.
+- Frame time, feature off -> on in one session, Editor 2560x1440, integrated graphics (median ms): Toaster near 57 / 76 / 58 -> 60 / 77 / 64, far 60 / 64 -> 64 / 55; Good and Ultra (200 to 700 ms on that PC) swing more between two equal runs than between off and on.
+- Seen in Play (slot 3, simulated mouse): placing, refused on another one, selling, moving, undo / redo, save + load in memory, walls up / lowered, roof shown / hidden / see-through, high and low windows, Ultra and Toaster. NOT seen: a real mouse, turning with R, a skylight against a cooling unit, the roof taken away under one, an open dock door, a real warehouse shift, a HAL block, 4:3, a standalone build. The menu cards were read from the panel, not seen on screen.
+- Testing gotchas: never remove `EditorApplication.update` callbacks by the name "MCP" (cuts the bridge off). With under about 1 GB free on C: Unity opens a "Low disk space" pop-up that blocks everything, the bridge included.
+
 ## 2026-12-24: BATHROOMS, CLOGS, FIRST CLEANER (build 1 of 3) - compiled 0 errors, EditMode 440/440, seen in Play, NOT committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-24-bathrooms*` (approved). Build 2 = full sanitation (carts, brooms, rounds, trash), build 3 = stains, spills, cobwebs, pests: only after he has played build 1. Numbers + simulation: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
