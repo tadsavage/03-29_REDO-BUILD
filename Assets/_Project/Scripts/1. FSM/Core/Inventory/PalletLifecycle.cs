@@ -88,7 +88,7 @@ namespace GameCore.Inventory
             if (!ServiceLocator.TryGet<WorkQueueSystem>(out var wq) || wq == null) return false;
             task = wq.Tasks.FirstOrDefault(t =>
                 t.PalletId == palletId && t.TaskId != exceptTaskId &&
-                (t.Type == WorkTaskType.Replenish || t.Type == WorkTaskType.PalletPick) &&
+                (t.Type == WorkTaskType.Replenish || t.Type == WorkTaskType.PalletPick || t.Type == WorkTaskType.Dump) &&
                 t.Status != WorkTaskStatus.Complete && t.Status != WorkTaskStatus.Cancelled);
             return task != null;
         }

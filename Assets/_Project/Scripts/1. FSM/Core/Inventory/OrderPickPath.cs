@@ -28,7 +28,7 @@ public static class OrderPickPath
         foreach (var address in SlotAssignmentService.GetSlotsForSku(skuId))
         {
             if (!LocationRegistry.TryGet(address, out var candidate)) continue;
-            if (candidate.Quantity <= 0) continue;
+            if (candidate.Quantity <= 0 || SpoilageService.IsRotten(candidate.PalletId)) continue;
             // ASCENDING ONLY (Tad, 2026-10-18): a selector never picks going the wrong way down the aisle, so a slot
             // earlier in the sequence than where this trip has already been is not a candidate.
             if (SequenceKey(candidate.Address) < minKey) continue;
@@ -132,7 +132,7 @@ public static class OrderPickPath
 
             int stock = 0;
             foreach (var address in SlotAssignmentService.GetSlotsForSku(li.SkuId))
-                if (SequenceKey(address) >= minKey && LocationRegistry.TryGet(address, out var s)) stock += Mathf.Max(0, s.Quantity);
+                if (SequenceKey(address) >= minKey && LocationRegistry.TryGet(address, out var s) && !SpoilageService.IsRotten(s.PalletId)) stock += Mathf.Max(0, s.Quantity);
             want = Mathf.Min(want, stock);
             if (want <= 0) continue;
 

@@ -113,6 +113,7 @@ public class EmployeeCareer
             case WorkTaskType.Load:
             case WorkTaskType.Receive:
             case WorkTaskType.Return:
+            case WorkTaskType.Dump:
                 c.palletsMoved++;
                 c.palletsToday++;
                 break;

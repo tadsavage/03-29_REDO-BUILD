@@ -7,6 +7,16 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-23: CODE DATES, ROT AND THE DUMPSTER - compiled 0 errors, EditMode 304/304, checked in Play on a save with crew, committed
+
+- Stock turns 3 to 7 days (random, `SpoilageRules`) after it comes in, in a rack or a pick slot; old saves start counting at first load. Rotten = cloud, flies, slime, no picking / shipping, rats, green workers who lose morale (max 15 a day). Off in HAL blocks. Spec / plan `docs/superpowers/{specs,plans}/2026-12-23-code-dates-dumpster*`.
+- Code: `SpoilageService` (dates, turning, alerts), `RotFx`, `Nausea`, `Gameplay/Waste/` (`WasteRules` tested, `WasteService` = state + jobs, `Dumpster`, `WasteTruck`, `WasteUI`), `ReachTruckOperator.Dump.cs` (`WorkTaskType.Dump`). Saved in `SaveData.waste`.
+- Dumpster = Dock > Dumpster: $5,000 once (GL "Garbage"), 10 pallets, that door is out of use until it is hauled away. Goods are not charged twice: "Goods Thrown Out" in the Money report is information only.
+- FIXED while testing: the flatbed's back wheels flew off. All wheels of `Truck_SavageDev` have their pivot at the truck's origin: turn them about the mesh centre (`RotateAround`), never `Rotate`.
+- Seen in Play: rot in racks and pick faces, delivery, 9 pallets thrown out (rack, pick face, lane), pickup and the door free again, card, window, alert, report row, green workers and their recovery, one rat, two save + loads (part-full box; a truck with a rotten pallet on its forks). Pallets were made to turn by setting their date back by hand.
+- NOT seen: a real mouse on the buttons, stock turning by itself over days, the day-before warning, the 10th pallet, a job for a rotten pallet with no dumpster, 4:3.
+- Known: Broker pallets keep their own 4-day date; stock claimed by a job or already order freight does not turn; deleting a door with a dumpster loses the $5,000; the waste truck and freight trucks do not see each other at the gate; a trip under way starts over after a load.
+
 ## 2026-12-23: DRAG-OUT HR OFFICE + BREAK ROOM, HR INTERCOM - compiled 0 errors, EditMode 291/291, checked in Play by command, committed
 
 - HR Office (item 943, from 6x6) and Break Room (item 941, from 7x6) are drawn like the Buyer's Office, window walls included. Contents, prices, limits: `docs/superpowers/plans/2026-12-23-drag-hr-break-rooms.md`.

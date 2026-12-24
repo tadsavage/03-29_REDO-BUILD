@@ -233,6 +233,15 @@ public class DeleteState : PlacementStateBase
                 return;
             }
 
+            // Rotten stock cannot be made to vanish: that is what the dumpster is for.
+            if (SpoilageService.IsRotten(bd.gameObject))
+            {
+                ClearHover();
+                AudioManager.Play("InvalidPlace");
+                UIToast.Show("Rotten stock has to go in a dumpster. Click the pallet and press Dump");
+                return;
+            }
+
             // A drag-out office: its extras are stored, its walls and furniture offer to sell the whole room.
             if (RoomService.PieceOf(bd, out var room) is { } roomPiece)
             {
@@ -759,7 +768,7 @@ public class DeleteState : PlacementStateBase
                         }
 
                         var h = entry.instance.GetComponent<BuildingHighlighter>();
-                        if (h != null)
+                        if (h != null && !SpoilageService.IsRotten(entry.instance))
                         {
                             newDeleteTargets.Add(h);
                             newHighlightTargets.Add(h);

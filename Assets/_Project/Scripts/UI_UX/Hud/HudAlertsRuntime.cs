@@ -183,6 +183,8 @@ namespace GameCore.Hud
                 HudAlerts.Keep("cash", HudAlertLevel.Danger, "Cash is low",
                     $"${money.CurrentCapital:N0} on hand, under the ${HudAlerts.CashFloor:N0} safety floor.", null);
 
+            SpoilageService.KeepAlerts();
+            WasteService.KeepAlerts();
             HudAlerts.EndSweep();
         }
 

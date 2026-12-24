@@ -158,7 +158,7 @@ namespace GameCore.Labor
                 if (string.IsNullOrEmpty(t.PalletId) || string.IsNullOrEmpty(t.FromLocation)) continue;
 
                 var record = inventory.GetPallet(t.PalletId);
-                if (record == null || record.SkuId != skuId) continue;
+                if (record == null || record.SkuId != skuId || SpoilageService.IsRotten(record)) continue;
                 if (PalletLifecycleResolver.IsReservedByTask(t.PalletId, out _)) continue;   // already claimed by another task
                 // A pallet an order already picked (its PalletPick is Complete) is outbound freight, not stock awaiting putaway; its stale Putaway
                 // task must not be handed out again (OG8851, 2026-11-04: a second pick for the same pallet blocked a fully loaded truck).
@@ -218,7 +218,7 @@ namespace GameCore.Labor
                 if (string.IsNullOrEmpty(location.PalletId)) continue;
 
                 var record = inventory.GetPallet(location.PalletId);
-                if (record == null) continue;
+                if (record == null || SpoilageService.IsRotten(record)) continue;
 
                 // The pallet must physically exist. A location (or inventory record) can outlive its pallet — staged and carried
                 // pallets are not saved — and a task filed against a ghost can never be done: the truck drives out, finds nothing

@@ -16,6 +16,9 @@ public struct PalletFacts
     public WorkTaskStatus TaskStatus;
     public string Worker;        // who has the job
     public string To;            // the job's own destination, null while it is not picked yet
+    public bool Rotten;
+    public int DumpDoor;         // the door with the dumpster (or where it is coming to), 0 = none ordered
+    public bool DumpReady;       // it stands there
 }
 
 /// <summary>The words on the pallet card: plain English, no codes the player has to look up.</summary>
@@ -27,6 +30,8 @@ public static class PalletCardText
         PalletLifecycle.InTransit => "ON THE MOVE",
         _ => PalletLifecycleResolver.Label(s),
     };
+
+    public static string Stamp(PalletFacts f) => f.Rotten ? "ROTTEN" : Stamp(f.State);
 
     public static (string title, string sub) Here(PalletFacts f)
     {
@@ -50,6 +55,7 @@ public static class PalletCardText
             case WorkTaskType.Receive: return ("The racks", "After check-in", "Check in");
             case WorkTaskType.Putaway: return known ? With(f.To, "Put away") : ("The racks", "No slot yet", "Put away");
             case WorkTaskType.Replenish: return known ? With(f.To, "Restock") : ("Pick face", "Not picked yet", "Restock");
+            case WorkTaskType.Dump: return ("Dumpster", f.DumpDoor > 0 ? $"Door {f.DumpDoor}" : "None ordered yet", "Dump");
             case WorkTaskType.PalletPick: return known ? With(f.To, "Pallet pick") : ("Staging", "No lane yet", "Pallet pick");
         }
         return f.Spot == PalletSpot.Forks ? ("Not known", "No job on it", null) : ("Staying put", "No move planned", null);
@@ -85,9 +91,15 @@ public static class PalletCardText
                 case WorkTaskType.Putaway: return $"{driver} is putting it away.";
                 case WorkTaskType.Replenish: return $"{driver} is taking it to the pick face.";
                 case WorkTaskType.PalletPick: return $"{driver} is taking it to the lane.";
+                case WorkTaskType.Dump: return $"{driver} is holding their breath all the way to the dumpster.";
             }
             return f.State == PalletLifecycle.Unknown ? "Coming off the truck." : "Being moved.";
         }
+        if (f.Task == WorkTaskType.Dump)
+            return taken ? $"{who} has to come and get it. Poor soul."
+                 : f.DumpDoor == 0 ? "On the list to be dumped, but there is no dumpster."
+                 : f.DumpReady ? "Waiting for a reach truck driver to dump it." : "Waiting for the dumpster to get here.";
+        if (f.Rotten) return "It went bad. Nobody can pick it or ship it, and it stinks.";
         if (f.State == PalletLifecycle.Unknown)
             return f.Task == WorkTaskType.Receive && taken
                 ? $"{(string.IsNullOrEmpty(f.Worker) ? "A receiver" : f.Worker)} is checking it in."

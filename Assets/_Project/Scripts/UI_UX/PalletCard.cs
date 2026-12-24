@@ -31,7 +31,9 @@ public class PalletCard : MonoBehaviour
 
     private GameObject _pallet;
     private VisualElement _card, _art, _box, _vendorArt, _vendorNone, _fill, _stamp, _arrow, _order;
-    private Label _name, _item, _vendor, _cases, _of, _stampText, _say, _here, _hereSub, _to, _toSub, _job, _orderNo, _customer, _due, _load;
+    private Label _name, _item, _vendor, _cases, _of, _stampText, _say, _here, _hereSub, _to, _toSub, _job, _orderNo, _customer, _due, _load, _date;
+    private Button _dump;
+    private System.Action _dumpDo;
     private Barcode _bars;
     private EmployeeInfoUI _infoUI;
     private PlacementStateMachine _tools;
@@ -140,12 +142,16 @@ public class PalletCard : MonoBehaviour
         _fill.style.width = Length.Percent(full > 0 ? Mathf.Clamp01(cases / (float)full) * 100f : cases > 0 ? 100f : 0f);
 
         var f = Facts(record, out var task);
-        string stamp = PalletCardText.Stamp(f.State);
+        _date.text = SpoilageService.Active && record != null && sku != null && cases > 0 ? SpoilageRules.CardLine(record.ExpirationDayNumber, SpoilageService.Today, f.Rotten) : "";
+        _date.style.display = _date.text != "" && !f.Rotten ? DisplayStyle.Flex : DisplayStyle.None;
+        _date.style.color = record != null && record.ExpirationDayNumber >= 0 && SpoilageRules.DaysLeft(record.ExpirationDayNumber, SpoilageService.Today) <= 1 ? (Color)new Color32(0xB8, 0x2A, 0x1E, 255) : (Color)Ink;
+        DumpButton(record, f);
+        string stamp = PalletCardText.Stamp(f);
         if (_stampText.text != stamp)
         {
             bool changed = _stampText.text != "";
             _stampText.text = stamp;
-            var c = StampColor(f.State);
+            var c = f.Rotten ? (Color)new Color32(0xB8, 0x2A, 0x1E, 255) : StampColor(f.State);
             _stampText.style.color = c;
             Border(_stamp, 3, c);
             if (changed) HudFx.Pop(_stamp, 1.35f);   // stamped again: the status changed while you watch
@@ -175,15 +181,29 @@ public class PalletCard : MonoBehaviour
         _bars.Code = string.IsNullOrEmpty(load) ? "" : load;
     }
 
+    /// <summary>Rotten: send it to the dumpster. Already on the list with no dumpster ordered: call the waste company.</summary>
+    private void DumpButton(PalletMasterRecord record, PalletFacts f)
+    {
+        bool listed = f.Task == WorkTaskType.Dump, call = listed && f.DumpDoor == 0;
+        bool show = f.Rotten && (call || (!listed && f.Spot != PalletSpot.Forks && f.Spot != PalletSpot.Trailer));
+        _dump.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!show) return;
+        string no = call ? null : WasteService.WhyNotDump(record);
+        _dump.text = no ?? (call ? "Order a dumpster" : "Dump it");
+        _dump.SetEnabled(no == null);
+        if (call) _dumpDo = WasteUI.Open;
+        else _dumpDo = () => { WasteService.Dump(record, WasteService.WhereIs(record)); HudFx.Sound("UIClick"); Refresh(); };
+    }
+
     private PalletFacts Facts(PalletMasterRecord record, out WorkTask task)
     {
-        var f = new PalletFacts { State = PalletLifecycleResolver.Resolve(_pallet) };
+        var f = new PalletFacts { State = PalletLifecycleResolver.Resolve(_pallet), Rotten = SpoilageService.IsRotten(record), DumpDoor = WasteService.Door, DumpReady = WasteService.Stage == DumpsterStage.Here };
         task = null;
         if (record != null && ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null)
             foreach (var t in queue.Tasks)
             {
                 if (t.PalletId != record.PalletId || t.Status == WorkTaskStatus.Complete || t.Status == WorkTaskStatus.Cancelled) continue;
-                if (t.Type != WorkTaskType.Receive && t.Type != WorkTaskType.Putaway && t.Type != WorkTaskType.Replenish && t.Type != WorkTaskType.PalletPick) continue;
+                if (t.Type != WorkTaskType.Receive && t.Type != WorkTaskType.Putaway && t.Type != WorkTaskType.Replenish && t.Type != WorkTaskType.PalletPick && t.Type != WorkTaskType.Dump) continue;
                 if (task == null || (t.Status == WorkTaskStatus.Assigned && task.Status != WorkTaskStatus.Assigned)) task = t;
             }
         if (task != null)
@@ -355,6 +375,7 @@ public class PalletCard : MonoBehaviour
         _fill = new VisualElement { pickingMode = PickingMode.Ignore };
         _fill.style.height = 8; _fill.style.backgroundColor = (Color)new Color32(0x3F, 0x7F, 0xAE, 255);
         track.Add(_fill);
+        _date = Text(info, 14, Ink, true); _date.style.marginTop = 7;
         _stamp = new VisualElement { pickingMode = PickingMode.Ignore };
         _stamp.style.alignSelf = Align.FlexStart; _stamp.style.marginTop = 12; Pad(_stamp, 9, 2); Round(_stamp, 5);
         _stamp.style.rotate = new Rotate(-4f);
@@ -363,6 +384,13 @@ public class PalletCard : MonoBehaviour
 
         _say = Text(_card, 15, new Color32(0xDC, 0xE8, 0xF2, 255), false);
         _say.style.marginTop = 11; _say.style.marginBottom = 11; _say.style.marginLeft = 2;
+
+        _dump = new Button(() => _dumpDo?.Invoke()) { focusable = false };
+        _dump.style.height = 38; _dump.style.flexShrink = 0; _dump.style.marginLeft = _dump.style.marginRight = _dump.style.marginTop = 0; _dump.style.marginBottom = 11;
+        Pad(_dump, 12, 0); Border(_dump, 0, Color.clear); Round(_dump, 6);
+        _dump.style.backgroundColor = (Color)new Color32(0x4C, 0x7A, 0x1C, 255); _dump.style.color = Color.white;
+        ReadableFont.Apply(_dump, true, 17);
+        _card.Add(_dump);
 
         // Here now -> going to
         var route = Row(_card, Align.FlexStart);

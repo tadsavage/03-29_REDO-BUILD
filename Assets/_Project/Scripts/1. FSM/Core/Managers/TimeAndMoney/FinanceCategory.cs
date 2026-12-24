@@ -96,6 +96,7 @@ public static class FinanceCategory
         Wages              => Wages,
         Medical            => Medical,
         CrewTreats         => CrewTreats,
+        Garbage            => Garbage,
         _                  => Maintenance,
     };
 

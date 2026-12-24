@@ -145,6 +145,7 @@ namespace GameCore.Inventory
             _placingHeight = placingSku != null ? placingSku.PltHeight : 0f;
             var pickSlotAddresses = SlotAssignmentService.GetSlotsForSku(pallet.SkuId);
 
+            if (SpoilageService.IsRotten(pallet)) return FindLimboDestination(rtoPickupPosition);   // gone bad: never into a pick face
             if (pickSlotAddresses.Count == 0)
             {
                 Debug.Log($"[PutawayLogic] SKU '{pallet.SkuId}' has no pick slot assigned — using limbo fallback.");

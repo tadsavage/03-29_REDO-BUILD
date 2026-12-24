@@ -555,14 +555,17 @@ namespace GameCore.Inventory
         public bool HasRoom(int day, int blockIndex, int span = 1)
         {
             if (!FitsDay(blockIndex, span)) return false;
+            int skip = WasteService.Door, capacity = CapacityPerBlock;
+            if (skip > 0 && OutboundDoors().Contains(skip)) capacity--;   // the door with the dumpster takes nothing
             for (int b = blockIndex; b < blockIndex + span; b++)
-                if (GetBlock(day, b).Count() >= CapacityPerBlock) return false;
+                if (GetBlock(day, b).Count(a => a.DoorNumber != skip) >= capacity) return false;
             return true;
         }
 
         /// <summary>True when a door is taken by another tile anywhere in [blockIndex, blockIndex + span).</summary>
         public bool DoorBusy(int day, int blockIndex, int span, int doorNumber, string ignoreId = null)
         {
+            if (doorNumber > 0 && doorNumber == WasteService.Door) return true;   // a dumpster stands there
             for (int b = blockIndex; b < blockIndex + span; b++)
                 if (GetBlock(day, b).Any(a => a.Id != ignoreId && a.DoorNumber == doorNumber)) return true;
             return false;
@@ -708,7 +711,7 @@ namespace GameCore.Inventory
 
             if (DoorBusy(day, blockIndex, span, doorNumber))
             {
-                failReason = $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
+                failReason = doorNumber == WasteService.Door ? $"Door {doorNumber} has a dumpster in front of it." : $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
                 return false;
             }
 
@@ -1203,7 +1206,7 @@ namespace GameCore.Inventory
             bool takenByOther = DoorBusy(day, blockIndex, appt.SpanBlocks, doorNumber, appointmentId);
             if (takenByOther)
             {
-                failReason = $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
+                failReason = doorNumber == WasteService.Door ? $"Door {doorNumber} has a dumpster in front of it." : $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
                 return false;
             }
 
@@ -1346,7 +1349,7 @@ namespace GameCore.Inventory
             string selfId = appt?.Id;
             if (DoorBusy(day, blockIndex, span, doorNumber, selfId))
             {
-                reason = $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
+                reason = doorNumber == WasteService.Door ? $"Door {doorNumber} has a dumpster in front of it." : $"Door {doorNumber} is already booked in {BlockLabel(blockIndex)}.";
                 return MoveVerdict.Blocked;
             }
 

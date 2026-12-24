@@ -16,7 +16,7 @@ namespace GameCore.Inventory
     /// 2. ReceivePallet() when shipment arrives
     /// 3. MovePallet() when putaway/pick occurs
     /// 4. PickFromPallet() when order picking reduces quantity
-    /// 5. CheckSpoilage() daily to mark expired items
+    /// 5. MarkSpoiled(pallet): SpoilageService found it past its code date
     /// 6. Shutdown() at game end
     ///
     /// EVENTS PUBLISHED:
@@ -941,23 +941,16 @@ namespace GameCore.Inventory
 
         private void OnDayChanged(string eventId, int newDay)
         {
-            Debug.Log($"[InventoryService] Day changed to {newDay}. Checking spoilage...");
-            CheckSpoilage();
+            Debug.Log($"[InventoryService] Day changed to {newDay}. ");
         }
 
-        private void CheckSpoilage()
+        /// <summary>This pallet has gone bad (SpoilageService decides when). It stops counting as stock at once.</summary>
+        public void MarkSpoiled(PalletMasterRecord pallet)
         {
-            int currentDay = _timeService?.Day ?? 0;
-            var expiredPallets = _palletsByID.Values
-                .Where(p => !p.IsContaminated && p.IsExpired(currentDay))
-                .ToList();
-
-            foreach (var pallet in expiredPallets)
-            {
-                pallet.IsContaminated = true;
-                OnSpoilageDetected?.Invoke(pallet);
-                Debug.Log($"[InventoryService] SPOILAGE: Pallet {pallet.PalletId} ({pallet.SkuId}) expired.");
-            }
+            if (pallet == null || pallet.IsContaminated) return;
+            pallet.IsContaminated = true;
+            OnSpoilageDetected?.Invoke(pallet);
+            Debug.Log($"[InventoryService] SPOILAGE: Pallet {pallet.PalletId} ({pallet.SkuId}) went bad.");
         }
 
         // ============ SKU CACHING ============

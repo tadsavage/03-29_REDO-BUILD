@@ -72,6 +72,7 @@ namespace GameCore.Hud
                 case "aod": TopBar()?.AODPanel?.Toggle(); break;
                 case "objectives": DailyObjectivesHud.Toggle(); break;
                 case "treats": TreatsUI.Toggle(); break;
+                case "dumpster": WasteUI.Toggle(); break;
                 case "survey": SurveyUI.Toggle(); break;
                 case "warehouse_material": _toggleWarehouseMaterial?.Invoke(); break;
                 default: Debug.LogWarning($"[HudActionsRuntime] No window for HUD action '{id}'."); break;
@@ -94,6 +95,7 @@ namespace GameCore.Hud
                 case "aod": return TopBar()?.AODPanel?.IsOpen ?? false;
                 case "objectives": return DailyObjectivesHud.IsShown;
                 case "treats": return TreatsUI.Shown;
+                case "dumpster": return WasteUI.Shown;
                 case "survey": return SurveyUI.Shown;
                 case "warehouse_material": return _warehouseMaterialOpen?.Invoke() ?? false;
             }

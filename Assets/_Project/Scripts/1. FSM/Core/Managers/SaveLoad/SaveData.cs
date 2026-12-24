@@ -134,6 +134,9 @@ public class SaveData
     // When donuts, pizza and family day were last bought (TreatService).
     public TreatLog treats = new();
 
+    // The dumpster: where it stands, how full, and what was thrown out so far (WasteService).
+    public WasteState waste = new();
+
     // The Associate Insight Survey: forms, score, when the next may run (SurveyService).
     public SurveyState survey = new();
     // HR: when the next meeting may start (the files themselves are on the employee records).

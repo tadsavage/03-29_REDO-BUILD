@@ -444,6 +444,7 @@ public static class EmployeeTaskText
             case WorkTaskType.ChargeMHE:  return "Taking equipment to charge";
             case WorkTaskType.Dig:        return "Digging out a blocked lane";
             case WorkTaskType.Receive:    return "Receiving pallet";
+            case WorkTaskType.Dump:       return "Dumping rotten stock";
             default:                      return string.IsNullOrEmpty(t.Description) ? t.Type.ToString() : t.Description;
         }
     }

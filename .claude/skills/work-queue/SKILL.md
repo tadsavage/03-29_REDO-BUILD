@@ -112,3 +112,6 @@ Still open: the reach truck's 30 s "carrying on" after waiting on a jack still d
 
 ## Dock badge = the window rows (2026-12-22)
 The red number on the dock Work button is `WorkQueuePanel.LiveWorkCount()`: every row from Open up to Loading, without Loaded / Cancelled / NoStock, ignoring column filters. `RebuildRows` and the badge share `ListedTasks` (task rows), `ListedOrders` (orders with a row) and `OrderRowPlan` / `UnifiedOrderRows` (the rows of one order). Change what gets a row there, never in only one of them. Unreleased orders have no row and do not count.
+
+## Dump tasks (2026-12-23)
+`WorkTaskType.Dump` (reach truck, To = "Dumpster") is filed by `WasteService.Dump`. A truck claims one only while the dumpster stands at its door with room (`DumpClaimable`), and one truck at a time is at the door (`TakeTurn` / `EndTurn`; every abort must end the turn). Counts as a reservation in `PalletLifecycleResolver`.

@@ -69,6 +69,7 @@ public class ContaminationState : MonoBehaviour
     private void Contaminate()
     {
         IsContaminated = true;
+        if (SpoilageService.Spoil(gameObject)) return;   // a stock pallet: it rots like the rest and has to be dumped
         LostValue = ComputeProductValue();
 
         TintGooey();

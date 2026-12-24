@@ -20,6 +20,9 @@ public class DockSlot : MonoBehaviour
 
     public bool IsOccupied { get; private set; }
 
+    /// <summary>A dumpster stands (or is on its way) at this door: no truck may use it and nothing can be booked on it.</summary>
+    public bool HasDumpster => WasteService.Door == DoorNumber && DoorNumber > 0;
+
     // ── Cached child components ───────────────────────────────────────────────
 
     private DoorNumberDisplay      _numberDisplay;

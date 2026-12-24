@@ -529,6 +529,8 @@ namespace GameCore.Actors
                     StartCoroutine(ReplenishRoutine(alreadyAssigned));
                 else if (alreadyAssigned.Type == WorkTaskType.PalletPick)
                     StartCoroutine(PalletPickRoutine(alreadyAssigned));
+                else if (alreadyAssigned.Type == WorkTaskType.Dump)
+                    StartCoroutine(DumpRoutine(alreadyAssigned));
                 else
                     StartCoroutine(PutawayRoutine(alreadyAssigned));
                 return;
@@ -559,7 +561,10 @@ namespace GameCore.Actors
                 // Receive/OrderSelect/Load tasks (other roles).
                 if (t.Type != WorkTaskType.Putaway &&
                     t.Type != WorkTaskType.Replenish &&
-                    t.Type != WorkTaskType.PalletPick) continue;
+                    t.Type != WorkTaskType.PalletPick &&
+                    t.Type != WorkTaskType.Dump) continue;
+
+                if (t.Type == WorkTaskType.Dump && !DumpClaimable(t)) continue;
 
                 if (t.Type == WorkTaskType.PalletPick)
                 {
@@ -698,6 +703,8 @@ namespace GameCore.Actors
                 StartCoroutine(ReplenishRoutine(best));
             else if (best.Type == WorkTaskType.PalletPick)
                 StartCoroutine(PalletPickRoutine(best));
+            else if (best.Type == WorkTaskType.Dump)
+                StartCoroutine(DumpRoutine(best));
             else
                 StartCoroutine(PutawayRoutine(best));
         }
@@ -741,7 +748,7 @@ namespace GameCore.Actors
                 // An open order still needs a whole pallet of this SKU (its pallet pick lost its pallet, or never had one):
                 // give it THIS pallet, lane to lane, instead of a putaway followed by a pick straight back out (Tad, 2026-11-05:
                 // OG6862's raisins sat in a door-2 lane for 5 hours, then a reach truck racked them and picked them back out).
-                var waitingPick = _workQueue.Tasks.FirstOrDefault(t =>
+                var waitingPick = SpoilageService.IsRotten(record) ? null : _workQueue.Tasks.FirstOrDefault(t =>
                     t.Type == WorkTaskType.PalletPick && t.SkuId == record.SkuId &&
                     (t.Status == WorkTaskStatus.Open || t.Status == WorkTaskStatus.Available) &&
                     string.IsNullOrEmpty(t.AssignedToEmployeeGuid) &&
@@ -915,7 +922,8 @@ namespace GameCore.Actors
         private bool IsSameSku(string palletId, string skuId)
         {
             if (string.IsNullOrEmpty(palletId) || string.IsNullOrEmpty(skuId)) return false;
-            return _inventoryService?.GetPallet(palletId)?.SkuId == skuId;
+            var record = _inventoryService?.GetPallet(palletId);
+            return record != null && record.SkuId == skuId && !SpoilageService.IsRotten(record);
         }
 
         /// <summary>Can a lane-sourced pallet pick actually be done right now — is the front pallet of
@@ -2286,6 +2294,7 @@ namespace GameCore.Actors
             _busy = true;
             NavMeshObstacle obstacle = pallet.GetComponent<NavMeshObstacle>();
             Debug.Log($"[ReachTruckOperator] '{name}' RESUMING task {task.TaskId} — delivering '{task.PalletId}' to {task.ToLocation}.");
+            if (task.Type == WorkTaskType.Dump) { StartCoroutine(DumpDelivery(task, pallet)); return; }
             // An outbound PalletPick carries its pallet to a staging LANE (e.g. "1B"), not a rack
             // slot. Routing it through DeliverPalletToRack looked for a rack approach anchor that
             // can't exist, aborted, and eventually marked the lane Problem.
@@ -2329,6 +2338,7 @@ namespace GameCore.Actors
             // staging lane after the load, never found it, and stalled until the stuck-task watchdog (2026-10-17).
             if (task.Type == WorkTaskType.Replenish) StartCoroutine(ReplenishRoutine(task));
             else if (task.Type == WorkTaskType.PalletPick) StartCoroutine(PalletPickRoutine(task));
+            else if (task.Type == WorkTaskType.Dump) StartCoroutine(DumpRoutine(task));
             else StartCoroutine(PutawayRoutine(task));
         }
 
@@ -2708,6 +2718,7 @@ namespace GameCore.Actors
             ReleaseStagingReservation();
             ReleaseLaneLock();
             ReleaseStagingLaneClaim();
+            WasteService.EndTurn(this);   // the dock door, when a Dump job had it open
             SetDriveMode(DriveMode.Ai, "task complete — resuming patrol");
             // A flat battery: no patrol - EquipmentBattery drives it to a charger as soon as _busy clears.
             if (_battery == null) _battery = GetComponent<EquipmentBattery>();

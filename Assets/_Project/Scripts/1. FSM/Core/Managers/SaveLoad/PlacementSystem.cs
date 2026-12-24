@@ -577,6 +577,7 @@ public class PlacementSystem : MonoBehaviour
         save.parkedCars = EmployeeCarService.CaptureCars();
         save.dutyStates = ShiftDutyService.Capture();
         save.treats = TreatService.Capture();
+        save.waste = WasteService.Capture();
         save.survey = SurveyService.Capture();
         save.hr = HrService.Capture();
         save.rooms = RoomService.Capture();
@@ -1121,6 +1122,7 @@ public class PlacementSystem : MonoBehaviour
         }
 
         TreatService.Restore(save.treats);
+        WasteService.Restore(save.waste);
         SurveyService.Restore(save.survey);
         HrService.Restore(save.hr);
         EmployeeCarService.ClearAllCars();

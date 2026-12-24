@@ -348,6 +348,45 @@ public class RatBehavior : MonoBehaviour
         }
     }
 
+    // ── Rats the smell of rot brought in (SpoilageService, 2026-12-23) ─────────────────────────────
+
+    private static readonly List<RatBehavior> s_rotRats = new();
+    public static int RotRats { get { s_rotRats.RemoveAll(r => r == null); return s_rotRats.Count; } }
+
+    /// <summary>A rat turns up a few metres from <paramref name="at"/>. False when the building is full of rats or there is no floor there.</summary>
+    public static bool SpawnNear(Vector3 at)
+    {
+        if (_globalRatCount >= 15) return false;
+        GameObject prefab = null;
+        foreach (var reg in Resources.FindObjectsOfTypeAll<ObjDataRegistry>())
+        {
+            foreach (var so in reg.buttonSOs)
+                if (so != null && so.prefab != null && so.prefab.GetComponent<RatBehavior>() != null) { prefab = so.prefab; break; }
+            if (prefab != null) break;
+        }
+        if (prefab == null) return false;
+        var off = Random.insideUnitCircle.normalized * 3f;
+        at = new Vector3(at.x + off.x, 1.12f, at.z + off.y);
+        if (!NavMesh.SamplePosition(at, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+        var rat = Instantiate(prefab, hit.position, Quaternion.identity);
+        foreach (var type in new System.Type[] { typeof(PlacedObject), typeof(BuildingData), typeof(BuildingHighlighter) })
+        {
+            var comp = rat.GetComponent(type);
+            if (comp != null) Destroy(comp);
+        }
+        var b = rat.GetComponent<RatBehavior>();
+        b.ratPrefab = prefab;
+        s_rotRats.Add(b);
+        return true;
+    }
+
+    /// <summary>The rot is gone: the rats it brought in leave too.</summary>
+    public static void SendRotRatsAway()
+    {
+        foreach (var r in s_rotRats) if (r != null) Destroy(r.gameObject);
+        s_rotRats.Clear();
+    }
+
     private void SpawnBabyRat()
     {
         if (ratPrefab == null) return;

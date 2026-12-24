@@ -1189,7 +1189,7 @@ namespace GameCore.Actors
                 if (_orderService.SelectableRemaining(order, li, taskId) <= 0) continue;
                 foreach (var addr in SlotAssignmentService.GetSlotsForSku(li.SkuId))
                 {
-                    if (!LocationRegistry.TryGet(addr, out var loc) || loc == null || loc.Quantity <= 0) continue;
+                    if (!LocationRegistry.TryGet(addr, out var loc) || loc == null || loc.Quantity <= 0 || SpoilageService.IsRotten(loc.PalletId)) continue;
                     any = true;
                     if (OrderPickPath.SequenceKey(addr) >= _pickFloorKey) { aheadOfTrip = true; return true; }
                 }
@@ -1220,6 +1220,7 @@ namespace GameCore.Actors
                     any = true;
                     if (!LocationRegistry.TryGet(addr, out var loc) || loc == null) { sb.Append(addr).Append(":missing "); continue; }
                     sb.Append(addr).Append(':').Append(loc.Quantity);
+                    if (SpoilageService.IsRotten(loc.PalletId)) sb.Append("(rotten)");
                     if (OrderPickPath.SequenceKey(addr) < _pickFloorKey) sb.Append("(behind)");
                     sb.Append(' ');
                 }

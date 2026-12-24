@@ -308,6 +308,8 @@ public class ReportsPanelController
         AddStatRow(parent, "Expenses This Week", FormatMoney(_money.ExpensesThisWeek), 1);
         AddStatRow(parent, "Current Capital", FormatMoney(_money.CurrentCapital), 0);
         AddStatRow(parent, "Hourly Upkeep", FormatMoney(_money.TotalHourlyCost), 1);
+        // Paid for when it was bought, so it is not an expense a second time.
+        AddStatRow(parent, "Goods Thrown Out (already paid for)", FormatMoney(WasteService.State.goodsLost), 0);
     }
 
     static VisualElement NetProfitRow(int net)

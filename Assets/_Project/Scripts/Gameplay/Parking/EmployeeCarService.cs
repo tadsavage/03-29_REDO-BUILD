@@ -128,6 +128,17 @@ public class EmployeeCarService : MonoBehaviour
         return car;
     }
 
+    /// <summary>The yard's driving points, but only while the road at the gate is clear (the waste company's truck uses it).</summary>
+    public static bool TryClearRoad(out EmployeeCar.Yard yard, out GameObject truckPrefab)
+    {
+        yard = default; truckPrefab = null;
+        if (s_instance == null || !s_instance.TryYard(out yard) || !s_instance.LaneClear(yard)) return false;
+        truckPrefab = s_instance._yard.TruckPrefab;
+        if (truckPrefab == null) return false;
+        s_instance._nextRelease = Time.time + ReleaseGapSeconds;
+        return true;
+    }
+
     /// <summary>The owner is in the car: it backs out and drives off.</summary>
     public static void Depart(EmployeeIdentity e)
     {
@@ -305,6 +316,7 @@ public class EmployeeCarService : MonoBehaviour
             _truckRefreshAt = Time.unscaledTime + 0.5f;
             s_trucks.Clear();
             foreach (var t in TruckController.ActiveTrucks()) if (t != null) s_trucks.Add(t.transform);
+            if (WasteService.Truck != null) s_trucks.Add(WasteService.Truck);
         }
 
         WatchPending();

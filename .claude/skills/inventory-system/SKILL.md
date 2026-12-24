@@ -106,3 +106,6 @@ renderers plus the product's expected height. `QAHealthCheck.Explain` now writes
 Read that after the next block before fixing anything. (Not a console warning: 80 of them would trip PlaytestBot's REPEATING rule.)
 Also seen: every bug-log line written up to 3x at the same game minute. More than one PlaytestBot is writing; the scored incident count
 is per bot and is not tripled.
+
+## Code dates and rot (2026-12-23)
+`SpoilageService` owns it (`SpoilageRules` = numbers, tested); `PalletMasterRecord.ExpirationDayNumber` = the day it turns, -1 = not dated yet. Any new code that sources, picks, moves or ships stock must skip rotten pallets the way picking, replenishment and putaway do. A rotten pallet leaves only by a `Dump` task into the dumpster (`WasteService`). Off in HAL blocks.

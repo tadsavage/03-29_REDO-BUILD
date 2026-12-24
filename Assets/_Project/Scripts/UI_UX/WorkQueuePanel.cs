@@ -1866,6 +1866,7 @@ public class WorkQueuePanel : IUIPanel
         WorkTaskType.Replenish => "Replenishment",
         WorkTaskType.Return => "RETURNS",
         WorkTaskType.Dig => "DIG OUT",
+        WorkTaskType.Dump => "DUMP",
         _ => type.ToString()
     };
 
