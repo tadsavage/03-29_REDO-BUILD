@@ -65,3 +65,128 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
 - day 1 08:00 | **START-STATE ERROR** | Assertion failed
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Assertion failed
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 3 23:30 | **START-STATE ERROR** | Assertion failed
+- day 3 23:30 | **START-STATE REPEATING** | x25 and counting: Assertion failed
+- day 4 01:06 | **REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-10-A1 names b50bd26e - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-07-01 names 86e7af37 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-11-A0 names 18d574c7 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-03-B1 names da8ea3f6 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-11-00 names 75141a6a - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-1->) by OrderService.RefileStrandedLanePallets | d3 23:43 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:30 Putaway task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-2 sku=164923 load=4796056369  <<HISTORY: d3 23:30 restored from save at (75, 78) 60x164923 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-2->) by OrderService.RefileStrandedLanePallets | d3 23:38 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:41 moved (75, 78)->(-1, -1) by InventoryService.MovePallet | d3 23:30 Putaway task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 78) 60x164923 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=9129633706  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-1->) by OrderService.RefileStrandedLanePallets | d3 23:30 Putaway task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-2 sku=564219 load=1549135449  <<HISTORY: d3 23:33 Putaway task created (STG1E-2->) by OrderService.RefileStrandedLanePallets | d3 23:33 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:36 moved (75, 78)->(-1, -1) by InventoryService.MovePallet | d3 23:41 moved (-1, -1)->(46, 78) by InventoryService.MovePallet | d3 23:41 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d3 23:30 restored from save at (75, 78) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-13-A1 names a1783220 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-02-00 names b1444bb9 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-03-B0 names bf07dddd - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-1->) by OrderService.RefileStrandedLanePallets | d3 23:30 Putaway task Available->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-2 sku=164923 load=4796056369  <<HISTORY: d3 23:30 restored from save at (75, 78) 60x164923 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-2->) by OrderService.RefileStrandedLanePallets | d3 23:38 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:30 Putaway task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 78) 60x164923 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-2 sku=564219 load=1549135449  <<HISTORY: d3 23:30 restored from save at (75, 78) 44x564219 by InventoryService.RegisterPalletDirect | d3 23:33 Putaway task created (STG1E-2->) by OrderService.RefileStrandedLanePallets | d3 23:33 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:36 moved (75, 78)->(-1, -1) by InventoryService.MovePallet | d3 23:30 Putaway task Assigned->Cancelled by WorkQueueSystem.CancelTasksForPallet | d3 23:30 restored from save at (75, 78) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-04-A0 names 06d7aa31 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-01 names 81057198 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-07-B0 names 760c5582 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-12-A0 names 59902b6d - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-06-A1 names 00f7b133 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-12-00 names bbf7aba5 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-09-B1 names d113dfd2 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-14-00 names 7e91227d - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-08-B1 names c160745b - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-02-A0 names 70950ccf - no object
+- day 4 18:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 4 18:00 | **START-STATE ERROR** | [MHEBoundary] 'DS_FULL(Clone)' fell below the floor at (21.20, 0.00, 31.51) (cell (66, 73)). Putting it back on its last inside spot (21.20, 1.11, 31.51). Forklifts, dock stockers and pallet jacks must stay inside.
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-08-A1 names d43616d4 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-02-B0 names 91351578 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-09-00 names ba7c2138 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-08-00 names a7636b85 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-10-B0 names 9ea0a0a4 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-05-A0 names b83dafe4 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-01-01 names 54272188 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-04-B1 names daa1ac8b - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-09-A1 names 3cb6e2cf - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-02-00 names 7f131529 - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 01-10-B1 names 8fd55bba - no object
+- day 4 18:00 | **START-STATE GHOST-SLOT** | SLOT 02-11-A0 names bda9e91e - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-03-A1 names efc8307f - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-10-00 names e4478a0e - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-01-B1 names 3177f386 - no object
+- day 3 23:30 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-03-B1 names 750f1b9b - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-A1 names 95b4742b - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-08-00 names 29453c8a - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-11-B0 names 4de5ac50 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-10-A0 names 2f4d3e68 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-04-01 names fea37c15 - no object
+- day 3 23:31 | **START-STATE WARN** | [AiNavigation] Employee_Jerry Gutierrez cannot reach task position at (23.49, 1.23, 41.18) (path invalid) — abandoning the walk and handing the task back.
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-07-00 names db4a206b - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-07-B1 names 291bd3de - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-12-A1 names 86b53858 - no object
+- day 3 23:30 | **START-STATE WARN** | [AiNavigation] Employee_Susan Bennett cannot reach task position at (23.49, 1.23, 41.18) (path invalid) — abandoning the walk and handing the task back.
+- day 4 00:51 | **WARN** | [AiNavigation] Employee_Sam Thomas cannot reach task position at (32.43, 1.11, 31.68) (path invalid) — abandoning the walk and handing the task back.
+- day 4 02:10 | **START-STATE OVERLAP** | OVERLAP A Chep & A Chep @(38, 84)  <<HISTORY: d3 23:30 restored from save at (38, 84) 60x178439 by InventoryService.RegisterPalletDirect | d4 02:10 restored from save at (38, 84) 60x178439 by InventoryService.RegisterPalletDirect>>  <<HISTORY: d3 23:30 restored from save at (38, 84) 60x178439 by InventoryService.RegisterPalletDirect | d4 02:10 restored from save at (38, 84) 60x178439 by InventoryService.RegisterPalletDirect>>
+- day 4 02:10 | **START-STATE OVERLAP** | OVERLAP A Chep & A Chep @(37, 84)  <<HISTORY: d3 23:33 Putaway task created (STG1E-1->) by OrderService.RefileStrandedLanePallets | d3 23:51 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:57 moved (75, 77)->(-1, -1) by InventoryService.MovePallet | d4 00:04 moved (-1, -1)->(38, 84) by InventoryService.MovePallet | d4 00:04 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d4 02:10 restored from save at (38, 84) 44x564219 by InventoryService.RegisterPalletDirect>>  <<HISTORY: d3 23:33 Putaway task created (STG1E-1->) by OrderService.RefileStrandedLanePallets | d3 23:51 Putaway task Available->Assigned by WorkQueueSystem.TryClaimSpecificTask | d3 23:57 moved (75, 77)->(-1, -1) by InventoryService.MovePallet | d4 00:04 moved (-1, -1)->(38, 84) by InventoryService.MovePallet | d4 00:04 Putaway task Assigned->Complete by WorkQueueSystem.CompleteTask | d4 02:10 restored from save at (38, 84) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 4 02:10 | **START-STATE OVERLAP** | OVERLAP A Chep & A Chep @(37, 84)  <<HISTORY: d3 23:30 restored from save at (38, 84) 45x182491 by InventoryService.RegisterPalletDirect | d3 23:30 moved (38, 84)->(37, 84) by InventoryService.MovePallet | d4 02:10 restored from save at (37, 84) 45x182491 by InventoryService.RegisterPalletDirect>>  <<HISTORY: d3 23:30 restored from save at (38, 84) 45x182491 by InventoryService.RegisterPalletDirect | d3 23:30 moved (38, 84)->(37, 84) by InventoryService.MovePallet | d4 02:10 restored from save at (37, 84) 45x182491 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-02-01 names d0b0493e - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-09-B0 names baf71fe6 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-13-A0 names 6d820b2d - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-13-B0 names 7cd59bad - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-01-A0 names 4be1274e - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-03-01 names dcd82a30 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE ERROR** | [MHEBoundary] 'DS_FULL(Clone)' fell below the floor at (31.81, 0.00, 31.53) (cell (74, 73)). Putting it back on its last inside spot (31.81, 1.11, 31.53). Forklifts, dock stockers and pallet jacks must stay inside.
+- day 3 23:30 | **START-STATE WARN** | [AiNavigation] Employee_Susan Miller cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-13-B1 names 3a330af1 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-10-01 names 594fe214 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-10-A0 names 2c17686a - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-14-01 names fe0bc35e - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-03-B1 names da8ea3f6 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-11-A1 names 7d1ed4fb - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-B0 names c3111344 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-11-A1 names 01418aaf - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-06-01 names b4c39a77 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-07-A0 names e0c5842a - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-05-01 names 00bfbfbe - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-B1 names e3200643 - no object
+- day 3 23:30 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-05-A1 names 21495e7f - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-08-01 names 2ba2399c - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-01-B1 names 3177f386 - no object
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-06-A1 names 00f7b133 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-00 names f4c28464 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-10-B0 names 9ea0a0a4 - no object
+- day 3 23:30 | **START-STATE WARN** | [AiNavigation] Employee_Susan Miller cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-11-01 names e1cbfc55 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-11-A1 names 01418aaf - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-07-B0 names 760c5582 - no object
+- day 3 23:33 | **START-STATE ERROR** | "Stop" can only be called on an active agent that has been placed on a NavMesh.
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-11-B0 names 0c6cbf3d - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-01-00 names 9e9390d1 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-A1 names 95b4742b - no object
+- day 3 23:30 | **START-STATE WARN** | [AiNavigation] Employee_Susan Miller cannot reach task position at (-15.29, 1.15, 18.00) (path invalid) — abandoning the walk and handing the task back.
+- day 3 23:30 | **START-STATE NO-TASK** | NO-TASK lane pallet 1E-1 sku=564219 load=4358843670  <<HISTORY: d3 23:30 restored from save at (75, 77) 44x564219 by InventoryService.RegisterPalletDirect>>
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-06-A1 names 00f7b133 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-B0 names c3111344 - no object
+- day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-03-01 names dcd82a30 - no object
