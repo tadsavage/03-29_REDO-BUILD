@@ -106,9 +106,7 @@ public class EmployeeStatSystem : MonoBehaviour
         if (worked)
         {
             float skillGain = overtimeMinutes > 0 ? skillDay + skillOt : skillDay;
-            record.skill = Mathf.Clamp(record.skill + skillGain, 0f, 100f);
-            int skillLevelThreshold = 20 + (record.skillLevel * 15); // 20, 35, 50, 65, 80...
-            if (record.skill >= skillLevelThreshold && record.skillLevel < 5) record.skillLevel++;
+            AddSkill(record, skillGain);
             if (s != null) s.OnSkillIncreased?.Invoke(record, skillGain);
 
             record.safety = Mathf.Clamp(record.safety + safetyDay * (record.skill / 100f), 0f, 100f);
@@ -134,6 +132,17 @@ public class EmployeeStatSystem : MonoBehaviour
             s.OnStatsTicked?.Invoke(record);
             if (record.fatigue >= 95f || record.fatigue <= 5f) s.OnFatigueAlert?.Invoke(record);
         }
+    }
+
+    /// <summary>The one place where people get better: a day of work, a lesson, a mistake explained. True = reached the next level (one at a time).</summary>
+    public static bool AddSkill(EmployeeRecord record, float gain)
+    {
+        record.skill = Mathf.Clamp(record.skill + gain, 0f, 100f);
+        int threshold = 20 + record.skillLevel * 15; // 35, 50, 65, 80 for level 2, 3, 4, 5
+        if (record.skill < threshold || record.skillLevel >= 5) return false;
+        record.skillLevel++;
+        if (Application.isPlaying) EmployeeCareer.Note(record, $"Reached level {record.skillLevel}", 1);
+        return true;
     }
 
     /// <summary>Old entry point (Editor context menu): one standard worked day.</summary>

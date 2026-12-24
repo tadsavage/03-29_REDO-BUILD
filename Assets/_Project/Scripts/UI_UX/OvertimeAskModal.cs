@@ -134,12 +134,22 @@ public class OvertimeAskModal : MonoBehaviour
                         : "No strong feelings about overtime.";
         _traitLine.style.color = attitude > 0 ? K.Good : attitude < 0 || r.morale < EmployeeOvertimeService.RefuseAnywayBelow ? K.Bad : K.Subtle;
 
+        // With a supervisor on shift it is said in person, and who that is matters (2026-12-24).
+        var boss = SupervisorTalks.CanTalkTo(_who) && (!onShift || from - now > SupervisorTalkRules.BeforeShiftEnd) ? SupervisorTalks.WhoGoes(_who) : null;
+        if (boss != null)
+        {
+            var o = SupervisorService.Opinion(r, boss.Record);
+            if (attitude < 0) _traitLine.text = "HATES OVERTIME: takes it hard.";
+            else if (attitude == 0 && r.morale < EmployeeOvertimeService.RefuseAnywayBelow) _traitLine.text = "Worn down: not in the mood for this.";
+            _sub.text += $"\n{boss.Record.employeeName} will ask them ({SupervisorRules.Describe(SupervisorService.TraitsOf(boss.Record))}). About {boss.Record.employeeName}: {SupervisorRules.OpinionWord(o.respect, o.fear).ToLowerInvariant()}.";
+        }
+
         _choices.Clear();
         foreach (int h in EmployeeOvertimeService.HourChoices)
         {
             int hours = h;
             float morale = EmployeeOvertimeService.MoraleFor(r, hours);
-            float refuse = EmployeeOvertimeService.RefuseChance(r, hours);
+            float refuse = boss != null ? SupervisorTalkRules.TroubleChance(SupervisorTalks.Facts(_who, boss, TalkKind.Overtime, hours)) : EmployeeOvertimeService.RefuseChance(r, hours);
 
             var b = new Button(() => { var who = _who; Hide(); EmployeeOvertimeService.Ask(who, hours); });
             b.text = "";
@@ -165,7 +175,7 @@ public class OvertimeAskModal : MonoBehaviour
             m.pickingMode = PickingMode.Ignore;
             m.style.marginTop = 10;
             b.Add(m);
-            var risk = K.Text(refuse > 0f ? $"{refuse * 100f:0}% may refuse" : "will say yes", 13, refuse > 0.5f ? K.Bad : refuse > 0f ? K.Warn : K.Faint, true);
+            var risk = K.Text(refuse >= 0.005f ? $"{refuse * 100f:0}% may refuse" : boss != null ? "won't say no" : "will say yes", 13, refuse > 0.5f ? K.Bad : refuse > 0f ? K.Warn : K.Faint, true);
             risk.pickingMode = PickingMode.Ignore;
             risk.style.marginTop = 4;
             b.Add(risk);

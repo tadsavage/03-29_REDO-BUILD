@@ -7,7 +7,6 @@ public class RoomDropIn : MonoBehaviour
 {
     const float Height = 2.4f, Fall = 0.55f, Step = 0.028f;
     static RoomDropIn s_live;
-    static ParticleSystem s_dust;   // outlives the drop, so the last puffs can fade
     public static bool Playing => s_live != null;
     readonly List<(Transform t, float wait)> _pieces = new();
     readonly List<float> _lift = new();
@@ -50,10 +49,7 @@ public class RoomDropIn : MonoBehaviour
     {
         var t = _pieces[i].t;
         if (t == null) return;
-        if (s_dust == null) s_dust = DustPuff.Make("RoomDust", null);
-        if (s_dust == null) return;
-        var ep = new ParticleSystem.EmitParams { position = t.position + Vector3.up * (0.08f - _lift[i]), applyShapeToPosition = true };
-        s_dust.Emit(ep, 9);
+        PlacementFx.Land(new Bounds(t.position - Vector3.up * _lift[i], new Vector3(1.1f, 0f, 1.1f)), DropWeight.Heavy, 0, _pieces.Count);
     }
 
     // Falls, then two smaller bounces.
@@ -80,7 +76,6 @@ public class RoomDropIn : MonoBehaviour
             }
             yield return null;
         }
-        GameCore.Hud.HudFx.Sound("UIClick");
         FinishAll();
         NavMeshManager.Instance?.MarkDirty();
     }

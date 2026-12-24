@@ -21,6 +21,7 @@ public class WorldSpeechBubbles : MonoBehaviour
         public Transform Anchor;
         public VisualElement Root;
         public float ExpiresAt;
+        public bool Person;
     }
 
     private static WorldSpeechBubbles _instance;
@@ -94,7 +95,7 @@ public class WorldSpeechBubbles : MonoBehaviour
 
         host.Add(root);
         root.SendToBack();
-        var b = new Bubble { Anchor = anchor, Root = root, ExpiresAt = Time.unscaledTime + seconds };
+        var b = new Bubble { Anchor = anchor, Root = root, ExpiresAt = Time.unscaledTime + seconds, Person = anchor.GetComponent<EmployeeIdentity>() != null };
         _bubbles.Add(b);
         Place(b);
     }
@@ -141,6 +142,7 @@ public class WorldSpeechBubbles : MonoBehaviour
             if (r == null || !r.enabled || r is ParticleSystemRenderer || r is LineRenderer || r.name.StartsWith("ContactShadow")) continue;
             top = Mathf.Max(top, r.bounds.max.y);
         }
+        if (b.Person) top = Mathf.Min(top, b.Anchor.position.y + 2.1f);   // some character meshes report a box 4 m tall: the bubble hung far above the head
         Vector3 world = new Vector3(b.Anchor.position.x, top + LiftMeters, b.Anchor.position.z);
 
         var vp = _cam.WorldToViewportPoint(world);

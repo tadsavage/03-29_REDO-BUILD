@@ -1957,6 +1957,7 @@ private void ShowLocation(LocationData location)
             ui.VendorIconFrame.style.display = DisplayStyle.None;
         }
 
+        if (truck.IsLtl) orderInfo = string.IsNullOrEmpty(orderInfo) ? "LTL truck" : orderInfo + "  (LTL)";
         ui.OrderLabel.text = orderInfo ?? "";
         ui.OrderLabel.style.display = string.IsNullOrEmpty(orderInfo) ? DisplayStyle.None : DisplayStyle.Flex;
 

@@ -55,7 +55,7 @@ public partial class HrService : MonoBehaviour
 
     private void OnDestroy() { if (s_instance == this) s_instance = null; Clear(); }
 
-    private static void Clear() { s_evidence.Clear(); s_slackers.Clear(); s_patrols.Clear(); s_said.Clear(); s_meeting = null; }
+    private static void Clear() { s_evidence.Clear(); s_slackers.Clear(); s_patrols.Clear(); s_said.Clear(); s_meeting = null; SupervisorService.Clear(); SupervisorTalks.Clear(); SupervisorCoaching.Clear(); }
 
     public static HrState State => s_state;
     public static HrState Capture() => s_state;
@@ -108,7 +108,7 @@ public partial class HrService : MonoBehaviour
     }
 
     /// <summary>Working right now: on the clock, on the property, not on a break.</summary>
-    private static bool OnTheClock(EmployeeIdentity e) =>
+    public static bool OnTheClock(EmployeeIdentity e) =>
         BreakService.IsFit(e) && !e.SystemManaged && !ShiftDutyService.IsOffDuty(e) && !AmbulanceService.IsPatient(e) && ShiftClock.ShouldBeWorking(e.Record, GameWeek.NowMinute);
 
     /// <summary>Nobody else can do their job at this minute.</summary>
@@ -129,6 +129,12 @@ public partial class HrService : MonoBehaviour
         return false;
     }
 
+    /// <summary>A supervisor on the way with somebody to HR.</summary>
+    public static bool IsFetching(EmployeeIdentity sup) => s_meeting != null && s_meeting.sup == sup;
+
+    /// <summary>Somebody came to talk to them: the standing around is over.</summary>
+    public static void StopSlacking(EmployeeIdentity e) => s_slackers.RemoveAll(s => s.e == e);
+
     public static bool IsHeld(string guid)
     {
         if (s_meeting != null && Is(s_meeting.e, guid)) return true;
@@ -142,6 +148,8 @@ public partial class HrService : MonoBehaviour
     public static string Describe(EmployeeIdentity e)
     {
         if (e == null || e.Record == null || !Active) return null;
+        string talk = SupervisorTalks.Describe(e);
+        if (talk != null) return talk;
         if (s_meeting != null && s_meeting.e == e) return s_meeting.step == Step.Fetch ? "Called to HR: finishing the job first" : s_meeting.step == Step.Walk ? "On the way to HR" : "Sitting with HR";
         foreach (var s in s_slackers) if (s.e == e && s.started) return "Standing around";
         return OpenSheet(e.Record) != null ? "HR wants to see them" : null;
@@ -224,9 +232,9 @@ public partial class HrService : MonoBehaviour
             if (!BreakService.IsFloorCrew(e) || !OnTheClock(e) || BreakService.IsOnBreak(e)) continue;
             var r = e.Record;
             bool scared = HrRules.Scared(Of(r), day);
-            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared)) Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90);
+            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared) * SupervisorService.MistakeFactor(r) * SupervisorCoaching.MistakeFactor(r)) Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90);
             if (Random.value < HrRules.RecklessChance(r.accidentRisk, scared)) Notice(e, Infraction.Reckless, Unsafe[Random.Range(0, Unsafe.Length)], now + 45);
-            if (Random.value < HrRules.SlackChance(r.morale, scared)) Slack(e);
+            if (Random.value < HrRules.SlackChance(r.morale, scared) * SupervisorService.SlackFactor(r)) Slack(e);
         }
     }
 
@@ -266,7 +274,7 @@ public partial class HrService : MonoBehaviour
 
     // ── supervisors ───────────────────────────────────────────────────────────────────────────────────────
 
-    private static bool IsFreeSupervisor(EmployeeIdentity e) => OnTheClock(e) && (s_meeting == null || s_meeting.sup != e);
+    private static bool IsFreeSupervisor(EmployeeIdentity e) => OnTheClock(e) && (s_meeting == null || s_meeting.sup != e) && !SupervisorTalks.IsBoss(e) && !CrewStage.IsHeld(e);
 
     private static void TickSupervisors(long now)
     {
@@ -286,6 +294,7 @@ public partial class HrService : MonoBehaviour
                 continue;
             }
             if (Time.time < p.until) continue;
+            if (SupervisorCoaching.Next(sup, now)) continue;
             var who = SomebodyToWatch(sup);
             if (who == null) { p.until = Time.time + 10f; continue; }
             Vector3 away = sup.transform.position - who.transform.position; away.y = 0f;
@@ -307,8 +316,9 @@ public partial class HrService : MonoBehaviour
 
     private static void Look(EmployeeIdentity sup, Patrol p, long now)
     {
+        float sight = SupervisorService.Sight(sup);
         foreach (var s in s_slackers)
-            if (s.started && s.until > now && now - (s.until - HrRules.SlackMinutes) >= 3 && Sees(sup, s.e))
+            if (s.started && s.until > now && now - (s.until - HrRules.SlackMinutes) >= 3 && Sees(sup, s.e, sight))
             {
                 s.until = now;
                 Caught(sup, s.e, Infraction.Slacking, "Standing around with work waiting.");
@@ -318,30 +328,32 @@ public partial class HrService : MonoBehaviour
         {
             var v = s_evidence[i];
             if (now > v.until || v.e == null) { s_evidence.RemoveAt(i); continue; }
-            if (!OnTheClock(v.e) || !Sees(sup, v.e)) continue;
+            if (!OnTheClock(v.e) || !Sees(sup, v.e, sight)) continue;
             s_evidence.RemoveAt(i);
             Caught(sup, v.e, v.what, v.detail);
             return;
         }
         if (Time.time < p.nextLine) return;
         p.nextLine = Time.time + Random.Range(60f, 140f);
-        WorldSpeechBubbles.Show(sup.transform, HrLines.Pick(HrLines.SupervisorWalks, Random.value), 5f);
+        WorldSpeechBubbles.Show(sup.transform, SupervisorService.RoundsLine(sup), 5f);
     }
 
     private static void Caught(EmployeeIdentity sup, EmployeeIdentity e, Infraction what, string detail)
     {
+        if (SupervisorService.LetsItGo(sup, e, what)) return;
+        if (SupervisorCoaching.Coaches(sup, e, what)) return;
+        SupervisorService.ToldOff(sup, e);
         // Nobody to write it up for, or HR has had its small one for today: a word is enough.
-        if (!Open || (HrRules.StartsAt(what) == HrStep.Verbal && s_state.smallDay == GameWeek.Today)) { WorldSpeechBubbles.Show(sup.transform, "Hey. Knock it off.", 4f); return; }
+        if (!Open || (HrRules.StartsAt(what) == HrStep.Verbal && s_state.smallDay == GameWeek.Today)) return;
         if (OpenSheet(e.Record) != null) return;
-        WorldSpeechBubbles.Show(sup.transform, HrLines.Pick(HrLines.SupervisorSpots, Random.value), 4f);
         File(e, what, detail, sup.Record.employeeName);
     }
 
-    /// <summary>Within 15 m with no wall in between.</summary>
-    private static bool Sees(EmployeeIdentity a, EmployeeIdentity b)
+    /// <summary>Within this many metres with no wall in between.</summary>
+    public static bool Sees(EmployeeIdentity a, EmployeeIdentity b, float meters)
     {
         Vector3 from = a.transform.position + Vector3.up * 1.6f, to = b.transform.position + Vector3.up * 1.4f;
-        if ((to - from).sqrMagnitude > HrRules.SeeMeters * HrRules.SeeMeters) return false;
+        if ((to - from).sqrMagnitude > meters * meters) return false;
         foreach (var h in Physics.RaycastAll(from, to - from, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))
         {
             var p = h.collider.GetComponentInParent<PlacedObject>();
@@ -398,6 +410,7 @@ public partial class HrService : MonoBehaviour
             if (f.sheets.Count > 30) f.sheets.RemoveAll(w => !w.open && day - w.day > 60);
         }
         RomanceService.NewDay(day);
+        SupervisorService.NewDay();
     }
 
     // ── loop ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -413,10 +426,11 @@ public partial class HrService : MonoBehaviour
         long now = GameWeek.NowMinute;
         ReportLate(now);
         long hour = now / 60;
-        if (_lastHour >= 0 && hour == _lastHour + 1) HourOnTheFloor(now);
+        if (_lastHour >= 0 && hour == _lastHour + 1) { HourOnTheFloor(now); SupervisorService.Hour(); }
         _lastHour = hour;
         TickSlackers(now);
         TickSupervisors(now);
+        SupervisorService.Tick(now);
         TickMeeting(now);
     }
 }

@@ -83,7 +83,7 @@ namespace GameCore.Economy
         {
             _buildSpend = spend; _initialBuildCost = initialBuildCost; _buildPhaseOver = buildPhaseOver;
         }
-        private static bool IsBuildCategory(string c) => c != "Inventory" && c != FinanceCategory.Transportation && c != FinanceCategory.Medical && c != FinanceCategory.CrewTreats && c != FinanceCategory.Garbage;
+        private static bool IsBuildCategory(string c) => c != "Inventory" && c != FinanceCategory.Transportation && c != FinanceCategory.Medical && c != FinanceCategory.CrewTreats && c != FinanceCategory.VendingStock && c != FinanceCategory.Garbage && c != FinanceCategory.Sanitation;
 
         // Today's RECURRING hourly-cost spending split into two categories:
         // - _spentTodayUpkeep: object maintenance costs only (from EconomyService)

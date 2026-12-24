@@ -130,6 +130,36 @@ namespace GameCore.Hud
             return false;
         }
 
+        // ── for the living dock (DockMood): where things are, and the colour of the edges ──
+
+        public VisualElement Strip => _strip;
+
+        /// <summary>Panel rectangles of the widgets that are out right now.</summary>
+        public void OpenFrames(List<Rect> into) { foreach (var s in _slots) if (s.shown && s.x > HiddenX * 0.5f) into.Add(s.frame.worldBound); }
+
+        public bool TabOf(string title, out Rect tab) => RectOf(title, s => s.tab, false, out tab);
+        public bool FrameOf(string title, out Rect frame) => RectOf(title, s => s.frame, true, out frame);
+        bool RectOf(string title, Func<Slot, VisualElement> part, bool open, out Rect r)
+        {
+            foreach (var s in _slots) if (s.card.Side.Title == title && (!open || s.shown)) { r = part(s).worldBound; return true; }
+            r = default; return false;
+        }
+
+        /// <summary>Paints the strip's and the widgets' edges, or null = back to the stylesheet. A frame being dragged keeps its yellow.</summary>
+        public void SetEdge(Color? c)
+        {
+            if (c == null && !_edged) return;
+            _edged = c != null;
+            Edge(_strip, _strip.ClassListContains("sd-strip--drop") ? null : c);
+            foreach (var s in _slots) Edge(s.frame, s.dragging ? null : c);
+        }
+        bool _edged;
+        static void Edge(VisualElement e, Color? c)
+        {
+            StyleColor k = c != null ? new StyleColor(c.Value) : new StyleColor(StyleKeyword.Null);
+            e.style.borderTopColor = e.style.borderBottomColor = e.style.borderLeftColor = e.style.borderRightColor = k;
+        }
+
         // ── cards coming and going ───────────────────────────────────────────
 
         /// <summary>Puts a card back where it was on the strip (start of a session).</summary>

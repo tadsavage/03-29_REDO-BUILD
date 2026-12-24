@@ -691,6 +691,8 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         left.Add(ConditionSection(r, group));
         left.Add(WorkSection(r, c));
         left.Add(PersonalitySection(r));
+        var boss = r.role == EmployeeRole.Supervisor ? LeadershipSection(r) : BossSection(r);
+        if (boss != null) left.Add(boss);
         right.Add(ScheduleSection(r, group));
         right.Add(PaySection(r, c));
         if (HrService.Active || r.hr?.sheets?.Count > 0) right.Add(HrSection(r));
@@ -755,6 +757,13 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             string why = WorkPace.Describe(r);
             if (!string.IsNullOrEmpty(why)) RuntimeTooltip.Attach(paceChip, why);
             chips.Add(paceChip);
+            if (BreakService.IsFloorRole(r.role))
+            {
+                float hands = WorkPace.Skill(r);
+                var handChip = Pill($"Hand work {Mathf.RoundToInt(hands * 100f)}%", hands < 0.95f ? WarnC : hands > 1.02f ? GoodC : Soft);
+                RuntimeTooltip.Attach(handChip, "From their skill: how fast they pick, receive and work the forks. Every day of work adds a little, a lesson from a supervisor adds more.");
+                chips.Add(handChip);
+            }
             if (r.fatigue >= 75f) chips.Add(Pill("Exhausted", BadC));
             if (r.morale < 25f) chips.Add(Pill("Miserable", BadC));
             else if (r.morale >= 75f) chips.Add(Pill("Happy", GoodC));
@@ -1027,6 +1036,75 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             row.Add(d);
             s.Add(row);
         }
+        return s;
+    }
+
+    /// <summary>A supervisor: how they lead and what the crew thinks of it (2026-12-24).</summary>
+    private VisualElement LeadershipSection(EmployeeRecord r)
+    {
+        var s = Section("LEADERSHIP");
+        foreach (var t in SupervisorService.TraitsOf(r).traits)
+        {
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill((t.good ? "+ " : "- ") + SupervisorRules.Name(t.pair, t.good), t.good ? GoodC : BadC);
+            chip.style.minWidth = 130f; chip.style.flexShrink = 0f;
+            row.Add(chip);
+            var d = Txt(SupervisorRules.Description(t.pair, t.good), 12, Soft);
+            d.style.whiteSpace = WhiteSpace.Normal; d.style.flexShrink = 1f; d.style.marginLeft = 8f;
+            row.Add(d);
+            s.Add(row);
+        }
+        var (respect, fear, count) = SupervisorService.CrewView(r);
+        var head = Txt(count == 0 ? "The crew has not made up its mind yet." : $"What the crew thinks ({count} {(count == 1 ? "person" : "people")})", 13, Ink);
+        head.style.marginTop = 10f;
+        s.Add(head);
+        if (count > 0) OpinionBars(s, respect, fear);
+        if (r.status == EmploymentStatus.Active && SupervisorService.Active) FocusButtons(s, r);
+        return s;
+    }
+
+    /// <summary>What this supervisor should care about: five buttons, the one in force is green.</summary>
+    private void FocusButtons(VisualElement s, EmployeeRecord r)
+    {
+        var now = SupervisorCoaching.Focus(r);
+        var head = Txt("What they look after", 13, Ink);
+        head.style.marginTop = 12f;
+        s.Add(head);
+        var row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+        foreach (var f in CoachRules.AllFocus)
+        {
+            var b = ActionBtn(CoachRules.Name(f), () => { SupervisorCoaching.SetFocus(r, f); RebuildList(); }, f == now ? "sf-btn sf-btn-good" : "sf-btn");
+            b.style.marginTop = 6f; b.style.marginLeft = 0f; b.style.marginRight = 6f;
+            RuntimeTooltip.Attach(b, CoachRules.Description(f));
+            row.Add(b);
+        }
+        s.Add(row);
+        var d = Txt(CoachRules.Description(now), 12, Soft);
+        d.style.whiteSpace = WhiteSpace.Normal; d.style.marginTop = 6f;
+        s.Add(d);
+    }
+
+    private void OpinionBars(VisualElement s, float respect, float fear)
+    {
+        s.Add(StatBar("Respect", respect, respect < SupervisorRules.Disliked ? BadC : respect < SupervisorRules.Respected ? WarnC : GoodC, false));
+        s.Add(StatBar("Fear", fear, fear >= SupervisorRules.Feared ? BadC : WarnC, false));
+    }
+
+    /// <summary>A worker: what they think of each supervisor they have worked with. Null when there is none.</summary>
+    private VisualElement BossSection(EmployeeRecord r)
+    {
+        if (r.bossOpinions == null || r.bossOpinions.Count == 0 || EmployeeRegistry.Instance == null) return null;
+        VisualElement s = null;
+        foreach (var o in r.bossOpinions)
+            foreach (var e in EmployeeRegistry.Instance.All)
+            {
+                if (e == null || e.Record == null || e.Record.employeeGuid != o.boss) continue;
+                s ??= Section("THE BOSS ON THE FLOOR");
+                var l = Txt($"{e.Record.employeeName}: {SupervisorRules.OpinionWord(o.respect, o.fear)}", 13, Ink);
+                l.style.marginTop = 6f; l.style.whiteSpace = WhiteSpace.Normal;
+                s.Add(l);
+                OpinionBars(s, o.respect, o.fear);
+            }
         return s;
     }
 

@@ -118,11 +118,11 @@ public class EmployeeCarService : MonoBehaviour
     public static bool HasYard => s_instance != null && s_instance.TryYard(out _);
 
     /// <summary>Sends an ambulance in if the road at the gate is clear right now (null = not yet: ask again).</summary>
-    public static EmployeeCar TryDispatchAmbulance(GameObject prefab, Vector3 patient, Func<EmployeeCar, IEnumerator> onScene)
+    public static EmployeeCar TryDispatchAmbulance(GameObject prefab, Vector3 patient, Func<EmployeeCar, IEnumerator> onScene, string name = "Ambulance")
     {
         if (prefab == null || s_instance == null || !s_instance.TryYard(out var yard) || !s_instance.LaneClear(yard)) return null;
         var car = Instantiate(prefab, yard.spawn, yard.spawnRot).GetComponent<EmployeeCar>();
-        car.name = "Ambulance";
+        car.name = name;
         car.StartCoroutine(car.EmergencyRun(yard, patient, () => onScene(car)));
         s_instance._nextRelease = Time.time + ReleaseGapSeconds;
         return car;

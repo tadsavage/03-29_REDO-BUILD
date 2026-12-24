@@ -7,6 +7,81 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24: BATHROOMS, CLOGS, FIRST CLEANER (build 1 of 3) - compiled 0 errors, EditMode 440/440, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-bathrooms*` (approved). Build 2 = full sanitation (carts, brooms, rounds, trash), build 3 = stains, spills, cobwebs, pests: only after he has played build 1. Numbers + simulation: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
+- Dingy $8,000 / modern $32,000 / executive $128,000 (items 999-1001, pieces 986-998), drag-out rooms like the offices. Floor crew only. No bathroom = 3 days of warning, then people go outside (worse than dingy).
+- Code `Scripts/Gameplay/Sanitation/`: `BathroomRules` (every number, tested), `Bathroom` (tiles, stalls), `BathroomService` (visits), `MessService` (all messes, `SaveData.sanitation`; a new kind of dirt = a new `MessKind`), `CleanupService` (sanitation worker, plumber), `MessUI` (card), `ToolHands` (mop, plunger, washing: arms set by code). Rebuild pieces: `Tools > Rooms > Build Bathroom Pieces` with Main.unity open; tiles, graffiti, sounds: `python Art/Tools/bathroom_art.py`.
+- The first Hiring Board always has a cleaner now (`EnsureMinimumRole`). Bathrooms are refused on staging lanes (offices are not).
+- Test in Play: `BathroomService.GoNow(e)`, `MessService.Clog(bathroom, stall, null)`.
+- polyperfect people whose controller is "Controller Overide 3" SQUAT when they stand still (man_butler, man_post, man_plumber); give them "Overide 2".
+- Seen in Play (slot 3 + autosave): drag-out with a simulated mouse, all three rooms, 9 of 10 people going by themselves in 164 min, line, washing, shoe shine, clog, spreading, footprints, card by simulated click, sanitation, plumber's visit (arrival time set by hand), going outside, save + load in memory with a clog and a plumber on order, sell + undo, a cleaner hired from the board driving in and punching in.
+- NOT seen: a real mouse, a clog or a slip from the roll itself, morale over days, a puddle going out of the door, a room sold with somebody inside, a bathroom sharing a glass office wall, a HAL block, 4:3, a standalone build; sounds not heard by ear.
+
+## 2026-12-24: VENDING MACHINES (snacks, orders, the vending guy) - compiled 0 errors, EditMode 413/413, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-vending-machines*`. Every machine (ids 80, 81, 976) works by itself: 6 slots of 12, 12 products (junk / okay / good), crew buy at the start of a break. Junk earns more, good food lifts Fun. Window = click a machine or Staff > Vending. Money: income "Vending", expense "Vending Stock" (goods + $40 a visit). Off in HAL blocks. Numbers + simulation: `Shifts_Morale_Traits_Design.md`.
+- Code `Scripts/Gameplay/Vending/`: `VendingRules` (every number, tested), `VendingService` (runtime, money, `SaveData.vending`), `VendingMachine` (look, drop, kick, door), `VendingDelivery` (van, vendor, watchers), `VendingVan`, `VendingArt`, `VendingLines`; `BreakActivity.Vending.cs` (the buyer), `UI_UX/VendingUI.cs`.
+- Van + hand truck: `Art/Tools/vending_van.py` (Blender, from the ambulance body, which is untouched), then `Tools > Vending > Build Van`. Sounds + icon: `python Art/Tools/vending_fx.py`.
+- A place in line is taken on ARRIVAL. The end of a break waits for somebody at the machine (`BreakActivity.Shopping`). A machine gone for 60 s = sold: its paid order is given back.
+- FIXED (old bug): people walking to a mug, a chair or a machine on a break went sideways at a quarter of the speed, because `OwnsFacing` stopped `AgentAnimation` from turning them. `BreakActivity.WalkingOver` hands the turning back while they walk.
+- Seen in Play (autosave_b): buying from start to finish, line of four, a stuck item and the kick (forced), two whole van visits (order time set by hand), the crowd watching, the window, a simulated click on a machine, save + load in memory with a paid order, red and blue machines, the refund.
+- NOT seen: a real mouse, a delivery at its own time, an empty machine, auto reorder firing, days of play, two machines in one visit, a warehouse without a gate, a HAL block, 4:3, a standalone build; the cheer / groan after filling was not caught on screen; sounds not heard by ear.
+- Unity crashed once during the test (graphics driver, PC out of memory: 16 GB, many sessions open). Nothing was lost.
+
+## 2026-12-24: LIVING SIDE DOCK (heat, smoke, coins, rainbow) - compiled 0 errors, EditMode 405/405, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-living-side-dock*`. Cash under $40k / $25k / $15k = red, orange, flames; morale under 45 / 25 = smoke, embers + a wisp across the screen about every 2 min; back over 45 after 1 bad game hour = rain, then rainbow; 75+ = shimmer. ORDER money of $20k / $35k / $50k = coins, bulbs, three corgis (refunds never). Fireman, marshmallows, fireflies. Off in HAL blocks. Menu > Settings > LIVELY DOCK: Full / Calm / Off (PlayerPrefs `Hud.LivelyDock`).
+- Code `Scripts/UI_UX/Hud/`: `DockMoodRules` (every number, tested), `DockMood` (reads the game twice a second), `DockMood.Show` (all the drawing), `DockFxLayer` (mesh sheets, never take the mouse). Sounds: `python Art/Tools/dock_fx.py` -> `Resources/DockMood/`.
+- Test in Play: `DockMood.Current.Pretend(cash, morale, perfectOrders)` (null, null = back to the real game) and `.Jackpot(amount)`.
+- The `Back` sheet is hidden by open widgets: anything that must be seen there has to start at a widget's edge.
+- Median frame, Editor: off 29.6 ms, everything burning 29.5, jackpot 30.2.
+- Seen in Play (states set by hand; coins also through real `MoneyService` order money): every effect, widgets open and closed, paused, Calm, Off, the Settings button by command, a load (no coins). NOT seen: any of it coming up by itself over days, the 1-hour rule and a real perfect night (rules tested only), a HAL block, 4:3, a real mouse, a standalone build; the sounds not heard by ear.
+
+## 2026-12-24: SUPERVISORS step 3 (coaching, praise, lessons, focus, skill = speed) - compiled 0 errors, EditMode 425/425, seen in Play, NOT committed
+
+- Plan `docs/superpowers/plans/2026-12-24-supervisors-step3.md`, numbers `Shifts_Morale_Traits_Design.md`. `CoachRules` = every number (tested), `SupervisorCoaching` = what supervisors start by themselves + the focus (asked by `HrService` before each walk). New `TalkKind`s Praise / Coach / Train never open the card. Focus saved on `lead.focus`, the rest on `EmployeeRecord.taught`. Left: step 4 (trouble, and breaking up fights).
+- `WorkPace.Skill` = hand work only (x0.88 to x1.12: picking, receiving bar, fork lift), 1 in HAL blocks. `EmployeeStatSystem.AddSkill` is the only place people level up.
+- FIXED, older faults: `CrewStage` left the last metre of a walk active, so AiNavigation called the person stuck and sent them to a waypoint in the middle of a scene (use `CrewStage.StandStill`); `BreakService.SendDriversBackToMachines` took drivers out of talks and scenes; speech bubbles hung 2 m too high over some people (meshes with a 4 m box).
+- Seen in Play (slot 3, supervisors hired by command, some values set by hand): lessons ordered and by themselves (drivers and people on foot), a queue of lessons, overtime cutting a lesson short and going before waiting lessons, praise, coaching (started by command), somebody sent for coffee, focus buttons (shown, not clicked), save + load in a lesson (the lesson is lost, the rest kept). NOT seen: coaching after a mistake they caught themselves, praise not earned, Push / Safety on the floor, faster picking / receiving / forks on screen, a level-up, a real mouse, days of play, 4:3, a HAL block.
+
+## 2026-12-24: SUPERVISORS step 2 (conversations, step-in card) - compiled 0 errors, EditMode 381/381, seen in Play, NOT committed
+
+- Plan `docs/superpowers/plans/2026-12-24-supervisors-step2.md`, numbers + simulation `Shifts_Morale_Traits_Design.md`. `SupervisorTalks` = orders, walking over, talking, outcome; `SupervisorTalkUI` = card on the right. Overtime / Send Home go through `SupervisorTalks.Order` first; `EmployeeOvertimeService.AskStraight` / `SendHomeStraight` = the old way. New Actions "Send Boss: Cheer Up" / "Get Moving". Step 3 = section above. Left: step 4.
+- The worker is held by `CrewStage`, the supervisor by `SupervisorTalks.IsBoss` (HrService keeps its hands off both). Clips by exact name: `MoodClipLibrary.Exact` ("Talking" also matches "Sitting Talking" with `Named`).
+- Seen in Play (slot 3, supervisors hired by command, some moods set by hand): all four orders, yes / blow-up / refusal, all three endings the player can give bar "Back up", no answer, two cards in a row, a bonus charged, waiting for a break and for a driver on a machine, both supervisors leaving on the way, no supervisor, a load in the middle of an order. NOT seen: a real mouse on the card or in the Actions menus, bargaining and "talk them round" on screen, a supervisor and HR wanting the same person, a load with the card open, 4:3, a HAL block, days of play.
+
+## 2026-12-24: SUPERVISORS step 1 (leadership traits, respect, fear) - compiled 0 errors, EditMode 369/369, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-supervisors*` (approved; big talks = the player steps in). Step 2 = section above. Left: 3 coaching / praise / training + skill changes speed, 4 trouble. Off in HAL blocks.
+- `SupervisorRules` (numbers, tested) / `SupervisorLines` / `SupervisorService` (called from `HrService`, which still owns patrols and catching). Saved on `EmployeeRecord.lead` + `.bossOpinions`. Rules + simulation: `Shifts_Morale_Traits_Design.md`.
+- Seen in Play (slot 3, two hired by command): pace up in sight and back at once when out of sight, telling-off (by hand), round lines, opinions drifting over hours, Hiring Board, Staff Files (both sides), info card, both fields in the save data. NOT seen: somebody caught by a supervisor by themselves, a small thing let go, the crew's remarks on screen, a real load of a save with opinions, a real mouse, days of play.
+
+## 2026-12-24: PLACEMENT DROP (8 ft fall, slam, bounce, thud, dust) - compiled 0 errors, EditMode 357/357, seen in Play, NOT committed
+
+- Everything placed or moved falls 2.44 m, squashes, bounces three times and locks; a dragged row lands as a wave. Runs on unscaled time (works while paused). Numbers: `Scripts/Building/Placement/DropMotion.cs` (tested); `PlacementDrop.cs` = the show, `PlacementFx.cs` = thud + dust. Sounds and puffs: `python Art/Tools/placement_fx.py` -> `Resources/Placement/`.
+- Only the PICTURE falls: the real object stands in its final place from the first frame with `Renderer.forceRenderingOff`, so grid, saves, NavMesh and undo never see it in the air. Loads and silent placements do not drop. Wall-mounted things and people only get thud + dust.
+- Offices and cooling units use the same thud + dust (`RoomDropIn.Puff`). Deleting still has the old dust.
+- Seen in Play (by command): vending machine, rack, wall, row of 8 chairs, 15 foundations, a move, undo mid-fall, Ultra and Toaster. Median frame time the same with and without. NOT seen: a real mouse, an office or cooling unit landing, a save mid-fall, a really dark scene, a standalone build; sounds not heard by ear.
+- Dust brightness = `_BaseColor` 2 in `PlacementDust.mat`; the renderer pivot 0.4 keeps puffs from cutting into the floor.
+
+## 2026-12-24: AMMONIA COOLING part 1 (item 985, Build > Equipment > Cooling Unit) - compiled 0 errors, EditMode 357/357 (with the LTL tests), checked in Play, NOT committed
+
+- Spec / plan `docs/superpowers/{specs,plans}/2026-12-24-ammonia-cooling*`. **Part 2 (ammonia release: explosion, cloud, ambulances, police, firemen, news) only after Mr Savage has played part 1.**
+- $75,000 a unit, on the roof of a closed building. Every closed room has its own temperature and setting (30-60 F, starts at 36). 100 kW a unit at full power, $0.42 a kWh, charged hourly to "Utilities" (`FinanceCategory.Utilities`, was the unused "Electricity"). Service $3,000 every 240 running hours; overdue = 10% a day to break down: repair $20,000, or (30%) replace $75,000. At 36 F code dates last twice as long. Off in HAL blocks.
+- Code `Scripts/Gameplay/Cooling/`: `CoolingRules` (every number, tested), `CoolingRooms` (closed rooms), `CoolingService` (runtime, money, alerts, `SaveData.cooling`), `CoolingUnit` (look), `CoolingBuildState` (placing, moving), `CoolingCommands`; widget `Hud/CoolingWidget.cs`. Model, item, build menu: `Tools > Cooling > Build Cooling Unit`; colours and pipe labels `python Art/Tools/cooling_atlas.py`.
+- Units are NOT grid objects (the grid has one floor): Delete and Move find them with `CoolingUnit.UnderMouse()`, and they are drawn only while `RoofService.Visible`, see-through with their roof piece.
+- Seen in Play (closed building of 738 squares, simulated mouse): placing three, refused on top of another, moving, selling, undo / redo, hidden with the roof off or the walls down, see-through when zoomed in, cooling 75 -> 36 F and holding (300 -> 160 kW), the Utilities line, alerts, smoke, repair from start to finish, replace-or-remove, setpoint, all dated stock moved one day after two days, save + load (also mid-repair, after a Play restart, and an old save without cooling). Breakdowns were set by hand. NOT seen: a real mouse, a breakdown that came from the roll itself, two cooled rooms at once, the Service and Replace buttons, turning with R, the small tray version of the widget, a HAL block, 4:3, a standalone build.
+- Known: Delete reaches THROUGH the roof (as before): only a cooling unit under the mouse is taken first. About 1 to 2 units hold a 700-square building; three are plenty.
+- Testing gotcha: a simulated mouse must be written with `InputState.Change` in `InputSystem.onAfterUpdate`, and pictures taken with `ScreenCapture.CaptureScreenshot`; the MCP screenshot tool draws a frame with the mouse at 0,0.
+
+## 2026-12-24: LTL TRUCKS (short trailer for loads of 12 pallets or less) - compiled 0 errors, EditMode 357/357, seen in Play, NOT committed
+
+- Deliveries and pickups of 12 pallets or less come on `Resources/Prefabs/Truck_LTL` (automatic, HAL blocks too, no price change). Trailer 6.9 m instead of 8.9 (half was too short: Mr Savage had 8 feet put back), one axle of its own at the back, 10 floor spots. A load of 11 or 12 that is nearly all too tall to stack still gets the regular truck: rules in `LtlRules` (tested).
+- The prefab is BUILT from the regular truck: after changing `Truck_SavageDev`, run `Tools > Trucks > Rebuild LTL Truck` (`Gameplay/Editor/LtlTruckBuilder.cs`, length = `Cut`). If `Cut` changes, check `LtlRules.FloorSlots` / `FirstColumn` too.
+- It keeps the regular slot numbers (columns 1-5, no column 0), so saves and the loader fit. `TruckController.TrailerCut` moves the docked spot and the guard's rear check. Saved as `TruckSnapshot.isLtl`; a truck already in an old save stays regular.
+- Seen in Play: gate check with the doors open, back-in, 12 pallets unloaded, a 6-pallet pickup loaded and shipped, save + load at the door. NOT seen: the "(LTL)" text on the truck card, a pickup close to 12 pallets, the side-lot wait, a HAL block, a standalone build.
+
 ## 2026-12-24: PLASTIC WRAP ON PALLETS - compiled 0 errors, EditMode 324/324, seen in Play, committed
 
 - Stock wears clear film from the docked trailer on, except in a pick slot. At a pick slot the reach driver steps off, cuts it (right-arm sweep), it peels off, they get back on (about 3.3 s). After the last pick the selector walks two laps round the jack with the film: about 4 s for one pallet, 5.6 s for two. Design `docs/superpowers/specs/2026-12-24-plastic-wrap-design.md`.

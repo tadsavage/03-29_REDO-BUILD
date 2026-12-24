@@ -12,6 +12,7 @@ public static class RoomService
     static readonly List<RoomRecord> s_rooms = new();
     static readonly Dictionary<string, List<BuyerOffice>> s_desks = new();
     static readonly Dictionary<string, BreakRoom> s_breaks = new();
+    static readonly Dictionary<string, Bathroom> s_baths = new();
 
     public static IReadOnlyList<RoomRecord> All => s_rooms;
     /// <summary>Paid extras taken out of a room or left over from a sold one: placed again for free.</summary>
@@ -22,12 +23,12 @@ public static class RoomService
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); Stored.Clear(); Windows.Clear();
+        s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); Stored.Clear(); Windows.Clear();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); Stored.Clear(); Windows.Clear(); } }
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); Stored.Clear(); Windows.Clear(); } }
 
     // ── looking up ───────────────────────────────────────────────────
     public static RoomRecord Get(string id) => string.IsNullOrEmpty(id) ? null : s_rooms.Find(r => r.id == id);
@@ -132,6 +133,7 @@ public static class RoomService
             breaks.gameObject.SetActive(false);
             Object.Destroy(breaks.gameObject);
         }
+        if (s_baths.Remove(room.id, out var bath) && bath != null) bath.Close();
         if (!s_desks.TryGetValue(room.id, out var desks)) return;
         foreach (var d in desks) Close(d);
         s_desks.Remove(room.id);
@@ -218,8 +220,9 @@ public static class RoomService
     {
         var walls = WallConnectivityManager.Instance;
         if (walls == null || finalizer == null) return;
-        var rects = s_rooms.ConvertAll(r => r.Rect);
-        var want = rects.Count > 0 ? RoomRules.WindowSquares(rects, Outdoors(grid)) : new HashSet<Vector2Int>();
+        List<RectInt> Rects(bool baths) => s_rooms.FindAll(r => RoomRules.TierOf((RoomType)r.type) != null == baths).ConvertAll(r => r.Rect);
+        var rects = Rects(false);
+        var want = rects.Count > 0 ? RoomRules.WindowSquares(rects, Outdoors(grid), Rects(true)) : new HashSet<Vector2Int>();
         foreach (var w in new List<RoomRecord.Piece>(Windows)) if (!want.Contains(w.Cell)) CloseWindow(w.Cell, grid, finalizer, registry);
         foreach (var c in want)
         {
@@ -295,6 +298,12 @@ public static class RoomService
     public static void Bind(RoomRecord room, PlacementGrid grid)
     {
         if ((RoomType)room.type == RoomType.BreakRoom) { BindBreakRoom(room, grid); return; }
+        if (RoomRules.TierOf((RoomType)room.type) is { } tier)
+        {
+            if (!s_baths.TryGetValue(room.id, out var bath) || bath == null) s_baths[room.id] = bath = new GameObject("RoomBath").AddComponent<Bathroom>();
+            bath.Bind(room, tier, grid);
+            return;
+        }
         bool hr = (RoomType)room.type == RoomType.HrOffice;
         s_desks.TryGetValue(room.id, out var old);
         old ??= new List<BuyerOffice>();

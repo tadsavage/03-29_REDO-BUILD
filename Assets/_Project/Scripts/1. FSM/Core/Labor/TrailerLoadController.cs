@@ -283,7 +283,7 @@ namespace GameCore.Labor
             // So every position is built two-high BEFORE the loader moves back to the next one, however
             // many pallets there are. Filling the whole floor first and coming back to stack (the old
             // order) sent the stocker driving over the pallets already down to reach the nose.
-            for (int seq = 0; seq < slots; seq++)
+            for (int seq = 0; seq < truck.FloorSlots; seq++)
             {
                 int s = CargoSlotForSequence(seq);
                 if (counts[s] == 0) { slotIndex = s; stackBaseY = 0f; return true; }
@@ -547,7 +547,7 @@ namespace GameCore.Labor
                 // roof: floor slot first, then the first stack with headroom. Nothing fits = full.
                 if (!TryChooseCargoSlot(truck, MeasurePalletHeight(pallet.transform), out int slotIndex, out float stackBaseY))
                 {
-                    Debug.LogWarning($"[TrailerLoad] {truck.name} cargo full (12 floor positions, 2.5 m roof) — {pallets.Count - i} pallet(s) don't fit.");
+                    Debug.LogWarning($"[TrailerLoad] {truck.name} cargo full ({truck.FloorSlots} floor positions, 2.5 m roof) — {pallets.Count - i} pallet(s) don't fit.");
                     cargoFull = true;
                     break;
                 }
@@ -957,7 +957,7 @@ namespace GameCore.Labor
             // "rearmost pallet" OffloadOnePallet uses to locate the trailer opening — a fixed
             // geometric point that works whether the trailer has any cargo yet or not (offload
             // always has real pallets to reference; a truck that just arrived to be loaded doesn't).
-            Vector3 openingRef = truck.LoadContainer.TransformPoint(truck.SlotLocalPosition(0, OutboundStackTier, null));
+            Vector3 openingRef = truck.LoadContainer.TransformPoint(truck.SlotLocalPosition(truck.RearSlot, OutboundStackTier, null));
             float openingLong = Vector3.Dot(openingRef, into);
 
             // Outbound cargo is ONE HIGH — always tier 0. SlotLocalPosition gives this slot's spot in
@@ -1280,9 +1280,11 @@ namespace GameCore.Labor
         {
             if (forks == null) yield break;
             Vector3 lp = forks.localPosition;
+            var slot = forks.GetComponentInParent<MHEOperatorSlot>();
+            float skill = WorkPace.Skill(slot != null ? slot.CurrentOperator : null);
             while (Mathf.Abs(lp.y - targetLocalY) > 0.001f)
             {
-                lp.y = Mathf.MoveTowards(lp.y, targetLocalY, ForkLiftSpeed * Time.deltaTime);
+                lp.y = Mathf.MoveTowards(lp.y, targetLocalY, ForkLiftSpeed * skill * Time.deltaTime);
                 forks.localPosition = lp;
                 yield return null;
                 if (forks == null) yield break; // destroyed mid-lift — see DriveInternal

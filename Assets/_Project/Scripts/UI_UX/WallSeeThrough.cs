@@ -137,6 +137,7 @@ public class WallSeeThrough : MonoBehaviour
         bool seeThrough = ShouldSeeThrough();
         if (seeThrough) CollectOccluders(_shouldGhost);
         CollectRoof(_shouldGhost, seeThrough);
+        CoolingService.SeeThroughWithRoof(_shouldGhost);
 
         if (_shouldGhost.Count == 0) RestoreAll();
         else Apply(_shouldGhost);

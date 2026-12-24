@@ -3,40 +3,65 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Saved as a number: add new ones at the end.
-public enum RoomType { BuyerOffice, HrOffice, BreakRoom }
+public enum RoomType { BuyerOffice, HrOffice, BreakRoom, DingyBathroom, ModernBathroom, ExecutiveBathroom }
 
 /// <summary>Drag-out rooms (2026-12-23): the numbers and placement rules, no scene access. Sizes count the wall squares.</summary>
 public static class RoomRules
 {
-    static (int w, int h) Smallest(RoomType t) => t switch { RoomType.HrOffice => (6, 6), RoomType.BreakRoom => (7, 6), _ => (5, 5) };
-    static (int basePrice, int perSquare) Cost(RoomType t) => t switch { RoomType.HrOffice => (25000, 500), RoomType.BreakRoom => (20000, 300), _ => (35000, 500) };
+    static (int w, int h) Smallest(RoomType t) => t switch { RoomType.HrOffice or RoomType.ModernBathroom => (6, 6), RoomType.BreakRoom => (7, 6), RoomType.ExecutiveBathroom => (7, 7), _ => (5, 5) };
+    static (int basePrice, int perSquare) Cost(RoomType t) => t switch { RoomType.HrOffice => (25000, 500), RoomType.BreakRoom => (20000, 300),
+        RoomType.DingyBathroom => (5500, 100), RoomType.ModernBathroom => (21200, 300), RoomType.ExecutiveBathroom => (98600, 600), _ => (35000, 500) };
     public const int WallId = 965, CornerId = 966, DoorId = 967, ChairId = 968, DeskId = 969, PlantId = 970, CoolerId = 971, RugId = 972, TeeId = 973;
     public const int VisitorChairId = 974, CabinetId = 975, VendingId = 976, HrDoorId = 977, BreakDoorId = 978,
                      CounterId = 979, FridgeId = 980, TableId = 981, ClockId = 982, BoardId = 983, BinId = 984;
+    /// <summary>Bathrooms: their own solid walls, then a door, stall and sink for each tier (the first is the dingy one), and the attendant's stand.</summary>
+    public const int BathWallId = 986, BathCornerId = 987, BathTeeId = 988, BathDoorId = 989, StallId = 992, SinkId = 995, StandId = 998, BathItem = 999;
     /// <summary>The build-bar item each room is drawn from (the old fixed rooms' ids, which still load in old saves).</summary>
     public const int BuyerItem = 942, HrItem = 943, BreakItem = 941;
 
-    public static int ItemOf(RoomType t) => t switch { RoomType.HrOffice => HrItem, RoomType.BreakRoom => BreakItem, _ => BuyerItem };
-    public static RoomType? TypeOfItem(int id) => id switch { BuyerItem => RoomType.BuyerOffice, HrItem => RoomType.HrOffice, BreakItem => RoomType.BreakRoom, _ => null };
-    public static string TitleOf(RoomType t) => t switch { RoomType.HrOffice => "HR Office", RoomType.BreakRoom => "Break Room", _ => "Buyer's Office" };
+    public static int ItemOf(RoomType t) => TierOf(t) is { } tier ? BathItem + (int)tier : t switch { RoomType.HrOffice => HrItem, RoomType.BreakRoom => BreakItem, _ => BuyerItem };
+    public static RoomType? TypeOfItem(int id) => id switch { BuyerItem => RoomType.BuyerOffice, HrItem => RoomType.HrOffice, BreakItem => RoomType.BreakRoom,
+        >= BathItem and < BathItem + 3 => RoomType.DingyBathroom + (id - BathItem), _ => null };
+    public static BathroomTier? TierOf(RoomType t) => t >= RoomType.DingyBathroom && t <= RoomType.ExecutiveBathroom ? (BathroomTier)(t - RoomType.DingyBathroom) : null;
+    public static bool IsStall(int id) => id >= StallId && id < StallId + 3;
+    public static bool IsSink(int id) => id >= SinkId && id < SinkId + 3;
+    public static string TitleOf(RoomType t) => t switch { RoomType.HrOffice => "HR Office", RoomType.BreakRoom => "Break Room",
+        RoomType.DingyBathroom => "Dingy Bathroom", RoomType.ModernBathroom => "Modern Bathroom", RoomType.ExecutiveBathroom => "Executive Bathroom", _ => "Buyer's Office" };
     public static (int w, int h) SmallestSize(RoomType t) => Smallest(t);
     public static int StartingPrice(RoomType t) => Price(t, Smallest(t).w, Smallest(t).h);
 
     /// <summary>One door per room type: it carries that room's hourly cost.</summary>
-    public static int DoorFor(RoomType t) => t switch { RoomType.HrOffice => HrDoorId, RoomType.BreakRoom => BreakDoorId, _ => DoorId };
-    public static bool IsDoor(int id) => id == DoorId || id == HrDoorId || id == BreakDoorId;
-    public static bool IsStructure(int id) => id == WallId || id == CornerId || id == TeeId || IsDoor(id);
+    public static int DoorFor(RoomType t) => TierOf(t) is { } tier ? BathDoorId + (int)tier : t switch { RoomType.HrOffice => HrDoorId, RoomType.BreakRoom => BreakDoorId, _ => DoorId };
+    public static bool IsDoor(int id) => id == DoorId || id == HrDoorId || id == BreakDoorId || (id >= BathDoorId && id < BathDoorId + 3);
+    public static bool IsStructure(int id) => id == WallId || id == CornerId || id == TeeId || (id >= BathWallId && id <= BathTeeId) || IsDoor(id);
+    /// <summary>The wall piece this room type is built of, for an office's wall, corner or T.</summary>
+    public static int StructureFor(RoomType t, int officePiece) => TierOf(t) == null ? officePiece
+        : officePiece switch { WallId => BathWallId, CornerId => BathCornerId, TeeId => BathTeeId, _ => officePiece };
+
+    /// <summary>What a room of this size comes with: a bigger bathroom has more stalls.</summary>
+    public static int[] Comes(RoomType t, int w, int h)
+    {
+        if (TierOf(t) is not { } tier) return Comes(t);
+        var (mw, mh) = Smallest(t);
+        int stalls = Mathf.Clamp((tier == BathroomTier.Dingy ? 2 : 3) + (w * h - mw * mh) / 10, 1, 8);
+        var list = new List<int>();
+        for (int i = 0; i < stalls; i++) list.Add(StallId + (int)tier);
+        for (int i = 0; i < (stalls + 1) / 2; i++) list.Add(SinkId + (int)tier);
+        if (tier == BathroomTier.Executive) { list.Add(StandId); list.Add(PlantId); }
+        return list.ToArray();
+    }
 
     /// <summary>What a room comes with, in the order it is put in.</summary>
     public static int[] Comes(RoomType t) => t switch
     {
+        RoomType.DingyBathroom or RoomType.ModernBathroom or RoomType.ExecutiveBathroom => Comes(t, Smallest(t).w, Smallest(t).h),
         RoomType.HrOffice => new[] { ChairId, DeskId, VisitorChairId, CabinetId, CoolerId, PlantId, PlantId, VendingId },
         RoomType.BreakRoom => new[] { CounterId, FridgeId, TableId, BinId, ClockId, BoardId },
         _ => new[] { ChairId, DeskId, PlantId, PlantId }
     };
 
     /// <summary>Stands with its back to a wall, facing into the room.</summary>
-    public static bool IsWallPiece(int id) => id == CabinetId || id == VendingId || id == CounterId || id == FridgeId || id == ClockId || id == BoardId;
+    public static bool IsWallPiece(int id) => id == CabinetId || id == VendingId || id == CounterId || id == FridgeId || id == ClockId || id == BoardId || IsStall(id) || IsSink(id) || id == StandId;
     static bool IsWalkThrough(int id) => id == ClockId || id == BoardId;
 
     /// <summary>The squares a piece takes up.</summary>
@@ -89,7 +114,7 @@ public static class RoomRules
 
     public static int MoraleBonus(RoomType t, int w, int h)
     {
-        if (t == RoomType.BreakRoom) return 0;   // nobody has their desk there
+        if (t == RoomType.BreakRoom || TierOf(t) != null) return 0;   // nobody has their desk there
         var (mw, mh) = Smallest(t);
         return Mathf.Clamp((w * h - mw * mh) / 3, 0, MaxMorale);
     }
@@ -107,7 +132,7 @@ public static class RoomRules
 
     /// <summary>Squares where a building wall an office leans on should be a window wall: a side of some office that faces outdoors.
     /// Never a corner of any office, where walls butt into each other.</summary>
-    public static HashSet<Vector2Int> WindowSquares(IEnumerable<RectInt> rooms, Func<Vector2Int, bool> outdoors)
+    public static HashSet<Vector2Int> WindowSquares(IEnumerable<RectInt> rooms, Func<Vector2Int, bool> outdoors, IEnumerable<RectInt> solid = null)
     {
         var want = new HashSet<Vector2Int>();
         var corners = new HashSet<Vector2Int>();
@@ -121,6 +146,7 @@ public static class RoomRules
                 if (outdoors(c + outward)) want.Add(c);
             }
         want.ExceptWith(corners);
+        if (solid != null) foreach (var r in solid) want.RemoveWhere(c => IsWall(r, c));   // a bathroom keeps its walls
         return want;
     }
 
@@ -241,7 +267,7 @@ public static class RoomRules
         {
             var cells = new List<Vector2Int>(Cells(id, at, turns)).ToArray();
             if ((id == ChairId || id == VisitorChairId) && !Reach(BesideChair(at, turns))) return false;
-            if ((id == CounterId || id == FridgeId || id == VendingId || id == CabinetId) && !Reach(System.Array.ConvertAll(cells, c => c + Front(turns)))) return false;
+            if ((id == CounterId || id == FridgeId || id == VendingId || id == CabinetId || IsStall(id) || IsSink(id) || id == StandId) && !Reach(System.Array.ConvertAll(cells, c => c + Front(turns)))) return false;
             if (id == TableId && !Reach(Around(cells))) return false;
             if (id == ClockId && !Reach(cells)) return false;
         }

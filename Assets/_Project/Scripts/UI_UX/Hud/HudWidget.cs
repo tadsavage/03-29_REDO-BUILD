@@ -128,7 +128,7 @@ namespace GameCore.Hud
         // ── the crew ─────────────────────────────────────────────────────────
 
         /// <summary>Everyone the player employs and can roster (not the guard, truck drivers or anyone let go).</summary>
-        protected static List<EmployeeIdentity> Crew()
+        internal static List<EmployeeIdentity> Crew()
         {
             var reg = EmployeeRegistry.Instance;
             return reg == null ? new List<EmployeeIdentity>() : reg.All.Where(e => e != null && e.Record != null && !e.SystemManaged

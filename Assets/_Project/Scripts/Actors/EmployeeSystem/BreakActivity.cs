@@ -23,14 +23,14 @@ using UnityEngine.AI;
 /// body (lap, mug, mouth, keyboard, mouse). The NavMeshAgent stays on and stands where they stopped; only the body is moved onto the chair.
 /// </summary>
 [DefaultExecutionOrder(1000)]
-public class BreakActivity : MonoBehaviour
+public partial class BreakActivity : MonoBehaviour
 {
     public const float SmokerShare = 0.4f;
     public const float CoffeeChance = 0.8f;
 
     private enum Mode { None, Break, Desk, Guest }
-    private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug, Lying, Dancing }
-    private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach }
+    private enum Step { Idle, LightUp, ToMug, ReachMug, ToChair, Settled, ToMugHome, PlaceMug, Lying, Dancing, Vending }
+    private enum Hand { None, Lap, HoldMug, Sip, HoldCig, Drag, Type, Mouse, Reach, Press }
 
     private EmployeeIdentity _e;
     private AiNavigation _nav;
@@ -84,7 +84,11 @@ public class BreakActivity : MonoBehaviour
     public static BreakActivity Get(EmployeeIdentity e) => e != null ? e.GetComponent<BreakActivity>() : null;
 
     /// <summary>True while this component decides where the worker faces (seated, or walking to a mug / chair).</summary>
-    public bool OwnsFacing => _mode != Mode.None && (_sit > 0f || _step == Step.ToMug || _step == Step.ToChair || _step == Step.ToMugHome || _step == Step.ReachMug || _step == Step.PlaceMug);
+    public bool OwnsFacing => _mode != Mode.None && (_sit > 0f || _step == Step.ToMug || _step == Step.ToChair || _step == Step.ToMugHome || _step == Step.ReachMug || _step == Step.PlaceMug || _step == Step.Vending);
+    /// <summary>On the way to a mug, a chair or the vending machine: the walk turns the body (AgentAnimation). With nobody turning it, they went sideways
+    /// at a third of the speed (2026-12-24).</summary>
+    public bool WalkingOver => _sit <= 0f && (_step == Step.ToMug || _step == Step.ToChair || _step == Step.ToMugHome || _step == Step.Vending)
+        && Flat(transform.position, _walkTarget) > 0.8f && !_walkArrived;
     public bool IsSeated => _seat != null && _sit > 0.5f;
     /// <summary>On a break or at the desk: this component poses the body (mood clips stay off).</summary>
     public bool Busy => _mode != Mode.None;
@@ -120,6 +124,7 @@ public class BreakActivity : MonoBehaviour
         _mode = Mode.Break;
         _room = room; _spot = spot;
         _sipped = _dragged = false;
+        _vendTried = kind != BreakKind.Normal;
 
         if (kind == BreakKind.LieDown && TryLieDown()) return;
         if (kind == BreakKind.Coffee) { FetchMugOrSit(1f); return; }
@@ -190,6 +195,7 @@ public class BreakActivity : MonoBehaviour
     private void FetchMugOrSit(float coffeeChance = CoffeeChance)
     {
         if (_room == null) { _step = Step.Settled; return; }
+        if (TryVending()) return;
         if (UnityEngine.Random.value <= coffeeChance && _room.TryTakeMug(_e, transform.position, out _mug))
         {
             _nextSip = Time.time + UnityEngine.Random.Range(2f, 4f);
@@ -218,6 +224,7 @@ public class BreakActivity : MonoBehaviour
     public void Abort()
     {
         if (_step == Step.LightUp || _step == Step.Lying || _step == Step.Dancing) { var clips = GetComponent<MoodClipPlayer>(); if (clips != null) clips.Stop(true); }
+        LeaveMachine(); DropSnack();
         PutOutCigarette();
         if (_mug != null) { _mug.SnapHome(); _mug = null; }
         if (_office != null) { _office.SetScreen(false); _office = null; }
@@ -343,6 +350,9 @@ public class BreakActivity : MonoBehaviour
                 var moves = MoodClipLibrary.Pick(UnityEngine.Random.value < 0.75f ? MoodClipKind.Happy : MoodClipKind.Celebrate);
                 if (moves != null && !moves.name.Contains("Sitting")) player.Play(moves, moves.isLooping ? UnityEngine.Random.Range(5f, 9f) : moves.length);
                 break;
+            case Step.Vending:
+                TickVending();
+                break;
             case Step.ToMug:
                 if (_mug == null) { GoToChair(); break; }
                 if (Arrived(_walkTarget, 1.3f)) { _nav?.CancelSeekPosition(); _step = Step.ReachMug; _reachLeft = 0.6f; }
@@ -373,7 +383,7 @@ public class BreakActivity : MonoBehaviour
                 break;
         }
 
-        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug && _step != Step.LightUp && _step != Step.Lying && _step != Step.Dancing) TickBreakHabits(now);
+        if (_mode == Mode.Break && _step != Step.ToMugHome && _step != Step.PlaceMug && _step != Step.LightUp && _step != Step.Lying && _step != Step.Dancing && _step != Step.Vending) TickBreakHabits(now);
         if (_mode == Mode.Desk) TickDesk(now);
     }
 
@@ -390,7 +400,8 @@ public class BreakActivity : MonoBehaviour
         bool reaching = _step == Step.ReachMug;
 
         // Coffee: sip every few seconds.
-        if (_mug != null && !reaching && _step != Step.ToMug)
+        if (_snack != null) TickSnack(now);
+        else if (_mug != null && !reaching && _step != Step.ToMug)
         {
             if (_sipLeft > 0f) { _sipLeft -= Time.deltaTime; _right = Hand.Sip; if (_sipLeft <= 0f) _right = Hand.HoldMug; }
             else
@@ -523,7 +534,7 @@ public class BreakActivity : MonoBehaviour
         _wR = Mathf.MoveTowards(_wR, wantR, dt * 3f);
         _wL = Mathf.MoveTowards(_wL, wantL, dt * 3f);
         LayOnFloor();
-        if (_sit <= 0f && _wR <= 0f && _wL <= 0f && _cig == null && _mug == null) return;
+        if (_sit <= 0f && _wR <= 0f && _wL <= 0f && _cig == null && _mug == null && _bend <= 0f && _snack == null && _step != Step.Vending) return;
 
         CollectAnimators();
         if (_visible == null) return;
@@ -552,6 +563,8 @@ public class BreakActivity : MonoBehaviour
                 hips.position = Vector3.Lerp(hips.position, target, Smooth(_sit));
             }
         }
+
+        BendDown(dt);
 
         // 2. Where each hand wants to be (from the visible body), smoothed in the root's space.
         float k = 1f - Mathf.Exp(-9f * dt);
@@ -751,6 +764,7 @@ public class BreakActivity : MonoBehaviour
             case Hand.Reach:
                 if (_mug == null) return false;
                 target = _mug.HomeCenter - fwd * 0.05f + up * 0.04f; break;
+            case Hand.Press:   target = _pressAt - fwd * 0.13f; break;
             case Hand.Type:
             {
                 var kb = _office != null ? _office.KeyboardPoint : null;
@@ -827,7 +841,7 @@ public class BreakActivity : MonoBehaviour
     }
 
     /// <summary>Analytic two-bone IK (law of cosines), then the elbow is swung toward <paramref name="pole"/>.</summary>
-    private static void SolveTwoBone(Transform a, Transform b, Transform c, Vector3 t, Vector3 pole)
+    internal static void SolveTwoBone(Transform a, Transform b, Transform c, Vector3 t, Vector3 pole)
     {
         Vector3 A = a.position, B = b.position, C = c.position;
         float lab = (B - A).magnitude, lbc = (C - B).magnitude;
@@ -862,6 +876,7 @@ public class BreakActivity : MonoBehaviour
     {
         if (_visible == null) return;
         Vector3 fwd = transform.forward;
+        PlaceSnack();
 
         // In hand from halfway through the grab until halfway through setting it down.
         bool inHand = _mug != null && _step != Step.ToMug

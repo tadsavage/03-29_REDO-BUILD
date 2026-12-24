@@ -1,0 +1,214 @@
+using System.Collections.Generic;
+using GameCore.Hud;
+using UnityEngine;
+
+/// <summary>
+/// Every mess on the floor (2026-12-24): one list, saved. For now only what a blocked toilet leaves; stains, spills and cobwebs become new
+/// <see cref="MessKind"/>s. It spreads, people walk through it, and it goes when <see cref="CleanupService"/> has been there.
+/// </summary>
+public class MessService : MonoBehaviour
+{
+    private static MessService s_instance;
+    private static SanitationState s_state = new();
+    private static readonly Dictionary<int, MessView> s_views = new();
+    private static readonly Dictionary<string, long> s_stepped = new();           // person + mess -> minute
+    private static readonly Dictionary<string, (int day, float had)> s_today = new();
+    private float _tick;
+    private Footprints _prints;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() { s_instance = null; s_state = new(); s_views.Clear(); s_stepped.Clear(); s_today.Clear(); }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Boot()
+    {
+        if (s_instance != null) return;
+        var go = new GameObject("MessService");
+        DontDestroyOnLoad(go);
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) => Restore(null);
+        s_instance = go.AddComponent<MessService>();
+        s_instance._prints = go.AddComponent<Footprints>();
+    }
+
+    public static bool Active => EmployeeFeelings.Active;
+    public static IReadOnlyList<Mess> All => s_state.messes;
+    public static Mess Get(int id) => s_state.messes.Find(m => m.id == id);
+    public static SanitationState Capture() => s_state;
+
+    public static void Restore(SanitationState saved)
+    {
+        BathroomService.Clear();
+        CleanupService.Clear();
+        foreach (var v in s_views.Values) if (v != null) Destroy(v.gameObject);
+        s_views.Clear(); s_stepped.Clear(); s_today.Clear();
+        if (s_instance != null) s_instance._prints.Clear();
+        s_state = saved ?? new SanitationState();
+        s_state.messes ??= new List<Mess>();
+        s_state.messes.RemoveAll(m => m == null || m.cells == null || (m.cells.Count == 0 && !m.leaking));
+        foreach (var b in Bathroom.All) if (b != null) RoomBound(b);
+    }
+
+    // ── bathrooms ─────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>A bathroom stands (again): the toilets that are still blocked are blocked.</summary>
+    public static void RoomBound(Bathroom b)
+    {
+        foreach (var s in b.Stalls) s.Broken = false;
+        foreach (var m in s_state.messes)
+            if (m.leaking && m.room == b.RoomId) { var s = b.StallAt(m.Source); if (s != null) s.Broken = true; else m.leaking = false; }
+    }
+
+    public static void RoomGone(string room) { foreach (var m in s_state.messes.ToArray()) if (m.room == room) Remove(m); }
+
+    public static Mess Clog(Bathroom b, BathroomStall stall, EmployeeIdentity who)
+    {
+        if (stall == null || stall.Broken) return null;
+        long now = GameWeek.NowMinute;
+        var m = new Mess { id = s_state.nextId++, kind = (int)MessKind.Sewage, seed = Random.Range(1, 9999), x = stall.Cell.x, y = stall.Cell.y, room = b.RoomId,
+            by = who != null ? who.Record.employeeName : "Somebody", leaking = true, since = now, nextSpread = now + BathroomRules.SpreadMinutes };
+        m.cells.Add(m.Source);
+        s_state.messes.Add(m);
+        stall.Broken = true;
+        Sound("Clog", stall.Bowl);
+        SystemsLogWindow.Log($"{m.by} blocked a toilet. It is coming out on the floor.");
+        return m;
+    }
+
+    public static void Unblock(Mess m)
+    {
+        m.leaking = false;
+        var b = Bathroom.Of(m.room); var s = b != null ? b.StallAt(m.Source) : null;
+        if (s != null) { s.Broken = false; Sound("Flush", s.Bowl); }
+        if (m.cells.Count == 0) Remove(m);
+    }
+
+    public static void Mop(Mess m, Vector2Int cell)
+    {
+        if (!m.cells.Remove(cell)) return;
+        if (s_views.TryGetValue(m.id, out var v) && v != null) v.Refresh();
+        if (m.cells.Count == 0 && !m.leaking) Remove(m);
+    }
+
+    private static void Remove(Mess m)
+    {
+        s_state.messes.Remove(m);
+        if (s_views.Remove(m.id, out var v) && v != null) v.DryUp();
+    }
+
+    /// <summary>No bathroom at all: the days of warning run from the first day it is noticed.</summary>
+    public static void Warning(bool none) { if (!none) s_state.warnedDay = 0; else if (s_state.warnedDay == 0) s_state.warnedDay = Mathf.Max(1, GameWeek.Today); }
+    public static int DaysLeft => BathroomRules.DaysLeft(s_state.warnedDay, GameWeek.Today);
+
+    public static void KeepAlerts()
+    {
+        if (!Active) return;
+        if (s_state.warnedDay > 0)
+        {
+            int left = DaysLeft;
+            HudAlerts.Keep("no-bathroom", HudAlertLevel.Warning, left > 0 ? "The crew wants a bathroom" : "The crew is using the bushes",
+                left > 0 ? $"They can hold it for {left} more day{(left == 1 ? "" : "s")}. Build > Break room & offices." : "No bathroom: they walk outside, and they hate it. Build > Break room & offices.", null);
+        }
+        foreach (var m in s_state.messes)
+            if (m.Order == MessOrder.None)
+            {
+                int id = m.id;
+                HudAlerts.Keep("mess-" + id, m.cells.Count > 6 ? HudAlertLevel.Danger : HudAlertLevel.Warning, m.leaking ? "A toilet is overflowing" : "Sewage on the floor",
+                    $"{m.by} did it. {m.cells.Count} square{(m.cells.Count == 1 ? "" : "s")} of floor so far.", Center(m.Source), () => MessUI.Open(id), "Click to deal with it");
+            }
+    }
+
+    // ── every half second ─────────────────────────────────────────────────────────────────────────────────
+
+    private void Update()
+    {
+        _tick -= Time.deltaTime;
+        if (_tick > 0f) return;
+        _tick = 0.3f;
+        var grid = SceneLookup.Grid;
+        if (grid == null || s_state.messes.Count == 0) return;
+        foreach (var m in s_state.messes)
+            if (!s_views.TryGetValue(m.id, out var v) || v == null) s_views[m.id] = MessView.Make(m);
+        if (GameWeek.Service() == null || ShiftDutyService.Loading || !Active) return;
+        long now = GameWeek.NowMinute;
+        foreach (var m in s_state.messes)
+        {
+            if (!m.leaking || now < m.nextSpread) continue;
+            m.nextSpread = now + BathroomRules.SpreadMinutes;
+            float level = Center(m.Source).y;
+            if (BathroomRules.Spread(m, c => Open(grid, c, level)) is { } next) { m.cells.Add(next); s_views[m.id].Refresh(); }
+        }
+        if (EmployeeRegistry.Instance == null) return;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (e == null || e.Record == null || e.SystemManaged || e.AssignedSlot != null || !e.isActiveAndEnabled || CleanupService.IsCleaning(e)) continue;
+            var cell = grid.WorldToCell(e.transform.position);
+            foreach (var m in s_state.messes)
+                if (m.cells.Contains(cell) && Mathf.Abs(e.transform.position.y - Center(cell).y) < 0.6f) { Step(e, m, now); break; }
+        }
+    }
+
+    /// <summary>Floor at the same height with nothing solid on it.</summary>
+    private static bool Open(PlacementGrid grid, Vector2Int c, float level)
+    {
+        if (Mathf.Abs(Center(c).y - level) > 0.1f) return false;
+        var list = grid.GetObjectsInCell(c);
+        if (list == null) return false;
+        foreach (var o in list) if (o.data != null && GameCore.Actors.MachineClearance.IsSolidData(o.data)) return false;
+        return true;
+    }
+
+    public static Vector3 Center(Vector2Int c)
+    {
+        var grid = SceneLookup.Grid;
+        if (grid == null) return Vector3.zero;
+        var p = grid.GetCellCenter(c);
+        p.y += PlacementFinalizer.GetFloorTopY(grid, c);
+        return p;
+    }
+
+    private void Step(EmployeeIdentity e, Mess m, long now)
+    {
+        _prints.Dirty(e.transform);
+        string id = e.Record.employeeGuid, key = id + m.id;
+        if (string.IsNullOrEmpty(id) || (s_stepped.TryGetValue(key, out long at) && now - at < BathroomRules.StepAgainMinutes)) return;
+        s_stepped[key] = now;
+        var had = s_today.TryGetValue(id, out var t) && t.day == GameWeek.Today ? t.had : 0f;
+        float share = BathroomRules.StepShare(had);
+        s_today[id] = (GameWeek.Today, had - (BathroomRules.StepFun + BathroomRules.StepAppreciated) * share);
+        if (share > 0f) BathroomService.Feel(e, (BathroomRules.StepFun * share, BathroomRules.StepAppreciated * share));
+        BathroomService.Say(e, SanitationLines.Stepped, BathroomService.FirstName(m.by));
+        Sound("Squelch", e.transform.position);
+        if (Random.value < BathroomRules.SlipChance) AccidentService.Force(e, AccidentSeverity.Minor, "Sore tailbone", "Slipped in toilet water");
+    }
+
+    // ── the mouse ─────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The mess under the mouse: its puddle, or the toilet it comes from. Nothing solid may stand in front.</summary>
+    public static Mess Under(Ray ray, RaycastHit[] hits, int count)
+    {
+        if (s_state.messes.Count == 0) return null;
+        float wall = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            var c = hits[i].collider;
+            if (c == null) continue;
+            var stall = c.GetComponentInParent<BathroomStall>();
+            if (stall != null && stall.Broken) foreach (var m in s_state.messes) if (m.leaking && m.Source == stall.Cell) return m;
+            if (stall == null && (!c.isTrigger || c.GetComponentInParent<EmployeeIdentity>() != null)) wall = Mathf.Min(wall, hits[i].distance);
+        }
+        var grid = SceneLookup.Grid;
+        if (grid == null || ray.direction.y >= -0.01f) return null;
+        foreach (var m in s_state.messes)
+        {
+            float d = (Center(m.Source).y - ray.origin.y) / ray.direction.y;
+            if (d > 0f && d < wall + 0.4f && m.cells.Contains(grid.WorldToCell(ray.GetPoint(d)))) return m;
+        }
+        return null;
+    }
+
+    public static void Sound(string clip, Vector3 at)
+    {
+        var c = Resources.Load<AudioClip>("Bathrooms/" + clip);
+        if (c != null) AudioSource.PlayClipAtPoint(c, at, 0.7f);
+    }
+}

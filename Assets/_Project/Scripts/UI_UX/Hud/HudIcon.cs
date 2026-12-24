@@ -8,7 +8,7 @@ namespace GameCore.Hud
     /// colours, like the painted ones. The face follows a live value: it smiles, straightens and frowns.</summary>
     public sealed class HudIcon : VisualElement
     {
-        public enum Kind { Face, Bubble, RollDoor }
+        public enum Kind { Face, Bubble, RollDoor, Thermometer }
 
         static readonly Color Line = new Color(0.07f, 0.12f, 0.20f);
         readonly Kind _kind; readonly Func<float> _live; float _value = 70f;
@@ -50,6 +50,17 @@ namespace GameCore.Hud
                     float bend = Mathf.Clamp((v - 42f) / 45f, -1f, 1f) * 0.17f;   // + = smile
                     float y = 0.66f - bend * 0.35f;
                     p.BeginPath(); p.MoveTo(At(0.30f, y)); p.QuadraticCurveTo(At(0.5f, y + bend * 2f), At(0.70f, y)); p.Stroke();
+                    break;
+                }
+                case Kind.Thermometer:
+                {
+                    Color c = _value < 0f || _live == null ? new Color(0.55f, 0.66f, 0.78f) : CoolingWidget.ColorOf(_value);
+                    float top = _value < 0f ? 0.5f : Mathf.Lerp(0.62f, 0.2f, Mathf.InverseLerp(30f, 75f, _value));
+                    p.lineWidth = s * 0.34f; p.BeginPath(); p.MoveTo(At(0.5f, 0.2f)); p.LineTo(At(0.5f, 0.7f)); p.Stroke();
+                    Disc(0.5f, 0.74f, 0.24f, Line, false);
+                    p.strokeColor = new Color(0.93f, 0.97f, 1f); p.lineWidth = s * 0.21f; p.BeginPath(); p.MoveTo(At(0.5f, 0.2f)); p.LineTo(At(0.5f, 0.7f)); p.Stroke();
+                    Disc(0.5f, 0.74f, 0.18f, c, false);
+                    p.strokeColor = c; p.lineWidth = s * 0.11f; p.BeginPath(); p.MoveTo(At(0.5f, top)); p.LineTo(At(0.5f, 0.72f)); p.Stroke();
                     break;
                 }
                 case Kind.Bubble:

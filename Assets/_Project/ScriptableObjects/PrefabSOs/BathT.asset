@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e6ddb63eaf8464395b1df4eb81baa0, type: 3}
+  m_Name: BathT
+  m_EditorClassIdentifier: Assembly-CSharp::ObjDataSO
+  id: 988
+  objName: Bath Solid T
+  cost: 0
+  hourlyCost: 0
+  category: Walls
+  GL_Line: Walls
+  prefab: {fileID: 7521947125358256196, guid: b3cda45fb8a3dbe46aed6ff34b0bbf6b, type: 3}
+  icon: {fileID: 2800000, guid: dd8e298cb0557624d8bcdc35176e32a2, type: 3}
+  ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
+  isFloor: 0
+  canBeReplacedByDoor: 0
+  replacesWalls: 0
+  ClearsGridAfterPlacement: 0
+  pathfindingClear: 0
+  navArea: 1
+  allowedAgents: 5
+  CanUseStairs: 0
+  isStackable: 0
+  objHeight: 9
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
+  defaultFloorTile: {fileID: 0}
+  footprint: {x: 1, y: 1}
+  customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

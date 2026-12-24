@@ -578,6 +578,9 @@ public class PlacementSystem : MonoBehaviour
         save.dutyStates = ShiftDutyService.Capture();
         save.treats = TreatService.Capture();
         save.waste = WasteService.Capture();
+        save.vending = VendingService.Capture();
+        save.sanitation = MessService.Capture();
+        save.cooling = CoolingService.Capture();
         save.survey = SurveyService.Capture();
         save.hr = HrService.Capture();
         save.rooms = RoomService.Capture();
@@ -710,6 +713,8 @@ public class PlacementSystem : MonoBehaviour
     private void ApplySaveData(SaveData save)
     {
         var tools = FindAnyObjectByType<PlacementStateMachine>();
+        MessService.Restore(null);
+        CoolingService.Clear();   // back once the walls and the roof of the save stand
         if (tools != null) { tools.CancelAll(); tools.History?.Clear(); }   // nothing half drawn survives a load, and nothing from before it can be undone
         // Employee world banners belong to the session that opened them. A load rebuilds the HUD and the staff, so a card left
         // up from before the load can be stranded on screen, swallowing clicks and camera drags. Clear them all first.
@@ -1123,6 +1128,7 @@ public class PlacementSystem : MonoBehaviour
 
         TreatService.Restore(save.treats);
         WasteService.Restore(save.waste);
+        VendingService.Restore(save.vending);
         SurveyService.Restore(save.survey);
         HrService.Restore(save.hr);
         EmployeeCarService.ClearAllCars();
@@ -1149,6 +1155,8 @@ public class PlacementSystem : MonoBehaviour
         grid.RebuildFromRegistry();
         GameCore.Building.Roof.RoofCeiling.LogExistingViolations(grid);   // fire-marshal rule: report, never remove
         GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();     // roof is derived from the walls, never saved
+        CoolingService.Restore(save.cooling);
+        MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────
         // Respawn all saved trucks at their exact saved transforms. DockSlots are already

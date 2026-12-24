@@ -52,7 +52,7 @@ public partial class HrService
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             var w = e != null && e.Record != null ? OpenSheet(e.Record) : null;
-            if (w == null || !OnTheClock(e) || IsHeld(e) || AccidentService.IsHeld(e) || BreakService.IsOnRealBreak(e) || JobTalkService.HasQuit(e.Record)) continue;
+            if (w == null || !OnTheClock(e) || IsHeld(e) || CrewStage.IsHeld(e) || AccidentService.IsHeld(e) || BreakService.IsOnRealBreak(e) || JobTalkService.HasQuit(e.Record)) continue;
             if (hr != null && e != hr) { Begin(e, hr, w, now); return; }
             if (hr == null && NoHr(e, w, now)) return;   // the list may have changed
         }
@@ -82,7 +82,7 @@ public partial class HrService
         foreach (var s in WithRole(EmployeeRole.Supervisor))
         {
             float d = (s.transform.position - e.transform.position).sqrMagnitude;
-            if (s != e && OnTheClock(s) && d < best) { best = d; sup = s; }
+            if (s != e && OnTheClock(s) && !SupervisorTalks.IsBoss(s) && d < best) { best = d; sup = s; }
         }
         s_meeting = new Meeting { e = e, hr = hr, sup = sup, office = HrOffice.For(hr), sheet = w, since = now, at = Time.time };
         s_patrols.Remove(sup != null ? sup : e);

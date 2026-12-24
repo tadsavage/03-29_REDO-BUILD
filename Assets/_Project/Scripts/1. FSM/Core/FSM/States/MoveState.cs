@@ -212,6 +212,14 @@ public class MoveState : PlacementStateBase
     // ---------------------------------------------------------
     private void TrySelectObject()
     {
+        // Cooling units stand on the roof, not on the grid.
+        if (Mouse.current.leftButton.wasPressedThisFrame && !_raycast.IsPointerOverUI && CoolingUnit.UnderMouse() is { } cooler)
+        {
+            ClearHoverHighlight();
+            _fsm.EnterCooling(cooler);
+            return;
+        }
+
         // Must hit an object and not be over UI
         if (_raycast.HitObject == null || _raycast.IsPointerOverUI)
             return;
@@ -523,8 +531,6 @@ Vector2Int newRoot = hitCell - _selectionDelta;
             AudioManager.Play("InvalidPlace");
             return;
         }
-
-        AudioManager.Play("ValidPlace");
 
         _preview.ClearFlatHighlight(_obj);
 

@@ -436,8 +436,6 @@ public override bool IsPlacementState => true;
                 return;
             }
 
-            AudioManager.Play("ValidPlace");
-
             _fsm.History.Push(
                 new PlaceCommand(
                     _grid,
@@ -684,8 +682,6 @@ public override bool IsPlacementState => true;
             return;
         }
 
-        AudioManager.Play("ValidPlace");
-
         Vector2Int[] offsets = _currentData.GetFootprintOffsets(-_currentRotation);
 
         _fsm.History.Push(
@@ -757,8 +753,6 @@ public override bool IsPlacementState => true;
             AudioManager.Play("InvalidPlace");
             return;
         }
-
-        AudioManager.Play("ValidPlace");
 
         _fsm.History.Push(
             new PlaceCommand(

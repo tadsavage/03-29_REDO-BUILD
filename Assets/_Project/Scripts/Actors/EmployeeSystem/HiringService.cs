@@ -302,6 +302,7 @@ public class HiringService : MonoBehaviour
         EnsureMinimumRole(EmployeeRole.Supervisor, 1);
         // The Buyer (Tad, 2026-12-12): one is always on the board from the start; Buyer II comes from experience, not the board.
         EnsureMinimumRole(EmployeeRole.Buyer, 1);
+        EnsureMinimumRole(EmployeeRole.Sanitation, 1);   // last: the calls above throw cleaners out first (toilets can clog on day one, 2026-12-24)
 
         OnRosterChanged?.Invoke();
     }

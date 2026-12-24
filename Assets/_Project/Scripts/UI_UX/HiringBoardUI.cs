@@ -630,15 +630,27 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
                 "How long a fired worker dares to carry on at the gate. High enough and they skip the rude gesture."));
         }
 
+        // Supervisors show how they lead instead of the general strength and weakness (2026-12-24).
+        var lead = SupervisorService.TraitsOf(c.record);
+        if (lead != null)
+            foreach (var t in lead.traits)
+            {
+                var chip = new Label((t.good ? "+  " : "−  ") + SupervisorRules.Name(t.pair, t.good));
+                chip.AddToClassList("hb-chip");
+                if (!t.good) chip.AddToClassList("hb-chip-weak");
+                AttachTooltip(chip, SupervisorRules.Description(t.pair, t.good));
+                info.Add(chip);
+            }
+
         var strChip = new Label("+  " + c.strength);
         strChip.AddToClassList("hb-chip");
         AttachTooltip(strChip, HiringTraitLoader.GetDescription(c.strength));
-        info.Add(strChip);
+        if (lead == null) info.Add(strChip);
         var weakChip = new Label("−  " + c.weakness);
         weakChip.AddToClassList("hb-chip");
         weakChip.AddToClassList("hb-chip-weak");
         AttachTooltip(weakChip, HiringTraitLoader.GetDescription(c.weakness));
-        info.Add(weakChip);
+        if (lead == null) info.Add(weakChip);
         string care = AccidentService.CareTag(c.record);
         if (care != null)
         {

@@ -10,6 +10,8 @@ using UnityEngine;
 ///
 /// SEND HOME sends them home until their shift would have ended (unpaid). Most people shrug; a worn-down one (morale < 35)
 /// is grateful (+4); a very happy one is a little put out (-1); Homebody +3, Needs the Hours -4.
+///
+/// With a supervisor on shift both are said in person (2026-12-24, <see cref="SupervisorTalks"/>); the ...Straight methods are the old way.
 /// </summary>
 public static class EmployeeOvertimeService
 {
@@ -57,26 +59,44 @@ public static class EmployeeOvertimeService
         return now;
     }
 
-    /// <summary>Asks for the overtime. Returns true if they accepted.</summary>
-    public static bool Ask(EmployeeIdentity identity, int hours)
+    /// <summary>A supervisor on shift walks over and asks; without one they are asked on the spot.</summary>
+    public static void Ask(EmployeeIdentity identity, int hours)
+    {
+        if (identity?.Record == null || hours <= 0) return;
+        if (!SupervisorTalks.Order(identity, TalkKind.Overtime, hours)) AskStraight(identity, hours);
+    }
+
+    /// <summary>Asks for the overtime at once. Returns true if they accepted.</summary>
+    public static bool AskStraight(EmployeeIdentity identity, int hours)
     {
         var r = identity?.Record;
         if (r == null || hours <= 0) return false;
-        long now = GameWeek.NowMinute;
         float morale = MoraleFor(r, hours);
-        bool refuse = Random.value < RefuseChance(r, hours);
-
-        if (refuse)
+        if (Random.value < RefuseChance(r, hours))
         {
-            EmployeeMorale.Change(identity, morale, $"asked for {hours} h overtime (refused)");
-            EmployeeMorale.Float(identity, "Refused overtime!", EmployeeMorale.DownColor);
-            SendHomeNow(r, now);
-            string why = EmployeeTraits.OvertimeAttitude(r) < 0 ? "they hate overtime" : "their morale is too low";
-            SystemsLogWindow.LogWarning($"{r.employeeName} refused {hours} h of overtime ({why}) and went home.");
-            UIToast.Show($"{r.employeeName} refused overtime and went home.", 2.5f);
+            Refused(identity, hours, morale, EmployeeTraits.OvertimeAttitude(r) < 0 ? "they hate overtime" : "their morale is too low");
             return false;
         }
+        Agreed(identity, hours, morale);
+        return true;
+    }
 
+    /// <summary>They said no, clock out and go home.</summary>
+    internal static void Refused(EmployeeIdentity identity, int hours, float morale, string why)
+    {
+        var r = identity.Record;
+        EmployeeMorale.Change(identity, morale, $"asked for {hours} h overtime (refused)");
+        EmployeeMorale.Float(identity, "Refused overtime!", EmployeeMorale.DownColor);
+        SendHomeNow(r, GameWeek.NowMinute);
+        SystemsLogWindow.LogWarning($"{r.employeeName} refused {hours} h of overtime ({why}) and went home.");
+        UIToast.Show($"{r.employeeName} refused overtime and went home.", 2.5f);
+    }
+
+    /// <summary>They stay: from the end of today's shift, or from now.</summary>
+    internal static void Agreed(EmployeeIdentity identity, int hours, float morale)
+    {
+        var r = identity.Record;
+        long now = GameWeek.NowMinute;
         long from = OvertimeStart(r, now);
         if (!(r.overtimeUntilMinute > now && now >= r.overtimeFromMinute)) r.overtimeFromMinute = from;
         r.overtimeUntilMinute = from + hours * 60L;
@@ -85,21 +105,28 @@ public static class EmployeeOvertimeService
         string until = GameWeek.Clock((int)(r.overtimeUntilMinute % 1440));
         SystemsLogWindow.Log($"{r.employeeName} agreed to {hours} h of overtime (until {until}, paid 1.5x).");
         UIToast.Show($"{r.employeeName} will work overtime until {until}.", 2.5f);
-        return true;
     }
 
     public static void SendHome(EmployeeIdentity identity)
     {
         var r = identity?.Record;
         if (r == null) return;
-        long now = GameWeek.NowMinute;
-        if (!ShiftClock.ShouldBeWorking(r, now))
+        if (!ShiftClock.ShouldBeWorking(r, GameWeek.NowMinute))
         {
             UIToast.Show($"{r.employeeName} is not on the clock.", 2f);
             return;
         }
+        if (!SupervisorTalks.Order(identity, TalkKind.SendHome)) SendHomeStraight(identity);
+    }
 
-        float delta = r.morale < 35f ? 4f : r.morale > 75f ? -1f : 0f;
+    internal static void SendHomeStraight(EmployeeIdentity identity) => GoesHome(identity, 0f);
+
+    /// <summary>Off they go. <paramref name="extra"/> = morale from how they were told.</summary>
+    internal static void GoesHome(EmployeeIdentity identity, float extra)
+    {
+        var r = identity.Record;
+        long now = GameWeek.NowMinute;
+        float delta = extra + (r.morale < 35f ? 4f : r.morale > 75f ? -1f : 0f);
         delta += EmployeeTraits.SendHomeBonus(r);
         SendHomeNow(r, now);
         if (delta > 0f) EmployeeFeelings.Add(r, Feeling.Appreciated, 6f);   // "you noticed I was done for"

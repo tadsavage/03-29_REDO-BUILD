@@ -382,7 +382,7 @@ namespace GameCore.Labor
                     {
                         if (!TryChooseCargoSlot(truck, MeasurePalletHeight(link.transform), out int slotIndex, out float stackBaseY))
                         {
-                            slotIndex = CargoSlotForSequence(truck.LoadContainer.childCount % TruckController.PalletSlotCount);
+                            slotIndex = CargoSlotForSequence(truck.LoadContainer.childCount % truck.FloorSlots);
                             stackBaseY = 0f;
                         }
                         Vector3 doorPos = truck.DockedAt != null ? truck.DockedAt.transform.position : srcDoorPos;

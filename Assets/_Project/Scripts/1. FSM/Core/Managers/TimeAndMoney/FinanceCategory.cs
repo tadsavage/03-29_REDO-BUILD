@@ -10,6 +10,7 @@ public static class FinanceCategory
     public const string SpaceRental    = "Space Rental";
     public const string Recycling      = "Recycling";
     public const string MiscIncome     = "Miscellaneous";
+    public const string Vending        = "Vending";        // what the crew pays at the vending machines (VendingService)
 
     // ── Expenses ─────────────────────────────────────────────────────
     public const string LeaseMortgage  = "Lease / Mortgage";
@@ -20,13 +21,14 @@ public static class FinanceCategory
     public const string Maintenance    = "Maintenance";
     public const string Bribes         = "Bribes";
     public const string Insurance      = "Insurance";
-    public const string Electricity    = "Electricity";
+    public const string Utilities      = "Utilities";      // power: the cooling units (was the unused line "Electricity")
     public const string Garbage        = "Garbage";
     public const string Groundskeeping = "Groundskeeping";
     public const string Taxes          = "Taxes";
     public const string Fines          = "Fines";
     public const string Medical        = "Medical";
     public const string CrewTreats     = "Crew Treats";   // donuts, pizza, family day (TreatService)
+    public const string VendingStock   = "Vending Stock";  // goods for the machines + the van
     public const string Shrink         = "Shrink";
     public const string AdminMarketing = "Admin-Marketing";
     public const string RentalEquip    = "Rental Equip";
@@ -51,7 +53,7 @@ public static class FinanceCategory
     public static readonly string[] IncomeOrder =
     {
         Starting, CasePick, Storage, Handling, Offload,
-        AdminIncome, SpaceRental, Recycling, MiscIncome
+        AdminIncome, SpaceRental, Recycling, Vending, MiscIncome
     };
 
     public static readonly string[] ExpenseOrder =
@@ -59,8 +61,8 @@ public static class FinanceCategory
         PurchasedGoods,
         LeaseMortgage, Wages, ContractLabor, LossPrevention, Sanitation, Maintenance,
         MHECosts, PalletLeaseRepair, Transportation,
-        Bribes, Insurance, Electricity, Garbage, Groundskeeping,
-        Taxes, Fines, Medical, CrewTreats, Shrink, AdminMarketing, RentalEquip
+        Bribes, Insurance, Utilities, Garbage, Groundskeeping,
+        Taxes, Fines, Medical, CrewTreats, VendingStock, Shrink, AdminMarketing, RentalEquip
     };
 
     // Maps an ObjDataSO.category string to the correct finance expense category
@@ -71,7 +73,7 @@ public static class FinanceCategory
     public static string ForHourlyCost(string objCategory) => objCategory switch
     {
         "Grounds" or "Ground"  => Groundskeeping,
-        "Door"    or "Doors"   => Electricity,
+        "Door"    or "Doors"   => Utilities,
         _                      => Maintenance,
     };
 
@@ -97,6 +99,7 @@ public static class FinanceCategory
         Medical            => Medical,
         CrewTreats         => CrewTreats,
         Garbage            => Garbage,
+        VendingStock       => VendingStock,
         _                  => Maintenance,
     };
 

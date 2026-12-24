@@ -90,7 +90,7 @@ public partial class AccidentService : MonoBehaviour
             float gain = 0f;
             if (minutes > 0) gain += minutes / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, false);
             if (overtime > 0) gain += overtime / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, true);
-            if (gain > 0f) AddRisk(r, gain);
+            if (gain > 0f) AddRisk(r, gain * SupervisorService.RiskFactor(r));
             if (minutes + overtime > 0) RollFor(e, minutes + overtime, now - from);
         }
     }

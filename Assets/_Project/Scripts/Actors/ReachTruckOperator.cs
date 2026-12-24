@@ -2948,7 +2948,7 @@ namespace GameCore.Actors
         {
             while (Mathf.Abs(forks.localPosition.y - targetLocalY) > 0.005f)
             {
-                forks.localPosition = new Vector3(forks.localPosition.x, Mathf.MoveTowards(forks.localPosition.y, targetLocalY, _forkLiftSpeed * Time.deltaTime), forks.localPosition.z);
+                forks.localPosition = new Vector3(forks.localPosition.x, Mathf.MoveTowards(forks.localPosition.y, targetLocalY, _forkLiftSpeed * WorkPace.Skill(_operatorSlot != null ? _operatorSlot.CurrentOperator : null) * Time.deltaTime), forks.localPosition.z);
                 yield return null;
             }
             forks.localPosition = new Vector3(forks.localPosition.x, targetLocalY, forks.localPosition.z);

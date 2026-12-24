@@ -452,6 +452,7 @@ public class EmployeeInfoUI : MonoBehaviour
         choices.Add(ActionSendHome);
         choices.Add(JobTalkService.ActionRaise);
         if (SurveyService.WhyNoTalk(_currentIdentity) == null) choices.Add(SurveyService.ActionTalk);
+        SupervisorTalks.AddActions(_currentIdentity, choices);
         choices.Add(ActionPimpEmployee);
         choices.Add(ActionTerminate);
 
@@ -510,7 +511,7 @@ public class EmployeeInfoUI : MonoBehaviour
             return;
         }
 
-        if (AccidentService.TryAction(selected, id) || JobTalkService.TryAction(selected, id) || SurveyService.TryAction(selected, id)) return;
+        if (AccidentService.TryAction(selected, id) || JobTalkService.TryAction(selected, id) || SurveyService.TryAction(selected, id) || SupervisorTalks.TryAction(selected, id)) return;
 
         if (selected == ActionAskOvertime)
         {
@@ -807,7 +808,7 @@ public class EmployeeInfoUI : MonoBehaviour
     private void RefreshRoleAndPace()
     {
         var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
-        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record);
+        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record) + (SupervisorService.TraitsOf(record) is { } lead ? "\n" + SupervisorRules.Describe(lead) + (lead.focus != LeadFocus.Everything ? "\nFocus: " + CoachRules.Name(lead.focus) : "") : "");
         if (_feelingLabel != null)
         {
             string why = EmployeeFeelings.Describe(_currentIdentity != null ? _currentIdentity.Record : null);

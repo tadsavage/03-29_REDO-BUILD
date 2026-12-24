@@ -11,7 +11,7 @@ using UnityEngine;
 /// They are ordinary wall placeables (ids 965-967, 973, a door per room type 977-978), and the furniture (968-972, 974-976, 979-984); none are
 /// on the build bar. Re-runnable: assets are updated in place.
 /// </summary>
-public static class RoomPieceBuilder
+public static partial class RoomPieceBuilder
 {
     const string Walls = "Assets/_Project/Prefabs/Walls/";
     const string OutDir = "Assets/_Project/Prefabs/Rooms";
@@ -40,17 +40,17 @@ public static class RoomPieceBuilder
         Debug.LogWarning("[RoomPieceBuilder] Built the office walls and furniture.");
     }
 
-    static void Piece(int id, string title, string file, string shape, string copyOf, System.Action<Transform> below, int hourly = 0)
+    static void Piece(int id, string title, string file, string shape, string copyOf, System.Action<Transform> below, int hourly = 0, bool whole = false)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(Walls + shape + ".prefab");
-        var top = SaveMesh(file + "Top", CutAbove(source.GetComponentInChildren<MeshFilter>().sharedMesh, Half));
+        var top = whole ? null : SaveMesh(file + "Top", CutAbove(source.GetComponentInChildren<MeshFilter>().sharedMesh, Half));
 
         string prefabPath = OutDir + "/" + file + ".prefab";
         AssetDatabase.DeleteAsset(prefabPath);
         AssetDatabase.CopyAsset(Walls + shape + ".prefab", prefabPath);
         var root = PrefabUtility.LoadPrefabContents(prefabPath);
         root.name = file;
-        root.GetComponentInChildren<MeshFilter>().sharedMesh = top;
+        if (!whole) root.GetComponentInChildren<MeshFilter>().sharedMesh = top;
         below(root.transform);
         foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = root.layer;
 

@@ -67,6 +67,7 @@ namespace GameCore.Hud
                 A("staff_files", "Staff files", "everyone ever hired", "Hud", "bar_employees"),
                 A("shifts", "Shifts", "schedules", "Hud", "bar_shifts"),
                 A("treats", "Treats", "donuts, pizza, family day", "Hud", "bar_treats"),
+                A("vending", "Vending", "snacks: order, profit, mood", "Hud", "bar_vending"),
                 A("survey", "Survey", "what they really think", "Hud", "bar_survey"),
                 A("aod", "Wardrobe", "outfits", "Hud", "bar_aod")),
             D("reports", "Reports", Key.Digit7, "Hud", "bar_report_financial",

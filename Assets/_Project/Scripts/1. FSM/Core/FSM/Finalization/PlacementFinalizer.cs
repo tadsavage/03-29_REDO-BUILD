@@ -4,13 +4,6 @@ using UnityEngine.AI;
 
 public class PlacementFinalizer : MonoBehaviour
 {
-    // Extra height added to the dust poof FX spawn position for all placed objects.
-    private const float DustFxYOffset = 0.15f;
-
-    // Fixed dust poof spawn height for Foundations (matches WallVisibilityManager's
-    // foundationHeight top-surface constant, plus DustFxYOffset).
-    private const float FoundationDustFxHeight = 1.21f;
-
     [SerializeField] private PlacementGrid _grid;
 
     // Original no-arg entry point
@@ -147,19 +140,6 @@ public class PlacementFinalizer : MonoBehaviour
                 instance.transform.position = pos;
         }
 
-        if (!silent && FXPool.Instance != null)
-        {
-            // Foundations raise the ground up to a fixed top surface height (matches
-            // WallVisibilityManager's foundationHeight constant) — the dust poof should appear
-            // at that surface, not at pos.y (the foundation's base/pivot height at ground level).
-            Vector3 fxPos = pos;
-            fxPos.y += DustFxYOffset;
-            if (data.category == "Foundation")
-                fxPos.y = FoundationDustFxHeight;
-
-            FXPool.Instance.Play("dust", fxPos, data.footprint);
-        }
-
         // Initialize PlacedObject
         var po = instance.GetComponent<PlacedObject>();
         if (po != null)
@@ -218,6 +198,9 @@ public class PlacementFinalizer : MonoBehaviour
             float floorTopY = GetFloorTopY(_grid, root);
             instance.transform.position = new Vector3(pos.x, floorTopY, pos.z);
         }
+
+        // Falls in, slams down and bounces (only the picture moves: the object itself already stands here).
+        if (!silent) PlacementDrop.Play(instance, data, root, offsets);
 
         Debug.Log($"[PlacementFinalizer] {data.objName}: Returning instance at Y={instance.transform.position.y} (useWorldYOffset={useWorldYOffset})");
         return instance;

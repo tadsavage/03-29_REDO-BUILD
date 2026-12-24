@@ -132,6 +132,12 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public SurveyTalk surveyTalk = new SurveyTalk();
     /// <summary>Write-ups, where they stand on the ladder, and how much the crew likes them (HrService, 2026-12-23).</summary>
     public HrFile hr = new HrFile();
+    /// <summary>Supervisors only: how they lead (2026-12-24). Read through SupervisorService.TraitsOf.</summary>
+    public Leadership lead = new Leadership();
+    /// <summary>What this person thinks of each supervisor.</summary>
+    public List<BossOpinion> bossOpinions = new();
+    /// <summary>Praise, lessons and coaching from supervisors. Read through SupervisorCoaching.Of.</summary>
+    public Taught taught = new Taught();
     /// <summary>Asked overtime: at work from .. until these absolute game minutes (TotalMinutesElapsed).</summary>
     public long overtimeFromMinute = -1;
     public long overtimeUntilMinute = -1;

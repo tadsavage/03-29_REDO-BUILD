@@ -22,6 +22,13 @@ public class TopBarSettingsPanel : MonoBehaviour
 
     private Button _igBtnHudSounds;
 
+    private Button _igBtnLivelyDock;
+
+    private void RefreshLivelyDockButton()
+    {
+        if (_igBtnLivelyDock != null) _igBtnLivelyDock.text = "LIVELY DOCK: " + GameCore.Hud.DockMood.Setting.ToString().ToUpperInvariant();
+    }
+
     private void RefreshHudSoundsButton()
     {
         if (_igBtnHudSounds != null) _igBtnHudSounds.text = GameCore.Hud.HudFx.SoundsOn ? "HUD SOUNDS: ON" : "HUD SOUNDS: OFF";
@@ -101,8 +108,19 @@ public class TopBarSettingsPanel : MonoBehaviour
             _igBtnHudSounds.clicked += () => { GameCore.Hud.HudFx.SoundsOn = !GameCore.Hud.HudFx.SoundsOn; RefreshHudSoundsButton(); GameCore.Hud.HudFx.Sound("UIClick"); };
             var par = _igBtnWarehouseMaterial.parent;
             par.Insert(par.IndexOf(_igBtnWarehouseMaterial) + 1, _igBtnHudSounds);
+
+            // The living side dock: Full / Calm / Off, same look.
+            _igBtnLivelyDock = new Button { name = "ig-btn-lively-dock" };
+            foreach (var c in _igBtnWarehouseMaterial.GetClasses()) _igBtnLivelyDock.AddToClassList(c);
+            _igBtnLivelyDock.clicked += () =>
+            {
+                GameCore.Hud.DockMood.Setting = (GameCore.Hud.DockMood.Level)(((int)GameCore.Hud.DockMood.Setting + 1) % 3);
+                RefreshLivelyDockButton(); GameCore.Hud.HudFx.Sound("UIClick");
+            };
+            par.Insert(par.IndexOf(_igBtnHudSounds) + 1, _igBtnLivelyDock);
         }
         RefreshHudSoundsButton();
+        RefreshLivelyDockButton();
 
         // Settings done button
         hudRoot.Q<Button>("ig-settings-done")?.RegisterCallback<ClickEvent>(_ => Close());

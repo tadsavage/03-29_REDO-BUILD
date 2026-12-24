@@ -433,6 +433,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         var lvl = new Label($"LVL {Mathf.Max(1, r.skillLevel)}");
         lvl.AddToClassList("er-chip");
         lvl.AddToClassList("er-chip-level");
+        RuntimeTooltip.Attach(lvl, $"Hand work at {Mathf.RoundToInt(WorkPace.Skill(r) * 100f)}% (skill {r.skill:0}). Skill makes picking, receiving and fork work faster.");
         chips.Add(lvl);
 
         string mood; string moodClass;
@@ -487,6 +488,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         choices.Add("Send Home");
         choices.Add(JobTalkService.ActionRaise);
         if (SurveyService.FollowUpLeft > 0) choices.Add(SurveyService.ActionTalk);
+        SupervisorTalks.AddActions(identity, choices);
         choices.Add("Terminate");
 
         actions.choices = choices;
@@ -657,7 +659,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
             return;
         }
 
-        if (AccidentService.TryAction(action, identity) || JobTalkService.TryAction(action, identity) || SurveyService.TryAction(action, identity)) return;
+        if (AccidentService.TryAction(action, identity) || JobTalkService.TryAction(action, identity) || SurveyService.TryAction(action, identity) || SupervisorTalks.TryAction(action, identity)) return;
 
         if (action == "Ask to Work OT")
         {

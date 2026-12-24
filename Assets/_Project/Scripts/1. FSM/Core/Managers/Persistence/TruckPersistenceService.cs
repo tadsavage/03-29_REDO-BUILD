@@ -63,6 +63,7 @@ namespace GameCore.Persistence
                     hasSideLotSlot     = hasLotSlot,
                     sideLotAnchorPosition = lotAnchorPos,
                     isOutbound            = truck.IsOutbound,
+                    isLtl                 = truck.IsLtl,
                     outboundDoorNumber    = truck.IsOutbound && truck.OutboundDoorNumber < 0 && truck.AssignedDock != null
                                                 ? truck.AssignedDock.DoorNumber : truck.OutboundDoorNumber,
                     outboundAppointmentId = truck.OutboundAppointmentId,
@@ -185,7 +186,7 @@ namespace GameCore.Persistence
         /// </summary>
         private static TruckController CreateTruckShell(TruckSnapshot snap, TruckYardManager yardManager, ShipmentService shipmentSvc)
         {
-            var prefab = yardManager.TruckPrefab;
+            var prefab = yardManager.PrefabFor(snap.isLtl);
             if (prefab == null) return null;
 
             if (string.IsNullOrEmpty(snap.poNumber) && snap.assignedDoorNumber <= 0) return null;

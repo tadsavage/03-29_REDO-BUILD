@@ -137,6 +137,15 @@ public class SaveData
     // The dumpster: where it stands, how full, and what was thrown out so far (WasteService).
     public WasteState waste = new();
 
+    // Messes on the floor, who was sent to clean them, and how long the crew has been without a bathroom (MessService).
+    public SanitationState sanitation = new();
+
+    // Vending machines: stock, open orders, what people bought lately (VendingService). An old save has none: they start with a cheap mix.
+    public VendingState vending = new();
+
+    // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
+    public CoolingState cooling = new();
+
     // The Associate Insight Survey: forms, score, when the next may run (SurveyService).
     public SurveyState survey = new();
     // HR: when the next meeting may start (the files themselves are on the employee records).
@@ -355,6 +364,8 @@ public class TruckSnapshot
     /// <summary>Outbound pickup truck (arrives empty, gets loaded). Absent in older saves, where every
     /// restored truck came back as inbound.</summary>
     public bool isOutbound;
+    /// <summary>The short LTL truck. Absent in older saves (false = the regular truck).</summary>
+    public bool isLtl;
     /// <summary>Door an outbound truck is here to load at; -1 when unknown.</summary>
     public int outboundDoorNumber = -1;
     /// <summary>DockAppointment.Id the outbound truck was dispatched for, or empty.</summary>

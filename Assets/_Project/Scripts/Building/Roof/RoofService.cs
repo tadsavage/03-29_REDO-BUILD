@@ -32,7 +32,7 @@ namespace GameCore.Building.Roof
         // ---------------------------------------------------------------- bootstrap
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { Instance = null; _forceHidden = false; _showPref = -1; }
+        private static void ResetStatics() { Instance = null; _forceHidden = false; ForceShown = false; _showPref = -1; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -177,6 +177,7 @@ namespace GameCore.Building.Roof
             RebuildChunks(null);
             _built = true;
             _dirty = false;
+            Version++;
             ApplyVisibility();
         }
 
@@ -200,6 +201,23 @@ namespace GameCore.Building.Roof
 
         public PlacementGrid Grid => _grid;
 
+        // What stands on the roof (cooling units, 2026-12-24) needs the walls it was worked out from, and how high the deck is.
+        public bool Built => _built;
+        /// <summary>Goes up whenever the walls, the floor or the roof were worked out again.</summary>
+        public int Version { get; private set; }
+        public bool[,] Walls => _walls;
+        public bool[,] Floor => _found;
+        public float DeckWorldY => (_grid != null ? _grid.Origin.y : 0f) + _deckY;
+
+        public bool HasWallAt(Vector2Int cell) =>
+            _walls != null && cell.x >= 0 && cell.y >= 0 && cell.x < _w && cell.y < _h && _walls[cell.x, cell.y];
+
+        public Renderer ChunkRendererAt(Vector2Int cell) =>
+            _chunks.TryGetValue(new Vector2Int(cell.x / ChunkCells, cell.y / ChunkCells), out var ch) ? ch.mr : null;
+
+        /// <summary>Something for the roof is on the mouse: show the roof whatever the ROOF button says.</summary>
+        public static bool ForceShown;
+
         /// <summary>World-space bounds of every chunk (for the see-through corridor test).</summary>
         public IEnumerable<(Renderer r, Bounds b)> ChunkBounds
         {
@@ -220,7 +238,7 @@ namespace GameCore.Building.Roof
             set { _forceHidden = value; if (Instance != null) Instance.ApplyVisibility(); }
         }
 
-        public bool Visible => ShowRoof && !_forceHidden && WallsFullyRaised();
+        public bool Visible => (ShowRoof || ForceShown) && !_forceHidden && WallsFullyRaised();
 
         // ---------------------------------------------------------------- lifecycle
 
@@ -291,6 +309,7 @@ namespace GameCore.Building.Roof
 
             var oldRoof = _roof; var oldWalls = _walls;
             _walls = walls; _found = found; _roof = roof;
+            Version++;
             _wallHash = WallHash(walls);
 
             var touchedChunks = new HashSet<Vector2Int>();

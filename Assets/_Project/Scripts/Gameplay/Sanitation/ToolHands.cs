@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>Both hands on a mop or a plunger, or polishing a pair of shoes (2026-12-24): no clip for any of these, so the arms are set after the
+/// Animator, on every body the person has (the hidden one too).</summary>
+[DefaultExecutionOrder(1002)]
+public class ToolHands : MonoBehaviour
+{
+    private enum Job { None, Carry, Mop, Plunge, Rub, Wash }
+    private Job _job;
+    private Transform _tool, _rub;
+    private readonly List<Animator> _bodies = new();
+    private float _w, _t;
+    private Vector3 _hi, _lo;               // where the upper and lower hand go, in this object's space
+
+    public static ToolHands For(Component c) => c.TryGetComponent(out ToolHands h) ? h : c.gameObject.AddComponent<ToolHands>();
+
+    public void Carry(Transform tool) => Begin(Job.Carry, tool);
+    public void Mop(Transform mop) => Begin(Job.Mop, mop);
+    public void Plunge(Transform plunger) => Begin(Job.Plunge, plunger);
+    public void Rub(Transform shoes) { if (_rub == shoes && _job == (shoes != null ? Job.Rub : Job.None)) return; _rub = shoes; Begin(shoes != null ? Job.Rub : Job.None, null); }
+    /// <summary>Hands under the running tap.</summary>
+    public void Wash(Transform tap) { _rub = tap; Begin(Job.Wash, null); }
+    public void Done() => Begin(Job.None, null);
+
+    private void Begin(Job job, Transform tool)
+    {
+        _job = job; _tool = tool; enabled = true;
+        _bodies.Clear();                    // an avatar may have been rebuilt since last time
+        foreach (var a in GetComponentsInChildren<Animator>(true)) if (a.isHuman) _bodies.Add(a);
+    }
+
+    private void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        _t += dt;
+        _w = Mathf.MoveTowards(_w, _job == Job.None ? 0f : 1f, dt * 3f);
+        if (_w <= 0f) { if (_job == Job.None) enabled = false; return; }
+
+        Vector3 foot = default, top = default;     // the tool's two ends, in this object's space
+        switch (_job)
+        {
+            case Job.Carry: foot = new Vector3(0.10f, 0.45f, 0.38f); top = new Vector3(0.26f, 1.85f, 0.20f); break;
+            case Job.Mop:
+                float sweep = Mathf.Sin(_t * 3.4f), push = Mathf.Cos(_t * 6.8f);
+                foot = new Vector3(sweep * 0.34f, 0.03f, 0.85f + push * 0.10f); top = new Vector3(0.10f + sweep * 0.06f, 1.38f, 0.16f); break;
+            case Job.Plunge:
+                float pump = Mathf.Abs(Mathf.Sin(_t * 5f));
+                foot = new Vector3(0f, 0.42f + 0.13f * pump, 0.62f); top = new Vector3(0f, 0.95f + 0.13f * pump, 0.52f); break;
+        }
+        if (_job is Job.Rub or Job.Wash)
+        {
+            if (_rub == null) { Begin(Job.None, null); return; }
+            bool wash = _job == Job.Wash;
+            var at = transform.InverseTransformPoint(_rub.position);
+            float s = Mathf.Sin(_t * 11f) * (wash ? 0.05f : 0.12f), apart = wash ? 0.05f : 0.12f;
+            _hi = at + new Vector3(apart, 0.03f, s); _lo = at + new Vector3(-apart, 0.03f, -s);
+        }
+        else if (_job != Job.None)
+        {
+            bool carry = _job == Job.Carry;
+            _hi = Vector3.Lerp(foot, top, carry ? 0.55f : 0.93f); _lo = Vector3.Lerp(foot, top, carry ? 0.32f : _job == Job.Plunge ? 0.7f : 0.66f);
+            if (_tool != null)
+                _tool.SetPositionAndRotation(transform.TransformPoint(foot), Quaternion.FromToRotation(Vector3.up, transform.TransformDirection(top - foot)));
+        }
+        foreach (var a in _bodies)
+        {
+            if (a == null || !a.isActiveAndEnabled) continue;
+            float bow = _job == Job.Rub ? 20f : _job == Job.Plunge ? 28f : _job == Job.Mop ? 10f : 0f;
+            var spine = bow > 0f ? a.GetBoneTransform(HumanBodyBones.Spine) : null;
+            if (spine != null) spine.rotation = Quaternion.AngleAxis(bow * _w, transform.right) * spine.rotation;
+            Arm(a, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, _hi, 1f);
+            Arm(a, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, _lo, -1f);
+        }
+    }
+
+    private void Arm(Animator a, HumanBodyBones ub, HumanBodyBones lb, HumanBodyBones hb, Vector3 to, float side)
+    {
+        var u = a.GetBoneTransform(ub); var l = a.GetBoneTransform(lb); var h = a.GetBoneTransform(hb);
+        if (u == null || l == null || h == null) return;
+        Quaternion u0 = u.rotation, l0 = l.rotation;
+        BreakActivity.SolveTwoBone(u, l, h, transform.TransformPoint(to) - transform.forward * 0.06f, transform.right * (0.7f * side) - Vector3.up);
+        u.rotation = Quaternion.Slerp(u0, u.rotation, _w); l.rotation = Quaternion.Slerp(l0, l.rotation, _w);
+    }
+}

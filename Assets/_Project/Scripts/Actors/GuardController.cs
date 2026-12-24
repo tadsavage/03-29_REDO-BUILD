@@ -529,6 +529,14 @@ public class GuardController : MonoBehaviour
         }
     }
 
+    /// <summary>The spot at the trailer's rear, moved up to the doors when it is a short LTL trailer.</summary>
+    private Vector3 RearSpot(Transform anchor)
+    {
+        if (_currentTruck == null || !_currentTruck.IsLtl) return anchor.position;
+        Vector3 f = _currentTruck.transform.forward; f.y = 0f;
+        return anchor.position + f.normalized * _currentTruck.TrailerCut;
+    }
+
     /// <summary>The anchor he is walking to in this state (pre-check only: the anchors ride on a truck that may move up the line).</summary>
     private Transform AnchorFor(GuardState s) => s switch
     {
@@ -793,8 +801,9 @@ public class GuardController : MonoBehaviour
             var a = AnchorFor(_state);
             if (a != null)
             {
-                Vector3 d = a.position - _agent.destination; d.y = 0f;
-                if (d.sqrMagnitude > 0.25f) { _agent.isStopped = false; _agent.SetDestination(a.position); }
+                Vector3 spot = a == _checkRear1 || a == _checkRear2 ? RearSpot(a) : a.position;
+                Vector3 d = spot - _agent.destination; d.y = 0f;
+                if (d.sqrMagnitude > 0.25f) { _agent.isStopped = false; _agent.SetDestination(spot); }
             }
         }
         TryPreCheckNext();
@@ -818,12 +827,12 @@ public class GuardController : MonoBehaviour
             case GuardState.WaitingAtGateStop:
                 _stateTimer -= Time.deltaTime;
                 if (_stateTimer <= 0f)
-                    SetDestination(GuardState.MovingToCheckRear1, _checkRear1.position);
+                    SetDestination(GuardState.MovingToCheckRear1, RearSpot(_checkRear1));
                 break;
 
             case GuardState.MovingToCheckRear1:
                 if (HasArrived())
-                    SetDestination(GuardState.MovingToCheckRear2, _checkRear2.position);
+                    SetDestination(GuardState.MovingToCheckRear2, RearSpot(_checkRear2));
                 break;
 
             case GuardState.MovingToCheckRear2:
@@ -879,7 +888,7 @@ public class GuardController : MonoBehaviour
                     if (_currentTruck != null)
                         _currentTruck.CloseTrailerDoors();
 
-                    SetDestination(GuardState.MovingBackToCheckRear1, _checkRear1.position);
+                    SetDestination(GuardState.MovingBackToCheckRear1, RearSpot(_checkRear1));
                 }
                 break;
 

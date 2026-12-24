@@ -104,6 +104,7 @@ public class TopBarUI : MonoBehaviour
         }
 
         _deltaFx = new TopBarDeltaFx(root);
+        GameCore.Hud.DockMood.MoneyBox = _money.parent;
 
         _breakdownPanel   = new FinancialBreakdownPanel(root, _moneyService, _hourly.parent);
         _capitalPanel     = new CapitalSummaryPanel(root, _moneyService, _money.parent);

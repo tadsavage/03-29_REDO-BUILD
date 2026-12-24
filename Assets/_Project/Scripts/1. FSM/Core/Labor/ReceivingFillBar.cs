@@ -31,6 +31,7 @@ namespace GameCore.Labor
         private const string FillBarCanvasPrefabPath = "Assets/_Project/Prefabs/UI/ReceivingFillBarCanvas.prefab";
 
         private float _elapsedTime;
+        private EmployeeIdentity _who;
         private bool _isReceiving;
         private Camera _mainCamera;
 
@@ -77,7 +78,7 @@ namespace GameCore.Labor
                 return;
 
             // Advance fill amount
-            _elapsedTime += Time.deltaTime;
+            _elapsedTime += Time.deltaTime * WorkPace.Skill(_who ??= GetComponentInParent<EmployeeIdentity>());   // skilled receivers are quicker
             _fillAmount = Mathf.Clamp01(_elapsedTime / _fillerDuration);
 
             if (_fillImage != null)

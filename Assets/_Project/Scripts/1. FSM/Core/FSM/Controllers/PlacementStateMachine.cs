@@ -76,6 +76,7 @@ public class PlacementStateMachine : MonoBehaviour
     [SerializeField] private float destructionVibrationSpeed = 50.0f;
 
     private RoomBuildState _roomState;
+    private CoolingBuildState _coolingState;
 
     public int DebugStackDepth => _stateStack.Count;
 
@@ -201,6 +202,7 @@ public class PlacementStateMachine : MonoBehaviour
                 // Offices and the break room are drawn by dragging, not placed as one box.
                 if (data != null && RoomRules.TypeOfItem(data.id) is { } room) EnterRoom(room);
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
+                else if (data != null && data.id == CoolingRules.ItemId) EnterCooling(null);
                 else EnterBuild(data);
             };
             _buildMenuUI.OnDeleteClicked += () => EnterDelete();
@@ -485,6 +487,24 @@ private void HandleIdleHover(bool tickRaycast = true)
                 }
             }
 
+            // A click on a vending machine opens its window (nobody standing in front of it).
+            if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame)
+                for (int i = 0; i < count; i++)
+                {
+                    var hc = _hoverHitsBuffer[i].collider;
+                    var vending = hc.GetComponentInParent<VendingMachine>();
+                    if (vending != null) { VendingUI.Open(vending); break; }
+                    if (!hc.isTrigger || hc.GetComponentInParent<EmployeeIdentity>() != null || hc.GetComponentInParent<MHEOperatorSlot>() != null) break;
+                }
+
+            // A click on a puddle, or on the toilet it comes from, opens its card.
+            if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame && MessService.Under(_raycast.CurrentRay, _hoverHitsBuffer, count) is { } mess)
+            {
+                _hoverUI.HideImmediate();
+                MessUI.Open(mess.id);
+                return;
+            }
+
             OutboundPalletBuilder handledOutboundPallet = null;   // a click passes through SEVERAL colliders of one pallet (deck, cases, click box): act once
             for (int i = 0; i < count; i++)
             {
@@ -736,6 +756,15 @@ private void HandleIdleHover(bool tickRaycast = true)
     {
         RoomTool().SetMove(room, piece);
         SetState(_roomState, push: false);
+    }
+
+    /// <summary>A cooling unit goes on the roof: a new one, or <paramref name="move"/> picked up again.</summary>
+    public void EnterCooling(CoolingUnit move)
+    {
+        if (_currentState == _coolingState) CancelAll();
+        _coolingState ??= new CoolingBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
+        if (move != null) _coolingState.SetMove(move); else _coolingState.SetNew();
+        SetState(_coolingState, push: move == null);
     }
 
     public void EnterDelete() => SetState(_deleteState);

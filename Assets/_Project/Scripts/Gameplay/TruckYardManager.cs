@@ -137,6 +137,22 @@ public class TruckYardManager : MonoBehaviour
     /// <summary>The truck prefab used to spawn trucks. Exposed for TruckPersistenceService.</summary>
     public GameObject TruckPrefab => truckPrefab;
 
+    private GameObject _ltlPrefab;
+
+    /// <summary>The regular truck, or the short LTL one (LtlRules). Falls back to the regular truck if the LTL prefab is missing.</summary>
+    public GameObject PrefabFor(bool ltl)
+    {
+        if (!ltl) return truckPrefab;
+        if (_ltlPrefab == null) _ltlPrefab = Resources.Load<GameObject>("Prefabs/Truck_LTL");
+        if (_ltlPrefab != null) return _ltlPrefab;
+        Debug.LogWarning("[TruckYardManager] Resources/Prefabs/Truck_LTL is missing (Tools > Trucks > Rebuild LTL Truck) - sending the regular truck.");
+        return truckPrefab;
+    }
+
+    private static int CasesPerPallet(string skuId) =>
+        GameCore.Services.ServiceLocator.TryGet(out GameCore.Inventory.InventoryService inv) && inv != null
+            ? GameCore.Inventory.TrailerCapacity.CasesPerPallet(inv.GetSkuData(skuId)) : 1;
+
     /// <summary>Gate-stop waypoint position (Null if guard shack absent).</summary>
     public Vector3? GateStopPosition => _gateStop != null ? (Vector3?)_gateStop.position : null;
 
@@ -263,7 +279,7 @@ public class TruckYardManager : MonoBehaviour
         {
             if (go == null) continue;
             string n = go.name;
-            if (n.Contains("Truck_SavageDev") || n.Contains("Truck→Door") || n.Contains("Truck→PO_") || n == "Guard")
+            if (n.Contains("Truck_SavageDev") || n.Contains("Truck_LTL") || n.Contains("Truck→Door") || n.Contains("Truck→PO_") || n == "Guard")
             {
                 DestroyImmediate(go);
             }
@@ -294,7 +310,8 @@ public class TruckYardManager : MonoBehaviour
 
         var dock = FindFreeDock();
 
-        var go  = Instantiate(truckPrefab, ClearSpawnPosition(), _spawnPoint.rotation);
+        bool ltl = GameCore.Inventory.LtlRules.ForShipment(shipment, CasesPerPallet);
+        var go  = Instantiate(PrefabFor(ltl), ClearSpawnPosition(), _spawnPoint.rotation);
         go.name = shipment != null
             ? $"Truck→PO_{shipment.PONumber}"
             : (dock != null ? $"Truck→Door{dock.DoorNumber}" : "Truck→WaitingForDoor");
@@ -332,7 +349,7 @@ public class TruckYardManager : MonoBehaviour
                     : "Looks like replenishment stock, nothing critical.";
                 SystemsLogWindow.LogGuard(
                     $"{LogLinks.Po(shipment.PONumber)} inbound to {LogLinks.Door(dock.DoorNumber, shipment.PONumber)} — " +
-                    $"{pallets} pallet(s). {criticalPhrase}");
+                    $"{pallets} pallet(s){(ltl ? " on an LTL truck" : "")}. {criticalPhrase}");
             }
         }
         else
@@ -379,7 +396,8 @@ public class TruckYardManager : MonoBehaviour
 
         var dock = door.IsOccupied ? null : door;
 
-        var go  = Instantiate(truckPrefab, ClearSpawnPosition(), _spawnPoint.rotation);
+        bool ltl = GameCore.Inventory.LtlRules.ForAppointment(appointmentId);
+        var go  = Instantiate(PrefabFor(ltl), ClearSpawnPosition(), _spawnPoint.rotation);
         go.name = $"Truck→Outbound_Door{doorNumber}";
 
         var ctrl = go.GetComponent<TruckController>() ?? go.AddComponent<TruckController>();
@@ -398,13 +416,13 @@ public class TruckYardManager : MonoBehaviour
         {
             ctrl.AssignAndGo(dock);
             SystemsLogWindow.LogGuard($"{LogLinks.Appointment(appointmentId, OutboundWhoFor(appointmentId))} " +
-                                      $"driver here for pickup — heading to {LogLinks.Door(doorNumber, appointmentId)}.");
+                                      $"{(ltl ? "LTL " : "")}driver here for pickup — heading to {LogLinks.Door(doorNumber, appointmentId)}.");
         }
         else
         {
             ctrl.AssignAndGoWaitForDoor();
             SystemsLogWindow.LogGuard($"{LogLinks.Appointment(appointmentId, OutboundWhoFor(appointmentId))} " +
-                                      $"driver here for {LogLinks.Door(doorNumber, appointmentId)} — the door's still busy, " +
+                                      $"{(ltl ? "LTL " : "")}driver here for {LogLinks.Door(doorNumber, appointmentId)} — the door's still busy, " +
                                       "so they're parking in the side lot until it frees up.");
         }
 

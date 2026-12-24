@@ -24,14 +24,21 @@ public class RoomBuildState : PlacementStateBase
     readonly MoneyService _money;
     readonly ObjDataRegistry _registry;
 
-    int[] Furniture => RoomRules.Comes(_type);
+    int[] Furniture => RoomRules.Comes(_type, _rect.width, _rect.height);
 
     string NameOf(int index)
     {
         int id = Furniture[index];
         bool second = System.Array.IndexOf(Furniture, id) < index;
+        if (RoomRules.IsStall(id) || RoomRules.IsSink(id))
+        {
+            int n = 0, of = 0;
+            for (int i = 0; i < Furniture.Length; i++) if (Furniture[i] == id) { of++; if (i <= index) n++; }
+            return (RoomRules.IsStall(id) ? "toilet " : "sink ") + (of > 1 ? n + " of " + of + " " : "") + "(against a wall)";
+        }
         return id switch
         {
+            RoomRules.StandId => "the attendant's stand (against a wall)",
             RoomRules.ChairId => "the chair", RoomRules.DeskId => "the desk (in front of the chair)",
             RoomRules.VisitorChairId => "the visitor's chair (across the desk)", RoomRules.CabinetId => "the filing cabinet (against a wall)",
             RoomRules.CoolerId => "the water cooler", RoomRules.PlantId => second ? "a second plant" : "a plant",
@@ -215,6 +222,7 @@ public class RoomBuildState : PlacementStateBase
                 var c = new Vector2Int(x, y);
                 if (RoomRules.IsWall(_rect, c) && SharedWall(c)) continue;
                 if (!HasFloor(c)) return "No floor there";
+                if (RoomRules.TierOf(_type) != null && IsLane(c)) return "That is a staging lane";   // trucks would unload into it
                 if (!OpenFloor(c)) return "Something is in the way";
             }
         return _money.CurrentCapital < RoomRules.Price(_type, _rect.width, _rect.height) ? "Not enough money" : null;
@@ -230,6 +238,8 @@ public class RoomBuildState : PlacementStateBase
     static bool IsBase(ObjDataSO d) => d.isFloor || d.objName.StartsWith("Foundation");
 
     bool HasFloor(Vector2Int c) { foreach (var e in Active(c)) if (IsBase(e.data)) return true; return false; }
+
+    bool IsLane(Vector2Int c) { foreach (var e in Active(c)) if (e.data.objName == "Ship Lane") return true; return false; }
 
     bool SharedWall(Vector2Int c)
     {

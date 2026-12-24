@@ -178,3 +178,83 @@ Code: `AccidentRules`, `AccidentInjuries`, `AccidentService` (+ `.Scene`), `Hurt
 - An affair: pace x0.95. A break-up: Fun -15 for both, and for 7 days up to 25% more chance to stay home when the ex works the same shift.
 - Married: one car, half as many raise requests, 0.08 x the chance to quit; 30% walk out when you fire the other one.
 - A fist fight sends both to HR and hurts one (70% black eye, 30% broken nose). A shooting: ambulance ($10,000), 1 in 5 is fatal ($150,000), the shooter is gone, crew Safe -20 and mood -12.
+
+## Supervisors, step 1: traits, respect and fear (built 2026-12-24)
+`SupervisorRules` (numbers, tested) / `SupervisorLines` / `SupervisorService` (runtime, called by `HrService`). Saved on `EmployeeRecord.lead` and `.bossOpinions`. Off in HAL blocks. No supervisor = every factor is 1.
+
+- **Two leadership traits** from two of six pairs: Mentor / Know-It-All, Fair / Plays Favorites, Cool Head / Hothead, Straight Talker / Pushover, Eagle Eye / Always On The Phone, Leads By Example / Clipboard Hero. Good chance per trait 38% at level 1, 70% at level 5.
+- **Opinions** (0-100 respect and fear, per worker per supervisor) start at 45 / 20 and move 1.2 an hour on the same shift toward a target from the traits, the worker's own traits and a fixed "do they click". Being told off: -1 / +5, by a Hothead -6 / +12 and everyone within 12 m sees it.
+- **Pace in sight:** respect up to +5% (+8% Leads By Example), no respect up to -4%, fear up to +10%. Afterwards respect fades over 60 game min, fear is gone at once.
+- **Wandering off:** x0.25 in sight, x0.5 after a respected boss, x2 for 45 min after a feared one. Mistakes x0.6 near a Mentor, x1.3 when scared. Accident risk up to x1.25 when scared. An hour with them: respected Appreciated +0.6, feared Safe -0.6 and Fun -0.4.
+- **Small things:** a Pushover lets 60% go, a favourite (1 in 4) gets away with 90%, and the others nearby resent it. Sight 15 m, Eagle Eye 22.5 m, On The Phone 8 m.
+
+Simulated (2,000 workers per supervisor, settled opinions):
+
+| Supervisor | Respect | Fear | Pace watched | 15 min later |
+|---|---|---|---|---|
+| Mentor + Leads By Example | 71 | 18 | x1.04 | x1.03 |
+| Fair + Cool Head | 64 | 10 | x1.02 | x1.01 |
+| Hothead + Eagle Eye | 38 | 66 | x1.06 | x1.00 |
+| Hothead + Plays Favorites | 27 | 58 | x1.03 | x0.99 |
+| Pushover + On The Phone | 25 | 4 | x0.99 | x0.99 |
+
+## Supervisors, step 2: conversations (built 2026-12-24)
+`SupervisorTalkRules` (numbers, tested) / `SupervisorTalkLines` / `SupervisorTalks` (runtime) / `SupervisorTalkUI` (the step-in card). Not saved while under way. No supervisor on shift, a Buyer, a guard, somebody off the clock or a HAL block = the old way.
+
+- **Orders:** overtime, send home, and two visits from the Actions menus (Cheer Up, Get Moving). The nearest free supervisor goes; a busy one goes next. The worker finishes the job in hand (and a break) first. No free moment in 60 game min (overtime: until 10 before the shift ends) = settled the old way.
+- **How it lands** = morale, respect, both people's traits and the order, plus luck of +-0.35: Glad 0.35 and up, Fine -0.20, Haggle -0.45, Sulk -0.65, Refuse -1.0, else a blow-up. Fear 55+ turns a no or bargaining into sulking, never a blow-up. Visits are never refused; each repeat the same day is 0.35 worse.
+- **Overtime morale:** x0.5 glad, x0.75 fine and respected, x1.4 sulking, x1.6 forced, x0.25 with a bonus. Bargaining takes 2 hours off, unless the supervisor doesn't bargain.
+- **Get Moving:** pace +8% glad, +5% fine, +2% sulking, for 90 game min.
+- **A no or a blow-up** = card for 30 real seconds (stands still while paused): pay (an hour's wage per hour asked, at least $50; or the rest of the shift; visits: a coffee), drop it, or back the supervisor (overtime: they give in or walk out). No answer: Hotheads and most others insist, Pushovers drop it, Mentor / Cool Head / Leads By Example talk them round (about 35% + half their respect).
+
+Simulated (6,000 mixed workers each, 4 h of overtime):
+
+| Supervisor | Glad | Fine | Haggle | Sulk | Refuse | Blow up |
+|---|---|---|---|---|---|---|
+| Mentor + Leads By Example | 43% | 38% | 10% | 5% | 2% | 0% |
+| Fair + Cool Head | 38% | 39% | 12% | 5% | 3% | 0% |
+| Hothead + Eagle Eye | 13% | 20% | 0% | 51% | 0% | 14% |
+| Pushover + On The Phone | 11% | 18% | 13% | 15% | 23% | 18% |
+
+## Supervisors step 3: coaching, praise, lessons, focus (built 2026-12-24)
+`CoachRules` (numbers, tested) / `SupervisorCoaching`. Off in HAL blocks; nobody is praised, coached or taught without a supervisor.
+
+- **Skill = hand speed** (picking, receiving, forks; not driving or walking): x0.88 at 0, x1.00 at 45, x1.12 at 100.
+- **Coaching** instead of a telling-off for a small thing: 35% normally, Mentor 70%, Hothead 0%, focus Teach +30, Push -25. Half as many mistakes for 8 hours, +0.3 skill; reckless: accident risk -10, safety +1.
+- **Praise:** by themselves once a day per person; earned = 4 jobs or more today and not under the average of the job. Unearned lands worse; pets get it anyway.
+- **Lesson:** 30 min side by side, one a day, part of the gain if cut short. By themselves they never take the only one for a job, and pick the least skilled.
+- **Coffee** for people in sight at risk 80 (Safety 60, Push 90), 2 a shift at most.
+- **Focus:** Push +3% pace, +10% risk, less fun; Teach more lessons and coaching; Safety risk -25% in sight; Morale more praise and fun, less fear.
+
+Calculated (rules only, not the game): skill of somebody starting at 20, with a lesson on every working day. Only working gives +0.5 a day.
+
+| Supervisor | One lesson at 20 | at 70 | after 5 days | 10 | 20 | 40 |
+|---|---|---|---|---|---|---|
+| Mentor | 2.8 | 1.6 | 36 | 49 | 73 | 100 |
+| neither | 1.8 | 1.1 | 31 | 42 | 61 | 90 |
+| Know-It-All | 1.1 | 0.6 | 28 | 35 | 49 | 74 |
+| no supervisor | | | 22 | 25 | 30 | 40 |
+
+## Bathrooms, clogs and puddles (built 2026-12-24)
+`BathroomRules` (numbers, tested) / `BathroomService` (visits) / `MessService` (messes, saved in `SaveData.sanitation`) / `CleanupService` (sanitation, plumber) / `MessUI`. Off in HAL blocks. Floor crew only; office people do not go.
+
+- **When:** 30 to 200 game min after they start, then every 190 to 280: about twice in 8 hours, only between two jobs. In line up to 20 min.
+- **Per visit (Fun, Appreciated):** dingy -0.8 / -0.8, modern 0 / 0, executive +1 / +1.2 and 40% a shoe shine +1 / +0.5. No bathroom, after 3 days of warning: outside, -2 / -2.5. Gave up in line -0.5 / -0.7.
+- **Clogs per visit:** dingy 2.5%, modern 1.2%, executive 0.3%. The puddle grows one square every 8 game min, 18 at most.
+- **Walking through it:** -1.5 / -2.5 once per puddle per 30 min, at most 10 points a day; 3% slip (small accident).
+- **Cleaning:** sanitation on shift is free; a plumber is $600 and takes 90 to 150 game min.
+
+Simulated (rules only, not the game; 400 people, 5 days of 8 hours, settled after 60 days), against a crew nobody bothers:
+
+| | No bathroom | Dingy | Modern | Executive |
+|---|---|---|---|---|
+| Morale | -10 | -7.5 | -1 | +5 |
+| Clogs a week, 12 people | | 3.0 | 1.5 | 0.4 |
+
+## Vending machines (2026-12-24)
+
+Code: `VendingRules` (tested). Off in HAL blocks. At the start of an ordinary break people may buy one thing; the chance depends on what is in the machine and what they like.
+
+- Junk feels -1, okay +1, good +3, a favourite adds to it, the same thing again and again takes away. A good or bad day at the machine counts for at most 4 points per person per day. It goes to Fun, half of it to Appreciated.
+- An empty machine: -2, once a day. 1 item in 20 gets stuck and is kicked loose.
+- Simulated (rules only, 20 people, 14 days, Fun starts at 35): junk $196 a day, Fun 27.6; good food $50 a day, Fun 51.4.

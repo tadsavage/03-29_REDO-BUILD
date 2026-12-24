@@ -540,9 +540,11 @@ public class BuildMenuUI : MonoBehaviour
     {
         if (_root == null || (_sideDock != null && _sideDock.Root.parent == _root)) return;
         _sideDock = new GameCore.Hud.SideDock(_root);
+        new GameCore.Hud.DockMood(_sideDock, _root);   // heat, smoke, coins and rainbows on it
         _widgets = new GameCore.Hud.HudWidget[]
         {
             new GameCore.Hud.DoorsWidget(() => _root), new GameCore.Hud.ShiftWidget(() => _root), new GameCore.Hud.MoraleWidget(() => _root),
+            new GameCore.Hud.CoolingWidget(() => _root),
         };
         foreach (var w in _widgets) w.Restore();
     }

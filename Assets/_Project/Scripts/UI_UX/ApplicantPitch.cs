@@ -55,9 +55,22 @@ public static class ApplicantPitch
         { "Stubborn Mule",   "I don't do 'new procedures'." },
     };
 
+    /// <summary>Supervisors sell their leadership instead (2026-12-24).</summary>
+    public static string LeadLine(LeadPair p, bool good) => p switch
+    {
+        LeadPair.Teaching => good ? "Give me your worst picker and two weeks." : "I'll explain the interview to you.",
+        LeadPair.Fairness => good ? "Same rules for everyone. Even my cousin." : "My cousin needs a job too, by the way.",
+        LeadPair.Temper => good ? "Last yelled in 1998. It was a goal." : "I'M A VERY CALM PERSON!",
+        LeadPair.Backbone => good ? "Your dock is a mess. I can fix it." : "I'm great! If that's okay with you.",
+        LeadPair.Attention => good ? "Your left shoe's untied. So is your plan." : "Sorry, one sec, gotta take this.",
+        _ => good ? "I'll be the one carrying the heavy end." : "I bring my own clipboard.",
+    };
+
     public static string For(HiringCandidate c)
     {
         if (c == null) return "";
+        var lead = SupervisorService.TraitsOf(c.record);
+        if (lead != null && lead.traits.Count == 2) return $"“{LeadLine(lead.traits[0].pair, lead.traits[0].good)} ... {LeadLine(lead.traits[1].pair, lead.traits[1].good)}”";
         string a = c.strength != null && Pitch.TryGetValue(c.strength, out var p) ? p : "I'm ready to work.";
         string b = c.weakness != null && Slip.TryGetValue(c.weakness, out var s) ? s : "";
         return string.IsNullOrEmpty(b) ? $"“{a}”" : $"“{a} ... {b}”";

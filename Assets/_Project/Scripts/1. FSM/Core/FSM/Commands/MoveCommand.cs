@@ -195,16 +195,12 @@ public class MoveCommand : PlacementCommandBase
     /// track the foundation's, or they visibly stay facing whatever way they were at original
     /// placement while the slab underneath turns.
     ///
-    /// Each rider gets the same lift-then-drop-with-dust-poof SmoothLanding treatment the main
-    /// instance gets below in Move() — they used to just pop into place instantly the moment the
-    /// slab landed, which read as one object landing softly and four others teleporting in.
+    /// Each rider falls in with the slab (PlacementDrop), like the main instance below in Move().
     /// </summary>
     private void MoveRiders(bool forward)
     {
         if (_riders == null) return;
 
-        float offset = PreviewController.Instance != null ? PreviewController.Instance.OffsetMovePreview : 1.0f;
-        float smooth = PreviewController.Instance != null ? PreviewController.Instance.MoveSmoothTime : 0.1f;
         float riderRotation = forward ? _newRotation : _oldRotation;
 
         foreach (var r in _riders)
@@ -243,7 +239,8 @@ public class MoveCommand : PlacementCommandBase
             var oldLanding = r.instance.GetComponent<SmoothLanding>();
             if (oldLanding != null) Object.DestroyImmediate(oldLanding);
             var landing = r.instance.AddComponent<SmoothLanding>();
-            landing.Initialize(finalPos + Vector3.up * offset, finalPos, smooth, r.data.footprint);
+            landing.Initialize(finalPos);
+            PlacementDrop.Play(r.instance, r.data, toCell, tileOffsets);
         }
     }
 
@@ -458,16 +455,14 @@ public class MoveCommand : PlacementCommandBase
 
         // Landing Logic: Capture the CORRECT target position calculated by the grid
         Vector3 finalPos = _instance.transform.position;
-        float offset = PreviewController.Instance != null ? PreviewController.Instance.OffsetMovePreview : 1.0f;
-        float smooth = PreviewController.Instance != null ? PreviewController.Instance.MoveSmoothTime : 0.1f;
 
         // Clean up any existing landing component if the user is moving fast
         var oldLanding = _instance.GetComponent<SmoothLanding>();
         if (oldLanding != null) Object.DestroyImmediate(oldLanding);
 
         var landing = _instance.AddComponent<SmoothLanding>();
-        landing.Initialize(finalPos + Vector3.up * offset, finalPos, smooth,
-            _data != null ? _data.footprint : default);
+        landing.Initialize(finalPos);
+        PlacementDrop.Play(_instance, _data, to, toOffsets);
 
         var po = _instance.GetComponent<PlacedObject>();
         if (po != null)

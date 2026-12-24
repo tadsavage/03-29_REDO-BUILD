@@ -68,6 +68,14 @@ public class MoodClipLibrary : ScriptableObject
         return null;
     }
 
+    /// <summary>The clip with exactly this name ("Talking", not "Sitting Talking"), or null.</summary>
+    public static AnimationClip Exact(string name)
+    {
+        var lib = Instance;
+        if (lib != null) foreach (var e in lib.entries) if (e != null && e.clip != null && e.clip.name == name) return e.clip;
+        return null;
+    }
+
     /// <summary>The clip whose name contains <paramref name="part"/>, or null.</summary>
     public static AnimationClip Named(string part)
     {

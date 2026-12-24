@@ -857,7 +857,8 @@ namespace GameCore.Labor
         private IEnumerator LiftForks(Transform forks, float targetLocalY, float speedOverride = -1f)
         {
             if (forks == null) yield break;
-            float speed = speedOverride > 0f ? speedOverride : ForkLiftSpeed;
+            var slot = forks.GetComponentInParent<MHEOperatorSlot>();
+            float speed = (speedOverride > 0f ? speedOverride : ForkLiftSpeed) * WorkPace.Skill(slot != null ? slot.CurrentOperator : null);
             Vector3 lp = forks.localPosition;
             while (Mathf.Abs(lp.y - targetLocalY) > 0.001f)
             {

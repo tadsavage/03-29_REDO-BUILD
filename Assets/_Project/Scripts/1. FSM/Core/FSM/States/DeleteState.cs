@@ -38,6 +38,7 @@ public class DeleteState : PlacementStateBase
     private readonly List<BuildingHighlighter> _dragTargets = new();
 
     private bool _isDragging;
+    private CoolingUnit _pressedCooler;
     private Vector3 _dragStartWorld;
     private Vector2Int _dragStartCell;
 
@@ -129,6 +130,23 @@ public class DeleteState : PlacementStateBase
             ClearHover();
             _indicator.ClearAll();
             hoverUI?.TickHover(false, null, 0, 0, Vector3.zero, null);
+            return;
+        }
+
+        // Cooling units stand on the roof, not on the grid.
+        var cooler = _isDragging ? null : CoolingUnit.UnderMouse();
+        if (lmb.wasPressedThisFrame) _pressedCooler = cooler;
+        if (cooler != null)
+        {
+            ClearHover();
+            _indicator.ClearAll();
+            cooler.Highlight();
+            hoverUI?.TickHover(true, "Cooling Unit", CoolingRules.Price, 0, cooler.transform.position + Vector3.up * 3f, Camera.main);
+            if (lmb.wasReleasedThisFrame && _pressedCooler == cooler)
+            {
+                _fsm.History.Push(new SellCoolingCommand(_money, cooler.Record));
+                AudioManager.Play("Delete");
+            }
             return;
         }
 

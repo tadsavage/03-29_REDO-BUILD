@@ -51,7 +51,7 @@ public class BuildRoomCommand : PlacementCommandBase
                 if (Wall(c)) continue;
                 if (c == door) { room.pieces.Add(new RoomRecord.Piece(RoomRules.DoorFor(type), x, y, RoomRules.DoorTurns(rect, c))); continue; }
                 var (id, turns) = RoomRules.WallPiece(Joins(c, Vector2Int.up), Joins(c, Vector2Int.right), Joins(c, Vector2Int.down), Joins(c, Vector2Int.left));
-                room.pieces.Add(new RoomRecord.Piece(id, x, y, turns));
+                room.pieces.Add(new RoomRecord.Piece(RoomRules.StructureFor(type, id), x, y, turns));
             }
         room.pieces.AddRange(furniture);
         return room;

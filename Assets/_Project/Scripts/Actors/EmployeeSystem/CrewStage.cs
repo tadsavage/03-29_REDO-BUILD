@@ -98,8 +98,18 @@ public class CrewStage : MonoBehaviour
     private static void Walk(Part p)
     {
         var nav = p.e.GetComponent<AiNavigation>();
+        if (nav.IsSeekingEquipment) nav.Patrol();   // on the way to their machine: not any more
         nav.CancelSeekPosition(); nav.SetTaskBusy(true);
         nav.SeekPosition(p.spot, () => { });
+    }
+
+    /// <summary>Stop here. The last metre of the walk has to go too: a walk that is left over and blocked (by the other person, a machine) counts as stuck after a second,
+    /// and AiNavigation then sends them to some waypoint in the middle of the scene.</summary>
+    public static void StandStill(EmployeeIdentity e)
+    {
+        e.GetComponent<AiNavigation>()?.CancelSeekPosition();
+        var agent = e.GetComponent<NavMeshAgent>();
+        if (agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh) agent.ResetPath();
     }
 
     /// <summary>The nearest point a person can really walk to, null when there is none within <paramref name="range"/>.</summary>
@@ -149,7 +159,7 @@ public class CrewStage : MonoBehaviour
                 if (++p.tries <= 3) { Walk(p); return; }
                 if (d.magnitude > 6f) { Leave(p); return; }   // can't get there: never mind
             }
-            nav.CancelSeekPosition();
+            StandStill(p.e);
             p.there = true; p.until = now + p.minutes; p.at = Time.time;
             p.nextLine = Time.time + Random.Range(0.2f, 0.6f) * p.lineGap;
             if (p.emote != null) { var b = p.e.GetComponent<EmoteBubble>(); if (b != null) b.SetPriority(p.emote); }

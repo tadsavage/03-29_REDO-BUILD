@@ -348,11 +348,11 @@ public class BreakService : MonoBehaviour
                 break;
 
             case Phase.Resting:
-                if (now >= s.restUntil)
+                var act = BreakActivity.Get(e);
+                if (now >= s.restUntil && !(act != null && act.Shopping))
                 {
                     AccidentService.Rested(e, s.kind);
                     // Cigarette out, up from the chair, and the mug goes back where it came from before anyone returns to work.
-                    var act = BreakActivity.Get(e);
                     var who = e;
                     if (act != null && act.TryWrapUp(() => OnWrappedUp(who)))
                     {
@@ -518,7 +518,7 @@ public class BreakService : MonoBehaviour
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             if (!IsFloorCrew(e) || !IsDriverRole(e.Record.role.Normalize())) continue;
-            if (ShiftDutyService.IsOffDuty(e)) { _driverOffMachineSince.Remove(e); continue; }   // clocked out: the machine waits
+            if (IsOnBreak(e)) { _driverOffMachineSince.Remove(e); continue; }   // clocked out, hurt, in a talk or a scene: the machine waits
             // Only someone whose job is driving: a driver the player put on Patrol stays on Patrol.
             var job = e.Record.currentAssignment;
             if (job != EmployeeAssignment.DriveReach && job != EmployeeAssignment.DriveDockstalker) continue;

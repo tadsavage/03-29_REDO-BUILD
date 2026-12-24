@@ -206,6 +206,9 @@ MonoBehaviour:
     - {fileID: 11400000, guid: cef9247dad8528146a356dccd192281c, type: 2}
     - {fileID: 11400000, guid: d9f773acc18a2b74f90bb7c827053525, type: 2}
     - {fileID: 11400000, guid: 55e7d3e41d7d47b4081f1fda2c7aa499, type: 2}
+    - {fileID: 11400000, guid: e6b6c0dde5118f34fa6b5af191770cbe, type: 2}
+    - {fileID: 11400000, guid: 2853289b4b1df494e97f3170eaf3b526, type: 2}
+    - {fileID: 11400000, guid: eb8b4bebac28bd0438d9aae9db66fbb4, type: 2}
   - id: Barriers
     displayName: Barriers
     icon: {fileID: 2800000, guid: 6170b02f5485ee440a98c80d23893cd9, type: 3}
@@ -251,6 +254,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 40172defa8e8f6f4291791dc70f1a081, type: 2}
     - {fileID: 11400000, guid: f94b11ce10a004d4ca2aac43024ebcec, type: 2}
     - {fileID: 11400000, guid: 88e5f03ab0c8d9c479acf30af1e620e1, type: 2}
+    - {fileID: 11400000, guid: 6a807ae6978461f4486fd64e556c98ee, type: 2}
   - id: Walls
     displayName: Walls
     icon: {fileID: 2800000, guid: fa57bfbed552d07478809fc1778425db, type: 3}
@@ -1492,7 +1496,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &646262620
 Transform:
   m_ObjectHideFlags: 0
@@ -1502,7 +1506,7 @@ Transform:
   m_GameObject: {fileID: 646262619}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.7500076, z: 95.358}
+  m_LocalPosition: {x: -111, y: 0.7500076, z: 95.358}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

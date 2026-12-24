@@ -277,7 +277,7 @@ public class AmbulanceService : MonoBehaviour
     }
 
     /// <summary>One step toward <paramref name="goal"/>, a bit faster than the stretcher so nobody trails; facing the way they go, else <paramref name="face"/>.</summary>
-    private static void Walk(Transform m, Animator a, Vector3 goal, Vector3 face)
+    internal static void Walk(Transform m, Animator a, Vector3 goal, Vector3 face)
     {
         Vector3 old = m.position;
         m.position = Vector3.MoveTowards(old, goal, WalkSpeed * 1.5f * Time.deltaTime);
@@ -293,7 +293,7 @@ public class AmbulanceService : MonoBehaviour
     private const float Step = 0.25f;
 
     /// <summary>The walk from one point to the other as evenly spaced points on the floor (steps and ramps included). Null = no way.</summary>
-    private static List<Vector3> Way(Vector3 from, Vector3 to)
+    internal static List<Vector3> Way(Vector3 from, Vector3 to)
     {
         var filter = new NavMeshQueryFilter { agentTypeID = EmployeeCar.HumanAgent, areaMask = NavMesh.AllAreas };
         if (!NavMesh.SamplePosition(from, out var a, 3f, filter) || !NavMesh.SamplePosition(to, out var b, 2f, filter)) return null;
@@ -324,7 +324,7 @@ public class AmbulanceService : MonoBehaviour
         return p.y;
     }
 
-    private static Vector3 At(List<Vector3> way, float s)
+    internal static Vector3 At(List<Vector3> way, float s)
     {
         float f = Mathf.Clamp(s / Step, 0f, way.Count - 1);
         int i = Mathf.Min((int)f, way.Count - 2);

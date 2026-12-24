@@ -140,7 +140,7 @@ public class FinancialBreakdownPanel : ITopBarPanel
 
             bool expandable = cat == FinanceCategory.Wages
                            || cat == FinanceCategory.Maintenance
-                           || cat == FinanceCategory.Electricity
+                           || cat == FinanceCategory.Utilities
                            || cat == FinanceCategory.Groundskeeping
                            || cat == FinanceCategory.ContractLabor
                            || cat == FinanceCategory.LossPrevention
@@ -355,7 +355,7 @@ public class FinancialBreakdownPanel : ITopBarPanel
     {
         FinanceCategory.Wages             => "By Tier / Role",
         FinanceCategory.Maintenance       => "By Area",
-        FinanceCategory.Electricity       => "By Type",
+        FinanceCategory.Utilities         => "By Type",
         FinanceCategory.Groundskeeping    => "By Category",
         FinanceCategory.ContractLabor     => "By Role",
         FinanceCategory.LossPrevention    => "By Source",

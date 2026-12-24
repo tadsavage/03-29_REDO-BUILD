@@ -104,6 +104,19 @@ public class TruckController : MonoBehaviour
     [Tooltip("The trailer's rear tandem axle in the rig's own unrotated local space. The back-in plans its path for THIS point, so the trailer's rear leads the turn like a real reversing trailer.")]
     [SerializeField] private Vector3 trailerRearAxleLocalOffset = new Vector3(0f, 0.54f, -7.19f);
 
+    [Header("LTL truck (Truck_LTL prefab, built by LtlTruckBuilder)")]
+    [Tooltip("Metres the trailer is shorter than the regular one: its rear sits this much closer to the cab. 0 = the regular truck.")]
+    [SerializeField] private float trailerCut = 0f;
+
+    /// <summary>The short truck for loads of 12 pallets or less (GameCore.Inventory.LtlRules).</summary>
+    public bool IsLtl => trailerCut > 0f;
+    /// <summary>Metres this trailer's rear sits further forward than a regular one's.</summary>
+    public float TrailerCut => trailerCut;
+    /// <summary>Floor positions on this trailer. LtlRules.DeckSlot(0 .. FloorSlots-1) are the ones it has.</summary>
+    public int FloorSlots => IsLtl ? GameCore.Inventory.LtlRules.FloorSlots : PalletSlotCount;
+    /// <summary>A floor position at the trailer's doors.</summary>
+    internal int RearSlot => IsLtl ? GameCore.Inventory.LtlRules.FirstColumn : 0;
+
     // Back-in path (rear axle): quarter turn = quadratic Bezier _biP0 -> _biP1 (corner) -> _biP2 (line-up), then straight to _biAxleTo.
     private Vector3 _biP0, _biP1, _biP2, _biAxle, _biAxleTo;
     private float _biT, _biLen;
@@ -762,6 +775,7 @@ private DockSlot        _dock;
         int built = 0;
         if (hasSlotMetadata)
         {
+            var shortDeck = IsLtl ? GameCore.Inventory.LtlRules.Remap(shipment) : null;   // the plan is made for a full trailer
             for (int i = 0; i < shipment.LineItems.Count; i++)
             {
                 var item = shipment.LineItems[i];
@@ -779,7 +793,8 @@ private DockSlot        _dock;
                 if (item.ReceivedQuantity >= item.Quantity) continue;
 
                 var sku = inventoryService?.GetSkuData(item.SkuId);
-                if (BuildOnePallet(loadParent, sku, item.SkuId, item.FloorSlotIndex, item.PalletTier, i))
+                int floorSlot = shortDeck != null && shortDeck.TryGetValue(item.FloorSlotIndex, out int moved) ? moved : item.FloorSlotIndex;
+                if (BuildOnePallet(loadParent, sku, item.SkuId, floorSlot, item.PalletTier, i))
                     built++;
             }
         }
@@ -796,9 +811,9 @@ private DockSlot        _dock;
                 var sku = inventoryService?.GetSkuData(item.SkuId);
                 int perPallet = sku != null ? Mathf.Max(1, sku.Ti * sku.Hi) : Mathf.Max(1, item.Quantity);
                 int pallets = Mathf.Max(1, Mathf.CeilToInt((item.Quantity - item.ReceivedQuantity) / (float)perPallet));
-                for (int p = 0; p < pallets && slot < PalletSlotCount * 2; p++, slot++)
+                for (int p = 0; p < pallets && slot < FloorSlots * 2; p++, slot++)
                 {
-                    int floorSlot = slot % PalletSlotCount, tier = slot / PalletSlotCount;
+                    int floorSlot = IsLtl ? GameCore.Inventory.LtlRules.DeckSlot(slot % FloorSlots) : slot % PalletSlotCount, tier = slot / FloorSlots;
                     if (BuildOnePallet(loadParent, sku, item.SkuId, floorSlot, tier, slot))
                         built++;
                 }
@@ -2387,6 +2402,7 @@ private DockSlot        _dock;
     {
         var nav5 = FindDockWaypoint("TruckNavPoint5");
         Vector3 p = nav5 != null ? nav5.position + DockYardForward(_dock) * dockBackInTrim : DockPositionFor(_dock);
+        p -= DockYardForward(_dock) * trailerCut;   // a shorter trailer: the cab stops closer, the rear at the same place
         p.y = _groundY;
         return p;
     }

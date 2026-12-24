@@ -142,7 +142,8 @@ public class PalletCard : MonoBehaviour
         _fill.style.width = Length.Percent(full > 0 ? Mathf.Clamp01(cases / (float)full) * 100f : cases > 0 ? 100f : 0f);
 
         var f = Facts(record, out var task);
-        _date.text = SpoilageService.Active && record != null && sku != null && cases > 0 ? SpoilageRules.CardLine(record.ExpirationDayNumber, SpoilageService.Today, f.Rotten) : "";
+        _date.text = SpoilageService.Active && record != null && sku != null && cases > 0 ? SpoilageRules.CardLine(record.ExpirationDayNumber, SpoilageService.Today, f.Rotten)
+            + (!f.Rotten && CoolingService.IsCold(_pallet.transform.position) ? ", in the cold" : "") : "";
         _date.style.display = _date.text != "" && !f.Rotten ? DisplayStyle.Flex : DisplayStyle.None;
         _date.style.color = record != null && record.ExpirationDayNumber >= 0 && SpoilageRules.DaysLeft(record.ExpirationDayNumber, SpoilageService.Today) <= 1 ? (Color)new Color32(0xB8, 0x2A, 0x1E, 255) : (Color)Ink;
         DumpButton(record, f);

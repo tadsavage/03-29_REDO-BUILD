@@ -185,6 +185,8 @@ namespace GameCore.Hud
 
             SpoilageService.KeepAlerts();
             WasteService.KeepAlerts();
+            CoolingService.KeepAlerts();
+            MessService.KeepAlerts();
             HudAlerts.EndSweep();
         }
 

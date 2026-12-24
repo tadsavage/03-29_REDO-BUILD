@@ -36,12 +36,12 @@ public class ShiftManagerPanel : IUIPanel
     private static readonly EmployeeRole[] RoleOrder =
     {
         EmployeeRole.OrderSelector, EmployeeRole.Receiver, EmployeeRole.ReachTruckOperator, EmployeeRole.DockStockerOperator,
-        EmployeeRole.Buyer, EmployeeRole.HR, EmployeeRole.Supervisor,
+        EmployeeRole.Buyer, EmployeeRole.HR, EmployeeRole.Supervisor, EmployeeRole.Sanitation,
     };
 
     private static readonly Color[] RoleColors =
     {
-        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f), new Color(0.93f, 0.45f, 0.70f), new Color(0.95f, 0.82f, 0.35f), new Color(0.40f, 0.82f, 0.80f),
+        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f), new Color(0.93f, 0.45f, 0.70f), new Color(0.95f, 0.82f, 0.35f), new Color(0.40f, 0.82f, 0.80f), new Color(0.62f, 0.78f, 0.42f),
     };
 
     private class Draft
