@@ -258,3 +258,30 @@ Code: `VendingRules` (tested). Off in HAL blocks. At the start of an ordinary br
 - Junk feels -1, okay +1, good +3, a favourite adds to it, the same thing again and again takes away. A good or bad day at the machine counts for at most 4 points per person per day. It goes to Fun, half of it to Appreciated.
 - An empty machine: -2, once a day. 1 item in 20 gets stuck and is kicked loose.
 - Simulated (rules only, 20 people, 14 days, Fun starts at 35): junk $196 a day, Fun 27.6; good food $50 a day, Fun 51.4.
+
+## Supervisors step 4: trouble (built 2026-12-24)
+
+Numbers in `TroubleRules` (tested). Every worker holds a grudge (0-100) per supervisor: respect lost counts double, respect earned takes it off again. Per hour: +1.2 no respect, +0.6 feared (slower the higher it is), -1.5 decent boss. Favourites never hold one.
+
+| What | When |
+|---|---|
+| Jealousy | a favourite gets praise, a lesson or a blind eye: respect -2 for everybody within 12 m |
+| Complaint | grudge 40+, 15% an hour, one a day per supervisor, once in 4 days per person. Ignored 3 days: grudge +10, Appreciated -6 |
+| Prank | grudge 50+, 12% an hour, one a day per supervisor. Caught 15% (Eagle Eye 40%, Always On The Phone 3%) |
+| Looking for another job | grudge 70+ two midnights in a row; a raise takes 30 off |
+| Talk (one answer a day) | 28-40% of one weakness; gone at 100%, 3 in 10 become the good side |
+| Course | $1,500, 60%, once a week, away for the shift |
+| Warning | bad sides off for 3 days, Appreciated -10 |
+| Back them | supervisor +6, everybody who complained -8 and grudge +10 |
+| Turnaround | respect 62+ and 2 to 5 days together with a boss with good sides: a bad trait turns good, one HR step off |
+| Stops a fight | 65%; Cool Head 90%, Pushover 30%; a failed try catches a punch half the time |
+
+Simulated (rules only, 10 people, one supervisor on every shift, the player does nothing): complaints by day 14 / 21 and people looking for another job by day 14 / 21.
+
+| Supervisor | Complaints | Leaving |
+|---|---|---|
+| Hothead + Plays Favorites | 9 / 16 | 9 / 10 |
+| Hothead | 6 / 11 | 0 / 0 |
+| Pushover + Always On The Phone | 8 / 15 | 0 / 5 |
+| Plays Favorites | 8 / 15 | 0 / 2 |
+| Hothead + Leads By Example, or two good sides | 0 | 0 |

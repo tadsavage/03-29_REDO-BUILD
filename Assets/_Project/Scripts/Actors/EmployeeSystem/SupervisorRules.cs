@@ -15,11 +15,26 @@ public class Leadership
     public bool rolled;
     public List<LeadTrait> traits = new();
     public LeadFocus focus;                 // what the player asked them to care about (step 3)
+    // trouble (step 4), read through SupervisorTrouble. Days are game days, 0 = never.
+    public List<BossComplaint> complaints = new();
+    public int growthPair = -1;             // the LeadPair the player works on with them, and how far it is (0-100)
+    public float growth;
+    public int answerDay, courseDay, complaintDay, prankDay, turnedDay;
+    public int bestUntilDay;                // warned: on best behaviour before this day
+    public bool onBest;                     // ... which switches their bad sides off
 }
 
 /// <summary>What one worker thinks of one supervisor, 0-100 each. Saved on the worker's <see cref="EmployeeRecord.bossOpinions"/>.</summary>
 [Serializable]
-public class BossOpinion { public string boss; public float respect, fear; }
+public class BossOpinion
+{
+    public string boss;
+    public float respect, fear;
+    public float grudge;                    // 0-100 (step 4): complaints, pranks and in the end quitting
+    public int complainedDay, hotDays;      // hotDays = midnights in a row with more than they can take
+    public float turn;                      // how far this supervisor is with turning them around
+    public int hours;                       // worked together today
+}
 
 /// <summary>
 /// The numbers behind supervisors (docs/superpowers/specs/2026-12-24-supervisors-design.md, approved by Mr Savage), with no scene in them. Tested by SupervisorRulesTests.
@@ -54,6 +69,7 @@ public static class SupervisorRules
 
     public static bool Has(Leadership l, LeadPair p, bool good)
     {
+        if (!good && l != null && l.onBest) return false;      // warned: for a few days nobody notices
         if (l?.traits != null) foreach (var t in l.traits) if (t != null && t.pair == p && t.good == good) return true;
         return false;
     }
@@ -125,6 +141,7 @@ public static class SupervisorRules
     {
         o.respect = Mathf.Clamp(o.respect + respect, 0f, 100f);
         o.fear = Mathf.Clamp(o.fear + fear, 0f, 100f);
+        TroubleRules.AddGrudge(o, TroubleRules.GrudgeFor(respect));
     }
 
     /// <summary>Being told off, seen from the person it happens to: (respect, fear).</summary>

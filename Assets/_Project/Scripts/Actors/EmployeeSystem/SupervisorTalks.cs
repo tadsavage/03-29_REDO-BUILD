@@ -148,14 +148,14 @@ public class SupervisorTalks : MonoBehaviour
     public static void AddActions(EmployeeIdentity e, List<string> choices)
     {
         if (e == null || e.Record == null) return;
-        if (e.Record.role == EmployeeRole.Supervisor) { SupervisorCoaching.AddFocusActions(e.Record, choices); return; }
+        if (e.Record.role == EmployeeRole.Supervisor) { SupervisorTrouble.AddActions(e.Record, choices); SupervisorCoaching.AddFocusActions(e.Record, choices); return; }
         if (!Offers(e)) return;
         choices.Add(ActionCheer); choices.Add(ActionPraise); choices.Add(ActionMove); choices.Add(ActionTrain);
     }
 
     public static bool TryAction(string action, EmployeeIdentity e)
     {
-        if (SupervisorCoaching.TryFocus(action, e)) return true;
+        if (SupervisorCoaching.TryFocus(action, e) || SupervisorTrouble.TryAction(action, e)) return true;
         K kind;
         switch (action)
         {
@@ -419,6 +419,7 @@ public class SupervisorTalks : MonoBehaviour
             Apply(t, effect);
             if (SupervisorTalkRules.Teaches(t.kind)) how += Taught(t);
             Report(t, how, t.reaction == R.Sulk && !t.own);
+            if (t.kind is K.Praise or K.Train && t.boss != null && SupervisorService.IsFavourite(t.e.Record, t.boss.Record)) SupervisorTrouble.Favoured(t.boss, t.e);
             if (t.kind == K.Overtime) EmployeeOvertimeService.Agreed(t.e, t.hours, SupervisorTalkRules.OvertimeMorale(EmployeeOvertimeService.MoraleFor(t.e.Record, t.hours), t.reaction, Respected(t)));
             else if (t.kind == K.SendHome) EmployeeOvertimeService.GoesHome(t.e, effect.morale);
             if (coffee) Coffee(t);

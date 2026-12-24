@@ -10,7 +10,8 @@ using UnityEngine;
 public class RotFx : MonoBehaviour
 {
     private static readonly Dictionary<GameObject, RotFx> s_all = new();
-    private static Material s_slime, s_cloud;
+    private static Material s_slime, s_sludge, s_cloud;
+    private bool _rats;   // ruined by rats: brown, not green
     private static Transform s_root;
 
     private Transform _pallet;
@@ -20,7 +21,7 @@ public class RotFx : MonoBehaviour
     private Mesh _mesh, _puddleMesh;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_all.Clear(); s_slime = s_cloud = null; s_root = null; }
+    private static void ResetStatics() { s_all.Clear(); s_slime = s_sludge = s_cloud = null; s_root = null; }
 
     public static void On(GameObject pallet, string palletId)
     {
@@ -88,6 +89,13 @@ public class RotFx : MonoBehaviour
             s_slime.EnableKeyword("_EMISSION");
             s_slime.SetColor("_EmissionColor", new Color(0.05f, 0.13f, 0.01f));
         }
+        _rats = PestService.IsRuined(_palletId);
+        if (_rats && s_sludge == null)
+        {
+            s_sludge = new Material(s_slime) { name = "RatSludge" };
+            s_sludge.SetColor("_BaseColor", new Color(0.27f, 0.16f, 0.06f));
+            s_sludge.SetColor("_EmissionColor", new Color(0.04f, 0.02f, 0.005f));
+        }
         _mesh = Slime(box, rng);
         Part("Slime", _mesh);
         _puddleMesh = Puddle(box, rng);
@@ -105,7 +113,8 @@ public class RotFx : MonoBehaviour
         main.startLifetime = new ParticleSystem.MinMaxCurve(3f, 5f);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0.03f, 0.12f);
         main.startSize = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
-        main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.78f, 0.10f, 0.34f), new Color(0.62f, 0.80f, 0.16f, 0.24f));
+        main.startColor = _rats ? new ParticleSystem.MinMaxGradient(new Color(0.34f, 0.22f, 0.09f, 0.46f), new Color(0.52f, 0.38f, 0.20f, 0.30f))
+            : new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.78f, 0.10f, 0.34f), new Color(0.62f, 0.80f, 0.16f, 0.24f));
         main.gravityModifier = -0.012f;
         Fade(cloud);
         Shape(cloud, new Vector3(box.size.x * 1.15f, box.size.y, box.size.z * 1.15f), 5f);
@@ -172,7 +181,7 @@ public class RotFx : MonoBehaviour
         go.transform.SetParent(transform, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = s_slime;
+        mr.sharedMaterial = _rats ? s_sludge : s_slime;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return go;
     }

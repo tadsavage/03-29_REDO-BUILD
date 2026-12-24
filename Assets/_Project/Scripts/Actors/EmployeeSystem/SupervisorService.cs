@@ -157,10 +157,8 @@ public static class SupervisorService
         Say(boss, Fresh(boss, pet ? SupervisorLines.LetPetGo : SupervisorLines.LetGo), 4f);
         var o = Opinion(e.Record, boss.Record);
         if (pet) SupervisorRules.Change(o, 2f, -2f);
-        else { var (r, f) = SupervisorRules.LetGo; SupervisorRules.Change(o, r, f); }
-        if (pet)
-            foreach (var other in Around(e, 12f))
-                if (other != boss && !IsFavourite(other.Record, boss.Record)) { SupervisorRules.Change(Opinion(other.Record, boss.Record), -2f, 0f); EmployeeFeelings.Add(other, Feeling.Appreciated, -1f); }
+        else { var (r, f) = SupervisorRules.LetGo; float g = o.grudge; SupervisorRules.Change(o, r, f); o.grudge = g; }   // nobody holds it against them
+        if (pet) SupervisorTrouble.Favoured(boss, e);
         SystemsLogWindow.Log($"{boss.Record.employeeName} saw {e.Record.employeeName} ({HrRules.Name(what).ToLowerInvariant()}) and let it go.");
         return true;
     }
@@ -206,6 +204,9 @@ public static class SupervisorService
                 SupervisorRules.Toward(Opinion(r, b.Record),
                     SupervisorRules.RespectTarget(l, b.Record.skillLevel, EmployeeTraits.Has(r, TraitPair.Outlook, true), EmployeeTraits.Has(r, TraitPair.Outlook, false), pet, Pair(r, b.Record, 3) * 2f - 1f),
                     SupervisorRules.FearTarget(l, EmployeeTraits.Has(r, TraitPair.Skin, false), EmployeeTraits.Has(r, TraitPair.Skin, true), pet, HrRules.Scared(HrService.Of(r), day)) + CoachRules.FocusFear(SupervisorCoaching.Focus(b.Record)));
+                var o = Opinion(r, b.Record);
+                o.hours++;
+                TroubleRules.AddGrudge(o, TroubleRules.GrudgeHour(o.respect, o.fear, pet, o.grudge));
             }
         }
         foreach (var e in all)

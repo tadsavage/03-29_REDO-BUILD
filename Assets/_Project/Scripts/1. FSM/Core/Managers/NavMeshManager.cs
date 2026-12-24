@@ -685,7 +685,7 @@ public class NavMeshManager : MonoBehaviour
     {
         if (!_skipRatBakeWithoutRats || surface == null) return false;
         if (NavMesh.GetSettingsNameFromID(surface.agentTypeID) != "Rat") return false;
-        if (RatBehavior.Count > 0) return false;
+        if (RatBehavior.Count > 0 || PestService.Count > 0) return false;   // hidden in their nests they have no bodies
         _ratSurfaceSkipped = true;
         return true;
     }
@@ -693,9 +693,26 @@ public class NavMeshManager : MonoBehaviour
     /// <summary>Called by RatBehavior.Awake. If the Rat surface was skipped because no rats existed, bake it now.</summary>
     public void NotifyRatAppeared()
     {
+        if (!_ratSurfaceFound) WakeRatSurface();
         if (!_ratSurfaceSkipped) return;
         _ratSurfaceSkipped = false;
         MarkDirty(false);
+    }
+
+    // The "Rat Mesh" object is switched off in Main.unity, so it is not in _surfaces and rats had no floor at all (found 2026-12-24).
+    // It is switched on the first time a rat turns up, and baked from then on while there are rats.
+    private bool _ratSurfaceFound;
+
+    private void WakeRatSurface()
+    {
+        _ratSurfaceFound = true;
+        foreach (var surface in Object.FindObjectsByType<NavMeshSurface>(FindObjectsInactive.Include))
+        {
+            if (surface == null || _surfaces.Contains(surface) || NavMesh.GetSettingsNameFromID(surface.agentTypeID) != "Rat") continue;
+            surface.gameObject.SetActive(true);
+            _surfaces.Add(surface);
+            _ratSurfaceSkipped = true;
+        }
     }
 
     private bool TryGridBounds(out Bounds b)

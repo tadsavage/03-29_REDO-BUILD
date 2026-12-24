@@ -7,6 +7,15 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24: RATS + CONTRACT EXTERMINATOR (round 1 of 3) - compiled, EditMode 447/447, seen in Play, committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-rodents*` (approved). Round 2 = rat phobia, morale, a "BuzzReel" video (-200 reputation), inspector. Round 3 = 1.25 m mother rat after 10 days. Both only after he has played round 1.
+- Rats come from old rot or messes, double at 02:00 (max 24), grow with age, nest in pallets at dawn and ruin them (brown sludge; destroy only). Staff > Pest Control: never / monthly / weekly / daily, or send him now. Off in HAL blocks. Saved in `SaveData.pests`.
+- Code `Scripts/Gameplay/Pests/`: `PestRules` (every number, tested), `PestService`, `NestFx`, `ExterminatorVisit` (the vending van, painted), `PestUI`; bodies = `RatBehavior` managed mode.
+- The "Rat Mesh" NavMeshSurface is INACTIVE in Main.unity; `NavMeshManager.NotifyRatAppeared` switches it on. Without it rats stand frozen.
+- Seen in Play (slot 3, rats added and clock jumped by hand): one arriving from rot, breeding, nests, ruined pallets, pallet card, save + load, the window, the van and man, rats hidden by morning. NOT seen: a real mouse, days of real play, nest droppings close up, a monthly or daily contract firing, the van fallback with no road.
+- Testing gotcha: jumping days with `RestoreTime` can finish the running player block (writes `Block_N.md` + `player_scoreboard.json`): put them back.
+
 ## 2026-12-24: BATHROOMS, CLOGS, FIRST CLEANER (build 1 of 3) - compiled 0 errors, EditMode 440/440, seen in Play, NOT committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-24-bathrooms*` (approved). Build 2 = full sanitation (carts, brooms, rounds, trash), build 3 = stains, spills, cobwebs, pests: only after he has played build 1. Numbers + simulation: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
@@ -38,20 +47,27 @@
 - Median frame, Editor: off 29.6 ms, everything burning 29.5, jackpot 30.2.
 - Seen in Play (states set by hand; coins also through real `MoneyService` order money): every effect, widgets open and closed, paused, Calm, Off, the Settings button by command, a load (no coins). NOT seen: any of it coming up by itself over days, the 1-hour rule and a real perfect night (rules tested only), a HAL block, 4:3, a real mouse, a standalone build; the sounds not heard by ear.
 
-## 2026-12-24: SUPERVISORS step 3 (coaching, praise, lessons, focus, skill = speed) - compiled 0 errors, EditMode 425/425, seen in Play, NOT committed
+## 2026-12-24: SUPERVISORS step 4 (grudges, complaints, pranks, quitting over a boss, turnarounds, fights) - compiled 0 errors, EditMode 460/460, seen in Play, committed
 
-- Plan `docs/superpowers/plans/2026-12-24-supervisors-step3.md`, numbers `Shifts_Morale_Traits_Design.md`. `CoachRules` = every number (tested), `SupervisorCoaching` = what supervisors start by themselves + the focus (asked by `HrService` before each walk). New `TalkKind`s Praise / Coach / Train never open the card. Focus saved on `lead.focus`, the rest on `EmployeeRecord.taught`. Left: step 4 (trouble, and breaking up fights).
+- Plan `docs/superpowers/plans/2026-12-24-supervisors-step4.md`, numbers `Shifts_Morale_Traits_Design.md`. `TroubleRules` (every number, tested), `SupervisorTrouble` (hour, midnight, the player's answers, alerts) + `.Pranks` (sign, cushion, pulling a fight apart), `BossTalkUI` = the word with a supervisor (alert, Staff Files, Actions "Talk About Leading"). Saved on `BossOpinion` and `Leadership`; pranks and signs are not saved. The supervisor design is complete.
+- `SupervisorRules.Change` also moves the grudge (2x the lost respect). `Leadership.onBest` (a warning) hides bad traits in `SupervisorRules.Has`; a supervisor can end up with NO traits (weakness worked off).
+- Seen in Play (slot 3, supervisors hired by command, states set by hand): complaints + alert, the window, a sign put on and worn while walking, the cushion, a fist fight broken up twice, midnight (looking for another job over a boss, a turnaround, an ignored complaint), course (sent home), talks until a trait flipped, warning, save + load, Staff Files.
+- NOT seen: any of it starting by itself over days, a supervisor failing to stop a fight or catching a punch, the sign being found, a prank caught with an HR office (called by hand without one), jealous remarks, a real mouse, the sign text after its last size change, 4:3, a HAL block; the cushion sound not heard by ear.
+
+## 2026-12-24: SUPERVISORS step 3 (coaching, praise, lessons, focus, skill = speed) - compiled 0 errors, EditMode 425/425, seen in Play, committed
+
+- Plan `docs/superpowers/plans/2026-12-24-supervisors-step3.md`, numbers `Shifts_Morale_Traits_Design.md`. `CoachRules` = every number (tested), `SupervisorCoaching` = what supervisors start by themselves + the focus (asked by `HrService` before each walk). New `TalkKind`s Praise / Coach / Train never open the card. Focus saved on `lead.focus`, the rest on `EmployeeRecord.taught`. Step 4 = section above.
 - `WorkPace.Skill` = hand work only (x0.88 to x1.12: picking, receiving bar, fork lift), 1 in HAL blocks. `EmployeeStatSystem.AddSkill` is the only place people level up.
 - FIXED, older faults: `CrewStage` left the last metre of a walk active, so AiNavigation called the person stuck and sent them to a waypoint in the middle of a scene (use `CrewStage.StandStill`); `BreakService.SendDriversBackToMachines` took drivers out of talks and scenes; speech bubbles hung 2 m too high over some people (meshes with a 4 m box).
 - Seen in Play (slot 3, supervisors hired by command, some values set by hand): lessons ordered and by themselves (drivers and people on foot), a queue of lessons, overtime cutting a lesson short and going before waiting lessons, praise, coaching (started by command), somebody sent for coffee, focus buttons (shown, not clicked), save + load in a lesson (the lesson is lost, the rest kept). NOT seen: coaching after a mistake they caught themselves, praise not earned, Push / Safety on the floor, faster picking / receiving / forks on screen, a level-up, a real mouse, days of play, 4:3, a HAL block.
 
-## 2026-12-24: SUPERVISORS step 2 (conversations, step-in card) - compiled 0 errors, EditMode 381/381, seen in Play, NOT committed
+## 2026-12-24: SUPERVISORS step 2 (conversations, step-in card) - compiled 0 errors, EditMode 381/381, seen in Play, committed
 
-- Plan `docs/superpowers/plans/2026-12-24-supervisors-step2.md`, numbers + simulation `Shifts_Morale_Traits_Design.md`. `SupervisorTalks` = orders, walking over, talking, outcome; `SupervisorTalkUI` = card on the right. Overtime / Send Home go through `SupervisorTalks.Order` first; `EmployeeOvertimeService.AskStraight` / `SendHomeStraight` = the old way. New Actions "Send Boss: Cheer Up" / "Get Moving". Step 3 = section above. Left: step 4.
+- Plan `docs/superpowers/plans/2026-12-24-supervisors-step2.md`, numbers + simulation `Shifts_Morale_Traits_Design.md`. `SupervisorTalks` = orders, walking over, talking, outcome; `SupervisorTalkUI` = card on the right. Overtime / Send Home go through `SupervisorTalks.Order` first; `EmployeeOvertimeService.AskStraight` / `SendHomeStraight` = the old way. New Actions "Send Boss: Cheer Up" / "Get Moving". Steps 3 and 4 = sections above.
 - The worker is held by `CrewStage`, the supervisor by `SupervisorTalks.IsBoss` (HrService keeps its hands off both). Clips by exact name: `MoodClipLibrary.Exact` ("Talking" also matches "Sitting Talking" with `Named`).
 - Seen in Play (slot 3, supervisors hired by command, some moods set by hand): all four orders, yes / blow-up / refusal, all three endings the player can give bar "Back up", no answer, two cards in a row, a bonus charged, waiting for a break and for a driver on a machine, both supervisors leaving on the way, no supervisor, a load in the middle of an order. NOT seen: a real mouse on the card or in the Actions menus, bargaining and "talk them round" on screen, a supervisor and HR wanting the same person, a load with the card open, 4:3, a HAL block, days of play.
 
-## 2026-12-24: SUPERVISORS step 1 (leadership traits, respect, fear) - compiled 0 errors, EditMode 369/369, seen in Play, NOT committed
+## 2026-12-24: SUPERVISORS step 1 (leadership traits, respect, fear) - compiled 0 errors, EditMode 369/369, seen in Play, committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-24-supervisors*` (approved; big talks = the player steps in). Step 2 = section above. Left: 3 coaching / praise / training + skill changes speed, 4 trouble. Off in HAL blocks.
 - `SupervisorRules` (numbers, tested) / `SupervisorLines` / `SupervisorService` (called from `HrService`, which still owns patrols and catching). Saved on `EmployeeRecord.lead` + `.bossOpinions`. Rules + simulation: `Shifts_Morale_Traits_Design.md`.

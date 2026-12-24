@@ -176,6 +176,7 @@ namespace GameCore.Hud
 
             // People who want a raise, look for another job or gave notice.
             JobTalkService.KeepAlerts();
+            SupervisorTrouble.KeepAlerts();
             SurveyService.KeepAlerts();
 
             // Cash below the floor.

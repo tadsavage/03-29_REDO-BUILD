@@ -134,6 +134,7 @@ public static class JobTalkService
         {
             case RaiseReaction.Happy:
                 SetWage(r, full);
+                SupervisorTrouble.Soothed(r);
                 EmployeeMorale.ApplyMoodEvent(r, EmployeeMorale.MoodEvent.Raise);
                 if (leaving) EmployeeCareer.Note(r, "Took back their notice", 1);
                 Say(r, leaving ? "Fine. I'll stay. But I'm keeping the resume." : "Seriously? Thank you, boss!");
@@ -197,7 +198,7 @@ public static class JobTalkService
         r.overtimeFromMinute = r.overtimeUntilMinute = -1;
         SystemsLogWindow.LogWarning($"{r.employeeName} {how}.");
         HudAlerts.Raise("quit:" + r.employeeGuid, HudAlertLevel.Danger, $"{r.employeeName} quit",
-            $"{r.employeeName} {how}. Biggest gripe: {EmployeeFeelings.Why(r, EmployeeFeelings.Worst(r))}", null, 300f);
+            $"{r.employeeName} {how}. {Gripe(r)}", null, 300f);
         foreach (var o in EmployeeRegistry.Instance.All)
             if (o != null && o != e && o.Record != null && !o.SystemManaged) EmployeeFeelings.Add(o, Feeling.Fun, -JobTalkRules.QuitFunHit);
     }
@@ -261,6 +262,9 @@ public static class JobTalkService
         return IsSulking(r) ? "Sulking over a raise." : t.stage == 1 ? "Grumbling." : null;
     }
 
+    /// <summary>What it is about: a supervisor they can't take any more, else their worst feeling.</summary>
+    private static string Gripe(EmployeeRecord r) => SupervisorTrouble.WhyLeaving(r) ?? "Biggest gripe: " + EmployeeFeelings.Why(r, EmployeeFeelings.Worst(r));
+
     /// <summary>Once a second from HudAlertsRuntime, inside its sweep.</summary>
     public static void KeepAlerts()
     {
@@ -274,7 +278,7 @@ public static class JobTalkService
                 HudAlerts.Keep("raise:" + guid, HudAlertLevel.Warning, $"{r.employeeName} wants a word about money",
                     t.promised ? "You promised to talk about it today." : $"Earns ${r.hourlyWage:0.00} an hour. Going rate ${EmployeeFeelings.GoingRate(r):0.00}.",
                     null, () => JobTalkUI.Open(guid), "Click to talk");
-            string gripe = t.stage >= 2 ? "Biggest gripe: " + EmployeeFeelings.Why(r, EmployeeFeelings.Worst(r)) : null;
+            string gripe = t.stage >= 2 ? Gripe(r) : null;
             Vector3? where = ShiftDutyService.IsHome(e) ? (Vector3?)null : e.transform.position;
             if (t.stage >= 3)
                 HudAlerts.Keep("notice:" + guid, HudAlertLevel.Danger, $"{r.employeeName} gave notice",

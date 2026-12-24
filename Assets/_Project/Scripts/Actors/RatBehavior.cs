@@ -206,6 +206,8 @@ public class RatBehavior : MonoBehaviour
     {
         if (_dying) return;
 
+        if (_homing) { FaceTravel(); return; }   // running for the nest: nothing turns it aside
+
         RefreshThreats();
 
         // 1. Exterminator: flushes the rat out and may catch it.
@@ -238,11 +240,16 @@ public class RatBehavior : MonoBehaviour
             return;
         }
 
-        UpdateAge();
-        UpdateBreeding();
+        if (!Managed) { UpdateAge(); UpdateBreeding(); }
         UpdateInvestigationTrigger();
         UpdateSoundEffects();
 
+        FaceTravel();
+    }
+
+    private void FaceTravel()
+    {
+        if (agent == null || !agent.isActiveAndEnabled) { SetAnimWalking(false); return; }
         // Animator sync
         float speed   = agent.velocity.magnitude;
         bool  moving  = speed > 0.1f && !agent.isStopped;
@@ -348,26 +355,23 @@ public class RatBehavior : MonoBehaviour
         }
     }
 
-    // ── Rats the smell of rot brought in (SpoilageService, 2026-12-23) ─────────────────────────────
+    // ── Rats of the infestation (PestService, 2026-12-24) ────────────────────────────────────────
 
-    private static readonly List<RatBehavior> s_rotRats = new();
-    public static int RotRats { get { s_rotRats.RemoveAll(r => r == null); return s_rotRats.Count; } }
+    /// <summary>A body for one rat of the saved infestation: PestService ages, breeds and counts it, so it does none of that itself.</summary>
+    public bool Managed { get; private set; }
+    public int PestId { get; private set; }
+    public bool Dying => _dying;
+    public bool Homing => _homing;
+    private bool _homing;
 
-    /// <summary>A rat turns up a few metres from <paramref name="at"/>. False when the building is full of rats or there is no floor there.</summary>
-    public static bool SpawnNear(Vector3 at)
+    /// <summary>A rat appears on the floor at <paramref name="at"/>. Null while there is no floor for rats there (yet).</summary>
+    public static RatBehavior Spawn(Vector3 at, int pestId)
     {
-        if (_globalRatCount >= 15) return false;
-        GameObject prefab = null;
-        foreach (var reg in Resources.FindObjectsOfTypeAll<ObjDataRegistry>())
-        {
-            foreach (var so in reg.buttonSOs)
-                if (so != null && so.prefab != null && so.prefab.GetComponent<RatBehavior>() != null) { prefab = so.prefab; break; }
-            if (prefab != null) break;
-        }
-        if (prefab == null) return false;
-        var off = Random.insideUnitCircle.normalized * 3f;
-        at = new Vector3(at.x + off.x, 1.12f, at.z + off.y);
-        if (!NavMesh.SamplePosition(at, out NavMeshHit hit, 3f, NavMesh.AllAreas)) return false;
+        NavMeshManager.Instance?.NotifyRatAppeared();   // the rat floor is not baked while there are no rats
+        var prefab = Prefab();
+        var walker = prefab != null ? prefab.GetComponent<NavMeshAgent>() : null;
+        var floor = new NavMeshQueryFilter { agentTypeID = walker != null ? walker.agentTypeID : 0, areaMask = NavMesh.AllAreas };
+        if (walker == null || !NavMesh.SamplePosition(at, out NavMeshHit hit, 4f, floor)) return null;
         var rat = Instantiate(prefab, hit.position, Quaternion.identity);
         foreach (var type in new System.Type[] { typeof(PlacedObject), typeof(BuildingData), typeof(BuildingHighlighter) })
         {
@@ -376,15 +380,43 @@ public class RatBehavior : MonoBehaviour
         }
         var b = rat.GetComponent<RatBehavior>();
         b.ratPrefab = prefab;
-        s_rotRats.Add(b);
-        return true;
+        b.Managed = true;
+        b.PestId = pestId;
+        return b;
     }
 
-    /// <summary>The rot is gone: the rats it brought in leave too.</summary>
-    public static void SendRotRatsAway()
+    /// <summary>The rat's own prefab, from the build list.</summary>
+    public static GameObject Prefab()
     {
-        foreach (var r in s_rotRats) if (r != null) Destroy(r.gameObject);
-        s_rotRats.Clear();
+        foreach (var reg in Resources.FindObjectsOfTypeAll<ObjDataRegistry>())
+            foreach (var so in reg.buttonSOs)
+                if (so != null && so.prefab != null && so.prefab.GetComponent<RatBehavior>() != null) return so.prefab;
+        return null;
+    }
+
+    /// <summary>Daylight: run for the nest and be gone.</summary>
+    public void GoHome(Vector3 nest)
+    {
+        if (_dying || _homing) return;
+        _homing = true;
+        StopAllCoroutines();
+        ExposeNow();
+        StartCoroutine(HomeRoutine(nest));
+    }
+
+    private IEnumerator HomeRoutine(Vector3 nest)
+    {
+        yield return null;
+        yield return StartCoroutine(WaitUntilOnNavMesh());
+        if (agent != null && agent.isOnNavMesh && NavMesh.SamplePosition(nest, out NavMeshHit hit, 4f, agent.areaMask))
+        {
+            agent.isStopped = false;
+            agent.speed = scurrySpeed * 1.3f;
+            agent.SetDestination(hit.position);
+            float until = Time.time + 12f;
+            while (Time.time < until && agent.isOnNavMesh && (agent.pathPending || agent.remainingDistance > 0.6f)) yield return null;
+        }
+        Destroy(gameObject);
     }
 
     private void SpawnBabyRat()
@@ -557,6 +589,17 @@ public class RatBehavior : MonoBehaviour
 
             float boldness = Boldness();
 
+            if (Managed)
+            {
+                // Out at night looking for food; the gnawing that counts is done in the nest (PestService).
+                var food = Random.value < 0.4f ? FindNearestInventoryItem() : null;
+                if (food != null) yield return StartCoroutine(InvestigateRoutine(food));
+                yield return StartCoroutine(ScurryOff());
+                if (Random.value < 0.3f) yield return StartCoroutine(SniffRoutine());
+                else if (Random.value < 0.4f) yield return StartCoroutine(ScurryInCircles());
+                continue;
+            }
+
             // During work hours rats hide much more; after hours they scavenge more
             float adjustedHidingChance = hidingChance * (IsWorkHours() ? 1.8f : 0.4f);
             if (Random.value < adjustedHidingChance)
@@ -591,11 +634,11 @@ public class RatBehavior : MonoBehaviour
         agent.SetDestination(target.position);
         yield return StartCoroutine(WaitForPath(1.5f));
 
-        // Sniff at the object
-        agent.isStopped = true;
+        // Sniff at the object (a floor re-bake can take the agent off its mesh at any moment)
+        if (agent.isOnNavMesh) agent.isStopped = true;
         animator.SetTrigger("Sniff");
         yield return new WaitForSeconds(Random.Range(1.5f, 3f));
-        agent.isStopped = false;
+        if (agent.isOnNavMesh) agent.isStopped = false;
     }
 
     // ── Scavenging ────────────────────────────────────────────────────────────
@@ -885,6 +928,7 @@ public class RatBehavior : MonoBehaviour
     {
         if (_dying) return;
         _dying = true;
+        if (Managed) PestService.Killed(PestId);
         StopAllCoroutines();
         StartCoroutine(DeathRoutine());
     }
@@ -1018,11 +1062,14 @@ public class RatBehavior : MonoBehaviour
         int retries = 0;
         while (agent != null && !agent.isOnNavMesh && retries < 60)
         {
-            if (agent.isActiveAndEnabled &&
-                NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5f, NavMesh.AllAreas))
+            var floor = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
+            if (agent.isActiveAndEnabled && NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 5f, floor))
             {
                 if (Mathf.Abs(hit.position.y - transform.position.y) < 0.5f || retries > 10)
+                {
+                    agent.enabled = false; agent.enabled = true;   // a re-bake leaves an agent off the new floor until it is re-added
                     try { agent.Warp(hit.position); } catch { }
+                }
             }
             if (agent.isOnNavMesh) break;
             retries++;

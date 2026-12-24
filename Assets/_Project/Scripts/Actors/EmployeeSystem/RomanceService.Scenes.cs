@@ -50,13 +50,16 @@ public partial class RomanceService
         private Act _act;
         private long _since;
         private float _time, _lineAt, _hitAt;
-        private bool _turn;
+        private bool _turn, _tried;
+        private CrewStage.Part _boss;        // a supervisor on the way to pull them apart
+        private long _bossThere = -1;
 
         public void Start(long now) { _since = now; }
 
         public override bool Tick(long now)
         {
             if (_act != Act.Done && (one.Over || two.Over)) return false;   // someone was called away: it blows up another time
+            if (_act is Act.Yell or Act.Fists && how != Showdown.Shooting && Referee(now)) return false;
             switch (_act)
             {
                 case Act.Gather:
@@ -88,12 +91,37 @@ public partial class RomanceService
                     return false;
 
                 case Act.Fists:
-                    if (now - _since < 7) return true;
+                    if (now - _since < (Coming ? 14 : 7)) return true;
                     Over(Random.value < 0.5f ? one : two);
                     return false;
 
                 default: return now - _since < 4;
             }
+        }
+
+        private bool Coming => _boss != null && !_boss.Over && !_tried;
+
+        /// <summary>The nearest free supervisor comes running. True = they pulled them apart and it is over.</summary>
+        private bool Referee(long now)
+        {
+            if (_tried) return false;
+            if (_boss == null)
+            {
+                _boss = SupervisorTrouble.CallReferee(one.e, at);
+                if (_boss == null) { _tried = true; return false; }
+                cast.Add(_boss);
+                return false;
+            }
+            if (_boss.Over) { _tried = true; return false; }
+            if (!_boss.There) return false;
+            if (_bossThere < 0) { _bossThere = now; SupervisorTrouble.RefereeSpeaks(_boss.e); return false; }
+            if (now - _bossThere < 2) return false;
+            _tried = true;
+            if (!SupervisorTrouble.StopsFight(_boss.e, one.e, two.e, _act == Act.Fists)) return false;
+            State.dramas.Remove(d);
+            CrewStage.Leave(one); CrewStage.Leave(two);
+            Aftermath(d);
+            return true;
         }
 
         private void Over(CrewStage.Part hurt)

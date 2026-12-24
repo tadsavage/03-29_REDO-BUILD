@@ -55,7 +55,7 @@ public partial class HrService : MonoBehaviour
 
     private void OnDestroy() { if (s_instance == this) s_instance = null; Clear(); }
 
-    private static void Clear() { s_evidence.Clear(); s_slackers.Clear(); s_patrols.Clear(); s_said.Clear(); s_meeting = null; SupervisorService.Clear(); SupervisorTalks.Clear(); SupervisorCoaching.Clear(); }
+    private static void Clear() { s_evidence.Clear(); s_slackers.Clear(); s_patrols.Clear(); s_said.Clear(); s_meeting = null; SupervisorService.Clear(); SupervisorTalks.Clear(); SupervisorCoaching.Clear(); SupervisorTrouble.Clear(); }
 
     public static HrState State => s_state;
     public static HrState Capture() => s_state;
@@ -148,7 +148,7 @@ public partial class HrService : MonoBehaviour
     public static string Describe(EmployeeIdentity e)
     {
         if (e == null || e.Record == null || !Active) return null;
-        string talk = SupervisorTalks.Describe(e);
+        string talk = SupervisorTalks.Describe(e) ?? SupervisorTrouble.Describe(e);
         if (talk != null) return talk;
         if (s_meeting != null && s_meeting.e == e) return s_meeting.step == Step.Fetch ? "Called to HR: finishing the job first" : s_meeting.step == Step.Walk ? "On the way to HR" : "Sitting with HR";
         foreach (var s in s_slackers) if (s.e == e && s.started) return "Standing around";
@@ -411,6 +411,7 @@ public partial class HrService : MonoBehaviour
         }
         RomanceService.NewDay(day);
         SupervisorService.NewDay();
+        SupervisorTrouble.NewDay(day);
     }
 
     // ── loop ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -426,11 +427,12 @@ public partial class HrService : MonoBehaviour
         long now = GameWeek.NowMinute;
         ReportLate(now);
         long hour = now / 60;
-        if (_lastHour >= 0 && hour == _lastHour + 1) { HourOnTheFloor(now); SupervisorService.Hour(); }
+        if (_lastHour >= 0 && hour == _lastHour + 1) { HourOnTheFloor(now); SupervisorService.Hour(); SupervisorTrouble.Hour(now); }
         _lastHour = hour;
         TickSlackers(now);
         TickSupervisors(now);
         SupervisorService.Tick(now);
+        SupervisorTrouble.Tick(now);
         TickMeeting(now);
     }
 }

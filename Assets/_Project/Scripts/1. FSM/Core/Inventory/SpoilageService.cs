@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 /// Rot (2026-12-23). Once a second: every stock pallet without a code date gets one (that also covers saves from before code dates: their
 /// stock starts counting on the day of loading), and pallets past their date turn. Rotten = the record's IsContaminated, which is saved.
 /// Only pallets standing still turn: what is on forks, claimed by a job or already an order's freight is left alone.
-/// Rotten pallets get their stink from <see cref="RotFx"/>, are thrown out through <see cref="WasteService"/>, and draw rats.
+/// Rotten pallets get their stink from <see cref="RotFx"/>, are thrown out through <see cref="WasteService"/>, and draw rats (<see cref="PestService"/>).
 /// Off in HAL blocks: nothing is dated, turns or is refused there.
 /// </summary>
 public class SpoilageService : MonoBehaviour
@@ -17,14 +17,14 @@ public class SpoilageService : MonoBehaviour
     private static SpoilageService s_instance;
     private static readonly List<PalletMasterRecord> s_rotten = new();
     private static readonly List<Vector3> s_smells = new();
-    private static int s_tonight, s_ratHour = -1;
+    private static int s_tonight;
     private static Vector3 s_tonightAt;
     private float _next;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_instance = null; Clear(); }
 
-    private static void Clear() { s_rotten.Clear(); s_smells.Clear(); s_tonight = 0; s_ratHour = -1; }
+    private static void Clear() { s_rotten.Clear(); s_smells.Clear(); s_tonight = 0; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -118,27 +118,6 @@ public class SpoilageService : MonoBehaviour
         {
             SystemsLogWindow.LogWarning(turned == 1 ? "A pallet went bad. It has to go in a dumpster." : $"{turned} pallets went bad. They have to go in a dumpster.");
         }
-        Rats(today);
-    }
-
-    // ── rats ──────────────────────────────────────────────────────────────────────────────────────────────
-
-    private static void Rats(int today)
-    {
-        if (Time.timeScale <= 0f || !ServiceLocator.TryGet<SimulationTimeService>(out var clock) || clock == null) return;
-        int hour = clock.Day * 24 + clock.Hour;
-        if (s_ratHour < 0) s_ratHour = hour;
-        if (hour == s_ratHour) return;
-        s_ratHour = hour;
-        if (s_rotten.Count == 0) { RatBehavior.SendRotRatsAway(); return; }
-        for (int i = 0; i < s_rotten.Count; i++)
-        {
-            if (today - s_rotten[i].ExpirationDayNumber <= SpoilageRules.RatsAfterDays) continue;
-            if (RatBehavior.RotRats >= SpoilageRules.MaxRotRats) return;
-            if (Random.value >= SpoilageRules.RatChancePerHour) return;   // one roll an hour for the whole building
-            if (RatBehavior.SpawnNear(s_smells[Random.Range(i, s_smells.Count)])) SystemsLogWindow.LogWarning("The smell brought a rat in.");
-            return;
-        }
     }
 
     // ── alerts (called by HudAlertsRuntime every second) ──────────────────────────────────────────────────
@@ -146,6 +125,7 @@ public class SpoilageService : MonoBehaviour
     public static void KeepAlerts()
     {
         if (!Active) return;
+        PestService.KeepAlerts();
         if (s_rotten.Count > 0)
             GameCore.Hud.HudAlerts.Keep("rot", GameCore.Hud.HudAlertLevel.Danger, s_rotten.Count == 1 ? "A pallet has gone bad" : $"{s_rotten.Count} pallets have gone bad",
                 WasteService.Door == 0 ? "They can only go in a dumpster." : "Click a rotten pallet to send it to the dumpster.", s_smells[0],

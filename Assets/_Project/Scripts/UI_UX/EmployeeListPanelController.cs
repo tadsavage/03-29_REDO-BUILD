@@ -1059,7 +1059,12 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         head.style.marginTop = 10f;
         s.Add(head);
         if (count > 0) OpinionBars(s, respect, fear);
-        if (r.status == EmploymentStatus.Active && SupervisorService.Active) FocusButtons(s, r);
+        if (r.status != EmploymentStatus.Active || !SupervisorService.Active) return s;
+        int complaints = r.lead.complaints != null ? r.lead.complaints.Count : 0;
+        var talk = ActionBtn(complaints == 0 ? "Talk about leading" : complaints == 1 ? "1 complaint: deal with it" : $"{complaints} complaints: deal with them", () => BossTalkUI.Open(r.employeeGuid), complaints > 0 ? "sf-btn sf-btn-good" : "sf-btn");
+        talk.style.marginTop = 10f; talk.style.marginLeft = 0f; talk.style.alignSelf = Align.FlexStart;
+        s.Add(talk);
+        FocusButtons(s, r);
         return s;
     }
 
@@ -1104,6 +1109,8 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
                 l.style.marginTop = 6f; l.style.whiteSpace = WhiteSpace.Normal;
                 s.Add(l);
                 OpinionBars(s, o.respect, o.fear);
+                string feud = SupervisorTrouble.Feud(o);
+                if (feud != null) s.Add(Txt(feud, 13, Dim));
             }
         return s;
     }
