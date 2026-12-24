@@ -512,7 +512,7 @@ namespace GameCore.Actors
                                 agent.SetDestination(steerGoal);
                             }
                         }
-                        if (!ok && machine != null)
+                        if (!ok && machine != null && !(abort != null && abort()))   // broken off on purpose is not a fault
                         {
                             var diag = new NavMeshPath();
                             var filt = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };

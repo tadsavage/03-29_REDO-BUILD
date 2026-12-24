@@ -52,6 +52,7 @@ public static class EmployeeTerminationService
         // 4.5) If they're operating an MHE, vacate it before the storm-off starts — unparents them
         //      from the vehicle, restores their own nav/animator, and parks the vehicle in place
         //      until a new hire re-occupies it.
+        PorterService.Release(identity);   // first: a round that ends by itself later would switch their own walking back on
         identity.AssignedSlot?.VacateOperator();
 
         // 4.6) A guard working the guard shack leaves the post first (their nav / animation scripts come back on).

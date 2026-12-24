@@ -258,3 +258,18 @@ Code: `VendingRules` (tested). Off in HAL blocks. At the start of an ordinary br
 - Junk feels -1, okay +1, good +3, a favourite adds to it, the same thing again and again takes away. A good or bad day at the machine counts for at most 4 points per person per day. It goes to Fun, half of it to Appreciated.
 - An empty machine: -2, once a day. 1 item in 20 gets stuck and is kicked loose.
 - Simulated (rules only, 20 people, 14 days, Fun starts at 35): junk $196 a day, Fun 27.6; good food $50 a day, Fun 51.4.
+
+## Litter and the sanitation porter (built 2026-12-24)
+`LitterRules` / `PorterRules` (numbers and order of jobs, tested) / `LitterService` / `PorterService`. Off in HAL blocks.
+
+- **Dropping:** 0.5 (morale 100) to 1.8 (morale 0) pieces per person per hour. With a can within 20 m it goes in the can, else it may land on the floor: 15% to 90% by morale. Tidy / Organized x0.3, Disorganized / Cuts Corners x2.5.
+- **Morale:** 3 or more pieces within 8 m cost 1 point an hour (half Safe, half Appreciated), at most 4 a day.
+- **Dumpsters:** picked up at 05:00 from 20 pieces on. Garbage costs $60; plastic and wood bring in money.
+
+Simulated (rules only, not the game; 12 people, 8 hours), pieces on the floor:
+
+| Crew | No can nearby | Can nearby 60% of the time |
+|---|---|---|
+| Good | 32 | 14 |
+| Average | 94 | 39 |
+| Bad | 182 | 74 |

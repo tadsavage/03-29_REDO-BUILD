@@ -1,5 +1,7 @@
 # Handoff: sanitation part 1 (porter, Sanitation Jack, litter, dumpsters)
 
+> Finished the same day. The current state, what was seen and what was not is in `CLAUDE.md`; the list "Still to do" below is history.
+
 2026-12-24. Branch `feat/sanitation-porter`, cut from `feat/skylights-roof-shade` at `84d544834`. **WORK IN PROGRESS: it runs, but testing and the final review are not finished.**
 
 - Design (approved): `docs/superpowers/specs/2026-12-24-sanitation-porter-design.md`
@@ -25,7 +27,7 @@ Saved in `SaveData.sanitation` (`litter`, `bins`). Everything is off in HAL bloc
 - EditMode 478/478. After that run came small edits (hover text, porter clothes, charger rule, one rename): they compile, but the tests have not been run again.
 - In Play on slot 3, things placed and a porter hired by command: jack, cans and three yard dumpsters can be placed; a full can emptied; garbage and film swept up; bags carried out to the dumpster (about 50 m on foot); the porter parked the jack and went on break.
 - Found and fixed: the "take a parked jack to a charger" rule grabbed the porter. It now applies to selectors' jacks only.
-- **OPEN, found in the rerun:** a porter hired by command stayed at the spawn point in the yard (-15, 0, 18). Every try to walk to the jack gave up after a few game minutes ("Getting the Sanitation Jack", then not busy, then again). In the first run the charger rule had walked the porter in, which hid this. Start in `PorterService.Board`.
+- **FIXED:** a porter hired by command stayed at the spawn point in the yard. `PorterService.Board` aimed for the far side of the jack; now it walks to the near side and keeps trying for 90 s.
 
 ## Still to do
 1. Play: a blocked toilet interrupting a round, film tossed into a can and without a can, save and load, selling the jack while the porter sweeps, home time during a dumpster trip, the 05:00 pickup and both money lines, a selector ignoring the Sanitation Jack.

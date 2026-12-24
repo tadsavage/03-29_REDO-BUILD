@@ -83,8 +83,10 @@ public class LitterService : MonoBehaviour
         Version++;
         PorterService.Clear();
 
+        // The bins of the world before this load are still there until the end of the frame: only the ones placed now count.
+        var placed = new HashSet<PlacedObject>(PlacedObjectRegistry.All);
         var free = new List<TrashBin>();
-        foreach (var b in SceneRegistry<TrashBin>.Active()) if (b != null && b.Placed) { b.load = new TrashLoad(); b.Show(); free.Add(b); }
+        foreach (var b in SceneRegistry<TrashBin>.Active()) if (b != null && b.Placed && placed.Contains(b.Root)) { b.load = new TrashLoad(); b.Show(); free.Add(b); }
         foreach (var s in s_state.bins)
         {
             TrashBin best = null; float least = float.MaxValue;

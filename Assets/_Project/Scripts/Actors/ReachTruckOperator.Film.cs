@@ -8,7 +8,10 @@ namespace GameCore.Actors
     {
         private const int MaxFilm = 3;
         private const float TossGameMinutes = 8f, ThrowRange = 5f;
+        private const int BadCanMinutes = 120;
         private int _film;
+        private TrashBin _badCan;        // could not be reached: left alone for a while
+        private long _badUntil;
         private GameObject _filmBall;
 
         private void AddFilm()
@@ -46,6 +49,7 @@ namespace GameCore.Actors
             var who = _operatorSlot != null ? _operatorSlot.CurrentOperator : null;
             if (_film == 0 || who == null || !LitterService.Active || FindCarriedPallet() != null) yield break;
             var can = TrashBin.NearestCan(transform.position, LitterRules.CanRange);
+            if (can != null && can == _badCan && GameWeek.NowMinute < _badUntil) can = null;
             if (can == null)
             {
                 float chance = LitterRules.FloorChance(who.Record.morale, HireTraits.HabitOf(who.Record));
@@ -59,7 +63,8 @@ namespace GameCore.Actors
             Vector3 to = transform.position - can.transform.position; to.y = 0f;
             if (to.magnitude > ThrowRange - 1f)
                 yield return RtLeg(can.transform.position + to.normalized * 2f, "trash can", _ => { }, () => can == null || can.Full || Time.time > until);
-            if (can == null || can.Full || _operatorSlot.CurrentOperator != who || Vector3.Distance(can.transform.position, transform.position) > ThrowRange) yield break;
+            if (can == null || can.Full || _operatorSlot.CurrentOperator != who) yield break;
+            if (Vector3.Distance(can.transform.position, transform.position) > ThrowRange) { _badCan = can; _badUntil = GameWeek.NowMinute + BadCanMinutes; yield break; }
 
             var ball = FilmBall(null);
             Destroy(ball, 3f);   // also when the job is torn down halfway

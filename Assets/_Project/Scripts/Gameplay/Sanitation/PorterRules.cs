@@ -12,8 +12,8 @@ public static class PorterRules
         var takeOut = dumpsterHasRoom ? (PorterJob.EmptyBin, mine) : (PorterJob.Patrol, mine);
 
         if (bin.Total >= LitterRules.JackCapacity) return takeOut;
-        if (fullCanMost.HasValue)
-            return empty || fullCanMost.Value == mine ? (PorterJob.EmptyCan, fullCanMost.Value) : takeOut;
+        if (fullCanMost.HasValue && (empty || fullCanMost.Value == mine)) return (PorterJob.EmptyCan, fullCanMost.Value);
+        if (fullCanMost.HasValue && dumpsterHasRoom) return takeOut;
         if (onFloor.Total == 0) return (PorterJob.Patrol, mine);
         if (empty) return (PorterJob.Sweep, onFloor.Most());
         return onFloor.Of(mine) > 0 ? (PorterJob.Sweep, mine) : takeOut;

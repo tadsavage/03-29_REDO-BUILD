@@ -154,8 +154,7 @@ public partial class PorterService : MonoBehaviour
         while (!Wanted(t.e))
         {
             long now = GameWeek.NowMinute;
-            var can = FullCan(t, now);
-            var next = PorterRules.Next(true, t.Bin.load, FindDumpster(t.Bin.load.Most(), t.jack.transform.position) != null && now >= s_noWay, can != null ? can.load.Most() : null, OnFloor(t, now));
+            var next = Plan(t, now, out var can);
             switch (next.job)
             {
                 case PorterJob.EmptyBin: t.what = "Taking out the trash"; yield return TakeOut(t, next.kind); break;
@@ -171,22 +170,45 @@ public partial class PorterService : MonoBehaviour
         End(t);
     }
 
+    /// <summary>What to do next, also asked during a round: a round ends only for work that can really be started.</summary>
+    private static (PorterJob job, TrashKind kind) Plan(Turn t, long now, out TrashBin can)
+    {
+        can = FullCan(t, now);
+        bool room = now >= s_noWay && FindDumpster(t.Bin.load.Most(), t.jack.transform.position) != null;
+        return PorterRules.Next(true, t.Bin.load, room, can != null ? can.load.Most() : null, OnFloor(t, now));
+    }
+
     private static bool Parked(Turn t) => t.parked.HasValue && Flat(t.jack.transform.position - t.parked.Value).magnitude < 0.5f;
 
+    private const float BoardReach = 2.2f;
     private IEnumerator Board(Turn t)
     {
         if (t.jack.CurrentOperator != t.e)
         {
-            var nav = t.e.GetComponent<AiNavigation>();
-            Vector3 side = t.jack.transform.right * 1.2f, at = t.jack.OperatorAnchor.position;
-            var spot = CrewStage.Reachable(t.e, at + side) ?? CrewStage.Reachable(t.e, at - side) ?? CrewStage.Reachable(t.e, at, 2f);
-            if (spot == null) yield break;
-            bool there = false; float until = Time.time + 90f;
-            nav.CancelSeekPosition(); nav.SetTaskBusy(true);
-            nav.SeekPosition(spot.Value, () => there = true);
-            while (!there && Time.time < until && !t.jack.IsOccupied && !Wanted(t.e)) yield return null;
+            // Beside the jack, on the side they come from: people avoid a standing machine as a 4 m long box, so a spot on the far side is never reached.
+            var nav = t.e.GetComponent<AiNavigation>(); var walker = t.e.GetComponent<UnityEngine.AI.NavMeshAgent>();
+            Vector3 at = t.jack.OperatorAnchor.position; float until = Time.time + 90f;
+            bool Near() => Flat(t.e.transform.position - at).magnitude < BoardReach && Mathf.Abs(t.e.transform.position.y - at.y) < 0.6f;
+            nav.SetTaskBusy(true);
+            while (!Near() && Time.time < until && !t.jack.IsOccupied && !Wanted(t.e))
+            {
+                Vector3 side = t.jack.transform.right * 1.2f;
+                if (Vector3.Dot(side, t.e.transform.position - at) < 0f) side = -side;
+                var spot = CrewStage.Reachable(t.e, at + side) ?? CrewStage.Reachable(t.e, at - side) ?? CrewStage.Reachable(t.e, at, 2f);
+                if (spot == null) break;
+                bool ended = false;
+                nav.CancelSeekPosition();
+                nav.SeekPosition(spot.Value, () => ended = true);
+                while (!ended && !Near() && Time.time < until && !t.jack.IsOccupied && !Wanted(t.e))
+                {
+                    // A patrol stop that was still waiting can send them elsewhere in the middle of this walk.
+                    if (walker.isActiveAndEnabled && walker.isOnNavMesh && !walker.pathPending && Flat(walker.destination - spot.Value).magnitude > 1.5f) walker.SetDestination(spot.Value);
+                    yield return null;
+                }
+                yield return null;
+            }
             nav.CancelSeekPosition(); nav.SetTaskBusy(false);
-            if (!there || t.jack.IsOccupied || Wanted(t.e) || Flat(t.e.transform.position - at).magnitude > 4f) yield break;
+            if (!Near() || t.jack.IsOccupied || Wanted(t.e)) yield break;
             t.jack.AssignOperator(t.e);
             if (t.jack.CurrentOperator != t.e) yield break;
         }
@@ -242,7 +264,7 @@ public partial class PorterService : MonoBehaviour
 
     private static bool Free(Turn t, Litter l, long now)
     {
-        if (Skipped(s_skipPiece, l.id, now) || !OpenAisle(l.At, now)) return false;
+        if (Skipped(s_skipPiece, l.id, now) || !OpenAisle(l.At, now) || AisleInUse(t, l.At)) return false;
         foreach (var o in s_turns) if (o != t && o.piece == l) return false;
         return true;
     }
@@ -270,7 +292,7 @@ public partial class PorterService : MonoBehaviour
         TrashBin best = null; float least = float.MaxValue;
         foreach (var b in SceneRegistry<TrashBin>.Active())
         {
-            if (b == null || !b.IsCan || !b.Full || !b.Placed || Skipped(s_skipBin, b, now) || !OpenAisle(b.transform.position, now)) continue;
+            if (b == null || !b.IsCan || !b.Full || !b.Placed || Skipped(s_skipBin, b, now) || !OpenAisle(b.transform.position, now) || AisleInUse(t, b.transform.position)) continue;
             bool taken = false; foreach (var o in s_turns) taken |= o != t && o.can == b;
             float d = (b.transform.position - t.jack.transform.position).sqrMagnitude;
             if (!taken && d < least) { least = d; best = b; }
@@ -373,8 +395,7 @@ public partial class PorterService : MonoBehaviour
     private static IEnumerator Patrol(Turn t)
     {
         int n = AisleFlow.Count;
-        bool Look() { long m = GameWeek.NowMinute; return Wanted(t.e) || !t.Bin.Full && (OnFloor(t, m).Of(t.Bin.load.Most()) > 0 || t.Bin.load.Total == 0 && OnFloor(t, m).Total > 0 || FullCan(t, m) != null); }
-        bool Work() { if (Time.time >= t.workAt) { t.workAt = Time.time + 0.5f; t.work = Look(); } return t.work; }
+        bool Work() { if (Time.time >= t.workAt) { t.workAt = Time.time + 0.5f; t.work = Wanted(t.e) || Plan(t, GameWeek.NowMinute, out _).job != PorterJob.Patrol; } return t.work; }
         for (int i = 0; i < n; i++)
         {
             int a = t.lap++ % n;

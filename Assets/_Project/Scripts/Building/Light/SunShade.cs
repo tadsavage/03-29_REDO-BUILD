@@ -40,6 +40,8 @@ public class SunShade : MonoBehaviour
         if (Instance != null) return;
         var go = new GameObject("SunShade");
         DontDestroyOnLoad(go);
+        // Only a shadow: without this the bake takes it for a floor on the roof, and machines are sent up there.
+        var walk = go.AddComponent<Unity.AI.Navigation.NavMeshModifier>(); walk.ignoreFromBuild = true; walk.applyToChildren = true;
         Instance = go.AddComponent<SunShade>();
         go.AddComponent<LightShafts>();
     }

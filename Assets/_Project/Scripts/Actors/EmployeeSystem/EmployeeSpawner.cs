@@ -782,6 +782,8 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
             // The Buyer is her own look (Tad, 2026-12-13): a skirt suit and pumps (Resources/Prefabs/BuyerAvatar_Female). Falls back to the Admin look if it is missing.
             EmployeeRole.Buyer => PoolOrSingle(null, female ? (BuyerAvatarFemale() ?? _adminAvatarModelFemale) : _adminAvatarModel),
             EmployeeRole.Admin => PoolOrSingle(null, female ? _adminAvatarModelFemale : _adminAvatarModel),
+            // The porter: coveralls and no hard hat (ModularAvatarAssembler.PorterLook).
+            EmployeeRole.Sanitation when ModularBodyExists(gender, this) => null,
             // Every remaining role (Supervisor, Sanitation placeholders) — still reads
             // as a blend of men and women overall, since the employee population itself is a blend;
             // each individual hire just always matches their own gender now.
