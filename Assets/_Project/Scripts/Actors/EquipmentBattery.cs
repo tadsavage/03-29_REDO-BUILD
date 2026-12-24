@@ -564,7 +564,7 @@ public class EquipmentBattery : MonoBehaviour
             StartHelperTask(false);
         // A pallet jack standing unmanned anywhere but a charger (e.g. loaded from a save that way) is taken to one.
         else if (!WantsStation && _trip == null && _vacate == null && Station == null && !IsMoving && IdleAndFree && !CarryingPallet
-                 && Slot != null && Slot.IsPalletJack && PalletJackParkingSpot.FindNearestFree(BodyCentre, Slot) != null)
+                 && Slot != null && Slot.IsSelectorJack && PalletJackParkingSpot.FindNearestFree(BodyCentre, Slot) != null)   // the porter parks their own
         {
             _wantPark = true;
             StartHelperTask(true);
@@ -1070,7 +1070,7 @@ public class EquipmentBattery : MonoBehaviour
             if (!matches && (e.Record.role == EmployeeRole.Boss || e.Record.role == EmployeeRole.Security || e.Record.role == EmployeeRole.TruckDriver
                              || e.Record.role == EmployeeRole.Exterminator)) continue;
             if (e.Record.status != EmploymentStatus.Active || e.AssignedSlot != null || s_helpers.Contains(e)) continue;
-            if (BreakService.IsOnBreak(e)) continue;   // on break: not sent on a charger errand
+            if (BreakService.IsOnBreak(e) || PorterService.IsBusy(e)) continue;   // on break: not sent on a charger errand
             if (!e.name.StartsWith("Employee_")) continue;   // not the portrait-booth clone
             var en = e.GetComponent<AiNavigation>();
             if (en != null && en.IsSeekingEquipment) continue;   // already on their way to a machine
