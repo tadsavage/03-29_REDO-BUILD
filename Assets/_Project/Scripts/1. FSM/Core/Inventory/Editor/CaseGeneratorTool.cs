@@ -38,7 +38,7 @@ public static class CaseGeneratorTool
     };
     private static readonly Color LabelColor = new Color(0.95f, 0.95f, 0.92f);
 
-    [MenuItem("Tools/ObjData/Generate Case Prefabs For SKUs")]
+    // Not in the menu any more: use Tools > Cases > Rebuild All Cases (CaseArtBuilder). This would undo the painted cases.
     public static void GenerateAll()
     {
         EnsureFolder(PrefabDir);
@@ -70,7 +70,7 @@ public static class CaseGeneratorTool
         Debug.Log($"[CaseGeneratorTool] Generated {created} case prefabs (skipped {skipped}).");
     }
 
-    [MenuItem("Tools/ObjData/Generate Case Prefab For Selected SKU")]
+    // Not in the menu any more: use Tools > Cases > Rebuild All Cases (CaseArtBuilder). This would undo the painted cases.
     public static void GenerateOneForSelected()
     {
         var sku = Selection.activeObject as SkuData;

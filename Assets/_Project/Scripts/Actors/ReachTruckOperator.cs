@@ -208,6 +208,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] '{name}' finished {stuck.Type} task {stuck.TaskId} but was still winding down after {StuckTaskSeconds:F0}s - finishing the wind-down without touching the slot.");
                 StopAllCoroutines();
+                BackInSeat();
                 ReleaseLaneLock();
                 ReleaseStagingReservation();
                 ReleaseStagingLaneClaim();
@@ -217,6 +218,7 @@ namespace GameCore.Actors
             }
             Debug.LogWarning($"[ReachTruckOperator] '{name}' has been on {stuck.Type} task {stuck.TaskId} for over {StuckTaskSeconds:F0}s without finishing — releasing it and re-evaluating the queue.");
             StopAllCoroutines();
+            BackInSeat();
             // StopAllCoroutines never runs the routine's own cleanup, so hand back the lane entry lock and any staging
             // slot here. Missing this left lane 1A locked for the rest of the session: every later delivery into that
             // lane (dock stockers included) queued at the lane mouth behind a lock nobody held any more.
@@ -1385,6 +1387,10 @@ namespace GameCore.Actors
 
             // Only NOW rotate to aim the forks at the location, from a correctly-centred position.
             yield return FaceForks(transform, Flat(locationTr.position - transform.position));
+
+            // A pick slot takes the pallet without its plastic wrap (ReachTruckOperator.Wrap.cs).
+            if (toSlot != null && toSlot.Type == LocationType.Pick) yield return CutWrap(pallet);
+            if (pallet == null || locationTr == null) { yield break; }
 
             if (_forks != null)
                 yield return LiftForksToWorldY(_forks, locationTr.position.y + ForkRackClearance);

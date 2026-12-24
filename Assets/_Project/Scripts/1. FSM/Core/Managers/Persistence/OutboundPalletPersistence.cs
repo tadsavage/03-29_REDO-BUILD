@@ -54,6 +54,7 @@ namespace GameCore.Persistence
                     worldPosition = p.transform.position,
                     worldRotation = p.transform.rotation,
                     returnId = p.ReturnId ?? "",
+                    wrapped = p.Wrapped || p.Wrapping,
                 };
 
                 // Riding a pallet jack: remember which operator's jack, and the pose on its forks, so the pallet goes back
@@ -136,6 +137,7 @@ namespace GameCore.Persistence
                 var outbound = go.AddComponent<OutboundPalletBuilder>();
                 outbound.OrderId = snap.orderId;
                 if (!string.IsNullOrEmpty(snap.returnId)) outbound.ReturnId = snap.returnId;
+                outbound.Wrapped = snap.wrapped;
                 int count = Mathf.Min(snap.caseLocalPositions.Count, snap.caseLocalRotations.Count);
                 for (int i = 0; i < count; i++)
                 {

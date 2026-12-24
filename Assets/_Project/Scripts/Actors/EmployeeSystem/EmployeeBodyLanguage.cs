@@ -73,7 +73,7 @@ public class EmployeeBodyLanguage : MonoBehaviour
         _happy = Mathf.Lerp(_happy, Mathf.InverseLerp(62f, 88f, r.morale) * (1f - 0.7f * _tired), k);
 
         bool riding = _anim != null && !_anim.enabled;
-        SetAnimatorSpeed(riding ? 1f : WorkPace.For(r));
+        SetAnimatorSpeed(Time.time < _hurryUntil ? _hurry : riding ? 1f : WorkPace.For(r));
         if (riding || !IsVisible()) { _gesture = Gesture.None; return; }
 
         // Punching in at the time clock: held still by ShiftDutyService, so leftover agent speed is not walking (it cut the clip short).
@@ -324,6 +324,11 @@ public class EmployeeBodyLanguage : MonoBehaviour
         int h = Animator.StringToHash(name);
         return _boolParams.Contains(h) && _logicAnimator.GetBool(h);
     }
+
+    float _hurry = 1f, _hurryUntil = -1f;
+
+    /// <summary>Faster legs for a quick scripted job, for as long as this keeps being called.</summary>
+    public void Hurry(float factor) { _hurry = factor; _hurryUntil = Time.time + 0.2f; }
 
     void SetAnimatorSpeed(float s)
     {

@@ -473,6 +473,7 @@ public class OutboundPalletSnapshot
 {
     public string orderId = "";
     public int stage;                       // OutboundPalletBuilder.PalletStage
+    public bool wrapped;                    // plastic wrap on (older saves: worked out from where it stands)
     public bool wasCarried;                 // riding something at save time -> set down in a lane on load
     public Vector3 worldPosition;
     public Quaternion worldRotation;

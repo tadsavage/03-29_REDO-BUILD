@@ -7,6 +7,24 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24: PLASTIC WRAP ON PALLETS - compiled 0 errors, EditMode 324/324, seen in Play, committed
+
+- Stock wears clear film from the docked trailer on, except in a pick slot. At a pick slot the reach driver steps off, cuts it (right-arm sweep), it peels off, they get back on (about 3.3 s). After the last pick the selector walks two laps round the jack with the film: about 4 s for one pallet, 5.6 s for two. Design `docs/superpowers/specs/2026-12-24-plastic-wrap-design.md`.
+- Code `Scripts/Gameplay/Wrap/`: `WrapShape` (film mesh + walking loop, tested), `PalletWrap` (who wears it, checked every second), `WrapActing` / `WrapArms` (quick steps, arm pose); `ReachTruckOperator.Wrap.cs`, `OrderSelectionTaskDriver.Wrap.cs`; shader `Resources/Wrap/PalletWrap.shader` (visibility = `_Clear` + the crease / pull numbers in `frag`).
+- The film FOLLOWS the pallet from outside (`PalletWraps` root): a mesh under a pallet would count as its height. Stock film is not saved (worked out from where it stands); picked pallets save `OutboundPalletSnapshot.wrapped`.
+- Frame time at 65 wrapped pallets, Editor: no difference with and without (about 30 ms both).
+- Seen in Play (slot 3 save): reserve and pick slots, one restock cut, wraps of one pallet, save + load. The two-pallet lap was seen with a copied pallet put on the jack by hand. NOT seen: the slightly slower arm sweep after its last change, a pallet straight from the dock to a pick slot, inbound trailers, a job torn down while the driver stands beside the truck, a standalone build, a HAL block.
+
+## 2026-12-24: NEW CASE ART (all 50 items + the loose build-menu cases) - compiled 0 errors, EditMode 317/317, seen in Play, committed
+
+- Every case is painted by code: about 60% tan (32 of 50), the rest grey / white / grayish yellow, coloured tape, item picture big on the sides, some white packing labels, stencils (FRAGILE, NOT A CHAIR...). Sizes and stacking unchanged. The look follows from the item number, so it is always the same.
+- Rebuild after changing the art, a picture or an item: `Tools > Cases > Rebuild All Cases` (about 10 s). Code `Scripts/Gameplay/Cases/` (`CaseLook` = colours and choices, `CaseArt` = layouts, `CaseCanvas` = painter, `CaseModel` = mesh + material), `Gameplay/Editor/CaseArtBuilder.cs`. Stickers and letters: `python Art/Tools/case_stamps.py`, then rebuild.
+- All cases share ONE material and texture (`Resources/Cases/CaseAtlas`). Never give a case its own material: sharing is what cut the draw calls (stress test 5075 -> 2700). Player-made items (Item Creator) get their own `_Own` mesh / picture / material and the rebuild leaves them alone.
+- Frame time before -> after, Editor, save slot 3 (median ms): Ultra normal 29.5 -> 30.5, close 32.9 -> 30.9; Good 11.4 -> 12.0, 13.4 -> 13.0; Toaster 9.9 -> 10.7, 10.9 -> 11.1 (second run); with 200 extra pallets 31.0 -> 28.9 / 13.6 -> 11.9 / 13.6 -> 12.5. So about the same normally, a little faster when full.
+- Seen in Play: racks and pallets close and at normal zoom, loose cases, rot on the new cases, ghost look and back, the Item Creator preview. NOT seen: a real mouse in the Item Creator, a case in a worker's hands, a standalone build, the redrawn corgi mark in Play.
+- Known: the Item Creator preview is blurry (pallet too). Popcorn 122495, Bread 193587, Cereal 304759, Crackers 615873 have a box that differs from the item's stated size (left as it was). About 155 old materials in `Cases/Materials` and `Cs_102435_Mustard` are unused (not deleted). Build-menu pictures of the loose cases show the old look; `Cardboard` / `Cardboard2` were not redone.
+- Gotcha: a Play run can write `ProjectSettings/TimeManager.asset` (time scale 0). Put it back before a commit.
+
 ## 2026-12-23: CODE DATES, ROT AND THE DUMPSTER - compiled 0 errors, EditMode 304/304, checked in Play on a save with crew, committed
 
 - Stock turns 3 to 7 days (random, `SpoilageRules`) after it comes in, in a rack or a pick slot; old saves start counting at first load. Rotten = cloud, flies, slime, no picking / shipping, rats, green workers who lose morale (max 15 a day). Off in HAL blocks. Spec / plan `docs/superpowers/{specs,plans}/2026-12-23-code-dates-dumpster*`.

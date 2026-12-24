@@ -669,6 +669,10 @@ namespace GameCore.Actors
                 }
             }
 
+            // Film round the load before it moves (OrderSelectionTaskDriver.Wrap.cs).
+            yield return WrapPallets();
+            if (_jack == null) { yield return AbandonJackOnFoot("the pallet jack disappeared"); yield break; }
+
             // Back on the jack before driving to staging (picking leaves the selector off it, at the last bay).
             // Not after a flat battery: the jack drives to staging alone.
             if (_offJack && _jack != null && !_ejectedFromJack)

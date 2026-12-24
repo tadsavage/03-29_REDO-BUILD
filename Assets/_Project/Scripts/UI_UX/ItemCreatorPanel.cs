@@ -100,7 +100,7 @@ public class ItemCreatorPanel : IUIPanel
     private DropdownField _existingPrefabDropdown;
     private readonly Dictionary<string, GameObject> _existingPrefabsByLabel = new();
     // Runtime UI Toolkit has no ColorField (that's an Editor-only control) — colors are picked from a
-    // small preset swatch row instead, same palette CaseGeneratorTool uses for its random rolls.
+    // small preset swatch row instead, see CaseLook for the built-in items.
     private Color _boxColor = new Color(0.55f, 0.36f, 0.20f);
     private Color _tapeColor = new Color(0.80f, 0.74f, 0.55f);
     private static readonly Color[] BoxColorPalette =
@@ -134,7 +134,7 @@ public class ItemCreatorPanel : IUIPanel
         new Color(0.07f, 0.07f, 0.08f), // black
         new Color(0.45f, 0.30f, 0.16f), // parcel brown
         new Color(0.30f, 0.18f, 0.09f), // dark parcel brown
-        // Clear packing tape — real alpha, rendered transparent (see ApplyTapeTransparency)
+        // Clear packing tape — real alpha, the board shows through (see CaseCanvas.Tape)
         new Color(0.90f, 0.92f, 0.95f, 0.35f), // clear, cool tint
         new Color(0.85f, 0.80f, 0.65f, 0.45f), // clear, warm/kraft tint
     };
@@ -452,6 +452,8 @@ public class ItemCreatorPanel : IUIPanel
 
         _descriptionField = MakeLabeledText("Item Description", "", v => { });
         content.Add(_descriptionField);
+        // the name is printed on the case
+        _descriptionField.RegisterCallback<FocusOutEvent>(_ => { if (_customCaseToggle != null && _customCaseToggle.value) RebuildCustomCasePreview(); });
 
         content.Add(BuildDimensionRow("Case Length (in)", out _lengthField, out _lengthMetric));
         content.Add(BuildDimensionRow("Case Width (in)", out _widthField, out _widthMetric));
@@ -1035,7 +1037,7 @@ public class ItemCreatorPanel : IUIPanel
     /// <summary>Picking an existing case prefab doesn't tell you its real-world size, and Generate
     /// Preview needs real dimensions to pack Ti/Hi correctly — so if the L/W/H fields are still at
     /// their untouched default (0), fill them from the prefab's own mesh bounds (ground-based on Y,
-    /// centered on X/Z — the same convention CaseGeneratorTool.BuildBoxMesh writes, so size.x/y/z map
+    /// centered on X/Z — the same convention CaseModel.BuildMesh writes, so size.x/y/z map
     /// directly to width/height/length). Never overwrites a value the user already typed.</summary>
     private void AutoFillDimensionsFromPrefab(GameObject prefab)
     {
@@ -1193,8 +1195,11 @@ public class ItemCreatorPanel : IUIPanel
             return;
         }
 
-        if (_liveCustomCaseTemplate != null) UnityEngine.Object.Destroy(_liveCustomCaseTemplate);
-        _liveCustomCaseTemplate = BuildCaseVisualInMemory(w, h, l, _boxColor, _tapeColor, _selectedIcon);
+        var painted = BuildCase("CustomCasePreview", _currentItemNumber, _descriptionField.value, _weightField.value, w, h, l,
+            _boxColor, _tapeColor, _selectedIcon, 700f);
+        if (painted == null) return;
+        DestroyPreviewCase(_liveCustomCaseTemplate);
+        _liveCustomCaseTemplate = painted;
         _liveCustomCaseTemplate.SetActive(false);
         _caseTemplate = _liveCustomCaseTemplate;
 
@@ -1645,7 +1650,7 @@ public class ItemCreatorPanel : IUIPanel
         GameObject finalPrefab;
         if (_customCaseToggle.value)
         {
-            finalPrefab = BuildAndSaveCasePrefab(_currentItemNumber, description,
+            finalPrefab = BuildAndSaveCasePrefab(_currentItemNumber, description, _weightField.value,
                 _widthField.value * InchesToMeters, _heightField.value * InchesToMeters, _lengthField.value * InchesToMeters,
                 _boxColor, _tapeColor, _selectedIcon);
             if (finalPrefab == null) { UIToast.Show("Failed to generate the case prefab — check the Console."); return; }
@@ -1762,181 +1767,99 @@ public class ItemCreatorPanel : IUIPanel
         AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
     }
 
-    /// <summary>Builds and persists a case prefab (mesh + materials + tape + optional icon label) to
-    /// disk, mirroring CaseGeneratorTool's on-disk conventions so the result is a normal, reusable case
-    /// prefab like every hand-generated one — but using the player's chosen colors/icon instead of a
-    /// random roll.</summary>
-    private static GameObject BuildAndSaveCasePrefab(int itemNumber, string description, float w, float h, float l,
+    /// <summary>Paints the case (see CaseArt) and saves it with a texture and material of its own, in the
+    /// player's box and tape colour. "Tools > Cases > Rebuild All Cases" leaves these alone.</summary>
+    private static GameObject BuildAndSaveCasePrefab(int itemNumber, string description, float weight, float w, float h, float l,
         Color boxColor, Color tapeColor, Sprite icon)
     {
         const string prefabDir = "Assets/_Project/Prefabs/Inventory/Cases";
-        const string meshDir = "Assets/_Project/Prefabs/Inventory/Cases/Meshes";
-        const string matDir = "Assets/_Project/Prefabs/Inventory/Cases/Materials";
+        const string meshDir = prefabDir + "/Meshes";
+        const string matDir = prefabDir + "/Materials";
         EnsureFolder(prefabDir); EnsureFolder(meshDir); EnsureFolder(matDir);
 
         string safeName = $"Cs_{itemNumber}_{SanitizeName(description)}";
         string meshPath = $"{meshDir}/{safeName}_Mesh.asset";
-        string matPath = $"{matDir}/{safeName}_Mat.mat";
-        string tapeMatPath = $"{matDir}/{safeName}_Tape.mat";
-        string labelMatPath = $"{matDir}/{safeName}_Label.mat";
+        string matPath = $"{matDir}/{safeName}_Own.mat";
+        string texPath = $"{matDir}/{safeName}_Own.png";
         string prefabPath = $"{prefabDir}/{safeName}.prefab";
 
-        foreach (var p in new[] { meshPath, matPath, tapeMatPath, labelMatPath, prefabPath })
+        foreach (var p in new[] { meshPath, matPath, texPath, prefabPath })
             if (AssetDatabase.LoadAssetAtPath<UnityEngine.Object>(p) != null) AssetDatabase.DeleteAsset(p);
 
-        Mesh mesh = BuildBoxMesh(w, h, l);
-        mesh.name = safeName + "_Mesh";
-        AssetDatabase.CreateAsset(mesh, meshPath);
+        GameObject root = BuildCase(safeName, itemNumber, description, weight, w, h, l, boxColor, tapeColor, icon, 1100f);
+        if (root == null) return null;
+        var filter = root.GetComponent<MeshFilter>();
+        var renderer = root.GetComponent<MeshRenderer>();
+        AssetDatabase.CreateAsset(filter.sharedMesh, meshPath);
 
-        // Built from the pipeline's own default material rather than `new Material(Shader.Find(...))` —
-        // a raw shader lookup skips the keyword/render-state setup the Inspector's ShaderGUI normally
-        // does for a URP Lit material, which left the item-creator preview's backdrop wall invisible
-        // (same construction pattern, same bug) until it was switched to this.
-        Material mat = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = safeName + "_Mat" };
-        mat.color = boxColor;
-        mat.SetFloat("_Smoothness", 0.12f);
-        AssetDatabase.CreateAsset(mat, matPath);
-
-        GameObject root = BuildCaseGameObjectCommon(safeName, mesh, mat, w, h, l, tapeColor, icon,
-            out Material tapeMat, out Material labelMat);
-
-        AssetDatabase.CreateAsset(tapeMat, tapeMatPath);
-        if (labelMat != null) AssetDatabase.CreateAsset(labelMat, labelMatPath);
+        var painted = (Texture2D)renderer.sharedMaterial.mainTexture;
+        System.IO.File.WriteAllBytes(texPath, painted.EncodeToPNG());
+        AssetDatabase.ImportAsset(texPath, ImportAssetOptions.ForceSynchronousImport);
+        if (AssetImporter.GetAtPath(texPath) is TextureImporter importer)
+        {
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.alphaIsTransparency = false;               // that channel is how shiny the spot is
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.anisoLevel = 4;
+            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            importer.SaveAndReimport();
+        }
+        GameCore.Gameplay.Cases.CaseModel.SetUp(renderer.sharedMaterial, AssetDatabase.LoadAssetAtPath<Texture2D>(texPath));
+        UnityEngine.Object.DestroyImmediate(painted);
+        AssetDatabase.CreateAsset(renderer.sharedMaterial, matPath);
 
         PrefabUtility.SaveAsPrefabAsset(root, prefabPath, out bool ok);
         UnityEngine.Object.DestroyImmediate(root);
         if (!ok) return null;
 
-        // Force a synchronous import before handing back the reference — see CaseGeneratorTool's
-        // documented note: a later AssetDatabase.Refresh() elsewhere can renumber the in-memory root
-        // fileID SaveAsPrefabAsset returns, silently breaking the SkuData->prefab link.
+        // Force a synchronous import before handing back the reference: a later AssetDatabase.Refresh()
+        // elsewhere can renumber the in-memory root fileID SaveAsPrefabAsset returns, silently breaking
+        // the SkuData->prefab link.
         AssetDatabase.SaveAssets();
         AssetDatabase.ImportAsset(prefabPath, ImportAssetOptions.ForceSynchronousImport);
         return AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
     }
 #endif
 
-    /// <summary>Builds the same case visual as <see cref="BuildAndSaveCasePrefab"/>, entirely in memory
-    /// (no AssetDatabase calls) — safe to call every time a field changes for the live preview.</summary>
-    private static GameObject BuildCaseVisualInMemory(float w, float h, float l, Color boxColor, Color tapeColor, Sprite icon)
+    private static GameCore.Gameplay.Cases.CaseStamps _casePrintKit;
+
+    /// <summary>One painted case, in memory only: used for the live preview and as the first step of saving.
+    /// Its origin is at the bottom of the case and its mesh is exactly w x h x l, which is what
+    /// PalletBuilder stacks by.</summary>
+    private static GameObject BuildCase(string name, int itemNumber, string description, float weight, float w, float h, float l,
+        Color boxColor, Color tapeColor, Sprite icon, float pixelsPerMetre)
     {
-        Mesh mesh = BuildBoxMesh(w, h, l);
-        Material mat = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial);
-        mat.color = boxColor;
-        mat.SetFloat("_Smoothness", 0.12f);
+        _casePrintKit ??= GameCore.Gameplay.Cases.CaseStamps.Load();
+        if (_casePrintKit == null) { Debug.LogWarning("[ItemCreator] Resources/Cases/CaseStamps is missing, cannot paint a case."); return null; }
 
-        return BuildCaseGameObjectCommon("CustomCasePreview", mesh, mat, w, h, l, tapeColor, icon, out _, out _);
-    }
+        var size = new Vector3(w, h, l);
+        var look = GameCore.Gameplay.Cases.CaseLook.ForPlayer(itemNumber, description, weight, boxColor, tapeColor);
+        var picture = icon != null ? GameCore.Gameplay.Cases.CaseRaster.Read(icon.texture).Trim() : null;
+        look.TakeAccent(picture);
+        float density = Mathf.Min(pixelsPerMetre, 1800f / Mathf.Max(w, h, l));     // a huge case still gets a sane texture
+        var texture = GameCore.Gameplay.Cases.CaseModel.PaintOwn(look, picture, _casePrintKit, size, density, out Rect x, out Rect z, out Rect top);
 
-    /// <summary>Shared box+tape+optional-icon-label construction, used by both the in-memory preview
-    /// and the on-disk asset generator. Clones Unity's built-in cube mesh and rescales its VERTICES
-    /// directly (ground-based on Y, centered on X/Z) — see CaseGeneratorTool.BuildBoxMesh for why:
-    /// PalletBuilder's case placement math assumes a case's own transform origin sits at the bottom of
-    /// the case, and mesh bounds (not a scaled transform) are what anything reading prefab size sees.</summary>
-    private static GameObject BuildCaseGameObjectCommon(string name, Mesh mesh, Material mat, float w, float h, float l,
-        Color tapeColor, Sprite icon, out Material tapeMat, out Material labelMat)
-    {
-        GameObject root = new GameObject(name);
-        var mf = root.AddComponent<MeshFilter>();
-        mf.sharedMesh = mesh;
-        var mr = root.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = mat;
+        // From the pipeline's own default material: a bare `new Material(Shader.Find(...))` lacks its set-up.
+        var material = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = name + "_Own" };
+        GameCore.Gameplay.Cases.CaseModel.SetUp(material, texture);
+        var mesh = GameCore.Gameplay.Cases.CaseModel.BuildMesh(size, x, z, top);
+        mesh.name = name + "_Mesh";
 
-        const float tapeThickness = 0.0015f;
-        const float tapeOffset = tapeThickness / 2f + 0.0002f;
-
-        tapeMat = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = name + "_Tape" };
-        tapeMat.color = tapeColor;
-        // Tape reads as a glossy plastic strip, not the matte cardboard underneath it.
-        if (tapeMat.HasProperty("_Smoothness")) tapeMat.SetFloat("_Smoothness", 0.8f);
-        if (tapeMat.HasProperty("_Metallic")) tapeMat.SetFloat("_Metallic", 0.05f);
-        ApplyTapeTransparency(tapeMat, tapeColor);
-
-        GameObject mainTape = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        UnityEngine.Object.DestroyImmediate(mainTape.GetComponent<Collider>());
-        mainTape.name = "Tape_Main";
-        mainTape.transform.SetParent(root.transform, false);
-        mainTape.transform.localScale = new Vector3(Mathf.Max(0.02f, w * 0.16f), tapeThickness, l * 1.001f);
-        mainTape.transform.localPosition = new Vector3(0f, h + tapeOffset, 0f);
-        mainTape.GetComponent<MeshRenderer>().sharedMaterial = tapeMat;
-
-        labelMat = null;
-        if (icon != null)
-        {
-            labelMat = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial) { name = name + "_Label" };
-            labelMat.mainTexture = icon.texture;
-            labelMat.color = Color.white;
-            var labelMatLocal = labelMat; // local functions can't capture an out parameter directly
-
-            // Nearly flush against each face rather than popped out — half that face's own dimension,
-            // plus a tiny 5mm clearance so the quad doesn't z-fight with the box mesh.
-            const float labelGap = 0.005f;
-            float labelH = h * 0.5f;
-            float xOffset = w / 2f + labelGap;
-            float zOffset = l / 2f + labelGap;
-            float midY = h / 2f;
-
-            // One label per vertical side (front/back/left/right — not top/bottom). Unity's primitive
-            // Quad faces -Z by default, so each side's Y-rotation is whatever turns that normal to point
-            // straight out of the box at that face (verified: 180°→+Z, 0°→-Z, -90°→+X, 90°→-X).
-            AddLabel("Label_Front", new Vector3(0f, midY, zOffset), 180f, w);
-            AddLabel("Label_Back", new Vector3(0f, midY, -zOffset), 0f, w);
-            AddLabel("Label_Right", new Vector3(xOffset, midY, 0f), -90f, l);
-            AddLabel("Label_Left", new Vector3(-xOffset, midY, 0f), 90f, l);
-
-            void AddLabel(string labelName, Vector3 localPos, float yRotationDeg, float faceWidth)
-            {
-                GameObject label = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                UnityEngine.Object.DestroyImmediate(label.GetComponent<Collider>());
-                label.name = labelName;
-                label.transform.SetParent(root.transform, false);
-                label.transform.localScale = new Vector3(faceWidth * 0.5f, labelH, 1f);
-                label.transform.localPosition = localPos;
-                label.transform.localRotation = Quaternion.Euler(0f, yRotationDeg, 0f);
-                label.GetComponent<MeshRenderer>().sharedMaterial = labelMatLocal;
-            }
-        }
-
+        var root = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+        root.GetComponent<MeshFilter>().sharedMesh = mesh;
+        root.GetComponent<MeshRenderer>().sharedMaterial = material;
         return root;
     }
 
-    /// <summary>Standard URP Lit "make this material see-through" recipe (Surface=Transparent, alpha
-    /// blend, ZWrite off, moved into the transparent render queue) — the default material this project
-    /// builds every case/tape from starts fully Opaque, which silently ignores color alpha entirely, so
-    /// a "clear packing tape" swatch would otherwise render as a solid, undimmed color.</summary>
-    private static void ApplyTapeTransparency(Material mat, Color tapeColor)
+    /// <summary>Throws the old preview case away with everything that was painted for it.</summary>
+    private static void DestroyPreviewCase(GameObject go)
     {
-        if (tapeColor.a >= 0.999f) return;
-        if (!mat.HasProperty("_Surface")) return; // not a URP Lit-shaped shader — leave it opaque rather than guess
-
-        mat.SetFloat("_Surface", 1f); // Transparent
-        mat.SetFloat("_Blend", 0f);   // Alpha blend
-        mat.SetOverrideTag("RenderType", "Transparent");
-        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        mat.SetInt("_ZWrite", 0);
-        mat.DisableKeyword("_ALPHATEST_ON");
-        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-        mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
-        mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
-    }
-
-    private static Mesh BuildBoxMesh(float w, float h, float l)
-    {
-        GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Mesh source = temp.GetComponent<MeshFilter>().sharedMesh;
-        Mesh newMesh = UnityEngine.Object.Instantiate(source);
-
-        Vector3[] verts = newMesh.vertices;
-        for (int i = 0; i < verts.Length; i++)
-            verts[i] = new Vector3(verts[i].x * w, verts[i].y * h + h / 2f, verts[i].z * l);
-        newMesh.vertices = verts;
-        newMesh.RecalculateNormals();
-        newMesh.RecalculateBounds();
-        newMesh.RecalculateTangents();
-
-        UnityEngine.Object.DestroyImmediate(temp);
-        return newMesh;
+        if (go == null) return;
+        var material = go.GetComponent<MeshRenderer>().sharedMaterial;
+        UnityEngine.Object.Destroy(material.mainTexture);
+        UnityEngine.Object.Destroy(material);
+        UnityEngine.Object.Destroy(go.GetComponent<MeshFilter>().sharedMesh);
+        UnityEngine.Object.Destroy(go);
     }
 
     // ── Small UI helpers ─────────────────────────────────────────────────────

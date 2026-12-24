@@ -92,6 +92,15 @@ public class OutboundPalletBuilder : MonoBehaviour
     /// <summary>Set when a return task is filed for this pallet: the task's PalletId, so the selector can find it.</summary>
     public string ReturnId { get; set; }
 
+    /// <summary>Has its plastic wrap on (saved). Adding a case takes it off again; see <see cref="PalletWrap"/>.</summary>
+    public bool Wrapped { get; set; }
+    /// <summary>Being taken apart for a return: no new film just because it stands in a lane.</summary>
+    public bool Unwrapped { get; private set; }
+    /// <summary>A selector is walking the film round it right now.</summary>
+    public bool Wrapping => Time.time < _wrappingUntil;
+    private float _wrappingUntil = -1f;
+    public void MarkWrapping() => _wrappingUntil = Time.time + 0.5f;
+
     /// <summary>Lifecycle status (see PalletLifecycle) - derived, never stored.</summary>
     public PalletLifecycle Lifecycle => PalletLifecycleResolver.Resolve(gameObject);
 
@@ -191,6 +200,7 @@ public class OutboundPalletBuilder : MonoBehaviour
     public void AddCase(string skuId, GameObject casePrefab, Vector3 caseDim, int ti, int hi, string sourceAddress = null)
     {
         if (casePrefab == null) return;
+        Wrapped = false;
 
         if (_loadRoot == null)
         {
@@ -256,6 +266,7 @@ public class OutboundPalletBuilder : MonoBehaviour
         if (_loadRoot == null) _loadRoot = transform.Find("PalletLoad");
         int n = _caseSkus.Count;
         if (n == 0) return false;
+        Wrapped = false; Unwrapped = true;
         skuId = _caseSkus[n - 1];
         sourceAddress = n - 1 < _caseSources.Count ? _caseSources[n - 1] : "";
         _caseSkus.RemoveAt(n - 1);

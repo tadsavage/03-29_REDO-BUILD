@@ -53,6 +53,9 @@ Code: `Assets/_Project/Scripts/1. FSM/Core/Inventory/` (data + services), `.../C
 ## Pallet card + vendor on the pallet (2026-12-23)
 Clicking a stock pallet opens `PalletCard` (wording in `PalletCardText`, tested). `PalletMasterRecord.VendorId` (saved) is stamped at offload; null = not recorded, never guess it from the SKU. Racked pallets put away in this session sit under the scene folder "Inventory": use `PalletLifecycleResolver.IsAtRest` to ask "is nothing carrying this stock pallet?".
 
+## Plastic wrap (2026-12-24)
+`PalletWrap` decides every second who wears film: stock pallets outside pick slots, picked pallets with `OutboundPalletBuilder.Wrapped`. It follows the pallet from outside its hierarchy; never parent film (or any mesh) to a pallet. New code that takes cases off a stock pallet outside a pick slot should call `PalletWrap.NoteCut`.
+
 ## Gotchas that already cost time
 - Two stores for slot state; always trust the registry.
 - `PalletBuilder.GetPrefabDimensions` is public static; case prefab dimensions drive heights.
@@ -109,3 +112,6 @@ is per bot and is not tripled.
 
 ## Code dates and rot (2026-12-23)
 `SpoilageService` owns it (`SpoilageRules` = numbers, tested); `PalletMasterRecord.ExpirationDayNumber` = the day it turns, -1 = not dated yet. Any new code that sources, picks, moves or ships stock must skip rotten pallets the way picking, replenishment and putaway do. A rotten pallet leaves only by a `Dump` task into the dumpster (`WasteService`). Off in HAL blocks.
+
+## Case art (2026-12-24)
+Case prefabs are painted by code into one shared atlas and material (`Resources/Cases/CaseAtlas`); the look follows from the item number. New item or picture: `Tools > Cases > Rebuild All Cases`. Never edit the case meshes or materials by hand, and never give a case its own material (it breaks batching). Item Creator cases are `_Own` and are skipped by the rebuild. Code: `Scripts/Gameplay/Cases/`, `Gameplay/Editor/CaseArtBuilder.cs`.
