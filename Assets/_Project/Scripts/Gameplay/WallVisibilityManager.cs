@@ -83,6 +83,7 @@ public class WallVisibilityManager : MonoBehaviour
 
     public void RefreshWallList()
     {
+        RoomDropIn.FinishAll();   // a room still falling in must not be recorded mid-air
         _trackedWalls.RemoveAll(w => w.transform == null);
 
         GameObject[] allObjects = Object.FindObjectsByType<GameObject>();
@@ -150,6 +151,23 @@ public class WallVisibilityManager : MonoBehaviour
     }
 
     public WallVisibilityMode CurrentMode => _currentMode;
+
+    /// <summary>Walls just built while the others are down: they follow, once they have finished falling into place.</summary>
+    public void FitNewWalls()
+    {
+        if (_currentMode == WallVisibilityMode.Full) return;
+        StopCoroutine(nameof(FitWhenLanded));
+        StartCoroutine(nameof(FitWhenLanded));
+    }
+
+    private IEnumerator FitWhenLanded()
+    {
+        do yield return null; while (RoomDropIn.Playing);
+        if (_currentMode == WallVisibilityMode.Full) yield break;
+        RefreshWallList();
+        if (_activeSlideCoroutine != null) StopCoroutine(_activeSlideCoroutine);
+        _activeSlideCoroutine = StartCoroutine(SlideWallsRoutine());
+    }
 
     // Three-stage stepping: Full → Mid → Lowered (down) and back (up). Clamped at the ends,
     // so it takes two "down" clicks to go all the way down and two "up" to come all the way up.

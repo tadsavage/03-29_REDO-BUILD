@@ -579,6 +579,9 @@ public class PlacementSystem : MonoBehaviour
         save.treats = TreatService.Capture();
         save.survey = SurveyService.Capture();
         save.hr = HrService.Capture();
+        save.rooms = RoomService.Capture();
+        save.storedOfficeExtras = new System.Collections.Generic.List<int>(RoomService.Stored);
+        save.officeWindows = new System.Collections.Generic.List<RoomRecord.Piece>(RoomService.Windows);
 
         foreach (var entry in PlacedObjectRegistry.All)
         {
@@ -705,6 +708,8 @@ public class PlacementSystem : MonoBehaviour
 
     private void ApplySaveData(SaveData save)
     {
+        var tools = FindAnyObjectByType<PlacementStateMachine>();
+        if (tools != null) { tools.CancelAll(); tools.History?.Clear(); }   // nothing half drawn survives a load, and nothing from before it can be undone
         // Employee world banners belong to the session that opened them. A load rebuilds the HUD and the staff, so a card left
         // up from before the load can be stranded on screen, swallowing clicks and camera drags. Clear them all first.
         EmployeeWorldBanners.Existing?.HideAll();
@@ -1124,6 +1129,10 @@ public class PlacementSystem : MonoBehaviour
 
         grid.RebuildFromRegistry();
         ServiceLocator.Get<EconomyService>()?.RebuildFromRegistry();
+        RoomService.Restore(save.rooms, save.storedOfficeExtras, save.officeWindows, grid);
+        // Offices built before windows existed get theirs here.
+        RoomService.SyncWindows(grid, FindAnyObjectByType<PlacementFinalizer>(), registry);
+        if (RoomService.Windows.Count > 0) RoomService.Changed(walls: true);
 
         // ── INSTANTIATE PALLET VISUALS ──────────────────────────────────────
         // Literal world-transform restore (exact position/rotation + exact case transforms) —

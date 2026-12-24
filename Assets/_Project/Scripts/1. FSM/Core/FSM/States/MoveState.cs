@@ -168,6 +168,20 @@ public class MoveState : PlacementStateBase
                     _grid.AddStackObject(_originalRoot + o, _obj, _data);
                 }
 
+                // Intact default tiles are children of the slab, not riders: picking it up took them off the grid.
+                var group = _obj.GetComponent<FoundationFloorGroup>();
+                if (group != null && group.DefaultTiles != null)
+                {
+                    for (int i = 0; i < group.DefaultTiles.Length && i < _originalOffsets.Length; i++)
+                    {
+                        var tile = group.DefaultTiles[i];
+                        if (tile == null || !tile.gameObject.activeSelf) continue;
+                        Vector2Int cell = _originalRoot + _originalOffsets[i];
+                        _grid.RemoveStackObject(cell, tile.gameObject, tile.data);
+                        _grid.AddStackObject(cell, tile.gameObject, tile.data);
+                    }
+                }
+
                 // Put rider tiles back where they came from
                 foreach (var rider in _riders)
                 {
@@ -223,6 +237,20 @@ public class MoveState : PlacementStateBase
         // Racks should only be deleted or added to.
         // Inventory must be moved via MHE.
         if (bd.Data.category == "Inventory" || bd.Data.category == "Racking")
+        {
+            AudioManager.Play("InvalidPlace");
+            return;
+        }
+
+        // Drag-out offices: furniture moves inside its room, walls and door stay where they are.
+        var piece = RoomService.PieceOf(bd, out var room);
+        if (piece != null && !RoomRules.IsStructure(piece.id))
+        {
+            ClearHoverHighlight();
+            _fsm.EnterRoomMove(room, piece);
+            return;
+        }
+        if (piece != null || RoomService.Touches(bd))
         {
             AudioManager.Play("InvalidPlace");
             return;
@@ -608,14 +636,15 @@ Vector2Int newRoot = hitCell - _selectionDelta;
 
             // Racks and Inventory (Pallets) are not movable.
             // Highlight them red immediately on hover.
-            if (cat == "Racking" || cat == "Inventory")
+            bool ofRoom = RoomService.PieceOf(bd, out _) is { } roomPiece;
+            if (cat == "Racking" || cat == "Inventory" || (ofRoom ? RoomRules.IsStructure(bd.Data.id) : RoomService.Touches(bd)))
             {
                 isValid = false;
             }
             else
             {
                 // Normal objects check validity (usually true for already placed objects)
-                isValid = _validator.IsValidPlacement(bd.RootCell, bd.Offsets, bd.Data, bd.gameObject);
+                isValid = ofRoom || _validator.IsValidPlacement(bd.RootCell, bd.Offsets, bd.Data, bd.gameObject);
 
                 // A Foundation/Grounds slab brings its floor-tile riders along visually too — the
                 // player sees one object (the whole 2x2 footprint + its floor pattern), so it should
@@ -688,7 +717,16 @@ Vector2Int newRoot = hitCell - _selectionDelta;
                 ? FindTallestOnFootprint(hitBD)
                 : _grid.GetTopObject(hitCell);
             if (top != null)
-                return top.GetComponentInParent<BuildingData>();
+            {
+                var topBd = top.GetComponentInParent<BuildingData>();
+                // Asphalt / curbs lie UNDER a slab: with a slab here, the slab is the target, never the paving beneath it.
+                if (topBd != null && topBd.Data != null && topBd.Data.canOverlapBufferCells)
+                {
+                    var slab = hitBD != null && IsGroundOrFoundation(hitBD.Data) ? hitBD : FindFoundationInCell(hitCell);
+                    if (slab != null) return slab;
+                }
+                return topBd;
+            }
 
             // Nothing on top — if the raw hit was a bare floor tile (not the slab itself), redirect
             // to the Foundation/Grounds that owns this cell instead of leaving the tile itself as the

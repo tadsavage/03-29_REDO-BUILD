@@ -92,7 +92,7 @@ public class BuyerService : MonoBehaviour
     }
 
     private static BuyerOffice OfficeFor(EmployeeIdentity e) =>
-        e.Record.role == EmployeeRole.HR ? HrOffice.For(e) : BuyerOffice.Nearest(e.transform.position);
+        e.Record.role == EmployeeRole.HR ? HrOffice.For(e) : BuyerOffice.For(e);
 
     public static bool IsAtDesk(EmployeeIdentity e) => e != null && s_states.TryGetValue(e, out var st) && st.mode == Mode.AtDesk;
 
@@ -294,6 +294,7 @@ public class BuyerService : MonoBehaviour
         nav.SetTaskBusy(true);
         // Into her office chair (only a Buyer may sit in it): the monitor lights up and she types away.
         if (st.office != null) BreakActivity.For(e)?.SitAtDesk(st.office);
+        e.Record.officeRoom = RoomService.RoomOf(st.office)?.id ?? "";
     }
 
     private static void SnapToSeat(EmployeeIdentity e, BuyerOffice office)

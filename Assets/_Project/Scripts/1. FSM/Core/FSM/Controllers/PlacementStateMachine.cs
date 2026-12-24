@@ -75,6 +75,8 @@ public class PlacementStateMachine : MonoBehaviour
     [SerializeField] private float destructionVibrationAmount = 0.05f;
     [SerializeField] private float destructionVibrationSpeed = 50.0f;
 
+    private RoomBuildState _roomState;
+
     public int DebugStackDepth => _stateStack.Count;
 
     private int _cancelFrame = -1;
@@ -82,6 +84,8 @@ public class PlacementStateMachine : MonoBehaviour
     public bool OwnsEscape => _currentState != _idleState || _cancelFrame == Time.frameCount;
 
     /// <summary>Placing something new, or moving something: goes on without the build menu.</summary>
+    /// <summary>Anything but plain looking around: an item, Move, Delete, an office being drawn.</summary>
+    public bool HasToolInHand => _currentState != null && !(_currentState is IdleState) && !(_currentState is RaycastPlacementState);
     private bool IsPlacing => _currentState is BuildState || _currentState is MoveState;
 
     /// <summary>The build menu is closed with Escape: Delete and the like are put away, an item in hand stays.</summary>
@@ -192,7 +196,13 @@ public class PlacementStateMachine : MonoBehaviour
         // Wire UI events to state transitions
         if (_buildMenuUI != null)
         {
-            _buildMenuUI.OnBuildItemClicked += (data) => EnterBuild(data);
+            _buildMenuUI.OnBuildItemClicked += (data) =>
+            {
+                // The Buyer's Office is drawn by dragging, not placed as one box.
+                if (data != null && data.id == BuyerOfficeItem) EnterRoom(RoomType.BuyerOffice);
+                else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
+                else EnterBuild(data);
+            };
             _buildMenuUI.OnDeleteClicked += () => EnterDelete();
             _buildMenuUI.OnMoveClicked += () => EnterMove();
             _buildMenuUI.OnUndoClicked += () => Undo();
@@ -696,8 +706,43 @@ private void HandleIdleHover(bool tickRaycast = true)
         SetState(_buildState);
     }
 
+    public const int BuyerOfficeItem = 942;
+
+    private RoomBuildState RoomTool()
+    {
+        if (_currentState == _roomState) CancelAll();
+        return _roomState ??= new RoomBuildState(_actions, _preview, FindAnyObjectByType<PlacementFinalizer>(), SceneLookup.Grid, this, _raycast, _indicator,
+            Context.MoneyService, _buildMenuUI.registry);
+    }
+
+    public void EnterRoom(RoomType type)
+    {
+        RoomTool().SetRoom(type);
+        SetState(_roomState);
+    }
+
+    /// <summary>Buying furniture for an office that is already there.</summary>
+    public void EnterRoomExtra(int id)
+    {
+        if (RoomService.All.Count == 0)
+        {
+            AudioManager.Play("InvalidPlace");
+            UIToast.Show("This goes in an office. Build one first");
+            return;
+        }
+        RoomTool().SetExtra(id);
+        SetState(_roomState);
+    }
+
+    public void EnterRoomMove(RoomRecord room, RoomRecord.Piece piece)
+    {
+        RoomTool().SetMove(room, piece);
+        SetState(_roomState, push: false);
+    }
+
     public void EnterDelete() => SetState(_deleteState);
     public void EnterMove() => SetState(_moveState);
+    public void BackToMove() => SetState(_moveState, push: false);
 
     // ---------------------------------------------------------
     // HISTORY + VISUAL RESET

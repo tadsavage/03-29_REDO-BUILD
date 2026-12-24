@@ -54,6 +54,9 @@ public class PlacementValidator : MonoBehaviour
             Vector2Int cell = root + offsets[i];
             if (!_grid.IsInsideGrid(cell))
                 return false;
+            // A dock door may not knock out a wall an office leans on.
+            if (data.replacesWalls && RoomService.IsWallOfRoom(cell))
+                return false;
         }
 
         // --- 1b. FIRE MARSHAL: a rack (plus its top pallet) stays at least 1 m under the ceiling. ---

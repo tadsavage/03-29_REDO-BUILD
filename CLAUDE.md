@@ -7,6 +7,28 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-23: DRAG-OUT BUYER'S OFFICE (item 942) - compiled 0 errors, EditMode 257/257, checked in Play with simulated mouse, NOT committed
+
+- Spec / plan `docs/superpowers/{specs,plans}/2026-12-23-drag-offices*`. Code `Scripts/Building/Rooms/`: `RoomRules` (all rules + prices, tested), `RoomBuildState` (drag, door, chair, desk, 2 plants; also carries extras and moves), `RoomService` (records, one `BuyerOffice` per chair + desk), `BuildRoomCommand` (build / sell / edit), `RoomDropIn`, `RoomBuildUI` (flag + price). Pieces 965-973 come from `RoomPieceBuilder`. Saved in `SaveData.rooms` + `storedOfficeExtras`.
+- Nothing is charged before the last plant. Extras (chair + desk $2,500, cooler $500, rug $300, plant $150) are in Build > Break room & offices, inside an office only. Delete: extra = stored (free to place again), anything else = "Sell the whole office?". Offices sharing a wall sell in reverse order. Roomy office = up to +MaxMorale on Appreciated (never stored in the feeling).
+- Loading a game now CLEARS undo / redo (old commands duplicated things). Dock doors are refused on a wall an office uses.
+- With walls fully lowered a click passes through walls: sell by clicking furniture, or raise the walls.
+- Old fixed offices in saves still work. HR Office and Break Room are still the fixed ones: next, each with its own short plan.
+- Ghost colours (same day): what is on the mouse = baby blue, already placed = faded green, red = not here. The wall under the door in hand is hidden.
+- The build panel slides behind the dock when something is in hand and the mouse leaves it; rest on the "Build menu" tab (not while dragging), press BUILD / B, or click it to bring it back. Rules `Hud/BuildPanelTuck.cs` (tested), slide `DepartmentDockLayout.TuckBuild`.
+- FIXED (same day): a wall meeting a wall that runs east-west got its T turned 180 degrees (build mode and offices alike), leaving a gap. `WallTeeRotationTests`. Ts already placed that way stay until rebuilt; selling an office straightens them.
+- Dust puff where each office piece lands (same day): `Building/DustPuff.cs`, shared with the roof, soft round specks (they were hard squares).
+- Window walls (same day, Mr Savage's rule): a plain building wall on an office side that faces outdoors (no roof beyond it) becomes the office's half-glass wall, never at corners; solid again when the office is sold or undone. `RoomRules.WindowSquares` (tested), `RoomService.SyncWindows`, originals saved in `SaveData.officeWindows`; older offices get windows on load. Only re-checked when an office comes, goes or loads: extending the building past a window leaves it until then.
+- NOT seen: a real mouse, 4:3 screens, two buyers working in one office at the same time. Known: an extra can be put on a square where someone stands.
+
+## 2026-12-23: 1x1 FOUNDATION (item 964, Build > Grounds) - compiled 0 errors, checked in Play on an old save, NOT committed
+
+- $28 + the usual $85 floor tile per square, no hourly cost. Click = one, drag = filled rectangle.
+- FIXED (old bugs, the 2x2 had them too): a slab laid over asphalt could not be deleted or moved (the asphalt under it counted as "on it" / was picked up instead); cancelling a move left the slab's floor tiles off the grid, so a save lost them.
+- Move is press, drag, release. A simulated click-then-click test proves nothing.
+- Delete works top down: a swipe over a slab on asphalt takes the slab only, the next swipe the asphalt. The four recent-build quads no longer open the build menu (item goes on the mouse; an open menu stays open).
+- Painting 20x20 squares took 0.85 s; ledge links then rebuild in about 0.5 s (648 foundations): `DockLedgeSetup` compares every pair, watch it if huge floors get common.
+
 ## 2026-12-23: PALLET CARD (click a stock pallet) - compiled 0 errors, EditMode 200/200, checked in Play on an old save, NOT committed
 
 - Look A, picked by Mr Savage: the pallet's own label (item art on a pallet, vendor badge, rubber-stamp status, here -> going to, order strip, barcode). `UI_UX/PalletCard.cs` = drawing + live facts (4x a second), `UI_UX/PalletCardText.cs` = all the wording (tested). Opened from `PlacementStateMachine.HandleIdleHover`; one card at a time. Order freight keeps `OrderPalletCard`, Ctrl+click keeps the Pallet Builder; the hover box hides while the card is open.

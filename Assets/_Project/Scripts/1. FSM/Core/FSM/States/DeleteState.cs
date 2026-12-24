@@ -233,6 +233,21 @@ public class DeleteState : PlacementStateBase
                 return;
             }
 
+            // A drag-out office: its extras are stored, its walls and furniture offer to sell the whole room.
+            if (RoomService.PieceOf(bd, out var room) is { } roomPiece)
+            {
+                ClearHover();
+                RoomService.Delete(room, roomPiece, _grid, _finalizer, _money, _fsm.History);
+                return;
+            }
+            if (!IsFoundationData(bd.Data) && RoomService.Touches(bd))
+            {
+                ClearHover();
+                AudioManager.Play("InvalidPlace");
+                UIToast.Show("An office uses this wall. Sell the office first");
+                return;
+            }
+
             if (IsFoundationData(bd.Data))
             {
                 // Deleting on a CUSTOM tile (pedestrian/MHE/ship lane, etc.) reverts just that cell
@@ -246,7 +261,7 @@ public class DeleteState : PlacementStateBase
 
                 // Don't bulldoze a foundation that still has a wall / pallet / prop on it — make the
                 // player clear it off first. Deleting a clear foundation takes all its floor tiles too.
-                if (!FoundationIsClearToDelete(bd))
+                if (!FoundationIsClearToDelete(bd) || RoomService.Touches(bd))
                 {
                     ClearHover();
                     AudioManager.Play("InvalidPlace");
@@ -642,6 +657,7 @@ public class DeleteState : PlacementStateBase
                 if (entry.instance == foundation.gameObject) continue; // the foundation itself
                 if (entry.data.isFloor) continue;                      // its floor tiles ride along
                 if (IsFoundationData(entry.data)) continue;            // stacked grounds — ignore
+                if (entry.data.canOverlapBufferCells) continue;        // asphalt / curbs UNDER the slab, not on it
                 return false;                                          // wall / pallet / door / prop / etc.
             }
         }
@@ -681,9 +697,11 @@ public class DeleteState : PlacementStateBase
         HashSet<BuildingHighlighter> newDeleteTargets = new HashSet<BuildingHighlighter>();
         HashSet<BuildingHighlighter> newHighlightTargets = new HashSet<BuildingHighlighter>();
         _revertCells.Clear();
+        var swept = new HashSet<Vector2Int>(footprint);
 
         foreach (var cell in footprint)
         {
+            if (RoomService.At(cell) != null) continue;   // a swipe never takes an office apart: click it to sell it
             var objs = _grid.GetObjectsInCell(cell);
             if (objs != null && objs.Count > 0)
             {
@@ -694,11 +712,14 @@ public class DeleteState : PlacementStateBase
                 {
                     var entry = objs[i];
                     if (entry.data != null && entry.data.isFloor && !IsFoundationData(entry.data)) continue;
+                    // Asphalt / curbs lie at the bottom but come last in the list: whatever stands on them goes first.
+                    if (entry.data != null && entry.data.canOverlapBufferCells && PavingIsCovered(entry.instance, cell, swept)) continue;
                     if (entry.instance != null)
                     {
                         if (entry.instance.GetComponent<EmployeeIdentity>() != null) continue; // employees: terminate, not delete
                         var ebd = entry.instance.GetComponent<BuildingData>();
 
+                        if (RoomService.Touches(ebd)) break;
                         if (ebd != null && IsFoundationData(ebd.Data))
                         {
                             // Always revert a custom tile back to default (the whole point of the drag).
@@ -812,6 +833,27 @@ public class DeleteState : PlacementStateBase
             _isDragging = false;
             _indicator.ClearAll();
         }
+    }
+
+    /// <summary>Top down: a paving piece stays while this swipe also catches a slab lying on it (one 8x8 asphalt can carry many
+    /// slabs), or a barrier / prop in this very cell. The next swipe takes the paving.</summary>
+    private bool PavingIsCovered(GameObject paving, Vector2Int cell, HashSet<Vector2Int> swept)
+    {
+        if (HasActive(cell, d => d.category == "Barrier" || d.category == "Flavor")) return true;
+        var bd = paving != null ? paving.GetComponent<BuildingData>() : null;
+        if (bd == null || bd.Offsets == null) return HasActive(cell, IsFoundationData);
+        foreach (var o in bd.Offsets)
+            if (swept.Contains(bd.RootCell + o) && HasActive(bd.RootCell + o, IsFoundationData)) return true;
+        return false;
+    }
+
+    private bool HasActive(Vector2Int cell, System.Predicate<ObjDataSO> match)
+    {
+        var objs = _grid.GetObjectsInCell(cell);
+        if (objs == null) return false;
+        foreach (var e in objs)
+            if (e.instance != null && e.instance.activeSelf && e.data != null && match(e.data)) return true;
+        return false;
     }
 
     private void ClearDragHighlights()

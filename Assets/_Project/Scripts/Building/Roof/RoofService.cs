@@ -607,54 +607,11 @@ namespace GameCore.Building.Roof
         private void Puff(Vector2Int c)
         {
             if (!Visible) return;
-            if (_dust == null) _dust = MakeDust();
+            if (_dust == null) _dust = DustPuff.Make("RoofDust", transform);
             if (_dust == null) return;
             var world = _grid.Origin + new Vector3((c.x + 0.5f) * _cs, _deckY + 0.05f, (c.y + 0.5f) * _cs);
             var ep = new ParticleSystem.EmitParams { position = world, applyShapeToPosition = true };
             _dust.Emit(ep, 5);
-        }
-
-        private ParticleSystem MakeDust()
-        {
-            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (shader == null) return null;
-            var go = new GameObject("RoofDust");
-            go.transform.SetParent(transform, false);
-            var ps = go.AddComponent<ParticleSystem>();
-            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main;
-            main.useUnscaledTime = true;
-            main.playOnAwake = false;
-            main.loop = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.8f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.4f, 1.1f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
-            main.startColor = new Color(0.86f, 0.84f, 0.8f, 0.55f);
-            main.gravityModifier = -0.05f;
-            main.maxParticles = 600;
-            var emission = ps.emission; emission.enabled = false;
-            var shape = ps.shape; shape.shapeType = ParticleSystemShapeType.Circle; shape.radius = 0.5f;
-            shape.rotation = new Vector3(90f, 0f, 0f);
-            var col = ps.colorOverLifetime; col.enabled = true;
-            var g = new Gradient();
-            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                      new[] { new GradientAlphaKey(0.6f, 0f), new GradientAlphaKey(0f, 1f) });
-            col.color = g;
-            var size = ps.sizeOverLifetime; size.enabled = true; size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.6f, 1, 1.6f));
-            var r = go.GetComponent<ParticleSystemRenderer>();
-            var mat = new Material(shader);
-            mat.SetFloat("_Surface", 1f);
-            mat.SetFloat("_Blend", 0f);
-            mat.SetOverrideTag("RenderType", "Transparent");
-            mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            mat.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0f);
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.renderQueue = (int)RenderQueue.Transparent;
-            r.sharedMaterial = mat;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            return ps;
         }
 
         // ---------------------------------------------------------------- visibility

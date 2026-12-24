@@ -1,3 +1,4 @@
+using System.Linq;
 using GameCore.Economy;
 using System;
 using System.Collections.Generic;
@@ -143,7 +144,7 @@ public class BuildMenuUI : MonoBehaviour
             foreach (var c in DockableHudCard.All) if (c.FloatsOver(panelPoint)) { overWidgets = true; break; }
         }
         IsPointerOverBuildMenu = overWidgets ||
-            ElementContainsScreenPos(_buildBar, screenPos) ||
+            ElementContainsScreenPos(_dock != null ? _dock.BuildTab : _buildBar, screenPos) ||   // the bar itself: see BuildSlot below, it may be tucked away
             ElementContainsScreenPos(_tray, screenPos) ||
             // The dock's card tray and build slot hang ABOVE the widget tray, outside its rect.
             (_dock != null && _dock.ActiveDepartment != null && _dock.ActiveDepartment != "build" &&
@@ -381,6 +382,7 @@ public class BuildMenuUI : MonoBehaviour
         UpdateDock();
         SyncRecentBuilds();
         SyncDockTools();
+        TickBuildPanel();
         if (_mode == HudMode.Build && _catalogTray != null)
         {
             _catalogTray.DevVisible = DevOverlayOn;
@@ -422,6 +424,7 @@ public class BuildMenuUI : MonoBehaviour
             _dock.DepartmentChanged += OnDockDepartmentChanged;
             _dock.RecentPicked += PickRecent;
             _dock.ToolPicked += RunTool;
+            _dock.BuildRaised += () => { _panelTuck.Raise(); _dock.TuckBuild(false); GameCore.Hud.HudFx.Sound("UI_Open"); };
             _recentVersion = -1;   // a new dock starts with an empty quad
             _dock.DevVisible = DevOverlayOn;
         }
@@ -430,6 +433,24 @@ public class BuildMenuUI : MonoBehaviour
             _buildBar.RemoveFromHierarchy();
             _dock.BuildSlot.Add(_buildBar);
         }
+    }
+
+    // ── Build panel gets out of the way (2026-12-23) ────────────────
+
+    private readonly GameCore.Hud.BuildPanelTuck _panelTuck = new();
+
+    private void TickBuildPanel()
+    {
+        if (_dock == null) return;
+        if (_mode != HudMode.Build || _dock.ActiveDepartment != "build") { _panelTuck.Raise(); return; }
+        if (Mouse.current == null) return;
+        Vector2 mouse = Mouse.current.position.ReadValue();
+        bool was = _panelTuck.Tucked;
+        _panelTuck.Tick(_placement != null && _placement.HasToolInHand,
+            ElementContainsScreenPos(_dock.BuildSlot, mouse) || ElementContainsScreenPos(_dock.Root, mouse),
+            ElementContainsScreenPos(_dock.BuildTab, mouse), Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed, Time.unscaledDeltaTime);
+        _dock.TuckBuild(_panelTuck.Tucked);
+        if (was && !_panelTuck.Tucked) GameCore.Hud.HudFx.Sound("UIClick");
     }
 
     // ── Recent builds quad (2026-12-23) ─────────────────────────────
@@ -460,10 +481,15 @@ public class BuildMenuUI : MonoBehaviour
     /// <summary>A click on a quarter: the same as opening BUILD and pressing that item's card.</summary>
     private void PickRecent(ObjDataSO item)
     {
-        if (_dock.ActiveDepartment != "build") _dock.PressDepartment("build");
-        else SetHudMode(HudMode.Build);
+        // The quarters only put the item on the mouse: the build menu stays as it is (closed stays closed).
+        if (_mode != HudMode.Build)
+        {
+            if (_dock.ActiveDepartment != null) _dock.CloseTray();
+            UIKeyBindingManager.Instance?.CloseAll();
+        }
         GameCore.Hud.HudFx.Sound(moneyService != null && item.cost > moneyService.CurrentCapital ? "InvalidPlace" : "UIClick");
         _catalogTray?.ShowPicked(item);
+        _panelTuck.Picked();
         OnBuildItemClicked?.Invoke(item);
     }
 
@@ -839,6 +865,9 @@ public class BuildMenuUI : MonoBehaviour
         }
         var lists = new List<(string, IEnumerable<ObjDataSO>)>();
         foreach (var cat in categories) if (cat != null) lists.Add((cat.displayName, cat.items));
+        // Furniture for the drag-out offices.
+        if (registry != null)
+            lists.Add(("Offices", new[] { RoomRules.ChairId, RoomRules.CoolerId, RoomRules.RugId, RoomRules.PlantId }.Select(id => registry.GetByID(id)).ToArray()));
         _catalogTray.DevVisible = DevOverlayOn;
         _catalogTray.SetItems(lists);
     }

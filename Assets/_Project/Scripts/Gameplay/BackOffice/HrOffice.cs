@@ -33,7 +33,7 @@ public class HrOffice : BuyerOffice
     public static bool Any { get { foreach (var o in s_offices) if (o != null) return true; return false; } }
 
     /// <summary>One HR person per office: the nearest one nobody else in HR sits in, else simply the nearest.</summary>
-    public static HrOffice For(EmployeeIdentity e)
+    public static new HrOffice For(EmployeeIdentity e)
     {
         HrOffice best = null; float bestD = float.MaxValue;
         foreach (var o in s_offices)

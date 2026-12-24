@@ -48,6 +48,7 @@ public class WallConnectivityManager : MonoBehaviour
     // detection (see IsWallFamily) but were never swapped either — all of these are deliberate
     // player choices.
     private static readonly HashSet<string> AutoShapeNames = new() { "Wall" };
+    private static readonly HashSet<string> AllShapes = new() { "Wall", "Corner", "T-Wall", "Cross-Wall" };
     private const string WallCategory = "Walls";
 
     private static readonly Vector2Int North = new Vector2Int(0, 1);
@@ -77,9 +78,15 @@ public class WallConnectivityManager : MonoBehaviour
         Recompute(grid, finalizer, money, cell + West);
     }
 
-    private void Recompute(PlacementGrid grid, PlacementFinalizer finalizer, MoneyService money, Vector2Int cell)
+    public bool IsStraight(PlacementGrid grid, Vector2Int cell) => TryGetAutoShapeEntry(grid, cell, AutoShapeNames, out _, out _);
+
+    /// <summary>For the drag-out offices, which bend a wall and straighten it again: unlike the automatic pass this also turns a corner, T or
+    /// cross back into what its neighbours ask for. Free.</summary>
+    public void Reshape(PlacementGrid grid, PlacementFinalizer finalizer, Vector2Int cell) => Recompute(grid, finalizer, null, cell, AllShapes);
+
+    private void Recompute(PlacementGrid grid, PlacementFinalizer finalizer, MoneyService money, Vector2Int cell, HashSet<string> shapes = null)
     {
-        if (!TryGetAutoShapeEntry(grid, cell, out GameObject oldInstance, out ObjDataSO oldData))
+        if (!TryGetAutoShapeEntry(grid, cell, shapes ?? AutoShapeNames, out GameObject oldInstance, out ObjDataSO oldData))
             return;
 
         bool n = IsWallFamily(grid, cell + North);
@@ -164,26 +171,17 @@ private static float CornerRotation(bool n, bool e, bool s, bool w)
         return 90f; // s && w
     }
 
-    // T-Wall.prefab connects {W,E,S} (missing N) at rotation 0. Missing-direction cycles the same
-    // way: missing N -> 0, missing W -> 90, missing S -> 180, missing E -> 270.
-// T-Wall.prefab connects {W,E,S} (missing N) at rotation 0. Missing-direction cycles per the
-    // actual clockwise-from-above visual rotation (see CornerRotation): missing N -> 0,
-    // missing W -> 270, missing S -> 180, missing E -> 90.
-// T-Wall.prefab connects {W,E,S} (missing N) at rotation 0. Missing-direction cycles the same
-    // way: missing N -> 0, missing W -> 90, missing S -> 180, missing E -> 270.
-// T-Wall.prefab connects {W,E,S} (missing N) at rotation 0. Missing-direction cycles the same
-    // way: missing N -> 0, missing W -> 90, missing S -> 180, missing E -> 270.
-private static float TWallRotationForMissing(bool n, bool s, bool e, bool w)
+    // T-Wall.prefab connects {W,E,S} (missing N) at rotation 0, and +90 degrees turns north into east (measured on the mesh, 2026-12-23).
+    // So the turn follows the side with no wall. Tested by WallTeeRotationTests.
+    public static float TWallRotationForMissing(bool n, bool s, bool e, bool w)
     {
-        // User confirmed T-Wall pieces were also 180 degrees off (same base-orientation issue as
-        // Corner). Flipping all four values by 180 degrees. Corners are untouched.
-        if (!n) return 180f;
-        if (!w) return 270f;
-        if (!s) return 0f;
-        return 90f; // !e
+        if (!n) return 0f;
+        if (!e) return 90f;
+        if (!s) return 180f;
+        return 270f; // !w
     }
 
-    private static bool TryGetAutoShapeEntry(PlacementGrid grid, Vector2Int cell, out GameObject instance, out ObjDataSO data)
+    private static bool TryGetAutoShapeEntry(PlacementGrid grid, Vector2Int cell, HashSet<string> shapes, out GameObject instance, out ObjDataSO data)
     {
         instance = null;
         data = null;
@@ -193,7 +191,7 @@ private static float TWallRotationForMissing(bool n, bool s, bool e, bool w)
 
         foreach (var entry in list)
         {
-            if (entry.instance != null && entry.data != null && AutoShapeNames.Contains(entry.data.objName))
+            if (entry.instance != null && entry.data != null && shapes.Contains(entry.data.objName))
             {
                 instance = entry.instance;
                 data = entry.data;
@@ -228,6 +226,10 @@ private static float TWallRotationForMissing(bool n, bool s, bool e, bool w)
         if (r < 0f) r += 360f;
         return r;
     }
+
+    /// <summary>Puts another wall piece where one stands, free, keeping the undo history pointed at it. For the office window walls.</summary>
+    public void Swap(PlacementGrid grid, PlacementFinalizer finalizer, Vector2Int cell, GameObject old, ObjDataSO oldData, ObjDataSO newData, float degrees) =>
+        ReplaceInPlace(grid, finalizer, null, cell, old, oldData, newData, degrees);
 
     private static void ReplaceInPlace(PlacementGrid grid, PlacementFinalizer finalizer, MoneyService money, Vector2Int cell,
         GameObject oldInstance, ObjDataSO oldData, ObjDataSO targetData, float targetRotation)

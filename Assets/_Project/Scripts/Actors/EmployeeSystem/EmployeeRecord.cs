@@ -124,6 +124,8 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public float moodBalance;
     /// <summary>Safe, schedule, appreciated, fun (2026-12-23). Base morale drifts toward their average: read them through EmployeeFeelings.</summary>
     public FeelingState feelings = new FeelingState();
+    /// <summary>The drag-out office they last sat in (RoomRecord.id): a roomy one makes them feel appreciated.</summary>
+    public string officeRoom = "";
     /// <summary>Raise requests and how close they are to quitting (JobTalkService, 2026-12-23).</summary>
     public JobTalk jobTalk = new JobTalk();
     /// <summary>Talks, promises and fear after a survey (SurveyService).</summary>

@@ -39,8 +39,8 @@ public class PreviewController : MonoBehaviour
     // ---------------------------------------------------------
     // FACTORIO-STYLE HIGHLIGHTS (SUBTLE TINTS)
     // ---------------------------------------------------------
-    private static readonly Color HighlightGreen = new(0.2f, 1.0f, 0.2f, 0.5f);
-    private static readonly Color HighlightRed = new(1.0f, 0.2f, 0.2f, 0.5f);
+    public static readonly Color HighlightGreen = new(0.2f, 1.0f, 0.2f, 0.5f);
+    public static readonly Color HighlightRed = new(1.0f, 0.2f, 0.2f, 0.5f);
 
     private MaterialPropertyBlock _highlightMPB;
     private MaterialPropertyBlock _restoreMPB;
@@ -500,6 +500,9 @@ public class PreviewController : MonoBehaviour
         }
         return false;
     }
+
+    /// <summary>A bare copy of a prefab for showing where it would go. The caller owns and destroys it.</summary>
+    public GameObject CreateGhost(GameObject prefab) => CreateGhostFromPrefab(prefab);
 
     private GameObject CreateGhostFromPrefab(GameObject source)
     {

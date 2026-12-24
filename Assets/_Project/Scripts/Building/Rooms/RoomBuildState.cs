@@ -1,0 +1,469 @@
+using System.Collections.Generic;
+using GameCore.Build;
+using GameCore.Economy;
+using GameCore.Services;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// Drawing a room (2026-12-23): press, drag and release a rectangle, click the door onto a wall, then put the furniture in one piece at a
+/// time. Nothing is built or charged until the last piece; leaving the state any way at all drops everything.
+/// The same tool carries furniture into or around an office that is already there (<see cref="SetExtra"/>, <see cref="SetMove"/>).
+/// </summary>
+public class RoomBuildState : PlacementStateBase
+{
+    enum Stage { Pick, Dragging, Door, Furniture, Carry }
+
+    readonly PlacementGrid _map;
+    readonly PlacementFinalizer _finalizer;
+    readonly PlacementStateMachine _fsm;
+    readonly RaycastController _raycast;
+    readonly CellIndicatorController _indicator;
+    readonly PreviewController _preview;
+    readonly PlacementActions _actions;
+    readonly MoneyService _money;
+    readonly ObjDataRegistry _registry;
+
+    static readonly int[] Furniture = { RoomRules.ChairId, RoomRules.DeskId, RoomRules.PlantId, RoomRules.PlantId };
+    static readonly string[] Names = { "the chair", "the desk (in front of the chair)", "a plant", "a second plant" };
+
+    RoomType _type;
+    Stage _stage;
+    RectInt _rect;
+    Vector2Int _start, _door;
+    string _problem;
+    bool _ghostsDirty;
+    int _turns;
+    float _scrollWait;
+    readonly List<RoomRecord.Piece> _placed = new();
+    readonly HashSet<Vector2Int> _blocked = new();
+    readonly List<Vector2Int> _fill = new();
+    readonly Dictionary<int, List<GameObject>> _pool = new();
+    readonly Dictionary<int, int> _used = new();
+    readonly List<GameObject> _fixed = new();
+    GameObject _cursor;
+    int _cursorId;
+    RoomBuildUI _ui;
+
+    // carrying furniture
+    int _carryId;                         // 0 = drawing a room; the chair stands for chair + desk
+    RoomRecord _home;                     // where a moved piece belongs, null for a new extra
+    List<RoomRecord.Piece> _lifted;       // the moved pieces as they stand now
+    Vector2Int _liftedFrom;
+    bool _held;
+    float _nextCheck;
+    GameObject _deskGhost;
+
+    // What is on the mouse is baby blue; what already has its place steps back, so the two never blend together.
+    static readonly Color InHand = new(0.45f, 0.88f, 1f, 1f), Settled = new(0.2f, 1f, 0.2f, 0.12f), SettledDoor = new(0.45f, 0.88f, 1f, 0.45f);
+    readonly Dictionary<Vector2Int, GameObject> _shellAt = new();
+    GameObject _opened;                   // the wall the door in hand is standing in for
+
+    public override bool IsPlacementState => true;
+    public static string TitleOf(RoomType t) => "Buyer's Office";
+
+    public RoomBuildState(PlacementActions actions, PreviewController preview, PlacementFinalizer finalizer, PlacementGrid grid,
+                          PlacementStateMachine fsm, RaycastController raycast, CellIndicatorController indicator, MoneyService money, ObjDataRegistry registry)
+    {
+        _actions = actions; _preview = preview; _finalizer = finalizer; _map = grid; _fsm = fsm;
+        _raycast = raycast; _indicator = indicator; _money = money; _registry = registry;
+    }
+
+    public void SetRoom(RoomType type) { _type = type; _carryId = 0; _home = null; }
+
+    public void SetExtra(int id) { _carryId = id; _home = null; _lifted = null; _held = false; }
+
+    public void SetMove(RoomRecord room, RoomRecord.Piece piece)
+    {
+        _home = room;
+        _lifted = RoomService.Group(room, piece);
+        _carryId = _lifted[0].id;
+        _liftedFrom = piece.Cell;
+        _held = true;
+    }
+
+    public override void OnEnter()
+    {
+        base.OnEnter();
+        BuildModeOverride.Instance?.Activate();
+        _actions.BuildPlacement.Rotate.performed += OnRotate;
+        _indicator.UseBuildMode();
+        _raycast.EnableRay();
+        _ui = RoomBuildUI.Create();
+        Begin();
+        if (_carryId == 0) return;
+        _stage = Stage.Carry;
+        if (_home != null) _turns = _lifted[0].rot;
+    }
+
+    public override void OnExit()
+    {
+        BuildModeOverride.Instance?.Deactivate();
+        _actions.BuildPlacement.Rotate.performed -= OnRotate;
+        _raycast.DisableRay();
+        Begin();
+        foreach (var list in _pool.Values) foreach (var g in list) if (g != null) Object.Destroy(g);
+        _pool.Clear();
+        if (_ui != null) Object.Destroy(_ui.gameObject);
+        _ui = null;
+        base.OnExit();
+    }
+
+    void Begin()
+    {
+        _stage = Stage.Pick;
+        _placed.Clear();
+        _turns = 0;
+        _indicator.ClearAll();
+        HideGhosts();
+        foreach (var g in _fixed) if (g != null) Object.Destroy(g);
+        _fixed.Clear();
+        DropCursor();
+    }
+
+    void OnRotate(InputAction.CallbackContext _) => _turns = (_turns + 1) & 3;
+
+    public override void Update()
+    {
+        if (_ui == null || Mouse.current == null) return;
+        _raycast.Tick();
+        _scrollWait -= Time.unscaledDeltaTime;
+        float scroll = Mouse.current.scroll.ReadValue().y;
+        if (Mathf.Abs(scroll) > 0.1f && _scrollWait <= 0f) { _turns = (_turns + (scroll > 0 ? 1 : 3)) & 3; _scrollWait = 0.2f; }
+
+        bool overUI = _raycast.IsPointerOverUI || !_raycast.HasHit;
+        var cell = _raycast.HitCell;
+        bool press = Mouse.current.leftButton.wasPressedThisFrame && !overUI;
+        bool release = Mouse.current.leftButton.wasReleasedThisFrame;
+
+        switch (_stage)
+        {
+            case Stage.Pick: Pick(cell, overUI, press); break;
+            case Stage.Dragging: Drag(cell, overUI, release); break;
+            case Stage.Door: Recheck(); PlaceDoor(cell, overUI, press); break;
+            case Stage.Furniture: Recheck(); PlacePiece(cell, overUI, press); break;
+            case Stage.Carry: Carry(cell, overUI, press, release); return;
+        }
+        if (_ui != null && _stage != Stage.Pick) _ui.Flag(TitleOf(_type), RoomRules.Price(_type, _rect.width, _rect.height), _problem, Floor(_start));
+    }
+
+    // People and machines keep walking while the player decides.
+    void Recheck()
+    {
+        if (Time.unscaledTime < _nextCheck) return;
+        _nextCheck = Time.unscaledTime + 0.5f;
+        FindBlockers();
+        _problem = Problem();
+    }
+
+    // ── drawing the room ─────────────────────────────────────────────
+    void Pick(Vector2Int cell, bool overUI, bool press)
+    {
+        _ui.Hint("Press on one corner and drag to draw the office");
+        _ui.HideFlag();
+        _indicator.ClearAll();
+        if (overUI) return;
+        _indicator.ShowCell(cell, OpenFloor(cell));
+        if (!press) return;
+        _start = cell;
+        _rect = new RectInt(cell.x, cell.y, 1, 1);
+        _stage = Stage.Dragging;
+        _ghostsDirty = true;
+        FindBlockers();
+        GameCore.Hud.HudFx.Sound("UIClick");
+    }
+
+    void Drag(Vector2Int cell, bool overUI, bool release)
+    {
+        _ui.Hint("Drag to size the office, let go to keep it");
+        if (!overUI)
+        {
+            var rect = new RectInt(Mathf.Min(_start.x, cell.x), Mathf.Min(_start.y, cell.y), Mathf.Abs(cell.x - _start.x) + 1, Mathf.Abs(cell.y - _start.y) + 1);
+            if (!rect.Equals(_rect) && rect.width <= 30 && rect.height <= 30) { _rect = rect; _ghostsDirty = true; }
+        }
+        if (_ghostsDirty) { _ghostsDirty = false; _problem = Problem(); DrawShell(); }
+        if (!release) return;
+        FindBlockers();
+        _problem = Problem();
+        if (_problem == null && !overUI) { _stage = Stage.Door; DrawShell(); GameCore.Hud.HudFx.Sound("UIClick"); return; }
+        GameCore.Hud.HudFx.Sound("InvalidPlace");
+        Begin();
+    }
+
+    /// <summary>What stops this rectangle from being an office, or null.</summary>
+    string Problem()
+    {
+        if (!RoomRules.Fits(_type, _rect.width, _rect.height)) return "Too small: 5 x 5 at least";
+        foreach (var r in RoomService.All)
+            if (r.pieces.Find(p => p.id == RoomRules.DoorId) is { } door && RoomRules.Clash(_rect, r.Rect, door.Cell)) return "Too close to another office";
+        for (int x = _rect.xMin; x < _rect.xMax; x++)
+            for (int y = _rect.yMin; y < _rect.yMax; y++)
+            {
+                var c = new Vector2Int(x, y);
+                if (RoomRules.IsWall(_rect, c) && SharedWall(c)) continue;
+                if (!HasFloor(c)) return "No floor there";
+                if (!OpenFloor(c)) return "Something is in the way";
+            }
+        return _money.CurrentCapital < RoomRules.Price(_type, _rect.width, _rect.height) ? "Not enough money" : null;
+    }
+
+    IEnumerable<PlacementGrid.PlacedObject> Active(Vector2Int c)
+    {
+        var list = _map.GetObjectsInCell(c);
+        if (list == null) yield break;
+        foreach (var e in list) if (e.instance != null && e.instance.activeSelf && e.data != null) yield return e;
+    }
+
+    static bool IsBase(ObjDataSO d) => d.isFloor || d.objName.StartsWith("Foundation");
+
+    bool HasFloor(Vector2Int c) { foreach (var e in Active(c)) if (IsBase(e.data)) return true; return false; }
+
+    bool SharedWall(Vector2Int c)
+    {
+        foreach (var e in Active(c)) if (e.data.category == "Walls" && !e.data.objName.Contains("Door")) return true;
+        return false;
+    }
+
+    bool OpenFloor(Vector2Int c)
+    {
+        if (_blocked.Contains(c) || !HasFloor(c)) return false;
+        foreach (var e in Active(c)) if (!IsBase(e.data) && !e.data.canOverlapBufferCells) return false;
+        return true;
+    }
+
+    // Things that are not on the grid where they stand now: machines, pallets, people.
+    void FindBlockers()
+    {
+        _blocked.Clear();
+        foreach (var p in PlacedObjectRegistry.All)
+        {
+            if (p == null || !p.isActiveAndEnabled || p.data == null) continue;
+            var d = p.data;
+            if (IsBase(d) || d.canOverlapBufferCells || d.category == "Walls" || d.category == "Foundation" || d.category == "Grounds" || d.wallMounted) continue;
+            _blocked.Add(_map.WorldToCell(p.transform.position));
+        }
+        foreach (var p in SceneRegistry<GameCore.Inventory.PalletData>.Active()) _blocked.Add(_map.WorldToCell(p.transform.position));
+        foreach (var e in Object.FindObjectsByType<EmployeeIdentity>(FindObjectsSortMode.None)) _blocked.Add(_map.WorldToCell(e.transform.position));
+    }
+
+    // ── door ─────────────────────────────────────────────────────────
+    void PlaceDoor(Vector2Int cell, bool overUI, bool press)
+    {
+        _ui.Hint("Click a wall to place the door  ·  Right-click to cancel");
+        bool ok = !overUI && RoomRules.DoorAllowed(_rect, cell, OpenFloor) && !SharedWall(cell);
+        bool onWall = !overUI && RoomRules.IsWall(_rect, cell);
+        var wall = onWall && _shellAt.TryGetValue(cell, out var w) ? w : null;
+        if (wall != _opened)
+        {
+            if (_opened != null) _opened.SetActive(true);
+            if (wall != null) wall.SetActive(false);
+            _opened = wall;
+        }
+        if (!onWall) { DropCursor(); return; }
+        Cursor(RoomRules.DoorId, cell, RoomRules.DoorTurns(_rect, cell), ok);
+        if (!press) return;
+        if (!ok) { GameCore.Hud.HudFx.Sound("InvalidPlace"); return; }
+        _door = cell;
+        _stage = Stage.Furniture;
+        _turns = 0;
+        DropCursor();
+        DrawShell();
+        GameCore.Hud.HudFx.Sound("UIClick");
+    }
+
+    // ── furniture ────────────────────────────────────────────────────
+    void PlacePiece(Vector2Int cell, bool overUI, bool press)
+    {
+        int next = _placed.Count;
+        int id = Furniture[next];
+        _ui.Hint("Place " + Names[next] + (id == RoomRules.ChairId ? "  ·  R or scroll turns it" : "") + "  ·  Right-click to cancel");
+        if (overUI || !_rect.Contains(cell)) { DropCursor(); return; }
+        int turns = id == RoomRules.DeskId ? _placed[0].rot : _turns;
+        bool ok = PieceFits(id, cell, turns);
+        Cursor(id, cell, turns, ok);
+        if (!press) return;
+        if (!ok) { GameCore.Hud.HudFx.Sound("InvalidPlace"); return; }
+        _placed.Add(new RoomRecord.Piece(id, cell.x, cell.y, turns));
+        _preview.ApplyFlatHighlight(_cursor, Settled);
+        _fixed.Add(_cursor);
+        _cursor = null;
+        GameCore.Hud.HudFx.Sound("UIClick");
+        if (_placed.Count == Furniture.Length) Commit();
+    }
+
+    bool PieceFits(int id, Vector2Int cell, int turns)
+    {
+        var all = new List<(int, Vector2Int, int)>();
+        foreach (var p in _placed) all.Add((p.id, p.Cell, p.rot));
+        all.Add((id, cell, turns));
+        return RoomRules.LayoutAllowed(_rect, _door, all);
+    }
+
+    // ── furniture for a finished office ──────────────────────────────
+    void Carry(Vector2Int cell, bool overUI, bool press, bool release)
+    {
+        bool set = _carryId == RoomRules.ChairId, free = _home != null || RoomService.Stored.Contains(_carryId);
+        string what = set ? "chair and desk" : _registry.GetByID(_carryId).objName.ToLower();
+        int price = free ? 0 : RoomRules.ExtraPrice(_carryId);
+        // Sold, loaded away or undone while it was on the mouse.
+        if (_home != null && (RoomService.Get(_home.id) != _home || _lifted.Exists(p => !_home.pieces.Contains(p)))) { _fsm.CancelAll(); return; }
+        _ui.Hint((_home != null ? "Move the " : "Place the ") + what + " inside " + (_home != null ? "this" : "an") + " office"
+                 + (_carryId == RoomRules.RugId ? "" : "  ·  R or scroll turns it") + "  ·  Right-click to stop");
+        if (overUI) { DropCursor(); _ui.HideFlag(); if (release) _held = false; return; }
+
+        int turns = _carryId == RoomRules.RugId ? 0 : _turns;
+        // Picked up by its desk: the desk stays under the mouse.
+        var at = _home != null && set && _liftedFrom != _lifted[0].Cell ? cell - RoomRules.Front(turns) : cell;
+        var pieces = new List<RoomRecord.Piece> { new(_carryId, at.x, at.y, turns, _home == null || _lifted[0].extra) };
+        if (set)
+        {
+            var desk = at + RoomRules.Front(turns);
+            pieces.Add(new RoomRecord.Piece(RoomRules.DeskId, desk.x, desk.y, turns, pieces[0].extra));
+        }
+
+        var room = RoomService.At(at);
+        string problem = room == null || (_home != null && room != _home) ? (_home != null ? "Stays in its office" : "Goes inside an office")
+            : !Fits(room, pieces) ? "Does not fit there" : price > _money.CurrentCapital ? "Not enough money" : null;
+        Cursor(_carryId, at, turns, problem == null);
+        if (set)
+        {
+            if (_deskGhost == null) _deskGhost = _preview.CreateGhost(_registry.GetByID(RoomRules.DeskId).prefab);
+            Pose(_deskGhost, RoomRules.DeskId, pieces[1].Cell, turns, problem == null, InHand);
+        }
+        if (_home == null) _ui.Flag(char.ToUpper(what[0]) + what.Substring(1), price, problem, Floor(at));
+
+        // A move ends where the button is let go; a click without a drag picks it up and the next click puts it down.
+        bool drop = _held ? release && cell != _liftedFrom : press;
+        if (release) _held = false;
+        if (!drop) return;
+        if (problem != null) { AudioManager.Play("InvalidPlace"); return; }
+        _fsm.History.Push(new RoomEditCommand(_map, _finalizer, _money, _registry, room, _lifted, pieces, price));
+        AudioManager.Play("ValidPlace");
+        if (_home != null) _fsm.BackToMove();
+    }
+
+    bool Fits(RoomRecord room, List<RoomRecord.Piece> pieces)
+    {
+        var door = room.pieces.Find(p => p.id == RoomRules.DoorId);
+        if (door == null) return false;
+        var all = new List<(int, Vector2Int, int)>();
+        foreach (var p in room.pieces)
+            if (!RoomRules.IsStructure(p.id) && (_lifted == null || !_lifted.Contains(p))) all.Add((p.id, p.Cell, p.rot));
+        foreach (var p in pieces)
+        {
+            all.Add((p.id, p.Cell, p.rot));
+            // Something that is not the office's own stands there (a vending machine, say).
+            if (p.id != RoomRules.RugId)
+                foreach (var e in Active(p.Cell))
+                    if (!IsBase(e.data) && !e.data.canOverlapBufferCells && !(e.instance.GetComponent<BuildingData>() is { } bd && RoomService.PieceOf(bd, out _) != null)) return false;
+        }
+        return RoomRules.LayoutAllowed(room.Rect, door.Cell, all);
+    }
+
+    void Commit()
+    {
+        FindBlockers();
+        _problem = Problem();
+        if (_problem != null)
+        {
+            // Only the last piece comes back off, so one more click does it once the way is clear.
+            UIToast.Show(_problem + ". Click again when that is solved");
+            GameCore.Hud.HudFx.Sound("InvalidPlace");
+            _placed.RemoveAt(_placed.Count - 1);
+            Object.Destroy(_fixed[^1]);
+            _fixed.RemoveAt(_fixed.Count - 1);
+            return;
+        }
+        var room = BuildRoomCommand.Plan(_map, _type, _rect, _door, _placed);
+        var cmd = new BuildRoomCommand(_map, _finalizer, _money, _registry, room);
+        HideGhosts();
+        foreach (var g in _fixed) if (g != null) g.SetActive(false);
+        _fsm.History.Push(cmd);
+        GameCore.Hud.RecentBuilds.Record(_registry.GetByID(PlacementStateMachine.BuyerOfficeItem));
+        // Round the room, wall by wall, then the furniture.
+        var mid = _rect.center - new Vector2(0.5f, 0.5f);
+        var order = new List<GameObject>(cmd.Placed);
+        float Turn(GameObject g)
+        {
+            var c = _map.WorldToCell(g.transform.position);
+            return RoomRules.IsWall(_rect, c) ? Mathf.Atan2(c.y - mid.y, c.x - mid.x) : 10f;
+        }
+        var turn = order.ConvertAll(Turn);
+        var index = new List<int>();
+        for (int i = 0; i < order.Count; i++) index.Add(i);
+        index.Sort((a, b) => turn[a] != turn[b] ? turn[a].CompareTo(turn[b]) : a.CompareTo(b));
+        RoomDropIn.Play(index.ConvertAll(i => order[i]));
+        _fsm.CancelAll();
+    }
+
+    // ── ghosts ───────────────────────────────────────────────────────
+    Vector3 Floor(Vector2Int c)
+    {
+        var p = _map.GetCellCenter(c);
+        p.y += PlacementFinalizer.GetFloorTopY(_map, c);
+        return p;
+    }
+
+    void Pose(GameObject g, int id, Vector2Int c, int turns, bool ok, Color good)
+    {
+        g.transform.SetPositionAndRotation(Floor(c), Quaternion.Euler(0f, turns * 90f, 0f));
+        // Once the size is set the walls shrink, so the floor inside is easy to see and click.
+        bool low = _stage != Stage.Dragging && RoomRules.IsStructure(id);
+        g.transform.localScale = new Vector3(1f, low ? 0.22f : 1f, 1f);
+        _preview.ApplyFlatHighlight(g, ok ? good : PreviewController.HighlightRed);
+    }
+
+    void HideGhosts()
+    {
+        foreach (var list in _pool.Values) foreach (var g in list) if (g != null) g.SetActive(false);
+        _used.Clear();
+        _shellAt.Clear();
+        _opened = null;
+    }
+
+    void Shell(int id, Vector2Int c, int turns, bool ok)
+    {
+        if (!_pool.TryGetValue(id, out var list)) _pool[id] = list = new List<GameObject>();
+        _used.TryGetValue(id, out int n);
+        if (n == list.Count) list.Add(_preview.CreateGhost(_registry.GetByID(id).prefab));
+        _used[id] = n + 1;
+        list[n].SetActive(true);
+        _shellAt[c] = list[n];
+        Pose(list[n], id, c, turns, ok, _stage == Stage.Dragging ? PreviewController.HighlightGreen : id == RoomRules.DoorId ? SettledDoor : Settled);
+    }
+
+    // The walls as they would be built, plus the floor inside.
+    void DrawShell()
+    {
+        HideGhosts();
+        _fill.Clear();
+        bool ok = _problem == null;
+        for (int x = _rect.xMin; x < _rect.xMax; x++)
+            for (int y = _rect.yMin; y < _rect.yMax; y++)
+                if (!RoomRules.IsWall(_rect, new Vector2Int(x, y))) _fill.Add(new Vector2Int(x, y));
+        bool hasDoor = _stage == Stage.Furniture;
+        var room = BuildRoomCommand.Plan(_map, _type, _rect, hasDoor ? _door : new Vector2Int(int.MinValue, 0), System.Array.Empty<RoomRecord.Piece>());
+        foreach (var p in room.pieces) Shell(p.id, new Vector2Int(p.x, p.y), p.rot, ok);
+        if (_stage == Stage.Dragging) _indicator.ShowCells(_fill, c => ok); else _indicator.ClearAll();   // a plain floor from here on
+    }
+
+    void DropCursor()
+    {
+        if (_cursor != null) Object.Destroy(_cursor);
+        _cursor = null;
+        _cursorId = 0;
+        if (_deskGhost != null) Object.Destroy(_deskGhost);
+        _deskGhost = null;
+    }
+
+    void Cursor(int id, Vector2Int cell, int turns, bool ok)
+    {
+        if (_cursor == null || _cursorId != id)
+        {
+            DropCursor();
+            _cursor = _preview.CreateGhost(_registry.GetByID(id).prefab);
+            _cursorId = id;
+        }
+        Pose(_cursor, id, cell, turns, ok, InHand);
+    }
+}

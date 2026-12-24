@@ -10,6 +10,12 @@ public class SaveData
     public int spentToday;
     public CameraSaveData cameraData;
     public List<SavedObject> placedObjects = new();
+    /// <summary>Drag-out offices (2026-12-23): which placed pieces make up which room. Empty in older saves.</summary>
+    public List<RoomRecord> rooms = new();
+    /// <summary>Paid office extras waiting to be placed again for free (item ids).</summary>
+    public List<int> storedOfficeExtras = new();
+    /// <summary>Building walls turned into office window walls: what each one was.</summary>
+    public List<RoomRecord.Piece> officeWindows = new();
     public List<DevSettingEntry> devSettings = new();
     public float toolsWindowX = 12f;   // panel-space position of the Tools Window
     public float toolsWindowY = 50f;

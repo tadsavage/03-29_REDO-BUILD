@@ -39,6 +39,38 @@ public class BuyerOffice : MonoBehaviour
         if (_mouse != null) { _mouseT = _mouse.transform; _mouseHome = _mouseT.localPosition; }
     }
 
+    /// <summary>A desk in a drag-out room: the chair and the computer are separate placed pieces.</summary>
+    public void Bind(Transform desk, Seat chair, Renderer keyboard, Renderer mouse, Renderer monitor)
+    {
+        _desk = desk;
+        _chair = chair; _keyboard = keyboard; _mouse = mouse; _monitor = monitor;
+        if (chair != null) chair.buyerOnly = true;
+        if (_mouse != null) { _mouseT = _mouse.transform; _mouseHome = _mouseT.localPosition; }
+    }
+
+    private Transform _desk;
+    public bool IsBoundTo(Transform desk) => _desk != null && _desk == desk;
+
+    /// <summary>Where they stand to sit down, facing the desk, and the square outside the door.</summary>
+    public void SetPoints(Vector3 stand, Quaternion facing, Vector3 door)
+    {
+        _seat.SetPositionAndRotation(stand, facing);
+        _door.position = door;
+    }
+
+    /// <summary>One buyer per desk: the nearest one nobody else sits at, else simply the nearest.</summary>
+    public static BuyerOffice For(EmployeeIdentity e)
+    {
+        BuyerOffice best = null; float bestD = float.MaxValue;
+        foreach (var o in s_all)
+        {
+            if (o == null || o.Chair == null || (o.Chair.Occupant != null && o.Chair.Occupant != e)) continue;
+            float d = o.Chair.Occupant == e ? -1f : (o.transform.position - e.transform.position).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = o; }
+        }
+        return best != null ? best : Nearest(s_all, e.transform.position);
+    }
+
     /// <summary>The chair across the desk (HR only).</summary>
     protected virtual bool IsVisitorSeat(Seat s) => false;
 

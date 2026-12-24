@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48e6ddb63eaf8464395b1df4eb81baa0, type: 3}
+  m_Name: OfficePlant
+  m_EditorClassIdentifier: Assembly-CSharp::ObjDataSO
+  id: 970
+  objName: Office Plant
+  cost: 150
+  hourlyCost: 0
+  category: Office Furniture
+  GL_Line: Flavor
+  prefab: {fileID: 6213840036980266132, guid: 84b9e835283c55f41a4e9de7baf31090, type: 3}
+  icon: {fileID: 2800000, guid: afed38a8bb2141c448d4c679060c6280, type: 3}
+  ignorePlacementRules: 0
+  yardGroundOnly: 0
+  yardMaxSurfaceY: 0.035
+  isFloor: 0
+  canBeReplacedByDoor: 0
+  replacesWalls: 0
+  ClearsGridAfterPlacement: 0
+  pathfindingClear: 0
+  navArea: 1
+  allowedAgents: 5
+  CanUseStairs: 0
+  isStackable: 0
+  objHeight: 1.1605927
+  worldYOffset: 0
+  blockedByTallObstructions: 0
+  wallMounted: 0
+  defaultFloorTile: {fileID: 0}
+  footprint: {x: 1, y: 1}
+  customShapeOffsets: []
+  bufferOffsets: []
+  canOverlapBufferCells: 0

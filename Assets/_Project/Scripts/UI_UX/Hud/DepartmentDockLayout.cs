@@ -19,7 +19,7 @@ namespace GameCore.Hud
         private sealed class CardView { public HudAction Action; public VisualElement Card; public Label Badge; }
 
         private readonly IHudActions _actions;
-        private readonly VisualElement _dock, _row, _tray, _cards, _buildSlot;
+        private readonly VisualElement _dock, _row, _tray, _cards, _buildSlot, _buildClip, _buildTab;
         private readonly Label _trayTitle;
         private readonly List<DeptView> _depts = new List<DeptView>();
         private readonly List<CardView> _cardViews = new List<CardView>();
@@ -94,7 +94,13 @@ namespace GameCore.Hud
         public string ActiveDepartment { get; private set; }
         public VisualElement Root => _dock;
         /// <summary>Where the caller puts the build bar while BUILD is active.</summary>
-        public VisualElement BuildSlot => _buildSlot;
+        public VisualElement BuildSlot => _buildClip;
+        /// <summary>What stays in sight while the build panel is tucked away.</summary>
+        public VisualElement BuildTab => _buildTab;
+        /// <summary>BUILD was pressed while its panel was tucked away: bring it back instead of closing it.</summary>
+        public event Action BuildRaised;
+        private bool _buildTucked;
+        private int _tuckRun;
         public event Action<string> DepartmentChanged;
 
         public bool DevVisible
@@ -133,10 +139,24 @@ namespace GameCore.Hud
             _tray.Add(_trayTitle);
             _tray.Add(_cards);
 
-            _buildSlot = new VisualElement { name = "HudDockBuildSlot", pickingMode = PickingMode.Position };
+            _buildSlot = new VisualElement { name = "HudDockBuildSlot", pickingMode = PickingMode.Ignore };
             _buildSlot.AddToClassList("hud-dock-build-slot");
             _buildSlot.style.display = DisplayStyle.None;
             CloseBuildOnRightClick(_buildSlot);
+            // The panel stands in a window whose lower edge is the top of the dock: made shorter, the panel sinks behind the dock.
+            _buildClip = new VisualElement { name = "HudDockBuildClip", pickingMode = PickingMode.Ignore };
+            _buildClip.AddToClassList("hud-dock-build-clip");
+            _buildTab = new VisualElement { name = "HudDockBuildTab", pickingMode = PickingMode.Ignore };
+            _buildTab.AddToClassList("hud-dock-build-tab");
+            _buildTab.AddToClassList("hud-dock-build-tab--away");
+            var up = new HudGlyph(HudGlyph.Kind.Right, 16f, new Color(1f, 0.79f, 0.16f));
+            up.style.rotate = new Rotate(-90f);
+            var tabText = new Label("Build menu") { pickingMode = PickingMode.Ignore };
+            ReadableFont.Apply(tabText, bold: true);
+            _buildTab.Add(up); _buildTab.Add(tabText);
+            _buildTab.RegisterCallback<ClickEvent>(_ => BuildRaised?.Invoke());
+            _buildSlot.Add(_buildClip);
+            _buildSlot.Add(_buildTab);
 
             _row = new VisualElement { name = "HudDockRow", pickingMode = PickingMode.Ignore };
             _row.AddToClassList("hud-dock-row");
@@ -346,6 +366,7 @@ namespace GameCore.Hud
 
             if (ActiveDepartment == id)
             {
+                if (id == "build" && _buildTucked) { BuildRaised?.Invoke(); return; }
                 // Second press: close this department's windows and its tray.
                 foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) _actions.Open(a.Id);
                 HudFx.Sound("UI_Close");
@@ -360,6 +381,7 @@ namespace GameCore.Hud
             {
                 _tray.AddToClassList("hud-dock-tray--shut");
                 _buildSlot.style.display = DisplayStyle.Flex;
+                ShowBuildPanelNow();
                 DepartmentChanged?.Invoke(id);
                 SyncLit();
                 return;
@@ -379,6 +401,36 @@ namespace GameCore.Hud
 
             DepartmentChanged?.Invoke(id);
             SyncLit();
+        }
+
+        private void ShowBuildPanelNow()
+        {
+            _tuckRun++;
+            _buildTucked = false;
+            _buildClip.style.height = StyleKeyword.Null;
+            _buildTab.AddToClassList("hud-dock-build-tab--away");
+            _buildTab.pickingMode = PickingMode.Ignore;
+        }
+
+        /// <summary>Slides the build panel down behind the dock, or back up. Can be turned round halfway.</summary>
+        public void TuckBuild(bool tuck)
+        {
+            if (_buildTucked == tuck) return;
+            if (_buildSlot.panel == null || _buildSlot.resolvedStyle.display == DisplayStyle.None) { ShowBuildPanelNow(); return; }
+            _buildTucked = tuck;
+            int run = ++_tuckRun;
+            float from = _buildClip.layout.height, full = 0f;
+            foreach (var c in _buildClip.Children()) full = Mathf.Max(full, c.layout.yMax + c.resolvedStyle.marginBottom);
+            float to = tuck ? 0f : full;
+            _buildTab.EnableInClassList("hud-dock-build-tab--away", !tuck);
+            _buildTab.pickingMode = tuck ? PickingMode.Position : PickingMode.Ignore;
+            _buildClip.style.height = from;
+            _buildClip.experimental.animation.Start(0f, 1f, tuck ? 240 : 280, (e, t) =>
+            {
+                if (run != _tuckRun) return;
+                float k = tuck ? t * t * (3f - 2f * t) : 1f - (1f - t) * (1f - t) * (1f - t);
+                e.style.height = Mathf.Lerp(from, to, k);
+            }).OnCompleted(() => { if (run == _tuckRun) _buildClip.style.height = tuck ? new StyleLength(0f) : new StyleLength(StyleKeyword.Null); });
         }
 
         public void CloseTray()

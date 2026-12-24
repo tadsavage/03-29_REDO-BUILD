@@ -185,17 +185,24 @@ namespace GameCore.Hud
             }
         }
 
+        // An office is drawn by dragging, so its price starts at the smallest size; the office chair is sold with its desk.
+        private static int CostOf(ObjDataSO item) =>
+            item.id == PlacementStateMachine.BuyerOfficeItem ? RoomRules.Price(RoomType.BuyerOffice, 5, 5)
+            : RoomRules.ExtraPrice(item.id) > 0 ? RoomRules.ExtraPrice(item.id) : item.cost;
+
+        private static string NameOf(ObjDataSO item) => item.id == RoomRules.ChairId ? "Office Chair + Desk" : item.objName;
+
         private Button MakeCard(ObjDataSO item)
         {
             Button card = null;
             card = new Button(() =>
             {
                 int cash = _capital != null ? _capital() : int.MaxValue;
-                if (item.cost > cash) HudFx.Sound("InvalidPlace");   // still clickable, but it says no
+                if (CostOf(item) > cash) HudFx.Sound("InvalidPlace");   // still clickable, but it says no
                 else { HudFx.Sound("UIClick"); HudFx.Pop(card, 1.12f, 220); }
                 MarkPicked(card);
                 _pick?.Invoke(item);
-            }) { name = "BuildCard", focusable = false, tooltip = item.objName };
+            }) { name = "BuildCard", focusable = false, tooltip = NameOf(item) };
             card.AddToClassList("bc-card");
 
             var icon = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -203,17 +210,20 @@ namespace GameCore.Hud
             if (item.icon != null) icon.style.backgroundImage = new StyleBackground(item.icon);
             card.Add(icon);
 
-            var name = new Label(item.objName) { pickingMode = PickingMode.Ignore };
+            var name = new Label(NameOf(item)) { pickingMode = PickingMode.Ignore };
             name.AddToClassList("bc-card-name");
             ReadableFont.Apply(name, true);
             card.Add(name);
 
             var price = new Label(item.cost > 0 ? "$" + item.cost.ToString("N0") : "Free") { pickingMode = PickingMode.Ignore };
+            int cost = CostOf(item);
+            if (item.id == PlacementStateMachine.BuyerOfficeItem) price.text = "from $" + cost.ToString("N0");
+            else if (cost != item.cost) price.text = "$" + cost.ToString("N0");
             price.AddToClassList("bc-card-price");
             ReadableFont.Apply(price, true);
             card.Add(price);
 
-            _cards.Add((card, item.cost));
+            _cards.Add((card, cost));
             return card;
         }
     }

@@ -27,7 +27,9 @@ public static class EmployeeFeelings
 
     public static float Paid(EmployeeRecord r) => r == null ? MoraleRules.PaidAtMarket : MoraleRules.Paid(r.hourlyWage, GoingRate(r));
 
-    public static float Get(EmployeeRecord r, Feeling f) => r == null ? 0f : MoraleRules.Get(Of(r), f, Paid(r));
+    public static float Get(EmployeeRecord r, Feeling f) => r == null ? 0f
+        : f == Feeling.Appreciated ? Mathf.Min(100f, Of(r).appreciated + RoomService.MoraleBonus(r))
+        : MoraleRules.Get(Of(r), f, Paid(r));
 
     public static void Add(EmployeeRecord r, Feeling f, float amount)
     {
@@ -62,7 +64,8 @@ public static class EmployeeFeelings
     public static float Target(EmployeeRecord r)
     {
         int outlook = EmployeeTraits.Has(r, TraitPair.Outlook, true) ? 1 : EmployeeTraits.Has(r, TraitPair.Outlook, false) ? -1 : 0;
-        return MoraleRules.Target(Of(r), Paid(r), outlook, r.moodBalance);
+        float roomy = Get(r, Feeling.Appreciated) - Of(r).appreciated;   // on top while they have the office, never stored
+        return Mathf.Clamp(MoraleRules.Target(Of(r), Paid(r), outlook, r.moodBalance) + roomy / All.Length, 0f, 100f);
     }
 
     /// <summary>Game midnight, before the day's minutes are reset.</summary>
@@ -131,7 +134,9 @@ public static class EmployeeFeelings
                 if (d.weeklyHours < 40f && !d.homebody) return "Does not get a full 40 hours.";
                 return v < 45f ? "Too much overtime lately." : "Their hours suit them.";
             case Feeling.Appreciated:
-                return v < 35f ? "Nobody has done anything nice for them lately." : "Fades a little every day unless you show you care.";
+                int office = RoomService.MoraleBonus(r);
+                return (v < 35f ? "Nobody has done anything nice for them lately." : "Fades a little every day unless you show you care.")
+                    + (office > 0 ? $" Roomy office: +{office}." : "");
             default:
                 return BreakRoom.All.Count == 0 ? "There is no break room." : v < 45f ? "Just another day at work." : "Orders out on time and good company.";
         }
