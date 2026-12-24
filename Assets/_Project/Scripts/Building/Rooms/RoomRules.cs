@@ -2,15 +2,79 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum RoomType { BuyerOffice }
+// Saved as a number: add new ones at the end.
+public enum RoomType { BuyerOffice, HrOffice, BreakRoom }
 
 /// <summary>Drag-out rooms (2026-12-23): the numbers and placement rules, no scene access. Sizes count the wall squares.</summary>
 public static class RoomRules
 {
-    static (int w, int h) Smallest(RoomType t) => (5, 5);
-    static (int basePrice, int perSquare) Cost(RoomType t) => (35000, 500);
+    static (int w, int h) Smallest(RoomType t) => t switch { RoomType.HrOffice => (6, 6), RoomType.BreakRoom => (7, 6), _ => (5, 5) };
+    static (int basePrice, int perSquare) Cost(RoomType t) => t switch { RoomType.HrOffice => (25000, 500), RoomType.BreakRoom => (20000, 300), _ => (35000, 500) };
     public const int WallId = 965, CornerId = 966, DoorId = 967, ChairId = 968, DeskId = 969, PlantId = 970, CoolerId = 971, RugId = 972, TeeId = 973;
-    public static bool IsStructure(int id) => id == WallId || id == CornerId || id == DoorId || id == TeeId;
+    public const int VisitorChairId = 974, CabinetId = 975, VendingId = 976, HrDoorId = 977, BreakDoorId = 978,
+                     CounterId = 979, FridgeId = 980, TableId = 981, ClockId = 982, BoardId = 983, BinId = 984;
+    /// <summary>The build-bar item each room is drawn from (the old fixed rooms' ids, which still load in old saves).</summary>
+    public const int BuyerItem = 942, HrItem = 943, BreakItem = 941;
+
+    public static int ItemOf(RoomType t) => t switch { RoomType.HrOffice => HrItem, RoomType.BreakRoom => BreakItem, _ => BuyerItem };
+    public static RoomType? TypeOfItem(int id) => id switch { BuyerItem => RoomType.BuyerOffice, HrItem => RoomType.HrOffice, BreakItem => RoomType.BreakRoom, _ => null };
+    public static string TitleOf(RoomType t) => t switch { RoomType.HrOffice => "HR Office", RoomType.BreakRoom => "Break Room", _ => "Buyer's Office" };
+    public static (int w, int h) SmallestSize(RoomType t) => Smallest(t);
+    public static int StartingPrice(RoomType t) => Price(t, Smallest(t).w, Smallest(t).h);
+
+    /// <summary>One door per room type: it carries that room's hourly cost.</summary>
+    public static int DoorFor(RoomType t) => t switch { RoomType.HrOffice => HrDoorId, RoomType.BreakRoom => BreakDoorId, _ => DoorId };
+    public static bool IsDoor(int id) => id == DoorId || id == HrDoorId || id == BreakDoorId;
+    public static bool IsStructure(int id) => id == WallId || id == CornerId || id == TeeId || IsDoor(id);
+
+    /// <summary>What a room comes with, in the order it is put in.</summary>
+    public static int[] Comes(RoomType t) => t switch
+    {
+        RoomType.HrOffice => new[] { ChairId, DeskId, VisitorChairId, CabinetId, CoolerId, PlantId, PlantId, VendingId },
+        RoomType.BreakRoom => new[] { CounterId, FridgeId, TableId, BinId, ClockId, BoardId },
+        _ => new[] { ChairId, DeskId, PlantId, PlantId }
+    };
+
+    /// <summary>Stands with its back to a wall, facing into the room.</summary>
+    public static bool IsWallPiece(int id) => id == CabinetId || id == VendingId || id == CounterId || id == FridgeId || id == ClockId || id == BoardId;
+    static bool IsWalkThrough(int id) => id == ClockId || id == BoardId;
+
+    /// <summary>The squares a piece takes up.</summary>
+    public static IEnumerable<Vector2Int> Cells(int id, Vector2Int at, int turns)
+    {
+        if (id == RugId || id == TableId)
+        {
+            for (int x = 0; x < 2; x++)
+                for (int y = 0; y < 2; y++) yield return at + new Vector2Int(x, y);
+            yield break;
+        }
+        yield return at;
+        if (id != CounterId) yield break;
+        var front = Front(turns);
+        var side = new Vector2Int(front.y, -front.x);
+        yield return at + side;
+        yield return at - side;
+    }
+
+    /// <summary>Which way to turn a wall piece standing here so its back is on a wall, or -1. <paramref name="prefer"/> wins when it works.</summary>
+    public static int WallTurns(RectInt room, Vector2Int door, int id, Vector2Int at, int prefer)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            int turns = (prefer + i) & 3;
+            bool ok = true;
+            foreach (var c in Cells(id, at, turns)) ok &= IsInside(room, c) && BacksOnWall(room, door, c, turns);
+            if (ok) return turns;
+        }
+        return -1;
+    }
+
+    static bool BacksOnWall(RectInt room, Vector2Int door, Vector2Int cell, int turns)
+    {
+        var back = cell - Front(turns);
+        return back != door && IsWall(room, back);
+    }
+
     /// <summary>A paid extra. The chair stands for the chair and desk together.</summary>
     public static int ExtraPrice(int id) => id switch { PlantId => 150, CoolerId => 500, RugId => 300, ChairId => 2500, _ => 0 };
     public const int MaxMorale = 10;
@@ -25,6 +89,7 @@ public static class RoomRules
 
     public static int MoraleBonus(RoomType t, int w, int h)
     {
+        if (t == RoomType.BreakRoom) return 0;   // nobody has their desk there
         var (mw, mh) = Smallest(t);
         return Mathf.Clamp((w * h - mw * mh) / 3, 0, MaxMorale);
     }
@@ -120,38 +185,65 @@ public static class RoomRules
     }
 
     /// <summary>Does this furniture leave the room usable? Everything inside and off the door's square, one thing per square (a rug may lie
-    /// under them), every desk in front of a chair, and a way from the door to every chair. A chair keeps the square for its desk free.</summary>
-    public static bool LayoutAllowed(RectInt room, Vector2Int door, IReadOnlyList<(int id, Vector2Int at, int turns)> pieces)
+    /// under them), wall pieces with their back to a wall, every desk in front of a chair, and a way from the door to every chair and to
+    /// whatever people use. A chair keeps the square for its desk free; in the HR office also the square across the desk, for a visitor.</summary>
+    public static bool LayoutAllowed(RectInt room, Vector2Int door, IReadOnlyList<(int id, Vector2Int at, int turns)> pieces, RoomType type = RoomType.BuyerOffice)
     {
         var inside = Inside(room, door);
+        var taken = new HashSet<Vector2Int>();
         var solid = new HashSet<Vector2Int>();
         var rugs = new HashSet<Vector2Int>();
-        foreach (var (id, at, _) in pieces)
-        {
-            if (id == RugId)
+        foreach (var (id, at, turns) in pieces)
+            foreach (var c in Cells(id, at, turns))
             {
-                for (int x = 0; x < 2; x++)
-                    for (int y = 0; y < 2; y++)
-                        if (!IsInside(room, at + new Vector2Int(x, y)) || !rugs.Add(at + new Vector2Int(x, y))) return false;
+                if (!IsInside(room, c)) return false;
+                if (id == RugId) { if (!rugs.Add(c)) return false; continue; }
+                if (c == inside || !taken.Add(c) || (IsWallPiece(id) && !BacksOnWall(room, door, c, turns))) return false;
+                if (!IsWalkThrough(id)) solid.Add(c);
             }
-            else if (!IsInside(room, at) || at == inside || !solid.Add(at)) return false;
-        }
 
         var deskPlaces = new HashSet<Vector2Int>();
-        foreach (var (id, at, turns) in pieces) if (id == ChairId && (!IsInside(room, at + Front(turns)) || !deskPlaces.Add(at + Front(turns)))) return false;
-        foreach (var (id, at, _) in pieces)
-        {
-            if (id == RugId) continue;
-            if (deskPlaces.Contains(at) != (id == DeskId)) return false;
-        }
-        solid.UnionWith(deskPlaces);
-        if (solid.Contains(inside)) return false;
+        var visitorPlaces = new Dictionary<Vector2Int, int>();   // square -> the way the visitor faces
         foreach (var (id, at, turns) in pieces)
         {
             if (id != ChairId) continue;
-            bool reach = false;
-            foreach (var c in BesideChair(at, turns)) reach |= CanReach(room, inside, c, solid);
-            if (!reach) return false;
+            var front = Front(turns);
+            if (!IsInside(room, at + front) || !deskPlaces.Add(at + front)) return false;
+            if (type != RoomType.HrOffice) continue;
+            var across = at + front * 2;
+            if (!IsInside(room, across) || across == inside || visitorPlaces.ContainsKey(across)) return false;
+            visitorPlaces[across] = (turns + 2) & 3;
+        }
+        foreach (var (id, at, turns) in pieces)
+        {
+            if (id == RugId) continue;
+            foreach (var c in Cells(id, at, turns))
+            {
+                if (deskPlaces.Contains(c) != (id == DeskId)) return false;
+                if (id == VisitorChairId) { if (!visitorPlaces.TryGetValue(c, out int want) || want != (turns & 3)) return false; }
+                else if (visitorPlaces.ContainsKey(c)) return false;
+            }
+        }
+        solid.UnionWith(deskPlaces);
+        solid.UnionWith(visitorPlaces.Keys);
+        if (solid.Contains(inside)) return false;
+
+        bool Reach(IEnumerable<Vector2Int> squares)
+        {
+            foreach (var c in squares) if (CanReach(room, inside, c, solid)) return true;
+            return false;
+        }
+        IEnumerable<Vector2Int> Around(Vector2Int[] cells)
+        {
+            foreach (var c in cells) { yield return c + Vector2Int.up; yield return c + Vector2Int.down; yield return c + Vector2Int.left; yield return c + Vector2Int.right; }
+        }
+        foreach (var (id, at, turns) in pieces)
+        {
+            var cells = new List<Vector2Int>(Cells(id, at, turns)).ToArray();
+            if ((id == ChairId || id == VisitorChairId) && !Reach(BesideChair(at, turns))) return false;
+            if ((id == CounterId || id == FridgeId || id == VendingId || id == CabinetId) && !Reach(System.Array.ConvertAll(cells, c => c + Front(turns)))) return false;
+            if (id == TableId && !Reach(Around(cells))) return false;
+            if (id == ClockId && !Reach(cells)) return false;
         }
         return true;
     }

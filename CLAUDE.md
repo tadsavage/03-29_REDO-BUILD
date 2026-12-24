@@ -7,6 +7,13 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-23: DRAG-OUT HR OFFICE + BREAK ROOM, HR INTERCOM - compiled 0 errors, EditMode 291/291, checked in Play by command, committed
+
+- HR Office (item 943, from 6x6) and Break Room (item 941, from 7x6) are drawn like the Buyer's Office, window walls included. Contents, prices, limits: `docs/superpowers/plans/2026-12-23-drag-hr-break-rooms.md`.
+- Intercom: `Intercom.Say(clip)` (`1. FSM/Core/Managers/Intercom.cs`), one at a time, others queue. Clips `Resources/Audio/`: `HrIntercom` (person sets off to HR), `GmDonuts` / `GmPizza` (treat bought), `GmLoadersBehind` / `GmSelectorsBehind` (truck within 60 min of its deadline: 50% once per truck and crew, 90 s apart, `HudAlertsRuntime.CallBehind`).
+- The clips are Mr Savage's recordings (`Audio/*.m4a`) with a loudspeaker effect; the two "behind" ones are also slowed, pitch kept (factor 1.524 selectors, 1.6 loaders). He liked the HR one. Unity cannot import m4a: convert to WAV, then filter (`Audio/Tools/pa_voice.py in.wav out.wav [2.0 = half speed]`: band 450-3400 Hz, peak at 1.7 kHz, tanh overdrive, slaps at 93 / 171 / 287 ms, comb reverb).
+- Seen: both rooms built, window walls, sell + undo, save + load, the announcement playing. NOT seen: a real mouse drag, an HR meeting or a break inside the new rooms, moving single pieces; the sound not heard by ear.
+
 ## 2026-12-23: DRAG-OUT BUYER'S OFFICE (item 942) - compiled 0 errors, EditMode 257/257, checked in Play with simulated mouse, NOT committed
 
 - Spec / plan `docs/superpowers/{specs,plans}/2026-12-23-drag-offices*`. Code `Scripts/Building/Rooms/`: `RoomRules` (all rules + prices, tested), `RoomBuildState` (drag, door, chair, desk, 2 plants; also carries extras and moves), `RoomService` (records, one `BuyerOffice` per chair + desk), `BuildRoomCommand` (build / sell / edit), `RoomDropIn`, `RoomBuildUI` (flag + price). Pieces 965-973 come from `RoomPieceBuilder`. Saved in `SaveData.rooms` + `storedOfficeExtras`.

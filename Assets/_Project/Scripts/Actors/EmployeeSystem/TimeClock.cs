@@ -26,6 +26,8 @@ public class TimeClock : MonoBehaviour
     }
 
     public Mount[] mounts = new Mount[0];
+    /// <summary>The drag-out break room this clock is in (a fixed room's clock is a child of it).</summary>
+    [System.NonSerialized] public BreakRoom room;
 
     private static readonly List<TimeClock> s_all = new();
     public static IReadOnlyList<TimeClock> All => s_all;
@@ -47,7 +49,11 @@ public class TimeClock : MonoBehaviour
     private void Awake()
     {
         foreach (var m in mounts)
-            if (m != null && m.visual != null && m.visual.GetComponentInChildren<Renderer>(true) == null) BuildBox(m.visual);
+        {
+            if (m == null || m.visual == null) continue;
+            if (m.visual.GetComponentInChildren<Renderer>(true) == null) BuildBox(m.visual);
+            else if (m.visual.Find("ClockLight") is { } light) { EnsureMaterials(); _lights.Add(light.GetComponent<Renderer>()); }   // box saved in the prefab
+        }
     }
 
     private void BuildBox(Transform parent)
@@ -231,7 +237,7 @@ public class TimeClock : MonoBehaviour
     /// a full path from the break room's floor (where people already walk for their breaks).</summary>
     private bool Reachable(Vector3 at)
     {
-        var room = GetComponentInParent<BreakRoom>();
+        var room = this.room != null ? this.room : GetComponentInParent<BreakRoom>();
         if (room == null) return true;
         if (!Walkable(room.StandPointNear(room.transform.position), 1f, out var from)) return true;   // nothing to test from: trust it
         var filter = new NavMeshQueryFilter { agentTypeID = EmployeeCar.HumanAgent, areaMask = NavMesh.AllAreas };

@@ -17,6 +17,9 @@ namespace GameCore.Hud
     {
         const float TickSeconds = 1f;
         const int GateWaitMinutes = 5;
+        const float BehindCallChance = 0.5f, BehindCallGapSeconds = 90f;
+        readonly HashSet<string> _rolled = new HashSet<string>();
+        float _nextBehindCall;
         static HudAlertsRuntime _instance;
         float _next;
         readonly Dictionary<TruckController, int> _waitingSince = new Dictionary<TruckController, int>();
@@ -46,7 +49,7 @@ namespace GameCore.Hud
             if (_instance == this) _instance = null;
         }
 
-        void OnSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) { HudAlerts.Clear(); _waitingSince.Clear(); }
+        void OnSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) { HudAlerts.Clear(); _waitingSince.Clear(); _rolled.Clear(); _nextBehindCall = 0f; }
 
         void Update()
         {
@@ -64,6 +67,15 @@ namespace GameCore.Hud
             foreach (var d in DockSlot.All)
                 if (d != null && d.DoorNumber == door) return d.transform.position;
             return null;
+        }
+
+        /// <summary>The boss on the loudspeaker about a truck that looks like it will be late: one coin toss per truck and crew.</summary>
+        void CallBehind(string appointment, string clip)
+        {
+            if (Time.timeScale <= 0f || !EmployeeFeelings.Active || Intercom.Busy || Time.unscaledTime < _nextBehindCall) return;
+            if (!_rolled.Add(appointment + clip) || UnityEngine.Random.value >= BehindCallChance) return;
+            _nextBehindCall = Time.unscaledTime + BehindCallGapSeconds;
+            Intercom.Say(clip);
         }
 
         void Sweep()
@@ -108,7 +120,7 @@ namespace GameCore.Hud
                     if (schedule.IsComplete(a)) continue;
                     int deadline = schedule.DeadlineMinute(a);
                     if (now > schedule.DriverGiveUpMinute(a)) continue;   // the driver has gone: nothing left to act on
-                    bool anyOpen = false, allLoaded = true; string first = null;
+                    bool anyOpen = false, allLoaded = true, stillPicking = false; string first = null;
                     foreach (var id in a.OrderIds)
                     {
                         if (!_orders.TryGetValue(id, out var o)) continue;   // shipped or cancelled
@@ -116,6 +128,7 @@ namespace GameCore.Hud
                         anyOpen = true;
                         first ??= o.OrderNumber;
                         if (o.Status != OrderData.OrderStatus.Loaded) allLoaded = false;
+                        if (o.Status is OrderData.OrderStatus.Pending or OrderData.OrderStatus.PartiallyPicked or OrderData.OrderStatus.Backorder) stillPicking = true;
                     }
                     if (!anyOpen) continue;
                     var spot = DoorSpot(a.DoorNumber);
@@ -127,6 +140,7 @@ namespace GameCore.Hud
                         continue;
                     }
                     if (!HudAlerts.OrderAtRisk(now, deadline, false)) continue;
+                    if (!allLoaded) CallBehind(a.Id, stillPicking ? Intercom.SelectorsBehind : Intercom.LoadersBehind);
                     bool late = now > deadline;
                     HudAlerts.Keep("order:" + a.Id, late ? HudAlertLevel.Danger : HudAlertLevel.Warning,
                         late ? $"Order {who} is late" : $"Order {who} due in {deadline - now} min",

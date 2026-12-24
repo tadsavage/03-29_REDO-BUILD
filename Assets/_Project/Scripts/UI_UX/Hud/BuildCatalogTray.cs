@@ -187,7 +187,7 @@ namespace GameCore.Hud
 
         // An office is drawn by dragging, so its price starts at the smallest size; the office chair is sold with its desk.
         private static int CostOf(ObjDataSO item) =>
-            item.id == PlacementStateMachine.BuyerOfficeItem ? RoomRules.Price(RoomType.BuyerOffice, 5, 5)
+            RoomRules.TypeOfItem(item.id) is { } room ? RoomRules.StartingPrice(room)
             : RoomRules.ExtraPrice(item.id) > 0 ? RoomRules.ExtraPrice(item.id) : item.cost;
 
         private static string NameOf(ObjDataSO item) => item.id == RoomRules.ChairId ? "Office Chair + Desk" : item.objName;
@@ -217,7 +217,7 @@ namespace GameCore.Hud
 
             var price = new Label(item.cost > 0 ? "$" + item.cost.ToString("N0") : "Free") { pickingMode = PickingMode.Ignore };
             int cost = CostOf(item);
-            if (item.id == PlacementStateMachine.BuyerOfficeItem) price.text = "from $" + cost.ToString("N0");
+            if (RoomRules.TypeOfItem(item.id) != null) price.text = "from $" + cost.ToString("N0");
             else if (cost != item.cost) price.text = "$" + cost.ToString("N0");
             price.AddToClassList("bc-card-price");
             ReadableFont.Apply(price, true);

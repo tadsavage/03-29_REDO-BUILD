@@ -278,7 +278,7 @@ public class BreakActivity : MonoBehaviour
     private void GoToChair()
     {
         if (_room == null) { _step = Step.Settled; return; }
-        var seat = Seat.NearestFree(_room.transform, _e, transform.position);
+        var seat = _room.NearestFreeSeat(_e, transform.position);
         if (seat != null && seat.TryClaim(_e))
         {
             _seat = seat;

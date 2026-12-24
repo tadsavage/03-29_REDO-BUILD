@@ -79,6 +79,7 @@ public static class TreatService
             if (repeat < 2 && body != null && body.CanReact()) body.PlayClip(MoodClipKind.Celebrate, Random.Range(2.5f, 4f));
         }
         CrewRemarks.Thank(guests, t, repeat);
+        if (t != Treat.FamilyDay) Intercom.Say(t == Treat.Donuts ? Intercom.Donuts : Intercom.Pizza);
 
         string who = guests.Count == 1 ? "1 person" : $"{guests.Count} people";
         SystemsLogWindow.Log($"{Name(t)} for {who}, ${TreatRules.Cost(t):N0}." + (party > 0 ? $" {party} worker(s) head to the break room after their current job." : "")

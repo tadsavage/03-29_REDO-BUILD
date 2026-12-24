@@ -8,7 +8,8 @@ using UnityEngine;
 /// <summary>
 /// Tools > Rooms > Build Office Pieces (2026-12-23): the wall, corner and door a drag-out office is made of. Glass below,
 /// and above half height the warehouse wall's own upper half (its mesh cut at the middle), so tops and faces are flush.
-/// They are ordinary wall placeables (ids 965-967, 973), and the furniture (968-972); none are on the build bar. Re-runnable: assets are updated in place.
+/// They are ordinary wall placeables (ids 965-967, 973, a door per room type 977-978), and the furniture (968-972, 974-976, 979-984); none are
+/// on the build bar. Re-runnable: assets are updated in place.
 /// </summary>
 public static class RoomPieceBuilder
 {
@@ -28,14 +29,18 @@ public static class RoomPieceBuilder
         _frame = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Prefabs/BackOffice/OfficeFrame.mat");
         Piece(965, "Office Wall", "OfficeWall", "Wall", "Wall", WallBelow);
         Piece(966, "Office Corner", "OfficeCorner", "Corner", "Corner", CornerBelow);
-        Piece(967, "Office Door", "OfficeDoor", "Wall", "Wall", DoorBelow);
+        Piece(967, "Office Door", "OfficeDoor", "Wall", "Wall", DoorBelow, 10);
+        Piece(977, "HR Office Door", "HrOfficeDoor", "Wall", "Wall", DoorBelow, 8);
+        Piece(978, "Break Room Door", "BreakRoomDoor", "Wall", "Wall", DoorBelow, 4);
         Piece(973, "Office T", "OfficeT", "T-Wall", "T-Wall", TeeBelow);
         Furniture();
+        HrFurniture();
+        BreakFurniture();
         AssetDatabase.SaveAssets();
         Debug.LogWarning("[RoomPieceBuilder] Built the office walls and furniture.");
     }
 
-    static void Piece(int id, string title, string file, string shape, string copyOf, System.Action<Transform> below)
+    static void Piece(int id, string title, string file, string shape, string copyOf, System.Action<Transform> below, int hourly = 0)
     {
         var source = AssetDatabase.LoadAssetAtPath<GameObject>(Walls + shape + ".prefab");
         var top = SaveMesh(file + "Top", CutAbove(source.GetComponentInChildren<MeshFilter>().sharedMesh, Half));
@@ -49,12 +54,12 @@ public static class RoomPieceBuilder
         below(root.transform);
         foreach (var t in root.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = root.layer;
 
-        bool door = title == "Office Door";
+        bool door = title.EndsWith("Door");
         if (door && root.TryGetComponent<UnityEngine.AI.NavMeshObstacle>(out var block)) Object.DestroyImmediate(block);
 
         string soPath = SoDir + file + ".asset";
         var so = Data(soPath, copyOf);
-        so.name = file; so.id = id; so.objName = title; so.cost = 0; so.hourlyCost = door ? 10 : 0; so.category = "Walls";   // the office's upkeep hangs on its door
+        so.name = file; so.id = id; so.objName = title; so.cost = 0; so.hourlyCost = door ? hourly : 0; so.category = "Walls";   // the room's upkeep hangs on its door
         so.GL_Line = "Walls";
         so.canBeReplacedByDoor = false; so.replacesWalls = false;
         so.pathfindingClear = door; so.navArea = door ? 0 : 1;
@@ -118,7 +123,8 @@ public static class RoomPieceBuilder
         finally { PrefabUtility.UnloadPrefabContents(office); }
     }
 
-    static void Furnish(int id, string title, string file, int cost, bool walkThrough, bool rug, System.Action<Transform> fill)
+    static void Furnish(int id, string title, string file, int cost, bool walkThrough, bool rug, System.Action<Transform> fill,
+                        Vector2Int[] squares = null, bool fit = false)
     {
         var root = new GameObject(file);
         fill(root.transform);
@@ -129,6 +135,11 @@ public static class RoomPieceBuilder
         float tall = rug ? 0.05f : Mathf.Max(0.3f, Bounds(root.transform).max.y);
         box.center = new Vector3(rug ? Cell / 2 : 0, tall / 2, rug ? Cell / 2 : 0);
         box.size = new Vector3(wide, tall, wide);
+        if (fit)   // pieces that are not one centred square: click what you see
+        {
+            var seen = Bounds(root.transform);
+            box.center = seen.center; box.size = seen.size;
+        }
         root.AddComponent<PlacedObject>();
         root.AddComponent<BuildingData>();
         root.AddComponent<BuildingHighlighter>();
@@ -136,8 +147,9 @@ public static class RoomPieceBuilder
         string soPath = SoDir + file + ".asset", prefabPath = OutDir + "/" + file + ".prefab";
         var so = Data(soPath, "Vending_machine_blue");
         so.name = file; so.id = id; so.objName = title; so.cost = cost; so.hourlyCost = 0; so.category = "Office Furniture"; so.GL_Line = "Flavor";
-        so.footprint = rug ? new Vector2Int(2, 2) : Vector2Int.one;
-        so.customShapeOffsets = new Vector2Int[0]; so.bufferOffsets = new Vector2Int[0];
+        bool many = rug || squares != null;
+        so.footprint = squares == Four || rug ? new Vector2Int(2, 2) : squares == ThreeWide ? new Vector2Int(3, 1) : Vector2Int.one;
+        so.customShapeOffsets = squares ?? (many ? Four : One); so.bufferOffsets = new Vector2Int[0];
         so.canOverlapBufferCells = false; so.ignorePlacementRules = rug; so.pathfindingClear = walkThrough; so.navArea = walkThrough ? 0 : 1;
         so.objHeight = rug ? 0f : tall; so.worldYOffset = 0f; so.isStackable = false; so.isFloor = false;
         so.allowedAgents = AgentType.Human | AgentType.Rat;
@@ -147,6 +159,187 @@ public static class RoomPieceBuilder
         so.prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
         Object.DestroyImmediate(root);
         Register(so);
+    }
+
+    // ── HR office and break room ─────────────────────────────────────────────────────────────────────────
+    // A wall piece faces +Z with its back on the face of the wall in the square behind it (z = Back).
+
+    const string HrPrefab = "Assets/_Project/Prefabs/BackOffice/HrOffice.prefab";
+    const string Breakroom = "Assets/_Project/Prefabs/Flavor/Breakroom.prefab";
+    const string Flavor = "Assets/_Project/Prefabs/Flavor/";
+    const float Back = Face / 2 - Cell;
+
+    static readonly Vector2Int[] One = new Vector2Int[0];
+    static readonly Vector2Int[] ThreeWide = { new(-1, 0), new(0, 0), new(1, 0) };
+    static readonly Vector2Int[] Four = { new(0, 0), new(1, 0), new(0, 1), new(1, 1) };
+
+    static void HrFurniture()
+    {
+        var office = PrefabUtility.LoadPrefabContents(HrPrefab);
+        try
+        {
+            Furnish(974, "Visitor Chair", "VisitorChair", 0, true, false, r =>
+            {
+                var c = Take(office.transform, "VisitorChair", r);
+                Centre(c, Vector3.zero);
+            });
+        }
+        finally { PrefabUtility.UnloadPrefabContents(office); }
+        Furnish(975, "Filing Cabinet", "RoomCabinet", 0, true, false, r => Solid(AgainstWall(Model(Flavor + "Filing Cabinet.prefab", r))), fit: true);
+        Furnish(976, "Vending Machine", "RoomVending", 0, true, false, r => Solid(AgainstWall(Model(Flavor + "Vending_machine_blue.prefab", r))), fit: true);
+    }
+
+    static void BreakFurniture()
+    {
+        var room = PrefabUtility.LoadPrefabContents(Breakroom);
+        try
+        {
+            var model = room.transform;
+            // The counter, its sink, the coffee maker and the cabinet over it: on the back wall of the model, turned to face +Z.
+            Furnish(979, "Kitchen Counter", "RoomCounter", 0, true, false, r =>
+            {
+                var counter = Bounds(Deep(model, "Cabinet_Breakroom"));
+                var pivot = new Vector3(counter.center.x, FloorTop, counter.max.z);
+                foreach (var name in new[] { "Cabinet_Breakroom", "Sink_Breakroom", "Coffee_Machine", "Coffee_Urn", "Cabinet_BrkRm_Wall", "Mug_Brn" })
+                    Move(Copy(model, name, r), pivot, 180f, new Vector3(0, 0, Back));
+                Solid(r.Find("Cabinet_Breakroom"));
+            }, ThreeWide, true);
+            Furnish(980, "Fridge", "RoomFridge", 0, true, false, r => Solid(AgainstWall(Turned(Copy(model, "Fridge", r), 180f))), fit: true);
+            Furnish(981, "Break Table", "RoomTable", 0, true, false, r =>
+            {
+                var middle = new Vector3(Cell / 2, 0, Cell / 2);
+                var table = Bounds(Deep(model, "Table_BrkRm"));
+                var pivot = new Vector3(table.center.x, FloorTop, table.center.z);
+                foreach (var name in new[] { "Table_BrkRm", "Cup_Blue", "Cup_Grn", "Cup_Red", "Cup_Wht" })
+                    Move(Copy(model, name, r), pivot, 0f, middle);
+                Solid(r.Find("Table_BrkRm"));
+                // Six of the same chair round it, each turned to face the table (its seat knows which way it faces now).
+                for (int i = 0; i < 6; i++)
+                {
+                    var chair = Copy(model, "Chair_Brk4", r);
+                    chair.name = "Chair_" + (i + 1);
+                    Centre(chair, Vector3.zero);
+                    var out_ = Quaternion.Euler(0, 30f + i * 60f, 0) * Vector3.forward;
+                    var faces = chair.GetComponent<Seat>().Forward;
+                    chair.RotateAround(Vector3.zero, Vector3.up, Vector3.SignedAngle(faces, -out_, Vector3.up));
+                    Centre(chair, middle + out_ * 1.02f);
+                }
+            }, Four, true);
+            // The board and what is pinned to it: on the left wall of the model, turned to face +Z.
+            Furnish(983, "Bulletin Board", "RoomBoard", 0, true, false, r =>
+            {
+                var board = Bounds(Deep(model, "Bulletin_Board"));
+                var pivot = new Vector3(board.min.x, FloorTop, board.center.z);
+                foreach (var name in new[] { "Bulletin_Board", "Post1", "Post2", "Post3", "Post4", "Post5", "Post6", "Post7", "Post8" })
+                    Move(Copy(model, name, r), pivot, -90f, new Vector3(0, 0, Back + 0.005f));
+            }, fit: true);
+            Furnish(984, "Trash Bin", "RoomBin", 0, false, false, r => Centre(Copy(model, "Garbage_Brk", r), Vector3.zero), fit: true);
+        }
+        finally { PrefabUtility.UnloadPrefabContents(room); }
+        TimeClockPiece();
+    }
+
+    const float FloorTop = 0.01f;   // the break room model's floor in its prefab
+
+    static void TimeClockPiece()
+    {
+        var body = Mat("ClockBody", new Color(0.30f, 0.32f, 0.35f));
+        var screen = Mat("ClockScreen", new Color(0.08f, 0.10f, 0.12f));
+        var red = Mat("ClockRed", new Color(1f, 0.08f, 0.05f));
+        Furnish(982, "Time Clock", "RoomClock", 0, true, false, r =>
+        {
+            var visual = new GameObject("Clock").transform;
+            visual.SetParent(r, false);
+            visual.localPosition = new Vector3(0, 0, Back + 0.004f);
+            // The same placeholder box TimeClock draws on a fixed break room.
+            Box(visual, "ClockBody", new Vector3(0f, 1.18f, 0.07f), new Vector3(0.30f, 0.40f, 0.14f), body);
+            Box(visual, "ClockScreen", new Vector3(0f, 1.26f, 0.142f), new Vector3(0.20f, 0.09f, 0.01f), screen);
+            Box(visual, "ClockSlot", new Vector3(0f, 1.10f, 0.142f), new Vector3(0.16f, 0.025f, 0.01f), screen);
+            Box(visual, "ClockLight", new Vector3(0.10f, 1.34f, 0.15f), new Vector3(0.035f, 0.035f, 0.025f), red);
+            var stand = new GameObject("Stand").transform;
+            stand.SetParent(r, false);
+            stand.localPosition = new Vector3(0, 0, Back + 0.65f);
+            stand.localRotation = Quaternion.LookRotation(Vector3.right);   // the line runs along the wall
+            r.gameObject.AddComponent<TimeClock>().mounts = new[] { new TimeClock.Mount { visual = visual, stand = stand } };
+        }, fit: true);
+    }
+
+    static Material Mat(string name, Color c)
+    {
+        string path = OutDir + "/" + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.SetColor("_BaseColor", c);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static Transform Deep(Transform root, string name)
+    {
+        var t = root.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == name);
+        if (t == null) throw new System.Exception("[RoomPieceBuilder] " + root.name + " has no " + name);
+        return t;
+    }
+
+    // A copy of one mesh of the model, standing where it stands there, without anything that belonged to the whole room.
+    static Transform Copy(Transform from, string name, Transform to)
+    {
+        var source = Deep(from, name);
+        var copy = Object.Instantiate(source.gameObject, source.position, source.rotation).transform;
+        copy.name = name;
+        copy.localScale = source.lossyScale;
+        for (int i = copy.childCount - 1; i >= 0; i--) Object.DestroyImmediate(copy.GetChild(i).gameObject);
+        foreach (var d in copy.GetComponents<WallMountedDecor>()) Object.DestroyImmediate(d);
+        copy.SetParent(to, true);
+        return copy;
+    }
+
+    static Transform Model(string prefab, Transform to)
+    {
+        var copy = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(prefab), to).transform;
+        copy.position = Vector3.zero;
+        foreach (var t in new[] { typeof(BuildingHighlighter), typeof(BuildingData), typeof(PlacedObject), typeof(UnityEngine.AI.NavMeshObstacle) })
+            foreach (var old in copy.GetComponentsInChildren(t, true)) Object.DestroyImmediate(old);
+        return copy;
+    }
+
+    static void Move(Transform t, Vector3 pivot, float yaw, Vector3 to)
+    {
+        var turn = Quaternion.Euler(0, yaw, 0);
+        t.position = turn * (t.position - pivot) + to;
+        t.rotation = turn * t.rotation;
+    }
+
+    static Transform Turned(Transform t, float yaw)
+    {
+        t.RotateAround(t.position, Vector3.up, yaw);
+        return t;
+    }
+
+    static Transform AgainstWall(Transform t)
+    {
+        var b = Bounds(t);
+        t.position += new Vector3(-b.center.x, -b.min.y, Back - b.min.z);
+        return t;
+    }
+
+    // People walk round it: a carving box the size of what is drawn (the piece's own square is left open).
+    static void Solid(Transform t)
+    {
+        foreach (var mf in t.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null) continue;
+            var b = mf.sharedMesh.bounds;
+            var block = mf.gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            block.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+            block.center = b.center; block.size = b.size;
+            block.carving = true; block.carveOnlyStationary = true;
+            return;   // the body is the first mesh
+        }
     }
 
     static Transform Take(Transform from, string name, Transform to)

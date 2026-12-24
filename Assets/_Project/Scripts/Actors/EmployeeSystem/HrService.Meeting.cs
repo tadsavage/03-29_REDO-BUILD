@@ -124,6 +124,7 @@ public partial class HrService
                 if (!BreakService.IsBetweenJobs(m.e) || (m.called && Time.time - m.at < 2.5f)) return;
                 if (m.e.AssignedSlot != null) BreakService.StepOffMachine(m.e);
                 WorldSpeechBubbles.Show(m.e.transform, HrLines.Pick(HrLines.CalledIn, Random.value), 5f);
+                Intercom.Say(Intercom.ComeToOffice);
                 Next(m, Step.Walk, now);
                 Go(m.e, m.office.VisitorPoint);
                 if (m.sup != null) Go(m.sup, m.office.DoorPoint);

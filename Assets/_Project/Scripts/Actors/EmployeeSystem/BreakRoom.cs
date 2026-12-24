@@ -21,6 +21,64 @@ public class BreakRoom : MonoBehaviour
     private readonly List<BreakMug> _mugs = new();
     public IReadOnlyList<BreakMug> Mugs => _mugs;
 
+    private List<Seat> _seats;   // a drag-out room's chairs are separate placed pieces; a fixed room's are its children
+
+    /// <summary>(Re)furnishes a drag-out break room: where to stand, the chairs and the mugs. Safe to call again after something moved.</summary>
+    public void Bind(IReadOnlyList<(Vector3 at, Quaternion facing)> spots, List<Seat> seats, IEnumerable<Renderer> meshes)
+    {
+        var parent = transform.Find("BreakSpots");
+        if (parent == null) { parent = new GameObject("BreakSpots").transform; parent.SetParent(transform, false); }
+        for (int i = _spots.Count - 1; i >= spots.Count; i--)
+        {
+            _taken.Remove(_spots[i]);
+            Destroy(_spots[i].gameObject);
+            _spots.RemoveAt(i);
+        }
+        for (int i = 0; i < spots.Count; i++)
+        {
+            if (i == _spots.Count)
+            {
+                var t = new GameObject("Spot_" + (i + 1)).transform;
+                t.SetParent(parent, false);
+                _spots.Add(t);
+            }
+            _spots[i].SetPositionAndRotation(spots[i].at, spots[i].facing);
+        }
+        _seats = seats;
+        foreach (var m in _mugs) if (m.T != null && m.IsFree) m.SnapHome();
+        _mugs.RemoveAll(m => m.T == null);
+        foreach (var r in meshes)
+        {
+            if (r == null || !IsMug(r.name) || _mugs.Exists(m => m.T == r.transform)) continue;
+            _mugs.Add(new BreakMug(r));
+        }
+    }
+
+    private static bool IsMug(string n) =>
+        n.StartsWith("Cup_", System.StringComparison.OrdinalIgnoreCase) || n.StartsWith("Mug_", System.StringComparison.OrdinalIgnoreCase);
+
+    public Seat NearestFreeSeat(EmployeeIdentity who, Vector3 from)
+    {
+        if (_seats == null) return Seat.NearestFree(transform, who, from);
+        Seat best = null; float bestD = float.MaxValue;
+        foreach (var s in _seats)
+        {
+            if (s == null || !s.isActiveAndEnabled || !s.IsFree || !s.Allows(who)) continue;
+            float d = (s.transform.position - from).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = s; }
+        }
+        return best;
+    }
+
+    /// <summary>The room is being sold: everyone on a break in it gets up and puts down what they hold.</summary>
+    public void SendEveryoneOut()
+    {
+        var people = new HashSet<EmployeeIdentity>(_taken.Values);
+        foreach (var m in _mugs) if (m.Holder != null) people.Add(m.Holder);
+        if (_seats != null) foreach (var s in _seats) if (s != null && s.Occupant != null) people.Add(s.Occupant);
+        foreach (var e in people) if (e != null) BreakActivity.Get(e)?.Abort();
+    }
+
     private void Awake()
     {
         var parent = transform.Find("BreakSpots");
@@ -29,8 +87,7 @@ public class BreakRoom : MonoBehaviour
         // The coffee mugs of the model ("Cup_Blue", "Mug_Brn" ...): taken on a break, put back where they came from at its end.
         foreach (var r in GetComponentsInChildren<MeshRenderer>(true))
         {
-            string n = r.name;
-            if (!n.StartsWith("Cup_", System.StringComparison.OrdinalIgnoreCase) && !n.StartsWith("Mug_", System.StringComparison.OrdinalIgnoreCase)) continue;
+            if (!IsMug(r.name)) continue;
             _mugs.Add(new BreakMug(r));
         }
     }

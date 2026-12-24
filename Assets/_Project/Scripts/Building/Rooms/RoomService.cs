@@ -11,6 +11,7 @@ public static class RoomService
 {
     static readonly List<RoomRecord> s_rooms = new();
     static readonly Dictionary<string, List<BuyerOffice>> s_desks = new();
+    static readonly Dictionary<string, BreakRoom> s_breaks = new();
 
     public static IReadOnlyList<RoomRecord> All => s_rooms;
     /// <summary>Paid extras taken out of a room or left over from a sold one: placed again for free.</summary>
@@ -21,12 +22,12 @@ public static class RoomService
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        s_rooms.Clear(); s_desks.Clear(); Stored.Clear(); Windows.Clear();
+        s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); Stored.Clear(); Windows.Clear();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); Stored.Clear(); Windows.Clear(); } }
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); Stored.Clear(); Windows.Clear(); } }
 
     // ── looking up ───────────────────────────────────────────────────
     public static RoomRecord Get(string id) => string.IsNullOrEmpty(id) ? null : s_rooms.Find(r => r.id == id);
@@ -89,17 +90,16 @@ public static class RoomService
     /// <summary>A chair and its desk are one thing to the player: both, whichever was picked. Anything else is on its own.</summary>
     public static List<RoomRecord.Piece> Group(RoomRecord room, RoomRecord.Piece piece)
     {
-        if (piece.id == RoomRules.ChairId)
-        {
-            var desk = room.pieces.Find(p => p.id == RoomRules.DeskId && p.Cell == piece.Cell + RoomRules.Front(piece.rot));
-            return desk != null ? new() { piece, desk } : new() { piece };
-        }
-        if (piece.id == RoomRules.DeskId)
-        {
-            var chair = room.pieces.Find(p => p.id == RoomRules.ChairId && p.Cell + RoomRules.Front(p.rot) == piece.Cell);
-            return chair != null ? new() { chair, piece } : new() { piece };
-        }
-        return new() { piece };
+        var chair = piece.id == RoomRules.ChairId ? piece
+            : piece.id == RoomRules.DeskId ? room.pieces.Find(p => p.id == RoomRules.ChairId && p.Cell + RoomRules.Front(p.rot) == piece.Cell)
+            : piece.id == RoomRules.VisitorChairId ? room.pieces.Find(p => p.id == RoomRules.ChairId && p.Cell + RoomRules.Front(p.rot) * 2 == piece.Cell)
+            : null;
+        if (chair == null) return new() { piece };
+        var group = new List<RoomRecord.Piece> { chair };
+        var front = RoomRules.Front(chair.rot);
+        if (room.pieces.Find(p => p.id == RoomRules.DeskId && p.Cell == chair.Cell + front) is { } desk) group.Add(desk);
+        if (room.pieces.Find(p => p.id == RoomRules.VisitorChairId && p.Cell == chair.Cell + front * 2) is { } visitor) group.Add(visitor);
+        return group;
     }
 
     // ── save and load ────────────────────────────────────────────────
@@ -126,6 +126,12 @@ public static class RoomService
     public static void Forget(RoomRecord room)
     {
         s_rooms.Remove(room);
+        if (s_breaks.Remove(room.id, out var breaks) && breaks != null)
+        {
+            breaks.SendEveryoneOut();
+            breaks.gameObject.SetActive(false);
+            Object.Destroy(breaks.gameObject);
+        }
         if (!s_desks.TryGetValue(room.id, out var desks)) return;
         foreach (var d in desks) Close(d);
         s_desks.Remove(room.id);
@@ -135,6 +141,7 @@ public static class RoomService
     {
         if (office == null) return;
         if (office.Chair != null && office.Chair.Occupant != null) BreakActivity.Get(office.Chair.Occupant)?.LeaveDesk();
+        if (office is HrOffice hr && hr.Visitor != null && hr.Visitor.Occupant != null) BreakActivity.Get(hr.Visitor.Occupant)?.LeaveDesk();
         office.gameObject.SetActive(false);
         Object.Destroy(office.gameObject);
     }
@@ -283,59 +290,132 @@ public static class RoomService
         if (walls && WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.FitNewWalls();
     }
 
-    /// <summary>One working place per chair that has its desk in front of it. A place whose chair and desk did not change is kept, so whoever
-    /// sits there stays seated.</summary>
+    /// <summary>What makes the room work: one working place per chair that has its desk in front of it, or the break room. A place whose
+    /// chair and desk did not change is kept, so whoever sits there stays seated.</summary>
     public static void Bind(RoomRecord room, PlacementGrid grid)
     {
+        if ((RoomType)room.type == RoomType.BreakRoom) { BindBreakRoom(room, grid); return; }
+        bool hr = (RoomType)room.type == RoomType.HrOffice;
         s_desks.TryGetValue(room.id, out var old);
         old ??= new List<BuyerOffice>();
         var made = new List<BuyerOffice>();
         s_desks[room.id] = made;
-        var door = room.pieces.Find(p => p.id == RoomRules.DoorId);
+        var door = room.pieces.Find(p => RoomRules.IsDoor(p.id));
         if (door != null)
         {
             var rect = room.Rect;
-            var taken = new HashSet<Vector2Int>();
-            foreach (var p in room.pieces) if (p.id != RoomRules.RugId) taken.Add(p.Cell);
+            var taken = Taken(room);
 
             foreach (var chair in room.pieces)
             {
                 if (chair.id != RoomRules.ChairId) continue;
                 var group = Group(room, chair);
+                var desk = group.Find(p => p.id == RoomRules.DeskId);
                 var chairObject = Find(grid, chair);
-                var deskObject = group.Count == 2 ? Find(grid, group[1]) : null;
+                var deskObject = desk != null ? Find(grid, desk) : null;
                 if (chairObject == null || deskObject == null) continue;
-
-                // Stand beside the chair, else behind it, where the door can be reached.
-                var stand = chair.Cell;
-                foreach (var c in RoomRules.BesideChair(chair.Cell, chair.rot))
-                    if (RoomRules.CanReach(rect, RoomRules.Inside(rect, door.Cell), c, taken)) { stand = c; break; }
 
                 var seat = chairObject.GetComponentInChildren<Seat>();
                 var office = old.Find(o => o != null && o.Chair == seat && o.IsBoundTo(deskObject.transform));
-                if (office != null) old.Remove(office); else office = NewOffice(chairObject, deskObject, seat);
+                if (office != null) old.Remove(office); else office = NewOffice(chairObject, deskObject, seat, hr);
                 var front = RoomRules.Front(chair.rot);
-                float floor = grid.GetCellCenter(chair.Cell).y + PlacementFinalizer.GetFloorTopY(grid, chair.Cell);
-                Vector3 World(Vector2Int c) { var w = grid.GetCellCenter(c); w.y = floor; return w; }
-                office.SetPoints(World(stand), Quaternion.LookRotation(new Vector3(front.x, 0f, front.y), Vector3.up), World(RoomRules.Outside(rect, door.Cell)));
+                office.SetPoints(Point(grid, chair.Cell, StandBy(rect, door.Cell, chair, taken)), Quaternion.LookRotation(new Vector3(front.x, 0f, front.y), Vector3.up),
+                                 Point(grid, chair.Cell, RoomRules.Outside(rect, door.Cell)));
+
+                if (office is HrOffice hrOffice && group.Find(p => p.id == RoomRules.VisitorChairId) is { } visitor && Find(grid, visitor) is { } visitorObject)
+                    hrOffice.BindVisitor(visitorObject.GetComponentInChildren<Seat>(), Point(grid, chair.Cell, StandBy(rect, door.Cell, visitor, taken)));
                 made.Add(office);
             }
         }
         foreach (var o in old) Close(o);
     }
 
-    static BuyerOffice NewOffice(GameObject chair, GameObject desk, Seat seat)
+    static HashSet<Vector2Int> Taken(RoomRecord room)
     {
-        var go = new GameObject("RoomDesk");
+        var taken = new HashSet<Vector2Int>();
+        foreach (var p in room.pieces)
+            if (p.id != RoomRules.RugId && p.id != RoomRules.ClockId && p.id != RoomRules.BoardId)
+                foreach (var c in RoomRules.Cells(p.id, p.Cell, p.rot)) taken.Add(c);
+        return taken;
+    }
+
+    // Beside the chair, else behind it, where the door can be reached.
+    static Vector2Int StandBy(RectInt rect, Vector2Int door, RoomRecord.Piece chair, HashSet<Vector2Int> taken)
+    {
+        foreach (var c in RoomRules.BesideChair(chair.Cell, chair.rot))
+            if (RoomRules.CanReach(rect, RoomRules.Inside(rect, door), c, taken)) return c;
+        return chair.Cell;
+    }
+
+    /// <summary>The middle of a square, at the floor height of <paramref name="floorOf"/>.</summary>
+    static Vector3 Point(PlacementGrid grid, Vector2Int floorOf, Vector2Int cell)
+    {
+        var w = grid.GetCellCenter(cell);
+        w.y = grid.GetCellCenter(floorOf).y + PlacementFinalizer.GetFloorTopY(grid, floorOf);
+        return w;
+    }
+
+    static BuyerOffice NewOffice(GameObject chair, GameObject desk, Seat seat, bool hr)
+    {
+        var go = new GameObject(hr ? "RoomDeskHr" : "RoomDesk");
         go.SetActive(false);
         go.transform.position = chair.transform.position;
         new GameObject("BuyerSeat").transform.SetParent(go.transform, false);
         new GameObject("BuyerDoor").transform.SetParent(go.transform, false);
-        var office = go.AddComponent<BuyerOffice>();
+        if (hr) new GameObject("VisitorSpot").transform.SetParent(go.transform, false);
+        var office = hr ? go.AddComponent<HrOffice>() : go.AddComponent<BuyerOffice>();
         go.SetActive(true);
         Renderer Part(string name) { var t = desk.transform.Find(name); return t != null ? t.GetComponentInChildren<Renderer>() : null; }
         office.Bind(desk.transform, seat, Part("Keyboard"), Part("Mouse"), Part("Monitor"));
+        if (seat != null) seat.buyerOnly = !hr;
         return office;
+    }
+
+    /// <summary>A drag-out break room: places to stand on the free floor, the table's chairs, the mugs and the time clock.</summary>
+    static void BindBreakRoom(RoomRecord room, PlacementGrid grid)
+    {
+        var rect = room.Rect;
+        var door = room.pieces.Find(p => RoomRules.IsDoor(p.id));
+        if (door == null) return;
+        var taken = Taken(room);
+        var from = RoomRules.Inside(rect, door.Cell);
+        float floor = grid.GetCellCenter(from).y + PlacementFinalizer.GetFloorTopY(grid, from);
+        var middle = (grid.GetCellCenter(new Vector2Int(rect.xMin, rect.yMin)) + grid.GetCellCenter(new Vector2Int(rect.xMax - 1, rect.yMax - 1))) * 0.5f;
+        middle.y = floor;
+
+        var spots = new List<(Vector3, Quaternion)>();
+        foreach (var c in rect.allPositionsWithin)
+        {
+            if (!RoomRules.CanReach(rect, from, c, taken)) continue;
+            var at = grid.GetCellCenter(c);
+            at.y = floor;
+            foreach (float side in new[] { -0.3f, 0.3f })
+            {
+                var p = at + new Vector3(side, 0f, 0f);
+                var look = middle - p; look.y = 0f;
+                spots.Add((p, look.sqrMagnitude > 0.04f ? Quaternion.LookRotation(look) : Quaternion.identity));
+            }
+        }
+
+        var seats = new List<Seat>();
+        var mugs = new List<Renderer>();
+        TimeClock clock = null;
+        foreach (var p in room.pieces)
+        {
+            if (RoomRules.IsStructure(p.id) || Find(grid, p) is not { } go) continue;
+            seats.AddRange(go.GetComponentsInChildren<Seat>(true));
+            mugs.AddRange(go.GetComponentsInChildren<MeshRenderer>(true));
+            clock = go.GetComponentInChildren<TimeClock>(true) ?? clock;
+        }
+
+        if (!s_breaks.TryGetValue(room.id, out var breaks) || breaks == null)
+        {
+            var go = new GameObject("RoomBreak");
+            go.transform.position = middle;
+            s_breaks[room.id] = breaks = go.AddComponent<BreakRoom>();
+        }
+        breaks.Bind(spots, seats, mugs);
+        if (clock != null) clock.room = breaks;
     }
 
     // ── selling and clearing ─────────────────────────────────────────
@@ -356,10 +436,10 @@ public static class RoomService
         if (HoldsUpAnother(room))
         {
             AudioManager.Play("InvalidPlace");
-            UIToast.Show("The office next to it uses its wall. Sell that one first");
+            UIToast.Show("The room next to it uses its wall. Sell that one first");
             return;
         }
-        ConfirmationModal.Show($"Sell the whole {RoomBuildState.TitleOf((RoomType)room.type)} for ${SellValue(room, money):N0}?", () =>
+        ConfirmationModal.Show($"Sell the whole {RoomRules.TitleOf((RoomType)room.type)} for ${SellValue(room, money):N0}?", () =>
         {
             if (Get(room.id) == null) return;
             history.Push(new SellRoomCommand(grid, finalizer, money, registry, room));

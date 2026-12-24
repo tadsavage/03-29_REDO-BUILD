@@ -198,8 +198,8 @@ public class PlacementStateMachine : MonoBehaviour
         {
             _buildMenuUI.OnBuildItemClicked += (data) =>
             {
-                // The Buyer's Office is drawn by dragging, not placed as one box.
-                if (data != null && data.id == BuyerOfficeItem) EnterRoom(RoomType.BuyerOffice);
+                // Offices and the break room are drawn by dragging, not placed as one box.
+                if (data != null && RoomRules.TypeOfItem(data.id) is { } room) EnterRoom(room);
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
                 else EnterBuild(data);
             };
@@ -706,8 +706,6 @@ private void HandleIdleHover(bool tickRaycast = true)
         SetState(_buildState);
     }
 
-    public const int BuyerOfficeItem = 942;
-
     private RoomBuildState RoomTool()
     {
         if (_currentState == _roomState) CancelAll();
@@ -727,7 +725,7 @@ private void HandleIdleHover(bool tickRaycast = true)
         if (RoomService.All.Count == 0)
         {
             AudioManager.Play("InvalidPlace");
-            UIToast.Show("This goes in an office. Build one first");
+            UIToast.Show("This goes in a room. Build one first");
             return;
         }
         RoomTool().SetExtra(id);

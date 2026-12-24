@@ -109,14 +109,7 @@ namespace GameCore.Tests
         [TestCase("972:11,21,0 972:12,22,0", false)]                                       // rug on rug
         public void Layout_KeepsTheRoomWorking(string layout, bool allowed)
         {
-            var pieces = new System.Collections.Generic.List<(int, Vector2Int, int)>();
-            foreach (var part in layout.Split(' '))
-            {
-                var id = part.Split(':');
-                var n = id[1].Split(',');
-                pieces.Add((int.Parse(id[0]), new Vector2Int(int.Parse(n[0]), int.Parse(n[1])), int.Parse(n[2])));
-            }
-            Assert.AreEqual(allowed, RoomRules.LayoutAllowed(Room, new Vector2Int(12, 20), pieces));
+            Assert.AreEqual(allowed, RoomRules.LayoutAllowed(Room, new Vector2Int(12, 20), Pieces(layout)));
         }
 
         // Against the 5 x 5 room at (10, 20) with its door at (12, 20): the square outside that door is (12, 19).
@@ -133,6 +126,58 @@ namespace GameCore.Tests
         [Test]
         public void Clash_NothingInsideABigOffice() =>
             Assert.IsTrue(RoomRules.Clash(new RectInt(12, 22, 5, 5), new RectInt(10, 20, 10, 10), new Vector2Int(12, 20)));
+
+        [TestCase(RoomType.HrOffice, 6, 6, true, 43000)]
+        [TestCase(RoomType.HrOffice, 6, 5, false, 40000)]
+        [TestCase(RoomType.BreakRoom, 7, 6, true, 32600)]
+        [TestCase(RoomType.BreakRoom, 6, 7, true, 32600)]
+        [TestCase(RoomType.BreakRoom, 6, 6, false, 30800)]
+        public void OtherRooms_SizeAndPrice(RoomType type, int w, int h, bool fits, int price)
+        {
+            Assert.AreEqual(fits, RoomRules.Fits(type, w, h));
+            Assert.AreEqual(price, RoomRules.Price(type, w, h));
+        }
+
+        [Test]
+        public void BreakRoom_GivesNoMoraleBonus() => Assert.AreEqual(0, RoomRules.MoraleBonus(RoomType.BreakRoom, 20, 20));
+
+        [Test]
+        public void WallPieces_TurnTheirBackToAWall()
+        {
+            var room = new RectInt(10, 20, 7, 6);
+            var door = new Vector2Int(13, 20);
+            Assert.AreEqual(2, RoomRules.WallTurns(room, door, RoomRules.CounterId, new Vector2Int(13, 24), 0));
+            Assert.AreEqual(-1, RoomRules.WallTurns(room, door, RoomRules.CabinetId, new Vector2Int(13, 22), 0), "no wall behind it");
+            Assert.AreEqual(-1, RoomRules.WallTurns(room, door, RoomRules.CounterId, new Vector2Int(11, 24), 2), "too long for the corner");
+        }
+
+        // In a 6 x 6 HR office at (10, 20) with its door at (12, 20): the visitor sits across the desk from the chair.
+        [TestCase("968:12,24,2 969:12,23,2 974:12,22,0", true)]
+        [TestCase("968:12,24,2 969:12,23,2 974:12,22,2", false)]                           // visitor facing away
+        [TestCase("968:12,24,2 969:12,23,2 970:12,22,0", false)]                           // plant in the visitor's place
+        [TestCase("968:12,23,2", false)]                                                   // visitor would sit in the doorway
+        [TestCase("968:12,24,2 969:12,23,2 974:12,22,0 975:11,21,1", true)]                // cabinet on the wall
+        [TestCase("975:12,22,1", false)]                                                   // cabinet in the open
+        public void HrLayout_KeepsAPlaceForTheVisitor(string layout, bool allowed) =>
+            Assert.AreEqual(allowed, RoomRules.LayoutAllowed(new RectInt(10, 20, 6, 6), new Vector2Int(12, 20), Pieces(layout), RoomType.HrOffice));
+
+        [TestCase("979:13,24,2 980:11,24,2 981:12,22,0 982:15,22,3 983:11,22,1 984:15,24,0", true)]
+        [TestCase("979:13,24,2 981:13,23,0", false)]                                       // table into the counter
+        [TestCase("980:11,24,2 970:11,23,0", false)]                                       // fridge door blocked
+        public void BreakLayout_KeepsEverythingReachable(string layout, bool allowed) =>
+            Assert.AreEqual(allowed, RoomRules.LayoutAllowed(new RectInt(10, 20, 7, 6), new Vector2Int(13, 20), Pieces(layout), RoomType.BreakRoom));
+
+        static List<(int, Vector2Int, int)> Pieces(string layout)
+        {
+            var pieces = new List<(int, Vector2Int, int)>();
+            foreach (var part in layout.Split(' '))
+            {
+                var id = part.Split(':');
+                var n = id[1].Split(',');
+                pieces.Add((int.Parse(id[0]), new Vector2Int(int.Parse(n[0]), int.Parse(n[1])), int.Parse(n[2])));
+            }
+            return pieces;
+        }
 
         [TestCase(970, 150)]
         [TestCase(971, 500)]

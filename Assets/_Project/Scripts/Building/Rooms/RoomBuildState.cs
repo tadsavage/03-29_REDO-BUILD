@@ -24,8 +24,22 @@ public class RoomBuildState : PlacementStateBase
     readonly MoneyService _money;
     readonly ObjDataRegistry _registry;
 
-    static readonly int[] Furniture = { RoomRules.ChairId, RoomRules.DeskId, RoomRules.PlantId, RoomRules.PlantId };
-    static readonly string[] Names = { "the chair", "the desk (in front of the chair)", "a plant", "a second plant" };
+    int[] Furniture => RoomRules.Comes(_type);
+
+    string NameOf(int index)
+    {
+        int id = Furniture[index];
+        bool second = System.Array.IndexOf(Furniture, id) < index;
+        return id switch
+        {
+            RoomRules.ChairId => "the chair", RoomRules.DeskId => "the desk (in front of the chair)",
+            RoomRules.VisitorChairId => "the visitor's chair (across the desk)", RoomRules.CabinetId => "the filing cabinet (against a wall)",
+            RoomRules.CoolerId => "the water cooler", RoomRules.PlantId => second ? "a second plant" : "a plant",
+            RoomRules.VendingId => "the vending machine (against a wall)", RoomRules.CounterId => "the kitchen counter (against a wall)",
+            RoomRules.FridgeId => "the fridge (against a wall)", RoomRules.TableId => "the table and chairs", RoomRules.BinId => "the trash bin",
+            RoomRules.ClockId => "the time clock (on a wall)", RoomRules.BoardId => "the bulletin board (on a wall)", _ => "it"
+        };
+    }
 
     RoomType _type;
     Stage _stage;
@@ -60,7 +74,6 @@ public class RoomBuildState : PlacementStateBase
     GameObject _opened;                   // the wall the door in hand is standing in for
 
     public override bool IsPlacementState => true;
-    public static string TitleOf(RoomType t) => "Buyer's Office";
 
     public RoomBuildState(PlacementActions actions, PreviewController preview, PlacementFinalizer finalizer, PlacementGrid grid,
                           PlacementStateMachine fsm, RaycastController raycast, CellIndicatorController indicator, MoneyService money, ObjDataRegistry registry)
@@ -144,7 +157,7 @@ public class RoomBuildState : PlacementStateBase
             case Stage.Furniture: Recheck(); PlacePiece(cell, overUI, press); break;
             case Stage.Carry: Carry(cell, overUI, press, release); return;
         }
-        if (_ui != null && _stage != Stage.Pick) _ui.Flag(TitleOf(_type), RoomRules.Price(_type, _rect.width, _rect.height), _problem, Floor(_start));
+        if (_ui != null && _stage != Stage.Pick) _ui.Flag(RoomRules.TitleOf(_type), RoomRules.Price(_type, _rect.width, _rect.height), _problem, Floor(_start));
     }
 
     // People and machines keep walking while the player decides.
@@ -159,7 +172,7 @@ public class RoomBuildState : PlacementStateBase
     // ── drawing the room ─────────────────────────────────────────────
     void Pick(Vector2Int cell, bool overUI, bool press)
     {
-        _ui.Hint("Press on one corner and drag to draw the office");
+        _ui.Hint("Press on one corner and drag to draw the " + RoomRules.TitleOf(_type));
         _ui.HideFlag();
         _indicator.ClearAll();
         if (overUI) return;
@@ -175,7 +188,7 @@ public class RoomBuildState : PlacementStateBase
 
     void Drag(Vector2Int cell, bool overUI, bool release)
     {
-        _ui.Hint("Drag to size the office, let go to keep it");
+        _ui.Hint("Drag to size the room, let go to keep it");
         if (!overUI)
         {
             var rect = new RectInt(Mathf.Min(_start.x, cell.x), Mathf.Min(_start.y, cell.y), Mathf.Abs(cell.x - _start.x) + 1, Mathf.Abs(cell.y - _start.y) + 1);
@@ -190,12 +203,12 @@ public class RoomBuildState : PlacementStateBase
         Begin();
     }
 
-    /// <summary>What stops this rectangle from being an office, or null.</summary>
+    /// <summary>What stops this rectangle from being that room, or null.</summary>
     string Problem()
     {
-        if (!RoomRules.Fits(_type, _rect.width, _rect.height)) return "Too small: 5 x 5 at least";
+        if (!RoomRules.Fits(_type, _rect.width, _rect.height)) return $"Too small: {RoomRules.SmallestSize(_type).w} x {RoomRules.SmallestSize(_type).h} at least";
         foreach (var r in RoomService.All)
-            if (r.pieces.Find(p => p.id == RoomRules.DoorId) is { } door && RoomRules.Clash(_rect, r.Rect, door.Cell)) return "Too close to another office";
+            if (r.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } door && RoomRules.Clash(_rect, r.Rect, door.Cell)) return "Too close to another room";
         for (int x = _rect.xMin; x < _rect.xMax; x++)
             for (int y = _rect.yMin; y < _rect.yMax; y++)
             {
@@ -260,7 +273,7 @@ public class RoomBuildState : PlacementStateBase
             _opened = wall;
         }
         if (!onWall) { DropCursor(); return; }
-        Cursor(RoomRules.DoorId, cell, RoomRules.DoorTurns(_rect, cell), ok);
+        Cursor(RoomRules.DoorFor(_type), cell, RoomRules.DoorTurns(_rect, cell), ok);
         if (!press) return;
         if (!ok) { GameCore.Hud.HudFx.Sound("InvalidPlace"); return; }
         _door = cell;
@@ -276,9 +289,10 @@ public class RoomBuildState : PlacementStateBase
     {
         int next = _placed.Count;
         int id = Furniture[next];
-        _ui.Hint("Place " + Names[next] + (id == RoomRules.ChairId ? "  ·  R or scroll turns it" : "") + "  ·  Right-click to cancel");
+        _ui.Hint("Place " + NameOf(next) + (id == RoomRules.ChairId ? "  ·  R or scroll turns it" : "") + "  ·  Right-click to cancel");
         if (overUI || !_rect.Contains(cell)) { DropCursor(); return; }
-        int turns = id == RoomRules.DeskId ? _placed[0].rot : _turns;
+        int turns = id == RoomRules.TableId ? 0 : id == RoomRules.DeskId ? _placed[0].rot : id == RoomRules.VisitorChairId ? (_placed[0].rot + 2) & 3 : _turns;
+        if (RoomRules.IsWallPiece(id)) turns = Against(_rect, _door, id, cell, turns);
         bool ok = PieceFits(id, cell, turns);
         Cursor(id, cell, turns, ok);
         if (!press) return;
@@ -296,7 +310,14 @@ public class RoomBuildState : PlacementStateBase
         var all = new List<(int, Vector2Int, int)>();
         foreach (var p in _placed) all.Add((p.id, p.Cell, p.rot));
         all.Add((id, cell, turns));
-        return RoomRules.LayoutAllowed(_rect, _door, all);
+        return RoomRules.LayoutAllowed(_rect, _door, all, _type);
+    }
+
+    // A wall piece turns its back to whichever wall it is beside; R picks between two in a corner.
+    static int Against(RectInt room, Vector2Int door, int id, Vector2Int cell, int prefer)
+    {
+        int turns = RoomRules.WallTurns(room, door, id, cell, prefer);
+        return turns < 0 ? prefer : turns;
     }
 
     // ── furniture for a finished office ──────────────────────────────
@@ -307,22 +328,36 @@ public class RoomBuildState : PlacementStateBase
         int price = free ? 0 : RoomRules.ExtraPrice(_carryId);
         // Sold, loaded away or undone while it was on the mouse.
         if (_home != null && (RoomService.Get(_home.id) != _home || _lifted.Exists(p => !_home.pieces.Contains(p)))) { _fsm.CancelAll(); return; }
-        _ui.Hint((_home != null ? "Move the " : "Place the ") + what + " inside " + (_home != null ? "this" : "an") + " office"
+        _ui.Hint((_home != null ? "Move the " : "Place the ") + what + " inside " + (_home != null ? "this room" : set ? "a Buyer's Office" : "a room")
                  + (_carryId == RoomRules.RugId ? "" : "  ·  R or scroll turns it") + "  ·  Right-click to stop");
         if (overUI) { DropCursor(); _ui.HideFlag(); if (release) _held = false; return; }
 
-        int turns = _carryId == RoomRules.RugId ? 0 : _turns;
-        // Picked up by its desk: the desk stays under the mouse.
-        var at = _home != null && set && _liftedFrom != _lifted[0].Cell ? cell - RoomRules.Front(turns) : cell;
+        int turns = _carryId == RoomRules.RugId || _carryId == RoomRules.TableId ? 0 : _turns;
+        // Picked up by its desk or visitor's chair: that stays under the mouse.
+        int steps = 0;
+        if (_home != null && set)
+        {
+            var off = _liftedFrom - _lifted[0].Cell;
+            steps = Mathf.Abs(off.x) + Mathf.Abs(off.y);
+        }
+        var at = cell - RoomRules.Front(turns) * steps;
+        if (RoomRules.IsWallPiece(_carryId) && RoomService.At(at) is { } around && around.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } way)
+            turns = Against(around.Rect, way.Cell, _carryId, at, turns);
         var pieces = new List<RoomRecord.Piece> { new(_carryId, at.x, at.y, turns, _home == null || _lifted[0].extra) };
         if (set)
         {
             var desk = at + RoomRules.Front(turns);
             pieces.Add(new RoomRecord.Piece(RoomRules.DeskId, desk.x, desk.y, turns, pieces[0].extra));
+            if (_lifted != null && _lifted.Exists(p => p.id == RoomRules.VisitorChairId))
+            {
+                var across = desk + RoomRules.Front(turns);
+                pieces.Add(new RoomRecord.Piece(RoomRules.VisitorChairId, across.x, across.y, (turns + 2) & 3, pieces[0].extra));
+            }
         }
 
         var room = RoomService.At(at);
-        string problem = room == null || (_home != null && room != _home) ? (_home != null ? "Stays in its office" : "Goes inside an office")
+        string problem = room == null || (_home != null && room != _home) ? (_home != null ? "Stays in its room" : "Goes inside a room")
+            : set && _home == null && (RoomType)room.type != RoomType.BuyerOffice ? "Goes in a Buyer's Office"
             : !Fits(room, pieces) ? "Does not fit there" : price > _money.CurrentCapital ? "Not enough money" : null;
         Cursor(_carryId, at, turns, problem == null);
         if (set)
@@ -344,7 +379,7 @@ public class RoomBuildState : PlacementStateBase
 
     bool Fits(RoomRecord room, List<RoomRecord.Piece> pieces)
     {
-        var door = room.pieces.Find(p => p.id == RoomRules.DoorId);
+        var door = room.pieces.Find(p => RoomRules.IsDoor(p.id));
         if (door == null) return false;
         var all = new List<(int, Vector2Int, int)>();
         foreach (var p in room.pieces)
@@ -354,10 +389,11 @@ public class RoomBuildState : PlacementStateBase
             all.Add((p.id, p.Cell, p.rot));
             // Something that is not the office's own stands there (a vending machine, say).
             if (p.id != RoomRules.RugId)
-                foreach (var e in Active(p.Cell))
+                foreach (var cell in RoomRules.Cells(p.id, p.Cell, p.rot))
+                foreach (var e in Active(cell))
                     if (!IsBase(e.data) && !e.data.canOverlapBufferCells && !(e.instance.GetComponent<BuildingData>() is { } bd && RoomService.PieceOf(bd, out _) != null)) return false;
         }
-        return RoomRules.LayoutAllowed(room.Rect, door.Cell, all);
+        return RoomRules.LayoutAllowed(room.Rect, door.Cell, all, (RoomType)room.type);
     }
 
     void Commit()
@@ -379,7 +415,7 @@ public class RoomBuildState : PlacementStateBase
         HideGhosts();
         foreach (var g in _fixed) if (g != null) g.SetActive(false);
         _fsm.History.Push(cmd);
-        GameCore.Hud.RecentBuilds.Record(_registry.GetByID(PlacementStateMachine.BuyerOfficeItem));
+        GameCore.Hud.RecentBuilds.Record(_registry.GetByID(RoomRules.ItemOf(_type)));
         // Round the room, wall by wall, then the furniture.
         var mid = _rect.center - new Vector2(0.5f, 0.5f);
         var order = new List<GameObject>(cmd.Placed);
@@ -429,7 +465,7 @@ public class RoomBuildState : PlacementStateBase
         _used[id] = n + 1;
         list[n].SetActive(true);
         _shellAt[c] = list[n];
-        Pose(list[n], id, c, turns, ok, _stage == Stage.Dragging ? PreviewController.HighlightGreen : id == RoomRules.DoorId ? SettledDoor : Settled);
+        Pose(list[n], id, c, turns, ok, _stage == Stage.Dragging ? PreviewController.HighlightGreen : RoomRules.IsDoor(id) ? SettledDoor : Settled);
     }
 
     // The walls as they would be built, plus the floor inside.

@@ -26,6 +26,15 @@ public class HrOffice : BuyerOffice
 
     protected override bool IsVisitorSeat(Seat s) => _visitorChair != null && s.transform.IsChildOf(_visitorChair);
 
+    /// <summary>In a drag-out HR office the visitor's chair is a separate placed piece.</summary>
+    public void BindVisitor(Seat seat, Vector3 stand)
+    {
+        _visitor = seat;
+        _visitorChair = seat != null ? seat.transform : null;
+        if (seat != null) seat.buyerOnly = false;
+        if (_stand != null) _stand.position = stand;
+    }
+
     /// <summary>The chair across the desk, and where to stand before sitting down in it.</summary>
     public Seat Visitor => _visitor;
     public Vector3 VisitorPoint => _stand != null ? _stand.position : DoorPoint;
