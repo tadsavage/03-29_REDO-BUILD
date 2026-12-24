@@ -185,7 +185,7 @@ public static class RoomPieceBuilder
             });
         }
         finally { PrefabUtility.UnloadPrefabContents(office); }
-        Furnish(975, "Filing Cabinet", "RoomCabinet", 0, true, false, r => Solid(AgainstWall(Model(Flavor + "Filing Cabinet.prefab", r))), fit: true);
+        Furnish(975, "Filing Cabinet", "RoomCabinet", 0, true, false, r => Solid(AgainstWall(Turned(Model(Flavor + "Filing Cabinet.prefab", r), 180f))), fit: true);   // the model's drawers face -Z
         Furnish(976, "Vending Machine", "RoomVending", 0, true, false, r => Solid(AgainstWall(Model(Flavor + "Vending_machine_blue.prefab", r))), fit: true);
     }
 
