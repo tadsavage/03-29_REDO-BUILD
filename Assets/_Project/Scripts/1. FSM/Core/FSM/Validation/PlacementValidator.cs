@@ -239,8 +239,10 @@ public class PlacementValidator : MonoBehaviour
     private bool FloorAllows(Vector2Int cell, ObjDataSO data)
     {
         if (_grid.Level == 1)
-            return SecondFloor.Deck.Contains(cell) && !SecondFloor.Exits.Contains(cell) && (SecondFloor.MayStandUpstairs(data) || RoomRules.IsStructure(data.id));
+            return SecondFloor.Deck.Contains(cell) && !SecondFloor.Exits.Contains(cell)
+                && (RoomRules.IsStructure(data.id) || (SecondFloor.MayStandUpstairs(data) && !SecondFloor.Walled.Contains(cell)));
         if (!SecondFloor.IsUnderDeck(cell)) return true;
+        if (SecondFloor.IsBuildingWall(data)) return SecondFloor.MayRaiseWall(cell);
         return SecondFloor.MayStandUnder(data)
             && (!data.isStackable || _grid.GetStackHeight(cell) + data.objHeight <= SecondFloor.GroundTop + SecondFloorRules.TallestUnder);
     }

@@ -56,22 +56,80 @@ public static class SecondFloorRules
     /// <summary>Where people come from at the bottom: one of these has to be free floor.</summary>
     public static Vector2Int[] StairFoot(int id, Vector2Int root, int turns) => Placed(id == SpiralId ? SpiralFoot : IndustrialFoot, root, turns);
 
-    /// <summary>Every open side of the deck, except where a stair arrives.</summary>
-    public static HashSet<(Vector2Int cell, Vector2Int side)> Railings(ISet<Vector2Int> deck, ISet<Vector2Int> exits, ISet<Vector2Int> stairSquares)
+    // The deck comes in two kinds (Mr Savage, 2026-12-24). In the open it ends in a beam and a railing. Against a wall that runs up past it
+    // it is floor only, up to the middle of that wall. "Walled" = deck squares with such a wall on them, "beside" = such walls next to the deck.
+
+    /// <summary>The sides where the deck ends in the open.</summary>
+    public static HashSet<(Vector2Int cell, Vector2Int side)> OpenSides(ISet<Vector2Int> deck, ISet<Vector2Int> walled = null, ISet<Vector2Int> beside = null)
     {
-        var rails = new HashSet<(Vector2Int, Vector2Int)>();
+        var open = new HashSet<(Vector2Int, Vector2Int)>();
         foreach (var c in deck)
-            foreach (var side in Sides)
-                if (!deck.Contains(c + side) && !(exits.Contains(c) && stairSquares.Contains(c + side))) rails.Add((c, side));
+            if (walled == null || !walled.Contains(c))
+                foreach (var side in Sides)
+                    if (!deck.Contains(c + side) && (beside == null || !beside.Contains(c + side))) open.Add((c, side));
+        return open;
+    }
+
+    /// <summary>Every open side of the deck, except where a stair arrives.</summary>
+    public static HashSet<(Vector2Int cell, Vector2Int side)> Railings(ISet<Vector2Int> deck, ISet<Vector2Int> exits, ISet<Vector2Int> stairSquares,
+        ISet<Vector2Int> walled = null, ISet<Vector2Int> beside = null)
+    {
+        var rails = OpenSides(deck, walled, beside);
+        rails.RemoveWhere(r => exits.Contains(r.cell) && stairSquares.Contains(r.cell + r.side));
         return rails;
     }
 
-    /// <summary>The deck squares people can walk to from the stairs without crossing a room.</summary>
-    public static HashSet<Vector2Int> Reachable(ISet<Vector2Int> deck, IEnumerable<Vector2Int> exits, IReadOnlyList<RectInt> rooms)
+    /// <summary>One quarter of a square, as a bit: x and y run from -1 to 2, where 0 and 1 are the square's own halves.</summary>
+    public static int Quarter(int x, int y) => 1 << ((y + 1) * 4 + x + 1);
+    public static readonly int WholeSquare = Quarter(0, 0) | Quarter(1, 0) | Quarter(0, 1) | Quarter(1, 1);
+
+    /// <summary>Which quarters of floor a deck square draws: its own, without what would stick out behind a wall, and what is missing up to
+    /// the middle of a wall next to it.</summary>
+    public static int FloorQuarters(Vector2Int c, ISet<Vector2Int> deck, ISet<Vector2Int> walled, ISet<Vector2Int> beside, ISet<Vector2Int> outdoors)
+    {
+        int all = 0;
+        if (walled.Contains(c))
+        {
+            bool Goes(Vector2Int o) => deck.Contains(o) || beside.Contains(o);
+            for (int x = 0; x < 2; x++)
+                for (int y = 0; y < 2; y++)
+                {
+                    Vector2Int a = c + new Vector2Int(x * 2 - 1, 0), b = c + new Vector2Int(0, y * 2 - 1), far = new(a.x, b.y);
+                    if (Goes(a) && Goes(b) && (Goes(far) || (!outdoors.Contains(far) && (beside.Contains(a) || beside.Contains(b))))) all |= Quarter(x, y);
+                }
+            return all;
+        }
+
+        all = WholeSquare;
+        foreach (var side in Sides)
+        {
+            var w = c + side;
+            if (deck.Contains(w) || !beside.Contains(w)) continue;
+            var along = new Vector2Int(Mathf.Abs(side.y), Mathf.Abs(side.x));
+            for (int half = 0; half < 2; half++)
+            {
+                // Where the deck goes round the end of a wall, two squares meet in one quarter: the first one draws it.
+                var other = w + along * (half * 2 - 1);
+                if (deck.Contains(other) && !walled.Contains(other) && (other.x < c.x || (other.x == c.x && other.y < c.y))) continue;
+                all |= side.x != 0 ? Quarter(side.x > 0 ? 2 : -1, half) : Quarter(half, side.y > 0 ? 2 : -1);
+            }
+        }
+        for (int x = -1; x <= 1; x += 2)
+            for (int y = -1; y <= 1; y += 2)
+            {
+                Vector2Int a = c + new Vector2Int(x, 0), b = c + new Vector2Int(0, y), far = c + new Vector2Int(x, y);
+                if (!deck.Contains(a) && !deck.Contains(b) && !deck.Contains(far) && beside.Contains(a) && beside.Contains(b) && beside.Contains(far))
+                    all |= Quarter(x > 0 ? 2 : -1, y > 0 ? 2 : -1);
+            }
+        return all;
+    }
+
+    /// <summary>The deck squares people can walk to from the stairs without crossing a room or a wall.</summary>
+    public static HashSet<Vector2Int> Reachable(ISet<Vector2Int> deck, IEnumerable<Vector2Int> exits, IReadOnlyList<RectInt> rooms, ISet<Vector2Int> walled = null)
     {
         bool Open(Vector2Int c)
         {
-            if (!deck.Contains(c)) return false;
+            if (!deck.Contains(c) || (walled != null && walled.Contains(c))) return false;
             foreach (var r in rooms) if (r.Contains(c)) return false;
             return true;
         }
@@ -87,12 +145,12 @@ public static class SecondFloorRules
     }
 
     /// <summary>Does every room stand wholly on the deck, with a way from a stair to its door?</summary>
-    public static bool AllServed(ISet<Vector2Int> deck, IEnumerable<Vector2Int> exits, IReadOnlyList<(RectInt rect, Vector2Int door)> rooms)
+    public static bool AllServed(ISet<Vector2Int> deck, IEnumerable<Vector2Int> exits, IReadOnlyList<(RectInt rect, Vector2Int door)> rooms, ISet<Vector2Int> walled = null)
     {
         if (rooms.Count == 0) return true;
         var rects = new RectInt[rooms.Count];
         for (int i = 0; i < rects.Length; i++) rects[i] = rooms[i].rect;
-        var reach = Reachable(deck, exits, rects);
+        var reach = Reachable(deck, exits, rects, walled);
         foreach (var (rect, door) in rooms)
         {
             foreach (var c in rect.allPositionsWithin) if (!deck.Contains(c)) return false;

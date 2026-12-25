@@ -134,7 +134,13 @@ public class FloorView : MonoBehaviour
                 if (p == null || p.level != 1 || p.data == null) continue;
                 Draw(p.gameObject, up || (s_peek && p.data.id == SecondFloorRules.DeckId));
                 // Upstairs walls get shorter instead of sinking: they would come out under the deck.
-                if (RoomRules.IsStructure(p.data.id) && !Mathf.Approximately(p.transform.localScale.y, tall)) p.transform.localScale = new Vector3(1f, tall, 1f);
+                // A room wall standing in a wall that runs up is a hair thinner, so the two do not flicker through each other.
+                if (RoomRules.IsStructure(p.data.id))
+                {
+                    float wide = SecondFloor.Walled.Contains(new Vector2Int(p.gridX, p.gridY)) ? 0.98f : 1f;
+                    var size = new Vector3(wide, tall, wide);
+                    if (p.transform.localScale != size) p.transform.localScale = size;
+                }
                 if (up) continue;
                 p.GetComponentsInChildren(_colliders);
                 foreach (var c in _colliders) if (c.enabled) { c.enabled = false; _off.Add(c); }

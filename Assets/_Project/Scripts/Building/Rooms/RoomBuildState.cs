@@ -223,7 +223,9 @@ public class RoomBuildState : PlacementStateBase
                 if (RoomRules.IsWall(_rect, c) && SharedWall(c)) continue;
                 if (!HasFloor(c)) return Up ? "Must stand on the second floor" : "No floor there";
                 if (RoomRules.TierOf(_type) != null && IsLane(c)) return "That is a staging lane";   // trucks would unload into it
-                if (!OpenFloor(c)) return "Something is in the way";
+                bool wall = Up && SecondFloor.Walled.Contains(c);
+                if (wall && !RoomRules.IsWall(_rect, c)) return "A wall runs through here";
+                if (!(wall ? Unused(c) : OpenFloor(c))) return "Something is in the way";
             }
         if (Up && SecondFloor.Exits.Count == 0) return "Build a stair up here first";
         if (_stage == Stage.Furniture && !Served(_door)) return "No stairs lead to that door";
@@ -238,7 +240,7 @@ public class RoomBuildState : PlacementStateBase
         if (!Up) return true;
         var rooms = SecondFloor.RoomsUpstairs();
         rooms.Add((_rect, door));
-        return SecondFloorRules.AllServed(SecondFloor.Deck, SecondFloor.Exits, rooms);
+        return SecondFloorRules.AllServed(SecondFloor.Deck, SecondFloor.Exits, rooms, SecondFloor.Walled);
     }
 
     IEnumerable<PlacementGrid.PlacedObject> Active(Vector2Int c)
@@ -260,7 +262,9 @@ public class RoomBuildState : PlacementStateBase
         return false;
     }
 
-    bool OpenFloor(Vector2Int c)
+    bool OpenFloor(Vector2Int c) => Unused(c) && !(Up && SecondFloor.Walled.Contains(c));
+
+    bool Unused(Vector2Int c)
     {
         if (_blocked.Contains(c) || !HasFloor(c)) return false;
         foreach (var e in Active(c)) if (!IsBase(e.data) && !e.data.canOverlapBufferCells) return false;

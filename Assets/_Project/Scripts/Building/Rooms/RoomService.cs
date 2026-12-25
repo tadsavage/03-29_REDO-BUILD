@@ -120,6 +120,7 @@ public static class RoomService
         if (windows != null) Windows.AddRange(windows);
         if (saved == null) return;
         foreach (var r in saved) Add(r, r.level == 0 ? grid : SceneLookup.On(r.level));
+        SecondFloor.WallsChanged();
         FitHeights();
     }
 
@@ -265,6 +266,23 @@ public static class RoomService
     // Outdoors = no wall there and no roof over it (the roof's own rule for what is inside the building).
     static System.Func<Vector2Int, bool> Outdoors(PlacementGrid grid)
     {
+        var (walls, _, inside) = Building(grid);
+        return c => !grid.IsInsideGrid(c) || (!walls[c.x, c.y] && !inside[c.x, c.y]);
+    }
+
+    /// <summary>Outside the building: outdoors, and either off the foundation or the building is closed. While it is still open, all of its
+    /// floor counts as inside.</summary>
+    public static System.Func<Vector2Int, bool> OutsideBuilding(PlacementGrid grid)
+    {
+        var (walls, found, inside) = Building(grid);
+        bool closed = false;
+        for (int x = 0; x < grid.Width && !closed; x++)
+            for (int y = 0; y < grid.Height && !closed; y++) closed = inside[x, y] && At(new Vector2Int(x, y)) == null;
+        return c => !grid.IsInsideGrid(c) || (!walls[c.x, c.y] && !inside[c.x, c.y] && (closed || !found[c.x, c.y]));
+    }
+
+    static (bool[,] walls, bool[,] found, bool[,] inside) Building(PlacementGrid grid)
+    {
         var walls = new bool[grid.Width, grid.Height];
         var found = new bool[grid.Width, grid.Height];
         for (int x = 0; x < grid.Width; x++)
@@ -279,8 +297,7 @@ public static class RoomService
                     else if (e.data.objName != null && e.data.objName.StartsWith("Foundation", System.StringComparison.Ordinal)) found[x, y] = true;
                 }
             }
-        var inside = GameCore.Building.Roof.RoofLayout.Compute(walls, found);
-        return c => c.x < 0 || c.y < 0 || c.x >= grid.Width || c.y >= grid.Height || (!walls[c.x, c.y] && !inside[c.x, c.y]);
+        return (walls, found, GameCore.Building.Roof.RoofLayout.Compute(walls, found));
     }
 
     /// <summary>Does another office use this one's walls? Then it cannot go first.</summary>
@@ -295,7 +312,7 @@ public static class RoomService
     {
         NavMeshManager.Instance?.MarkDirty();
         GameCore.Building.Roof.RoofService.Instance?.MarkDirty();
-        if (walls) FitHeights();
+        if (walls) { SecondFloor.WallsChanged(); FitHeights(); }
         if (walls && WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.FitNewWalls();
     }
 
@@ -308,7 +325,15 @@ public static class RoomService
         return RoomWallHeight.Full;
     }
 
-    /// <summary>Every room's walls at the height they should have now. A wall two rooms share goes by the lower one.</summary>
+    /// <summary>Does a ground floor room that ends under a deck have a wall here?</summary>
+    public static bool IsLowered(Vector2Int c)
+    {
+        foreach (var r in s_rooms) if (r.level == 0 && RoomRules.IsWall(r.Rect, c) && WallHeightFor(r) < RoomWallHeight.Full) return true;
+        return false;
+    }
+
+    /// <summary>Every room's walls at the height they should have now. A wall two rooms share goes by the lower one, and a wall that is the
+    /// outside of the building always goes up to the roof.</summary>
     public static void FitHeights()
     {
         if (s_rooms.Count == 0) return;
@@ -317,10 +342,11 @@ public static class RoomService
         {
             var grid = SceneLookup.On(r.level);
             if (grid == null) continue;
-            float height = WallHeightFor(r);
+            float usual = WallHeightFor(r);
             foreach (var c in r.Rect.allPositionsWithin)
             {
                 if (!RoomRules.IsWall(r.Rect, c) || grid.GetObjectsInCell(c) is not { } list) continue;
+                float height = r.level == 0 && SecondFloor.RunsUp(c) ? RoomWallHeight.Full : usual;
                 foreach (var e in list)
                     if (e.instance != null && e.data != null && RoomRules.IsStructure(e.data.id))
                         want[e.instance] = want.TryGetValue(e.instance, out float other) ? Mathf.Min(other, height) : height;

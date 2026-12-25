@@ -95,6 +95,58 @@ namespace GameCore.Tests
             Assert.IsFalse(rails.Contains((new Vector2Int(2, 0), Vector2Int.right)));
         }
 
+        static int Quarters(Vector2Int c, HashSet<Vector2Int> deck, HashSet<Vector2Int> walled, HashSet<Vector2Int> beside = null, HashSet<Vector2Int> outdoors = null) =>
+            SecondFloorRules.FloorQuarters(c, deck, walled, beside ?? new HashSet<Vector2Int>(), outdoors ?? new HashSet<Vector2Int>());
+
+        [Test]
+        public void OutsideWall_HasNoRailing_AndTheFloorEndsInTheMiddleOfIt()
+        {
+            // The far row of a 6 x 4 deck stands on the building's outside wall.
+            var deck = Block(0, 0, 6, 4); var wall = Block(0, 3, 6, 1);
+            var rails = SecondFloorRules.Railings(deck, new HashSet<Vector2Int>(), new HashSet<Vector2Int>(), wall, new HashSet<Vector2Int>());
+            Assert.AreEqual(6 + 3 + 3, rails.Count);
+            Assert.IsFalse(rails.Any(r => wall.Contains(r.cell)));
+            Assert.AreEqual(SecondFloorRules.Quarter(0, 0) | SecondFloorRules.Quarter(1, 0), Quarters(new Vector2Int(2, 3), deck, wall));
+            Assert.AreEqual(SecondFloorRules.WholeSquare, Quarters(new Vector2Int(2, 2), deck, wall));
+        }
+
+        [Test]
+        public void OutsideCorners_KeepOnlyTheInsideQuarters()
+        {
+            var deck = Block(0, 0, 6, 4);
+            var ring = new HashSet<Vector2Int>(deck.Where(c => c.x == 0 || c.x == 5 || c.y == 3));
+            Assert.AreEqual(SecondFloorRules.Quarter(1, 0), Quarters(new Vector2Int(0, 3), deck, ring));
+            // A corner that points into the building loses only the quarter outside.
+            var l = Block(0, 0, 6, 3); l.UnionWith(Block(0, 3, 3, 3));
+            Assert.AreEqual(SecondFloorRules.WholeSquare & ~SecondFloorRules.Quarter(1, 1), Quarters(new Vector2Int(2, 2), l, new HashSet<Vector2Int> { new Vector2Int(2, 2) }));
+        }
+
+        [Test]
+        public void WallNextToTheDeck_GetsFloorUpToIt_DrawnOnce()
+        {
+            var deck = Block(0, 0, 3, 3); var none = new HashSet<Vector2Int>();
+            var beside = Block(3, 0, 1, 4); beside.UnionWith(Block(0, 3, 4, 1));
+            Assert.IsEmpty(SecondFloorRules.OpenSides(deck, none, beside).Where(o => o.side == Vector2Int.right || o.side == Vector2Int.up));
+            int own = SecondFloorRules.WholeSquare;
+            Assert.AreEqual(own | SecondFloorRules.Quarter(2, 0) | SecondFloorRules.Quarter(2, 1), Quarters(new Vector2Int(2, 1), deck, none, beside));
+            Assert.AreEqual(own | SecondFloorRules.Quarter(2, 0) | SecondFloorRules.Quarter(2, 1) | SecondFloorRules.Quarter(0, 2) | SecondFloorRules.Quarter(1, 2) | SecondFloorRules.Quarter(2, 2),
+                Quarters(new Vector2Int(2, 2), deck, none, beside));
+
+            // The deck goes round the end of a wall at (1,1): no quarter of it twice.
+            var round = Block(0, 0, 3, 3); round.Remove(new Vector2Int(1, 1));
+            var end = new HashSet<Vector2Int> { new Vector2Int(1, 1) };
+            int drawn = round.Sum(c => Enumerable.Range(0, 16).Count(b => (Quarters(c, round, none, end) & ~own & (1 << b)) != 0));
+            Assert.AreEqual(4, drawn);
+        }
+
+        [Test]
+        public void NobodyWalksThroughAWallOnTheDeck()
+        {
+            var deck = Block(0, 0, 12, 12); var rooms = new[] { (Room, Door) }; var stair = new[] { new Vector2Int(0, 0) };
+            Assert.IsFalse(SecondFloorRules.AllServed(deck, stair, rooms, Block(0, 2, 12, 1)));
+            Assert.IsTrue(SecondFloorRules.AllServed(deck, stair, rooms, Block(0, 2, 11, 1)));
+        }
+
         [Test]
         public void Room_NeedsAStairOnTheDeck()
         {

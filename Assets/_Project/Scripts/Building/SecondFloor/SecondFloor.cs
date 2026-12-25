@@ -27,6 +27,73 @@ public static class SecondFloor
     /// <summary>Where the stairs arrive, and the squares they stand on.</summary>
     public static readonly HashSet<Vector2Int> Exits = new(), StairCells = new();
 
+    // ── walls that run up past the deck ──────────────────────────────
+    /// <summary>Deck squares with a wall on them that goes on to the roof: a building wall, or a room's wall that is the outside of the building.
+    /// The floor ends in the middle of it, there is no railing, and nobody walks there.</summary>
+    public static readonly HashSet<Vector2Int> Walled = new();
+    /// <summary>The same kind of wall right next to the deck.</summary>
+    public static readonly HashSet<Vector2Int> Beside = new();
+    /// <summary>Squares round the deck that are outside the building.</summary>
+    public static readonly HashSet<Vector2Int> Outdoors = new();
+
+    /// <summary>A solid wall of the building itself. Doors are not: they need their height.</summary>
+    public static bool IsBuildingWall(ObjDataSO d) => d != null && d.category == "Walls" && !d.replacesWalls && !RoomRules.IsStructure(d.id);
+
+    static bool FindWalls()
+    {
+        var walled = new HashSet<Vector2Int>(); var beside = new HashSet<Vector2Int>(); var outdoors = new HashSet<Vector2Int>();
+        if (Deck.Count > 0 && SceneLookup.Grid != null)
+        {
+            var outside = RoomService.OutsideBuilding(SceneLookup.Grid);
+            var near = new HashSet<Vector2Int>();
+            foreach (var c in Deck)
+                for (int x = -1; x <= 1; x++)
+                    for (int y = -1; y <= 1; y++) near.Add(c + new Vector2Int(x, y));
+            foreach (var c in near)
+            {
+                if (outside(c)) outdoors.Add(c);
+                if (RunsUp(c, outside)) (Deck.Contains(c) ? walled : beside).Add(c);
+            }
+        }
+        if (walled.SetEquals(Walled) && beside.SetEquals(Beside) && outdoors.SetEquals(Outdoors)) return false;
+        Walled.Clear(); Walled.UnionWith(walled);
+        Beside.Clear(); Beside.UnionWith(beside);
+        Outdoors.Clear(); Outdoors.UnionWith(outdoors);
+        return true;
+    }
+
+    /// <summary>Does the wall here go up past the deck?</summary>
+    public static bool RunsUp(Vector2Int c) => Walled.Contains(c) || Beside.Contains(c);
+
+    static bool RunsUp(Vector2Int c, Func<Vector2Int, bool> outside)
+    {
+        foreach (var e in Standing(SceneLookup.Grid, c))
+        {
+            if (IsBuildingWall(e.data)) return true;
+            if (!RoomRules.IsStructure(e.data.id)) continue;
+            if (!RoomService.IsLowered(c)) return true;
+            for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++) if (outside(c + new Vector2Int(x, y))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Call when walls of the ground floor may have changed: the deck's edge follows them.</summary>
+    public static void WallsChanged()
+    {
+        if (Deck.Count == 0 || !FindWalls()) return;
+        NavMeshManager.Instance?.MarkDirty();
+        Changed?.Invoke();
+    }
+
+    /// <summary>May a building wall go up through the deck here? Only along its edge, and with nothing upstairs on that square.</summary>
+    public static bool MayRaiseWall(Vector2Int c)
+    {
+        if (Exits.Contains(c) || RoomService.At(c, 1) != null) return false;
+        foreach (var e in Standing(SceneLookup.Upper, c)) if (e.data.id != SecondFloorRules.DeckId) return false;
+        return !(Deck.Contains(c + Vector2Int.up) && Deck.Contains(c + Vector2Int.down) && Deck.Contains(c + Vector2Int.left) && Deck.Contains(c + Vector2Int.right));
+    }
+
     // ── what may go where ────────────────────────────────────────────
     /// <summary>May this stand under a deck? Room walls may: they get lower there.</summary>
     public static bool MayStandUnder(ObjDataSO d)
@@ -58,6 +125,7 @@ public static class SecondFloor
         foreach (var e in Standing(SceneLookup.Grid, c))
         {
             if (e.data.objName != null && e.data.objName.StartsWith("Foundation", StringComparison.Ordinal)) founded = true;
+            else if (IsBuildingWall(e.data)) continue;   // it goes on up through the deck's edge
             else if (!MayStandUnder(e.data) || (e.data.category == "Offices" && RoomService.At(c) == null) || ReachesDeck(e)) return "Something here is too tall";
         }
         return founded ? null : "Needs a foundation under it";
@@ -82,7 +150,7 @@ public static class SecondFloor
         }
         var left = new HashSet<Vector2Int>(Deck);
         left.ExceptWith(squares);
-        return SecondFloorRules.AllServed(left, Exits, RoomsUpstairs()) ? null : "A room upstairs needs this";
+        return SecondFloorRules.AllServed(left, Exits, RoomsUpstairs(), Walled) ? null : "A room upstairs needs this";
     }
 
     static bool Founded(Vector2Int c)
@@ -127,7 +195,7 @@ public static class SecondFloor
             foreach (var e in Standing(SceneLookup.Grid, c)) if (IsLane(e.data)) return "That is a staging lane";
             if (Deck.Contains(c) || !Clear(c)) return "Something is in the way";
         }
-        if (!Array.Exists(SecondFloorRules.StairExits(id, root, turns), Deck.Contains)) return "The top must meet the second floor";
+        if (!Array.Exists(SecondFloorRules.StairExits(id, root, turns), c => Deck.Contains(c) && !Walled.Contains(c))) return "The top must meet the second floor";
         return Array.Exists(SecondFloorRules.StairFoot(id, root, turns), c => Founded(c) && Clear(c)) ? null : "No room at the foot";
     }
 
@@ -136,7 +204,7 @@ public static class SecondFloor
     {
         var left = new HashSet<Vector2Int>();
         foreach (var s in SecondFloorStair.All) if (s != stair) left.UnionWith(s.Exits);
-        return SecondFloorRules.AllServed(Deck, left, RoomsUpstairs()) ? null : "A room upstairs needs this";
+        return SecondFloorRules.AllServed(Deck, left, RoomsUpstairs(), Walled) ? null : "A room upstairs needs this";
     }
 
     public static List<(RectInt rect, Vector2Int door)> RoomsUpstairs()
@@ -214,7 +282,7 @@ public static class SecondFloor
     {
         var staff = EmployeeRegistry.Instance;
         if (staff == null) return;
-        var reach = SecondFloorRules.Reachable(Deck, Exits, Array.Empty<RectInt>());
+        var reach = SecondFloorRules.Reachable(Deck, Exits, Array.Empty<RectInt>(), Walled);
         foreach (var e in staff.All)
         {
             if (e == null) continue;
@@ -290,6 +358,7 @@ public static class SecondFloor
             StairCells.UnionWith(s.Squares);
             s.ShowGates();
         }
+        FindWalls();
         if (Deck.Count > 0 || StairCells.Count > 0 || s_walked) NavMeshManager.Instance?.MarkDirty();
         s_walked = Deck.Count > 0 || StairCells.Count > 0;
         Changed?.Invoke();
@@ -300,6 +369,7 @@ public static class SecondFloor
     static void ResetStatics()
     {
         Deck.Clear(); Exits.Clear(); StairCells.Clear();
+        Walled.Clear(); Beside.Clear(); Outdoors.Clear();
         s_walked = false;
         Changed = null;
     }

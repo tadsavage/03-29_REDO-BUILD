@@ -7,6 +7,14 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24 (night): SECOND FLOOR AGAINST AN OUTSIDE WALL - compiled 0 errors, EditMode 520/520, seen in Play, committed
+
+- The deck has two kinds of edge, picked by the game (same item): in the open = beam + railing; against a wall that runs up past it = floor only, up to the middle of that wall. A ground floor room wall that is the outside of the building keeps its full 9 m under a deck (glass below, solid above), so the old gap above it is gone.
+- `SecondFloor.Walled` (deck squares with such a wall on them: no walking, no furniture), `Beside` (such walls next to the deck), `Outdoors`; worked out, never saved, followed through `RoofService.Version`. Rules `SecondFloorRules.OpenSides` / `FloorQuarters` (tested), the cut floor pieces `DeckLook.Floor`.
+- New: a deck may be drawn onto plain building walls ($250 a square like the rest; not doors), a building wall may be put up along a deck's edge, and an upstairs room may use the outer wall's squares (its pieces there are 2% thinner so they do not flicker).
+- "Outside" = no roof over it, and off the foundation or the building is closed (`RoomService.OutsideBuilding`): while a building is still open, rooms on its floor keep the lowered walls and railings.
+- Seen in Play (his quicksave, decks and one room laid by command): his office block from inside and outside, a plain wall both ways, ground view, walls lowered, a wall taken out and put back, every open square reachable from the ground, save + load in memory. NOT seen: a real mouse, people walking up there after this change, a wall dragged by hand along a deck's edge.
+
 ## 2026-12-24 (evening): SECOND FLOOR COLUMNS + bathroom warning fix - compiled 0 errors, EditMode 516/516, seen in Play, committed
 
 - Concrete columns (yellow to 5 ft, white above) under the deck: corners, edges, rows inside, at most 6 squares (7.95 m) apart. `SecondFloor/DeckColumnRules` = where (tested), `DeckColumns` = what counts as free, picture, blocking. Worked out, never saved, free of charge. A taken square moves its column up to 2 squares or leaves it out: none on the dock apron, lanes, in rooms, between racks, beside doors, chargers or a stair's foot. NavMesh obstacle + `MachineClearance.SolidAt` keep people and machines off them. Texture: `python Art/Tools/column_concrete.py`.
@@ -23,7 +31,7 @@
 - Upstairs things are only not DRAWN from the ground view: a switched-off object leaves the registry and the save.
 - Seen in Play: both stairs in all 4 turns walked, a buyer at an upstairs desk, a night shift of 11 people using the upstairs break room while orders were picked and loaded, bathroom, clog, cleaner, plumber, selling with people upstairs, save + load, old saves, HAL start, 16:9 and 4:3. Median frame 28 ms with and without the floor view.
 - NOT seen: a real mouse, days of play, an accident / ambulance, HR meeting, romance scene or party upstairs, a standalone build.
-- Known: a ground floor room that IS the building's outer wall leaves a gap above it when a deck lowers it; stair rails are yellow, deck rails orange; speech bubbles of people upstairs may show in the ground view; in the second floor view things on the ground cannot be hovered; ceiling lights block a deck on their square.
+- Known: stair rails are yellow, deck rails orange; speech bubbles of people upstairs may show in the ground view; in the second floor view things on the ground cannot be hovered; ceiling lights block a deck on their square.
 
 ## 2026-12-24: HEAD 2.0 LOWPOLY + 13 HAIRDOS - compiled 0 errors, seen in Play, committed
 

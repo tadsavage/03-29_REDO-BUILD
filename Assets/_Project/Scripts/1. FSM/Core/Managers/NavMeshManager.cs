@@ -411,6 +411,7 @@ public class NavMeshManager : MonoBehaviour
 
         foreach (var c in SecondFloor.Deck)
         {
+            if (SecondFloor.Walled.Contains(c)) continue;   // a wall runs up through it
             var p = grid.GetCellCenter(c);
             sources.Add(new NavMeshBuildSource
             {
