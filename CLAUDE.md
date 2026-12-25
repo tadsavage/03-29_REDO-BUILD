@@ -25,7 +25,7 @@
 - NOT seen: a real mouse, days of play, an accident / ambulance, HR meeting, romance scene or party upstairs, a standalone build.
 - Known: a ground floor room that IS the building's outer wall leaves a gap above it when a deck lowers it; stair rails are yellow, deck rails orange; speech bubbles of people upstairs may show in the ground view; in the second floor view things on the ground cannot be hovered; ceiling lights block a deck on their square.
 
-## 2026-12-24: HEAD 2.0 LOWPOLY + 13 HAIRDOS - compiled 0 errors, seen in Play, NOT committed
+## 2026-12-24: HEAD 2.0 LOWPOLY + 13 HAIRDOS - compiled 0 errors, seen in Play, committed
 
 - In the game as normal Avatar 2.0 parts. Details, hat rule, eyelid rule, what was not seen: skill `ModularAvatarSystem`, last addendum. Backup of the old master .blend / FBX / parts: `_AvatarBackups/2026-12-24_before_Head_2.0-LowPoly/`.
 - Adding parts can change the random look of existing women.

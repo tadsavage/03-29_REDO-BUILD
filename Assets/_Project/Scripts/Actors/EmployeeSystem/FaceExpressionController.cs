@@ -36,6 +36,13 @@ public class FaceExpressionController : MonoBehaviour
     private const float ClosedLowerDeg = 28f;
     private const float PoseSmoothSeconds = 0.14f;
 
+    // A head drawn with much bigger eyes needs more lid rotation for the same expression. The lid numbers in this file fit the regular
+    // heads; for a head mesh with this in its name they are multiplied (measured in Blender: 28 deg only half closes the LowPoly head's eyes).
+    private const string BigEyedHead = "_Head_2.0-LowPoly";
+    private const float BigEyeUpperGain = 2.75f, BigEyeLowerGain = 1.5f;
+    private float _lidUpperGain = 1f, _lidLowerGain = 1f;
+    private bool _bigEyes;   // its lids turn so far that they must hinge with the HEAD: about the body's axis one eye popped open whenever the head was turned
+
     private const float BlinkGapMin = 2.5f, BlinkGapMax = 5f;     // people blink every ~3-4 s
     private const float LookGapMin = 2.5f, LookGapMax = 6f;        // glance somewhere every ~3-6 s
     private const float LookHoldMin = 1f, LookHoldMax = 2.5f, LookDegrees = 32f;
@@ -184,6 +191,8 @@ public class FaceExpressionController : MonoBehaviour
         }
         _center = Find("EyebrowCenter_M"); _jaw = Find("Jaw_M");
         _headBone = Find("Head_M")?.t; _neckBone = Find("Neck_M")?.t;
+        foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            if (smr.name.IndexOf(BigEyedHead, System.StringComparison.OrdinalIgnoreCase) >= 0) { _bigEyes = true; _lidUpperGain = BigEyeUpperGain; _lidLowerGain = BigEyeLowerGain; }
         _ready = _s[0].inner != null || _s[0].eye != null || _s[0].lidUp != null;
         if (!_ready) { enabled = false; return; }
 
@@ -334,8 +343,8 @@ public class FaceExpressionController : MonoBehaviour
             float lower = Mathf.Lerp(_cur[b + LidLower] + spike * sur[b + LidLower] + SmileSquintDeg * _smile, ClosedLowerDeg, _blink * 0.9f);
             if (s.corner != null) DriveBrow(s.corner, up * (SmileCornerUp * _smile) - toNose * (SmileCornerOut * _smile), dt);
             if (s.cheek != null) DriveBrow(s.cheek, up * (SmileCheekUp * _smile), dt);
-            RotateLid(s.lidUp, upper, true);
-            RotateLid(s.lidLow, lower, false);
+            RotateLid(s.lidUp, upper * _lidUpperGain, true);
+            RotateLid(s.lidLow, lower * _lidLowerGain, false);
 
             // gaze
             if (s.eye != null)
@@ -403,6 +412,11 @@ public class FaceExpressionController : MonoBehaviour
         Vector3 axis = transform.right, fwd = transform.forward;
         float dirY = Vector3.Cross(axis, fwd).y;               // + : positive rotation about 'axis' lifts the front point
         float sign = upper ? (dirY > 0f ? -1f : 1f) : (dirY > 0f ? 1f : -1f);
+        if (_bigEyes && _s[0].eye != null && _s[1].eye != null)
+        {
+            Vector3 across = _s[1].eye.t.position - _s[0].eye.t.position;   // eye to eye = the head's own sideways axis
+            if (across.sqrMagnitude > 1e-6f) axis = (Vector3.Dot(across, axis) < 0f ? -across : across).normalized;
+        }
         var rest = lid.t.parent != null ? lid.t.parent.rotation * lid.restRot : lid.restRot;
         lid.t.rotation = Quaternion.AngleAxis(sign * closeDegrees, axis) * rest;
     }

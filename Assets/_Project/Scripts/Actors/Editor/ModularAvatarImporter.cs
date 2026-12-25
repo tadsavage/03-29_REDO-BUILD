@@ -173,7 +173,8 @@ public static class ModularAvatarImporter
             // 2026-10-05: raised 20 -> 100. The consolidated per-body-type master FBX (every hair/hat/
             // clothing variant under ONE armature) legitimately holds 30+ meshes; real bulk pools
             // (the Polyperfect _MainRig bundle) hold ~150.
-            const int BulkPoolMeshThreshold = 100;
+            // 2026-12-24: raised 100 -> 200, the female master file reached 105 meshes (12 new hairdos).
+            const int BulkPoolMeshThreshold = 200;
             var probeForBulkCheck = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             if (probeForBulkCheck != null &&
                 probeForBulkCheck.GetComponentsInChildren<SkinnedMeshRenderer>(true).Length > BulkPoolMeshThreshold)

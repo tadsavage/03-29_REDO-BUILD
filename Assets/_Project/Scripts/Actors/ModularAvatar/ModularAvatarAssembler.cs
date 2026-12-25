@@ -432,6 +432,7 @@ public static class ModularAvatarAssembler
         ApplyOrientationFixes(root, chosen, rebound);
         ApplyBodyPartMasking(root, chosen);
         TrimHairUnderHats(root);
+        TuckNewHairUnderHats(root);
         TrimBodyUnderVest(root);
         ApplyMoodExpression(root, gender, EmployeeMood.Neutral);
         ApplyLatexMaterial(root);
@@ -930,6 +931,72 @@ public static class ModularAvatarAssembler
             r.sharedMesh = trimmed;
         }
     }
+
+    /// <summary>The 13 hairstyles made for Head 2.0 (2026-12-24) are fuller than the older hair and would stick through hats. Only these are changed.</summary>
+    private static readonly string[] TuckedHair =
+    {
+        "LongSwept", "StackedBob", "ShortBobFringe", "BettieWaves", "BluntBangsLong", "CenterPart", "HighPonytail", "Pigtails",
+        "FlipLob", "AsymBob", "Shag", "PoodleCurls", "Pageboy",
+    };
+    private static readonly Dictionary<(Mesh, bool), Mesh> TuckedHairCache = new();
+
+    /// <summary>Under a cap or hard hat: hides the crown of the new hairstyles and pulls the hair at the rim in against the head.
+    /// Tails and pigtails stay as they are. Mesh space: metres, Z up, face toward -Y.</summary>
+    private static void TuckNewHairUnderHats(GameObject root)
+    {
+        var all = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        bool cap = false, hard = false;
+        foreach (var r in all)
+        {
+            if (r == null || !r.gameObject.activeSelf) continue;
+            if (r.name.Contains("_Hat_Cap")) cap = true;
+            else if (r.name.Contains("_Hat_Hardhat")) hard = true;
+        }
+        if (!cap && !hard) return;
+
+        foreach (var r in all)
+        {
+            if (r == null || r.sharedMesh == null) continue;
+            string style = System.Array.Find(TuckedHair, h => r.name.Contains("_Hair_" + h));
+            if (style == null) continue;
+            var src = r.sharedMesh;
+            if (!TuckedHairCache.TryGetValue((src, cap), out var tucked) || tucked == null)
+            {
+                bool tail = style == "HighPonytail" || style == "Pigtails";
+                float cut = cap || style == "PoodleCurls" ? 1.688f : 1.722f;   // a hard hat sits higher, so the bangs stay
+                var from = src.vertices;
+                var to = src.vertices;
+                for (int i = 0; i < to.Length; i++)
+                {
+                    if (tail && CrownDistance(from[i]) > 1.13f) continue;
+                    float f = 1f - 0.10f * Mathf.InverseLerp(1.650f, 1.690f, from[i].z) - 0.06f * Mathf.InverseLerp(1.705f, 1.735f, from[i].z);
+                    to[i] = new Vector3(from[i].x * f, -0.02f + (from[i].y + 0.02f) * f, from[i].z);
+                }
+                tucked = UnityEngine.Object.Instantiate(src);
+                tucked.name = src.name + "_hatTuck";
+                tucked.hideFlags = HideFlags.HideAndDontSave;
+                tucked.vertices = to;
+                for (int s = 0; s < src.subMeshCount; s++)
+                {
+                    var tris = src.GetTriangles(s);
+                    var keep = new List<int>(tris.Length);
+                    for (int i = 0; i + 2 < tris.Length; i += 3)
+                    {
+                        Vector3 a = from[tris[i]], b = from[tris[i + 1]], c = from[tris[i + 2]];
+                        if (a.z > cut && b.z > cut && c.z > cut && (!tail || CrownDistance((a + b + c) / 3f) < 1.13f)) continue;
+                        keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]);
+                    }
+                    tucked.SetTriangles(keep, s);
+                }
+                TuckedHairCache[(src, cap)] = tucked;
+            }
+            r.sharedMesh = tucked;
+        }
+    }
+
+    /// <summary>1 = on the surface of the hair over the skull, more = outside it (a ponytail).</summary>
+    private static float CrownDistance(Vector3 p) =>
+        new Vector3(p.x / 0.112f, (p.y + 0.02f) / 0.120f, (p.z - 1.685f) / 0.122f).magnitude;
 
     /// <summary>Slot pairs whose wardrobe items come as MATCHING SETS. If one slot of a pair wears a variant (e.g. "Stockings-Gray") and the
     /// other slot offers the SAME variant name, the other slot wears it too, in either direction, so a pair of stockings is never half on.

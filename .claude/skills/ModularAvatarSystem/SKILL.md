@@ -342,3 +342,11 @@ The preset file must be UTF-8 without a BOM (PowerShell 5.1 `Set-Content -Encodi
 - Headphones are the ORIGINAL legacy mesh worn at the NECK (z 1.46-1.55, band behind the neck, cups on the collarbones), not on the head.
 - `TrimHairUnderHats` (assembler): cuts hair at the hat rim + 1 ring of triangles (position-welded); `HatTrimMargin` 4 mm; mesh-space up axis is Z, detected from hat bounds; trimmed meshes cached. Caps are wide enough (+-11 cm) to cover the extra ring.
 - Face behaviour lives in `FaceExpressionController` (blink 2.5-5 s, look-around with head follow, down/up glances, smile 9-22 s not while gagged). Only the 6 modular female staff use any of it; men and other roles are still fixed prefabs.
+
+## Addendum 2026-12-24 - Head 2.0 LowPoly + 13 hairdos
+- New finalized parts: `Female_Head_2.0-LowPoly` (weight 50) and hairs LongSwept-Black, StackedBob-DkBrown, ShortBobFringe-Brown, BettieWaves-Black, BluntBangsLong-Black, CenterPart-Blonde, HighPonytail-Chestnut, Pigtails-DkBrown, FlipLob-DkBrown, AsymBob-Brown, Shag-Black, PoodleCurls-Gold, Pageboy-Chestnut (weight 40 each). Natural colours only (Mr Savage: no punk colours). Built by script: `Art/Heads/source/` (hair2 = shapes, export3 = FBX, hat / hat2 = hat check).
+- Master FBX = 105 meshes. The importer skips a file over `BulkPoolMeshThreshold` as a bulk pool: raised 100 -> 200. "0 parts" for the master after an export = look there first.
+- Hats: `TuckNewHairUnderHats` (assembler) hides the crown and pulls in the rim of ONLY the styles in `TuckedHair`. Any new full hairstyle: add its name there. `TrimHairUnderHats` (Bob / Harley) is unchanged.
+- Eyelids: the new head's eyes are big, so `FaceExpressionController` multiplies its lid angles, and its lids hinge eye to eye (with the head). About the body's axis one eye popped open in a blink whenever the head was turned. A new big-eyed head needs its own gain.
+- Test a face with `UseUnscaledTime = true` on a paused game; sunglasses hide the eyes (override `glasses` = "").
+- Seen in Play: all 13 bare, hard hat, cap; on a crew from a save (looks chosen by themselves), a hair swap on a live worker, blinks with the head turned. NOT seen: the Pimp My Employee window itself, every hat model, hair against the shoulders in every work pose, a standalone build.
