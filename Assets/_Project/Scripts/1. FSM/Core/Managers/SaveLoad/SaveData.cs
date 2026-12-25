@@ -25,6 +25,10 @@ public class SaveData
 
     public List<EmployeeRecord> employeeRecords = new();
 
+    // Last play session's per-employee WQ completions & underlying score for the startup lineup
+    // cinematic. Absent in older saves (empty entries → fallback check or empty-roster rat scene).
+    public LastSessionLineupData lastSessionLineup = new();
+
     // Per-lane operational config (max stack, usage, FIFO/LIFO). Empty in older saves.
     public List<LaneConfigEntry> laneConfigs = new();
 

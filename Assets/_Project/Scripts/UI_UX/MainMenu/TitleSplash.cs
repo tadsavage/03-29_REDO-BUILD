@@ -39,6 +39,10 @@ public class TitleSplash : MonoBehaviour
     /// <param name="onTitleImpact">Called once when the "!" lands (start the menu music here).</param>
     /// <param name="onFinished">Called when the dock door has rolled up and the splash is gone.</param>
     public static TitleSplash Show(UIDocument menuDoc, StyleFontDefinition font, Action onTitleImpact, Action onFinished)
+        => Show(menuDoc, font, null, onTitleImpact, onFinished);
+
+    /// <summary>Builds and plays the startup lineup/rat cinematic, then the marquee title card and dock door.</summary>
+    public static TitleSplash Show(UIDocument menuDoc, StyleFontDefinition font, LastSessionLineupData lineupData, Action onTitleImpact, Action onFinished)
     {
         s_shownThisSession = true;
         var go = new GameObject("TitleSplash");
@@ -48,10 +52,17 @@ public class TitleSplash : MonoBehaviour
         doc.sortingOrder = (menuDoc != null ? menuDoc.sortingOrder : 0) + 1000;
         var splash = go.AddComponent<TitleSplash>();
         splash._font = font;
+        splash._lineupData = lineupData;
         splash._onTitleImpact = onTitleImpact;
         splash._onFinished = onFinished;
         go.SetActive(true);
         return splash;
+    }
+
+    /// <summary>Debug helper: allows replaying the splash + lineup cinematic on the next TitleMenu load.</summary>
+    public static void ResetSessionGate()
+    {
+        s_shownThisSession = false;
     }
 
     // ── Palette (FORK_IT color pallete.png, "Dark Mode Tech") ────────────────
@@ -91,7 +102,7 @@ public class TitleSplash : MonoBehaviour
     private const float GrainAlpha = 0.014f;
 
     // ── State ─────────────────────────────────────────────────────────────────
-    private enum Phase { Sting, Title, Door, Done }
+    private enum Phase { Lineup, Sting, Title, Door, Done }
     private Phase _phase = Phase.Sting;
     private float _t;                 // master clock
     private float _doorT;             // clock inside the door act
@@ -100,8 +111,10 @@ public class TitleSplash : MonoBehaviour
     private float _finalImpactTime = -1f;
 
     private StyleFontDefinition _font;
+    private LastSessionLineupData _lineupData;
+    private StartupLineupCinematic _lineup;
     private Action _onTitleImpact, _onFinished;
-    private AudioSource _sfx;
+    private AudioSource _sfx, _bed;
     private AudioClip _boom, _doorClose, _doorOpen, _letterHit, _chime;
     private bool _chimePlayed;
 
@@ -151,10 +164,20 @@ public class TitleSplash : MonoBehaviour
         LoadAssets();
         MakeTextures();
         Build(doc.rootVisualElement);
+
+        if (_lineupData != null)
+        {
+            _stingLayer.style.display = DisplayStyle.None;
+            _titleLayer.style.display = DisplayStyle.None;
+            _lineup = new StartupLineupCinematic(_root, _font, _lineupData, _sfx, _bed);
+            _phase = Phase.Lineup;
+        }
     }
 
     private void OnDestroy()
     {
+        _lineup?.Dispose();
+        _lineup = null;
         foreach (var t in _ownedTextures) if (t != null) Destroy(t);
         _ownedTextures.Clear();
     }
@@ -170,6 +193,11 @@ public class TitleSplash : MonoBehaviour
         _sfx.playOnAwake = false;
         _sfx.spatialBlend = 0f;
         _sfx.ignoreListenerPause = true;
+
+        _bed = gameObject.AddComponent<AudioSource>();
+        _bed.playOnAwake = false;
+        _bed.spatialBlend = 0f;
+        _bed.ignoreListenerPause = true;
 
         // Lilita One (the game's title font), shipped under Resources so it loads in a build.
         var font = Resources.Load<Font>("Splash/SplashFont");
@@ -625,6 +653,16 @@ public class TitleSplash : MonoBehaviour
 
         switch (_phase)
         {
+            case Phase.Lineup:
+                _lineup?.Tick(dt);
+                if (_lineup == null || _lineup.IsFinished)
+                {
+                    _lineup?.Dispose();
+                    _lineup = null;
+                    _t = TitleStart;
+                    EnterTitle();
+                }
+                return;
             case Phase.Sting: UpdateSting(); if (_t >= TitleStart) EnterTitle(); break;
             case Phase.Title: UpdateTitle(); break;
             case Phase.Door:  UpdateTitle(); UpdateDoor(dt); break;
@@ -649,6 +687,15 @@ public class TitleSplash : MonoBehaviour
     private void HandleInput()
     {
         if (!AnyPress()) return;
+        if (_phase == Phase.Lineup)
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+                _lineup?.SkipAll();
+            else
+                _lineup?.SkipStep();
+            return;
+        }
         if (_phase == Phase.Sting)
         {
             _t = TitleStart;                      // skip the sting
