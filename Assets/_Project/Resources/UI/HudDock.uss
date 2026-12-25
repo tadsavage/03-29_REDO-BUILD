@@ -317,3 +317,17 @@
     background-color: rgb(43, 108, 176);
     border-color: rgb(143, 208, 255);
 }
+
+/* ROOF button by mode (2026-12-25): green = regular, light blue = always on, red = always off */
+.hud-recent-cell.roof-mode--regular, .hud-recent-cell.roof-mode--regular:hover {
+    background-color: rgb(34, 128, 62);
+    border-color: rgb(120, 230, 145);
+}
+.hud-recent-cell.roof-mode--always, .hud-recent-cell.roof-mode--always:hover {
+    background-color: rgb(70, 165, 220);
+    border-color: rgb(190, 235, 255);
+}
+.hud-recent-cell.roof-mode--off, .hud-recent-cell.roof-mode--off:hover {
+    background-color: rgb(165, 38, 38);
+    border-color: rgb(255, 130, 120);
+}

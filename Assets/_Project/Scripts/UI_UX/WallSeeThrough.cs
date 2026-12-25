@@ -151,7 +151,8 @@ public class WallSeeThrough : MonoBehaviour
     private void CollectRoof(HashSet<Renderer> into, bool seeThrough)
     {
         var roof = GameCore.Building.Roof.RoofService.Instance;
-        if (roof == null) { _roofGhosted = false; return; }
+        // "Always on": solid at any zoom, no holes, so what stands on it can be looked at close up.
+        if (roof == null || roof.Mode == GameCore.Building.Roof.RoofService.RoofMode.AlwaysOn) { _roofGhosted = false; return; }
 
         float d = _camera.Distance;
         if (d < roofGhostBelowDistance) _roofGhosted = true;

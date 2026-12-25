@@ -68,7 +68,7 @@ public class BuildMenuUI : MonoBehaviour
 
     private Button _btnRoof; // ROOF show/hide, added in code next to RAISE
     private StationaryMaterialView _stationaryMaterialView;
-    private bool _lastRoofLit;
+    private int _lastRoofMode = -1;   // RoofService.RoofMode, -1 = no roof service (or the button is new)
 
     // The bottom bar is a plain widget tray (log, mini dock schedule, the department dock, HAL score) - see WidgetTray.
     // The 2026-11-08 left "Tool Bars" rail and its seven tab groups were removed 2026-12-20 (department dock, GameCore.Hud).
@@ -343,14 +343,16 @@ public class BuildMenuUI : MonoBehaviour
         ApplyHudMode();
     }
 
-    /// <summary>Lights the build bar's ROOF button while the roof is shown. Polled because the roof can also be switched
-    /// by code (HAL blocks hide it).</summary>
+    /// <summary>Tints both ROOF buttons by mode: green = regular, light blue = always on, red = always off.</summary>
     private void SyncRoofButton()
     {
-        bool lit = GameCore.Building.Roof.RoofService.Instance != null && GameCore.Building.Roof.RoofService.Instance.ShowRoof;
-        if (lit == _lastRoofLit) return;
-        _lastRoofLit = lit;
-        _btnRoof?.EnableInClassList("selected", lit);
+        var roof = GameCore.Building.Roof.RoofService.Instance;
+        int mode = roof != null ? (int)roof.Mode : -1;
+        if (mode == _lastRoofMode) return;
+        _lastRoofMode = mode;
+        if (_btnRoof == null) return;
+        GameCore.Hud.DepartmentDockLayout.TintRoof(_btnRoof, mode);
+        _btnRoof.tooltip = GameCore.Hud.DepartmentDockLayout.RoofTip(mode);
     }
 
     private void Update()
@@ -505,7 +507,7 @@ public class BuildMenuUI : MonoBehaviour
         var state = _placement != null ? _placement.CurrentState : null;
         _dock.SetToolLit("move", state is MoveState);
         _dock.SetToolLit("delete", state is DeleteState);
-        _dock.SetToolLit("roof", _lastRoofLit);
+        _dock.SetRoofMode(_lastRoofMode);
         int floor = SecondFloor.Exists && !GameCore.Building.Roof.RoofService.ForceHidden ? FloorView.Level : -1;
         if (floor == _lastFloor && _floorDock == _dock) return;
         _lastFloor = floor; _floorDock = _dock;
@@ -525,7 +527,7 @@ public class BuildMenuUI : MonoBehaviour
             case "roof":
                 var roof = GameCore.Building.Roof.RoofService.Instance;
                 if (roof == null) return;
-                roof.ShowRoof = !roof.ShowRoof;
+                roof.Mode = GameCore.Building.Roof.RoofService.Next(roof.Mode);
                 AudioManager.Play("NewCell");
                 break;
             case "floor": FloorView.Toggle(); break;
@@ -1008,8 +1010,7 @@ public class BuildMenuUI : MonoBehaviour
         }
     }
 
-    /// <summary>ROOF: show / hide the roof (saved, default on). Lit while the roof is set to show. A roof the
-    /// walls are too low for stays hidden whatever this says.</summary>
+    /// <summary>ROOF: regular / always on / always off (saved, default regular), tinted by mode.</summary>
     private void AddRoofButton(VisualElement row, UtilityButtonConfig like)
     {
         var ve = utilityButtonUxml.Instantiate();
@@ -1020,9 +1021,9 @@ public class BuildMenuUI : MonoBehaviour
         var icon = ve.Q<VisualElement>("Icon");
         if (icon != null) { var tex = IconSkin.Tool("roof"); if (tex != null) { icon.style.backgroundImage = new StyleBackground(tex); icon.style.unityBackgroundImageTintColor = Color.white; } else if (like?.icon != null) icon.style.backgroundImage = new StyleBackground(like.icon); }
         button.name = "BtnRoof";
-        button.tooltip = "Show or hide the roof";
         button.clicked += () => RunTool("roof");
         _btnRoof = button;
+        _lastRoofMode = -1;   // tint the new button
         row.Add(ve);
     }
 

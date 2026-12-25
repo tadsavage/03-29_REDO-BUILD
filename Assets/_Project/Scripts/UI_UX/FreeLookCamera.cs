@@ -66,6 +66,7 @@ public class FreeLookCamera : MonoBehaviour
     private float dragPanSensitivity = 0.001f;
 
     private Vector3 _focalPoint;
+    private float _roofLift;   // ROOF "always on": the orbit centre is on the roof, so zooming in ends there and not under it
     private float   _yaw;
     private float   _pitch;
     private float   _distance;
@@ -325,7 +326,7 @@ public class FreeLookCamera : MonoBehaviour
 
         // Focus pull: while an employee's banner is open, focus ON that person (chest height) so they stay
         // crisp while the foreground and background blur. Otherwise focus the floor under the screen centre.
-        Vector3 focusPoint = _focalPoint;
+        Vector3 focusPoint = FocalPoint;
         var banners = EmployeeWorldBanners.Existing;
         var focused = banners != null ? banners.FocusedEmployee : null;
         if (focused != null) focusPoint = focused.transform.position + Vector3.up * 1.0f;
@@ -504,7 +505,9 @@ public class FreeLookCamera : MonoBehaviour
         // Pure orbital placement: sit on the orbit around the focal point and look straight at it.
         // This is what guarantees the focal point is always dead-center on screen.
         var rot = Quaternion.Euler(_pitch, _yaw, 0f);
-        Vector3 pos = _focalPoint + rot * (Vector3.back * _distance);
+        float lift = GameCore.Building.Roof.RoofService.CameraLift(_focalPoint);
+        _roofLift = Application.isPlaying ? Mathf.Lerp(_roofLift, lift, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime)) : 0f;
+        Vector3 pos = FocalPoint + rot * (Vector3.back * _distance);
 
         // Floor clamp (CameraDevSettings.MinCameraHeight) — a low pitch + close zoom toward a
         // focal point near ground/foundation height would otherwise put the camera position
@@ -634,7 +637,7 @@ public class FreeLookCamera : MonoBehaviour
     /// <summary>The point the camera orbits and always keeps dead-centre on screen — i.e. what the
     /// player is looking AT, as opposed to where the camera happens to be. WallSeeThrough needs it to
     /// know which walls stand between the two.</summary>
-    public Vector3 FocalPoint => _focalPoint;
+    public Vector3 FocalPoint => _focalPoint + Vector3.up * _roofLift;
     /// <summary>Current orbit distance from the focal point (the zoom). Read by WallSeeThrough for the roof fade.</summary>
     public float Distance => _distance;
 }

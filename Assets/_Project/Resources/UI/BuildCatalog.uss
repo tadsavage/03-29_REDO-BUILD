@@ -189,3 +189,17 @@
     border-color: rgb(255, 242, 176) !important;
     color: rgb(58, 35, 0) !important;
 }
+
+/* ROOF button by mode (2026-12-25): green = regular, light blue = always on, red = always off */
+.bc-tools .buildmenu-utility-button.roof-mode--regular, .bc-tools .buildmenu-utility-button.roof-mode--regular:hover {
+    background-color: rgb(34, 128, 62);
+    border-color: rgb(120, 230, 145);
+}
+.bc-tools .buildmenu-utility-button.roof-mode--always, .bc-tools .buildmenu-utility-button.roof-mode--always:hover {
+    background-color: rgb(70, 165, 220);
+    border-color: rgb(190, 235, 255);
+}
+.bc-tools .buildmenu-utility-button.roof-mode--off, .bc-tools .buildmenu-utility-button.roof-mode--off:hover {
+    background-color: rgb(165, 38, 38);
+    border-color: rgb(255, 130, 120);
+}

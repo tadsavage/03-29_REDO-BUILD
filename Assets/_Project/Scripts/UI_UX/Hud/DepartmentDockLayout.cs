@@ -181,7 +181,7 @@ namespace GameCore.Hud
                 _quads.Add(MakeToolQuad("HudEditTools",
                     ("move", "Move an object"), ("delete", "Delete objects"), ("undo", "Undo"), ("redo", "Redo")));
                 _quads.Add(MakeToolQuad("HudViewTools",
-                    ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", "Show or hide the roof"), ("corgi", "Dev tools and dev settings")));
+                    ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", null), ("corgi", "Dev tools and dev settings")));
                 foreach (var quad in _quads) _row.Add(quad);
                 _row.Add(_floorTool = MakeFloorTool());
             }
@@ -283,7 +283,8 @@ namespace GameCore.Hud
                 if (tex != null) icon.style.backgroundImage = new StyleBackground(tex);
                 cell.Add(icon);
                 cell.RegisterCallback<ClickEvent>(_ => { HudFx.Sound("UIClick"); HudFx.Pop(cell, 1.15f, 200); ToolPicked?.Invoke(id); });
-                RuntimeTooltip.Attach(cell, tip);
+                if (id == "roof") RuntimeTooltip.AttachRich(cell, () => _roofTip = TipLabel(RoofTip(_roofMode)));
+                else RuntimeTooltip.Attach(cell, tip);
                 quad.Add(cell);
                 _toolCells[id] = cell;
             }
@@ -320,9 +321,35 @@ namespace GameCore.Hud
             if (_toolCells.TryGetValue(id, out var cell)) cell.EnableInClassList("hud-tool--on", on);
         }
 
-        private static VisualElement RecentTip(ObjDataSO item)
+        private int _roofMode = -1;
+        private Label _roofTip;   // on screen while the mouse rests on ROOF: follows the presses
+
+        /// <summary>The ROOF quarter's tint and tooltip (RoofService.RoofMode; -1 = no roof here).</summary>
+        public void SetRoofMode(int mode)
         {
-            var label = new Label(item != null ? item.objName : "Recent builds: items you place show up here") { pickingMode = PickingMode.Ignore };
+            if (mode == _roofMode) return;
+            _roofMode = mode;
+            if (_toolCells.TryGetValue("roof", out var cell)) TintRoof(cell, mode);
+            if (_roofTip != null) _roofTip.text = RoofTip(mode);
+        }
+
+        /// <summary>Red = always off, green = regular, light blue = always on (Mr Savage). Colours: HudDock.uss / BuildCatalog.uss.</summary>
+        public static void TintRoof(VisualElement button, int mode)
+        {
+            button.EnableInClassList("roof-mode--off", mode == 0);
+            button.EnableInClassList("roof-mode--regular", mode == 1);
+            button.EnableInClassList("roof-mode--always", mode == 2);
+        }
+
+        public static string RoofTip(int mode) =>
+            mode == 2 ? "Roof: always on" : mode == 0 ? "Roof: always off" : "Roof: regular (fades when you zoom in)";
+
+        private static VisualElement RecentTip(ObjDataSO item) =>
+            TipLabel(item != null ? item.objName : "Recent builds: items you place show up here");
+
+        private static Label TipLabel(string text)
+        {
+            var label = new Label(text) { pickingMode = PickingMode.Ignore };
             label.style.color = new Color(0.81f, 0.89f, 0.94f);
             label.style.fontSize = 16;
             ReadableFont.Apply(label, bold: true);

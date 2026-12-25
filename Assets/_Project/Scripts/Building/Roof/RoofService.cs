@@ -15,7 +15,8 @@ namespace GameCore.Building.Roof
     /// rises onto the walls, and when everything has landed the panels are merged into the chunks in the same frame
     /// (same vertices, so nothing visibly changes). Removed roof lifts away and shrinks.
     ///
-    /// Visible only when ROOF is on AND the walls are fully raised. Renderers cast no shadows, have no colliders and
+    /// Three modes on the ROOF button (<see cref="RoofMode"/>). Regular: visible while the walls are fully raised, and
+    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. Renderers cast no shadows, have no colliders and
     /// sit on Ignore Raycast, so the roof never takes a click.
     /// </summary>
     public class RoofService : MonoBehaviour
@@ -78,7 +79,7 @@ namespace GameCore.Building.Roof
         private ParticleSystem _dust;
 
         private static bool _forceHidden;
-        private static int _showPref = -1;   // cached PlayerPrefs value (the HUD reads ShowRoof every frame)
+        private static int _showPref = -1;   // cached PlayerPrefs value (the HUD reads Mode every frame)
 
         private class Chunk
         {
@@ -224,11 +225,41 @@ namespace GameCore.Building.Roof
             get { foreach (var ch in _chunks.Values) if (ch.mr != null) yield return (ch.mr, ch.mr.bounds); }
         }
 
-        /// <summary>The player's ROOF button (saved). Default on.</summary>
-        public bool ShowRoof
+        /// <summary>The player's ROOF button (saved). The numbers are the saved ones: 0 and 1 are the old off / on.</summary>
+        public enum RoofMode { Off = 0, Regular = 1, AlwaysOn = 2 }
+
+        public RoofMode Mode
         {
-            get { if (_showPref < 0) _showPref = PlayerPrefs.GetInt(ShowPrefKey, 1); return _showPref == 1; }
-            set { _showPref = value ? 1 : 0; PlayerPrefs.SetInt(ShowPrefKey, _showPref); PlayerPrefs.Save(); ApplyVisibility(); }
+            get { if (_showPref < 0) _showPref = Mathf.Clamp(PlayerPrefs.GetInt(ShowPrefKey, 1), 0, 2); return (RoofMode)_showPref; }
+            set { _showPref = (int)value; PlayerPrefs.SetInt(ShowPrefKey, _showPref); PlayerPrefs.Save(); ApplyVisibility(); }
+        }
+
+        /// <summary>One press of the ROOF button: regular, always on, always off, and round again.</summary>
+        public static RoofMode Next(RoofMode m) =>
+            m == RoofMode.Regular ? RoofMode.AlwaysOn : m == RoofMode.AlwaysOn ? RoofMode.Off : RoofMode.Regular;
+
+        /// <summary>How far the camera's orbit centre goes up while the roof is always on: to the roof surface over the roof,
+        /// easing to nothing over the first few squares outside, so trucks in the yard can still be looked at close up.</summary>
+        public static float CameraLift(Vector3 focus)
+        {
+            const int Reach = 6;
+            var s = Instance;
+            if (s == null || !s._built || s.Mode != RoofMode.AlwaysOn || !s.Visible) return 0f;
+            float up = s.DeckWorldY - focus.y;
+            if (up <= 0f) return 0f;
+            var at = (focus - s._grid.Origin) / s._cs;
+            var c = new Vector2Int(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
+            if (s.HasRoofAt(c)) return up;
+            float near = Reach;
+            for (int x = -Reach; x <= Reach; x++)
+                for (int y = -Reach; y <= Reach; y++)
+                {
+                    var n = new Vector2Int(c.x + x, c.y + y);
+                    if (!s.HasRoofAt(n)) continue;
+                    float dx = Mathf.Max(0f, Mathf.Abs(at.x - n.x - 0.5f) - 0.5f), dy = Mathf.Max(0f, Mathf.Abs(at.z - n.y - 0.5f) - 0.5f);
+                    near = Mathf.Min(near, Mathf.Sqrt(dx * dx + dy * dy));
+                }
+            return up * Mathf.SmoothStep(1f, 0f, near / Reach);
         }
 
         /// <summary>HAL playtest blocks hide the roof without touching the player's setting.</summary>
@@ -238,7 +269,9 @@ namespace GameCore.Building.Roof
             set { _forceHidden = value; if (Instance != null) Instance.ApplyVisibility(); }
         }
 
-        public bool Visible => (ShowRoof || ForceShown) && !_forceHidden && !FloorView.DeckShown && WallsFullyRaised();
+        // The second floor view still wins over "always on": it is there to look under the roof.
+        public bool Visible => !_forceHidden && !FloorView.DeckShown &&
+                               (Mode == RoofMode.AlwaysOn || ((Mode == RoofMode.Regular || ForceShown) && WallsFullyRaised()));
 
         // ---------------------------------------------------------------- lifecycle
 

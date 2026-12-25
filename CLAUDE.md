@@ -7,6 +7,12 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-25: ROOF BUTTON HAS THREE MODES - compiled 0 errors, seen in Play, committed
+
+- Each press: regular (green, fades zoomed in, as before) -> always on (light blue) -> always off (red). `RoofService.Mode` / `Next`, saved in the old `Roof.Show` pref (0 off, 1 regular, 2 always on). Tints: `.roof-mode--*` in `HudDock.uss` and `BuildCatalog.uss`.
+- Always on = solid at any zoom, no holes, also with lowered walls. The second floor view and HAL blocks still hide it. The camera orbits a point on the roof (`RoofService.CameraLift`), easing back to the ground over 6 squares outside; `FreeLookCamera.FocalPoint` includes that lift.
+- Seen in Play (simulated click on the dock button, camera set by command): all modes at 3 zooms, yard, walls half down, second floor view. NOT seen: a real mouse, the tooltip, a cooling unit close up.
+
 ## 2026-12-25: SECURITY GUARD PATROL (gate duty or patrol, nine comedy bits) - compiled 0 errors, EditMode 650/650, seen in Play, NOT committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-25-guard-patrol*` (approved). Staff Files: "Gate duty" / "Patrol" (or the Actions menu). Nobody at the gate = trucks drive in unchecked. Off in HAL blocks.
