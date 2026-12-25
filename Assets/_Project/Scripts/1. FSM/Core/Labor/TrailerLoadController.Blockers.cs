@@ -231,7 +231,7 @@ namespace GameCore.Labor
             for (int moved = 0; ok && moved <= MaxBlockersPerRun; moved++)
             {
                 if (ds == null || inv == null || queue == null) { ok = false; failWhy = "equipment gone"; break; }
-                if (battery != null && battery.NeedsCharge) { ok = false; failWhy = "battery low"; break; }
+                if (battery != null && battery.MustStop) { ok = false; failWhy = battery.NeedsCharge ? "battery low" : "it broke down"; break; }
 
                 var outbound = SceneRegistry<OutboundPalletBuilder>.Active().Where(p => p != null && p.IsOnFloor && !string.IsNullOrEmpty(p.OrderId)).ToList();
                 var blockers = PlanBlockers(inv, queue, outbound, info.Door, info.Lane, info.OrderIds, out failWhy);

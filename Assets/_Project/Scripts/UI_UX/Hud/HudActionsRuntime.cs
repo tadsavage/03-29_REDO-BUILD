@@ -73,6 +73,7 @@ namespace GameCore.Hud
                 case "objectives": DailyObjectivesHud.Toggle(); break;
                 case "treats": TreatsUI.Toggle(); break;
                 case "vending": VendingUI.Toggle(); break;
+                case "maintenance": MaintenanceUI.Toggle(); break;
                 case "pests": PestUI.Toggle(); break;
                 case "dumpster": WasteUI.Toggle(); break;
                 case "survey": SurveyUI.Toggle(); break;
@@ -98,6 +99,7 @@ namespace GameCore.Hud
                 case "objectives": return DailyObjectivesHud.IsShown;
                 case "treats": return TreatsUI.Shown;
                 case "vending": return VendingUI.Shown;
+                case "maintenance": return MaintenanceUI.Shown;
                 case "pests": return PestUI.Shown;
                 case "dumpster": return WasteUI.Shown;
                 case "survey": return SurveyUI.Shown;

@@ -53,6 +53,17 @@ public static class RuntimeTooltip
         target.RegisterCallback<DetachFromPanelEvent>(_ => Hide(target));
     }
 
+    /// <summary>For things that are drawn, not elements (the living dock's smoke and flames): shows a card above and to the right of a point
+    /// in the panel until <see cref="HideFor"/>. <paramref name="owner"/> only has to be in the panel.</summary>
+    public static void ShowBeside(VisualElement owner, Func<VisualElement> buildContent, Vector2 panelPos, float maxWidth = 0f) =>
+        Show(owner, buildContent, panelPos, maxWidth: maxWidth, beside: true);
+
+    /// <summary>Takes the card down, unless another target has put its own up since.</summary>
+    public static void HideFor(VisualElement owner) => Hide(owner);
+
+    /// <summary>The normal one-paragraph body, for a rich tooltip that wants to add to it.</summary>
+    public static VisualElement PlainText(string text) => BuildPlainText(text, false);
+
     private static VisualElement BuildPlainText(string text, bool halStyle)
     {
         var label = new Label(text) { name = "runtime-tooltip-text" };
@@ -112,7 +123,7 @@ public static class RuntimeTooltip
         return host;
     }
 
-    private static void Show(VisualElement target, Func<VisualElement> buildContent,     Vector2 pointerPos, bool ignoreGlobalToggle = false, bool halStyle = false, float maxWidth = 0f)
+    private static void Show(VisualElement target, Func<VisualElement> buildContent,     Vector2 pointerPos, bool ignoreGlobalToggle = false, bool halStyle = false, float maxWidth = 0f, bool beside = false)
     {
         // ignoreGlobalToggle: the panel's tooltips are exempt from F1 (the Scheduler's are always on).
         if (ignoreGlobalToggle ? TooltipSettings.BlockedIgnoringToggle : TooltipSettings.Blocked) return;
@@ -146,6 +157,11 @@ public static class RuntimeTooltip
             {
                 host.style.left = maxLeft;
                 host.style.top = Mathf.Clamp(root.resolvedStyle.height - BuildMenuUI.BottomBarHeight - h - 6f, 0f, maxTop);
+            }
+            else if (beside)
+            {
+                host.style.left = Mathf.Clamp(pointerPos.x + 18f, 0f, maxLeft);
+                host.style.top = Mathf.Clamp(pointerPos.y - h - 10f, 0f, maxTop);
             }
             else
             {

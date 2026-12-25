@@ -77,7 +77,8 @@ public static class UIInputGuard
 
     private const float BubbleReach = 100f;
 
-    private static bool CoveredAt(IPanel panel, Vector2 panelPos)
+    /// <summary>The same for exactly this point.</summary>
+    public static bool CoveredAt(IPanel panel, Vector2 panelPos)
     {
         for (var p = panel.Pick(panelPos); p != null; p = p.parent)
         {

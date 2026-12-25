@@ -28,6 +28,39 @@ namespace GameCore.Tests
         [TestCase(20, 20, 10)]
         public void MoraleBonus_OnePerThreeExtraSquares_AtMostTen(int w, int h, int bonus) => Assert.AreEqual(bonus, RoomRules.MoraleBonus(Buyer, w, h));
 
+        static System.Func<Vector2Int, bool> WallsOf(params RectInt[] rooms) => c => System.Array.Exists(rooms, r => RoomRules.IsWall(r, c));
+
+        [Test]
+        public void Snap_TakesTheNeighboursWall() =>
+            Assert.AreEqual(new RectInt(14, 20, 6, 5), RoomRules.Snap(new RectInt(15, 20, 5, 5), WallsOf(Room)));
+
+        [Test]
+        public void Snap_LeavesAGapOfOneSquare() =>
+            Assert.AreEqual(new RectInt(16, 20, 5, 5), RoomRules.Snap(new RectInt(16, 20, 5, 5), WallsOf(Room)));
+
+        [Test]
+        public void Snap_LeavesARoomAlreadyOnTheWall() =>
+            Assert.AreEqual(new RectInt(14, 20, 5, 5), RoomRules.Snap(new RectInt(14, 20, 5, 5), WallsOf(Room)));
+
+        [Test]
+        public void Snap_IgnoresAWallThatOnlyButtsIn() =>
+            Assert.AreEqual(new RectInt(15, 20, 5, 5), RoomRules.Snap(new RectInt(15, 20, 5, 5), c => c.y == 22 && c.x <= 14));
+
+        [Test]
+        public void Arms_ASharedCornerGoesBothWays()
+        {
+            var next = new RectInt(14, 20, 5, 5);
+            var (n, e, s, w) = RoomRules.Arms(new Vector2Int(14, 20), new[] { Room, next }, WallsOf(Room, next));
+            Assert.AreEqual((true, true, false, true), (n, e, s, w));
+        }
+
+        [Test]
+        public void Touching_CountsTheSquareNextDoorButNotTheDiagonal()
+        {
+            Assert.IsTrue(RoomRules.Touching(Room, c => c == new Vector2Int(15, 22)));
+            Assert.IsFalse(RoomRules.Touching(Room, c => c == new Vector2Int(15, 25)));
+        }
+
         [Test]
         public void Walls_AreTheOuterRing()
         {

@@ -1003,6 +1003,20 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         ends.Add(Txt("happy", 11, Dim));
         s.Add(ends);
 
+        if (r.role.Normalize() == EmployeeRole.Security)
+        {
+            var style = GuardPatrolRules.Style(r);
+            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
+            var chip = Pill(GuardPatrolRules.Name(style), Soft);
+            chip.style.minWidth = 130f;
+            chip.style.flexShrink = 0f;
+            row.Add(chip);
+            var d = Txt(GuardPatrolRules.Tip(style), 12, Soft);
+            d.style.whiteSpace = WhiteSpace.Normal;
+            d.style.flexShrink = 1f;
+            row.Add(d);
+            s.Add(row);
+        }
         string care = AccidentService.CareTag(r);
         if (care != null)
         {
@@ -1173,6 +1187,12 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
                 bar.Add(ActionBtn(JobTalkService.ActionRaise, () => JobTalkService.TryAction(JobTalkService.ActionRaise, e.Identity), "sf-btn sf-btn-good"));
             if (SurveyService.WhyNoTalk(e.Identity) == null)
                 bar.Add(ActionBtn(SurveyService.ActionTalk, () => SurveyService.TryAction(SurveyService.ActionTalk, e.Identity), "sf-btn sf-btn-good"));
+            if (e.Identity != null && r.role.Normalize() == EmployeeRole.Security)   // the gate or the floor
+            {
+                bool atGate = r.currentAssignment == EmployeeAssignment.GuardShack;
+                bar.Add(ActionBtn("Gate duty", () => { EmployeeAssignmentService.Assign(e.Identity, EmployeeAssignment.GuardShack); RebuildList(); }, atGate ? "sf-btn sf-btn-good" : "sf-btn"));
+                bar.Add(ActionBtn("Patrol", () => { EmployeeAssignmentService.Assign(e.Identity, EmployeeAssignment.Patrol); RebuildList(); }, atGate ? "sf-btn" : "sf-btn sf-btn-good"));
+            }
             bar.Add(ActionBtn("Send on leave", () => SetStatus(r, EmploymentStatus.OnLeave), "sf-btn"));
             bar.Add(ActionBtn("Suspend", () => SetStatus(r, EmploymentStatus.Suspended), "sf-btn"));
         }

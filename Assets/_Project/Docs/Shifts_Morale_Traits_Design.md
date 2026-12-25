@@ -285,3 +285,28 @@ Simulated (rules only, 10 people, one supervisor on every shift, the player does
 | Pushover + Always On The Phone | 8 / 15 | 0 / 5 |
 | Plays Favorites | 8 / 15 | 0 / 2 |
 | Hothead + Leads By Example, or two good sides | 0 | 0 |
+
+## Maintenance shop, round 1: wear, repairs, PMs (built 2026-12-25)
+
+Numbers in `MaintenanceRules` (tested). Off in HAL blocks. Every jack, dock stocker and reach truck has damage 0 to 100; 100 = broken. Driver mistakes (hits, congestion, fatigue, traits) come in round 2: until then only driving wears a machine.
+
+- Wear 0.8 per hour of driving, so about 125 hours of driving from new to broken without a PM. Worn from 60, smoke and squeaks from 85. Machines out of an older save start at 0 to 30.
+- A broken machine finishes the job in hand first. A mechanic gets it limping (10 min, half speed), drives it into a bay, repairs it and drives it out. Cannot get in = fixed where it stands, twice the time.
+- PM: off / 3 / 7 / 14 days, 7 to start with. Damage back to 0. Never while the machine works, never the last one of its kind while there is work for it.
+- A skilled mechanic is faster (the `CoachRules.SkillPace` rule). Mechanics earn $22 to $34 an hour.
+
+| | Pallet jack | Dock stocker | Reach truck |
+|---|---|---|---|
+| Repair, parts | $150 | $600 | $1,200 |
+| Repair, time in the bay | 60 min | 120 min | 180 min |
+| PM, parts (60 min) | $50 | $100 | $150 |
+| Outside mechanic (3x, no shop needed, 3 to 6 hours to get here, 45 min a machine) | $450 | $1,800 | $3,600 |
+
+## Security guard patrol (built 2026-12-25)
+
+Every number is in `Resources/GuardBehaviorData` (open it in the Inspector, changes work while playing). Off in HAL blocks.
+
+- A hit: 2 points off Appreciated, off Fun in the break room. At most one per worker in 4 game hours and two a day. `hitsPerDay` 0 = guards never bother anybody.
+- Hits: speed ticket, notepad on a person, tip-toe ending, badge check, confiscated drink or cone, sniffing round people on a break. No hit: salute, cigarette, nightstick.
+- Measured in Play: two guards, 9 workers, 4.7 game hours = 8 hits, so one guard costs a worker about 0.7 hits, 1.4 points of Appreciated, a shift. Morale is the average of five feelings, so that is about 0.3 points of morale.
+- The design said 4 points. A rough simulation with that gave 5 to 9 points of morale lost in three weeks with a crew of 8, too much for a joke.

@@ -8,7 +8,7 @@ namespace GameCore.Hud
     {
         enum Sheet { Back, Strip }
         enum Look { Puff, Haze, Spark, Drop }
-        struct Bit { public Sheet sheet; public Look look; public Vector2 p, v; public float age, life, r0, r1, sway; public Color c; }
+        struct Bit { public Sheet sheet; public Look look; public Vector2 p, v; public float age, life, r0, r1, sway; public Color c; public DockCause why; }
         sealed class Coin { public Vector2 p, v; public float wait, spin, spinV, fly; public bool rest; public int onFrame = -1; public Vector2 from; public float goAt; }
 
         const int MaxBits = 520;
@@ -99,10 +99,10 @@ namespace GameCore.Hud
 
         // ── small bits: smoke, sparks, steam, drops ──────────────────────────
 
-        void Add(Sheet s, Look l, Vector2 p, Vector2 v, float life, float r0, float r1, Color c, float sway = 0f)
+        void Add(Sheet s, Look l, Vector2 p, Vector2 v, float life, float r0, float r1, Color c, float sway = 0f, DockCause why = DockCause.Morale)
         {
             if (_bits.Count >= MaxBits) return;
-            _bits.Add(new Bit { sheet = s, look = l, p = p, v = v, life = life, r0 = r0, r1 = r1, c = c, sway = sway });
+            _bits.Add(new Bit { sheet = s, look = l, p = p, v = v, life = life, r0 = r0, r1 = r1, c = c, sway = sway, why = why });
         }
 
         void Emit(float now, float dt)
@@ -144,7 +144,7 @@ namespace GameCore.Hud
                 {
                     bool inside = _rng.NextDouble() < 0.4;
                     var p = inside ? new Vector2(R(_strip.xMin + 4f, _strip.xMax - 4f), _floor - 6f) : new Vector2(R(_strip.xMax, _right + 30f), _floor - R(0f, 40f));
-                    Add(inside ? Sheet.Strip : Sheet.Back, Look.Spark, p, new Vector2(R(-6f, 16f), R(-150f, -70f)), R(1.4f, 3.2f), R(1.6f, 3.2f), 0.5f, new Color(1f, R(0.45f, 0.85f), 0.2f, 1f), R(8f, 20f));
+                    Add(inside ? Sheet.Strip : Sheet.Back, Look.Spark, p, new Vector2(R(-6f, 16f), R(-150f, -70f)), R(1.4f, 3.2f), R(1.6f, 3.2f), 0.5f, new Color(1f, R(0.45f, 0.85f), 0.2f, 1f), R(8f, 20f), DockCause.Cash);
                 }
             }
 
@@ -153,8 +153,8 @@ namespace GameCore.Hud
             if (now - _firemanAt > 1.1f && now - _firemanAt < 6.5f)
             {
                 var hose = new Vector2(_strip.xMin + 36f, _floor - 40f);
-                for (int i = 0; i < 2; i++) Add(Sheet.Strip, Look.Drop, hose, new Vector2(R(-34f, 14f), R(-420f, -300f)), R(0.7f, 1.1f), R(2.2f, 3.6f), 2f, new Color(0.50f, 0.80f, 1f, 0.9f));
-                if (_rng.NextDouble() < 0.35) Puff(Sheet.Strip, new Vector2(R(_strip.xMin + 6f, _strip.xMax - 6f), _floor - 50f));
+                for (int i = 0; i < 2; i++) Add(Sheet.Strip, Look.Drop, hose, new Vector2(R(-34f, 14f), R(-420f, -300f)), R(0.7f, 1.1f), R(2.2f, 3.6f), 2f, new Color(0.50f, 0.80f, 1f, 0.9f), 0f, DockCause.Fireman);
+                if (_rng.NextDouble() < 0.35) Puff(Sheet.Strip, new Vector2(R(_strip.xMin + 6f, _strip.xMax - 6f), _floor - 50f), DockCause.Fireman);
             }
             bool cozy = _heat >= 3 && _morale >= DockMoodRules.CozyFrom && !Calm;
             if (cozy && _cozyFrom < 0f) _cozyFrom = now; else if (!cozy) _cozyFrom = -1f;
@@ -162,14 +162,14 @@ namespace GameCore.Hud
             if (raining)
                 for (int i = 0; i < 3; i++)
                 {
-                    Add(Sheet.Strip, Look.Drop, new Vector2(R(_strip.xMin, _strip.xMax), _strip.yMin + R(0f, 40f)), new Vector2(0f, R(620f, 760f)), 1.4f, 2f, 2f, new Color(0.55f, 0.78f, 1f, 0.75f));
-                    Add(Sheet.Back, Look.Drop, new Vector2(R(_right - 10f, _right + 150f), _strip.yMin + R(0f, 60f)), new Vector2(-20f, R(620f, 760f)), 1.4f, 2f, 2f, new Color(0.55f, 0.78f, 1f, 0.6f));
+                    Add(Sheet.Strip, Look.Drop, new Vector2(R(_strip.xMin, _strip.xMax), _strip.yMin + R(0f, 40f)), new Vector2(0f, R(620f, 760f)), 1.4f, 2f, 2f, new Color(0.55f, 0.78f, 1f, 0.75f), 0f, DockCause.Weather);
+                    Add(Sheet.Back, Look.Drop, new Vector2(R(_right - 10f, _right + 150f), _strip.yMin + R(0f, 60f)), new Vector2(-20f, R(620f, 760f)), 1.4f, 2f, 2f, new Color(0.55f, 0.78f, 1f, 0.6f), 0f, DockCause.Weather);
                 }
         }
 
         Vector2 MoraleEdge() => _dock.FrameOf("Morale", out var f) ? new Vector2(f.xMax, f.yMin + 24f) : new Vector2(_strip.xMax, _morTab.center.y);
 
-        void Puff(Sheet s, Vector2 p) => Add(s, Look.Puff, p, new Vector2(R(-8f, 14f), R(-90f, -50f)), R(1.2f, 2.2f), 7f, R(20f, 34f), new Color(0.93f, 0.96f, 1f, 0.42f), R(4f, 10f));
+        void Puff(Sheet s, Vector2 p, DockCause why) => Add(s, Look.Puff, p, new Vector2(R(-8f, 14f), R(-90f, -50f)), R(1.2f, 2.2f), 7f, R(20f, 34f), new Color(0.93f, 0.96f, 1f, 0.42f), R(4f, 10f), why);
 
         /// <summary>Cash came back: hiss, and steam off the whole dock.</summary>
         void Steam()
@@ -178,7 +178,7 @@ namespace GameCore.Hud
             for (int i = 0; i < 26; i++)
             {
                 float y = R(_strip.yMin + 60f, _floor - 10f);
-                Puff(i % 2 == 0 ? Sheet.Strip : Sheet.Back, i % 2 == 0 ? new Vector2(R(_strip.xMin + 6f, _strip.xMax - 6f), y) : new Vector2(_right - 4f, y));
+                Puff(i % 2 == 0 ? Sheet.Strip : Sheet.Back, i % 2 == 0 ? new Vector2(R(_strip.xMin + 6f, _strip.xMax - 6f), y) : new Vector2(_right - 4f, y), DockCause.CashBack);
             }
         }
 
@@ -242,7 +242,7 @@ namespace GameCore.Hud
                     p = new Vector2(R(_strip.xMin + 12f, _right + 105f), -20f), v = new Vector2(R(-25f, 25f), R(60f, 260f)),
                     wait = now + R(0f, pour), spin = R(0f, 6f), spinV = R(7f, 15f), goAt = now + hold + R(0f, 1f + 0.4f * tier),
                 });
-            _tier = tier;
+            _tier = tier; _paid = amount;
             Clip(tier == 1 || Calm ? "Coins" : "Jackpot", 0.55f);
             if (tier >= 2 && !Calm) _bulbsUntil = now + hold + 1.5f;
             if (tier >= 3 && !Calm) StartReels(amount, now);
@@ -360,11 +360,16 @@ namespace GameCore.Hud
 
         static readonly Color[] Bow = { new Color(0.95f, 0.27f, 0.25f), new Color(1f, 0.58f, 0.18f), new Color(1f, 0.88f, 0.28f), new Color(0.36f, 0.82f, 0.42f), new Color(0.27f, 0.62f, 0.96f), new Color(0.35f, 0.36f, 0.85f), new Color(0.65f, 0.35f, 0.85f) };
 
+        void RainbowShape(out Vector2 middle, out float outer)
+        {
+            outer = Mathf.Min(620f, (_floor - _strip.yMin) * 0.8f); middle = new Vector2(_right - 60f + outer, _floor + 20f);
+        }
+
         void Rainbow(DockFxLayer g, float t)
         {
             float grow = Mathf.Clamp01(t / 1.8f); grow = grow * grow * (3f - 2f * grow);
-            float a = 0.62f * Mathf.Clamp01((11f - t) / 2.5f), outer = Mathf.Min(620f, (_floor - _strip.yMin) * 0.8f), band = 15f;
-            var c = new Vector2(_right - 60f + outer, _floor + 20f); float to = 180f + 180f * grow;
+            float a = 0.62f * Mathf.Clamp01((11f - t) / 2.5f), band = 15f;
+            RainbowShape(out var c, out float outer); float to = 180f + 180f * grow;
             for (int i = 0; i < Bow.Length; i++)
             {
                 Color k = Bow[i]; k.a = a; float r = outer - i * band;
@@ -404,10 +409,15 @@ namespace GameCore.Hud
             g.Disc(p + new Vector2(26f, 2f) * size, 22f * size, c); g.Disc(p + new Vector2(48f, 10f) * size, 14f * size, c);
         }
 
-        void Firefly(DockFxLayer g, int i, float now)
+        Vector2 FireflyAt(int i, float now)
         {
             float s = i * 7.31f, w = 330f, h = _floor - _strip.yMin - 120f;
-            var p = new Vector2(_right + 14f + w * Mathf.PerlinNoise(s, now * 0.09f), _strip.yMin + 60f + h * Mathf.PerlinNoise(now * 0.07f, s + 40f));
+            return new Vector2(_right + 14f + w * Mathf.PerlinNoise(s, now * 0.09f), _strip.yMin + 60f + h * Mathf.PerlinNoise(now * 0.07f, s + 40f));
+        }
+
+        void Firefly(DockFxLayer g, int i, float now)
+        {
+            float s = i * 7.31f; var p = FireflyAt(i, now);
             float blink = Mathf.Clamp01(0.55f + 0.6f * Mathf.Sin(now * (0.9f + 0.1f * (i % 5)) + s));
             g.Soft(p, 15f, new Color(0.80f, 1f, 0.35f, 0.55f * blink)); g.Disc(p, 2.4f, new Color(0.95f, 1f, 0.70f, 0.25f + 0.75f * blink), 1f, 8);
         }

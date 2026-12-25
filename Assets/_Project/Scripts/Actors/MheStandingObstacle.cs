@@ -27,6 +27,7 @@ namespace GameCore.Actors
         private NavMeshAgent _agent;
         private NavMeshObstacle _obstacle;
         private float _nextFit;
+        private MachineCondition _condition;
 
         private void Awake()
         {
@@ -62,6 +63,11 @@ namespace GameCore.Actors
                 _nextFit = Time.unscaledTime + RefitInterval;
                 FitToOutline();
             }
+            // A broken machine can stand in an aisle for hours (2026-12-24): it is cut out of the NavMesh, so paths go round it. Without that
+            // people whose way led past its other side pushed against it for ever. Off again the moment a mechanic takes it.
+            if (_condition == null) _condition = GetComponent<MachineCondition>();
+            bool carve = want && _condition != null && _condition.InTheWay;
+            if (_obstacle.carving != carve) _obstacle.carving = carve;
             if (_obstacle.enabled != want) _obstacle.enabled = want;
         }
 

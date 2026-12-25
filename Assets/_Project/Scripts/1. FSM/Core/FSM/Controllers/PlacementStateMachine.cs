@@ -486,13 +486,15 @@ private void HandleIdleHover(bool tickRaycast = true)
                 }
             }
 
-            // A click on a vending machine opens its window (nobody standing in front of it).
+            // A click on a vending machine or the maintenance shop's workbench opens its window (nobody standing in front of it).
             if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame)
                 for (int i = 0; i < count; i++)
                 {
                     var hc = _hoverHitsBuffer[i].collider;
                     var vending = hc.GetComponentInParent<VendingMachine>();
                     if (vending != null) { VendingUI.Open(vending); break; }
+                    var bench = hc.GetComponentInParent<PlacedObject>();
+                    if (bench != null && bench.data != null && bench.data.id == RoomRules.WorkbenchId) { MaintenanceUI.Open(); break; }
                     if (!hc.isTrigger || hc.GetComponentInParent<EmployeeIdentity>() != null || hc.GetComponentInParent<MHEOperatorSlot>() != null) break;
                 }
 

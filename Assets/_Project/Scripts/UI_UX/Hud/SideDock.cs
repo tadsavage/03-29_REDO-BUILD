@@ -245,7 +245,13 @@ namespace GameCore.Hud
             s.tabIcon = new VisualElement { pickingMode = PickingMode.Ignore }; s.tabIcon.AddToClassList("sd-tab-icon"); info.SetIcon(s.tabIcon);
             s.tab.Add(s.tabIcon);
             s.pill = new Label { pickingMode = PickingMode.Ignore }; s.pill.AddToClassList("sd-pill"); s.pill.style.display = DisplayStyle.None; s.tab.Add(s.pill);
-            RuntimeTooltip.Attach(s.tab, $"{info.Title}: {info.Tip}\nClick to slide it in or out. Drag to move it.");
+            RuntimeTooltip.AttachRich(s.tab, () =>
+            {
+                var tip = RuntimeTooltip.PlainText($"{info.Title}: {info.Tip}\nClick to slide it in or out. Drag to move it.");
+                var note = DockMood.Current?.TabNote(info.Title);
+                if (note == null) return tip;
+                tip.style.marginTop = 8f; note.Add(tip); return note;
+            });
             s.tab.RegisterCallback<PointerDownEvent>(e => PressTab(s, e));
             s.tab.RegisterCallback<PointerMoveEvent>(e => MoveTab(s, e));
             s.tab.RegisterCallback<PointerUpEvent>(e => ReleaseTab(s, e));

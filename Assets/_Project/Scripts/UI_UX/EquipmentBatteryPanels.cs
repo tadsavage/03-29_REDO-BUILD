@@ -39,9 +39,10 @@ public class EquipmentBatteryPanels : MonoBehaviour
     public class Card
     {
         public EquipmentBattery Battery;
-        public VisualElement Root, Fill, HeadBolt;
-        public Label Title, Station, Percent, Hours, HoursCaption, Status;
+        public VisualElement Root, Fill, HeadBolt, Wear;
+        public Label Condition, Title, Station, Percent, Hours, HoursCaption, Status;
         public readonly VisualElement[] Bars = new VisualElement[4];
+        public Button Outside;
         public bool Clicked;
         public float FullAt = -1f;
     }
@@ -394,6 +395,21 @@ public class EquipmentBatteryPanels : MonoBehaviour
         c.Fill.style.borderTopLeftRadius = c.Fill.style.borderBottomLeftRadius = 4;
         track.Add(c.Fill);
         root.Add(track);
+
+        // Condition (2026-12-24): full and green = as new, empty = broken.
+        c.Condition = Text("", 12, ColInk); c.Condition.style.marginTop = 6; c.Condition.style.whiteSpace = WhiteSpace.Normal; root.Add(c.Condition);
+        var wear = new VisualElement { pickingMode = PickingMode.Ignore };
+        wear.style.height = 9; wear.style.marginTop = 3; wear.style.backgroundColor = ColTrack; wear.style.overflow = Overflow.Hidden;
+        wear.style.borderTopLeftRadius = wear.style.borderTopRightRadius = wear.style.borderBottomLeftRadius = wear.style.borderBottomRightRadius = 4;
+        c.Wear = new VisualElement { pickingMode = PickingMode.Ignore };
+        c.Wear.style.height = Length.Percent(100);
+        wear.Add(c.Wear);
+        root.Add(wear);
+
+        // Broken down: call somebody, right here (2026-12-25).
+        c.Outside = JobTalkUI.Btn("", new Color(0.62f, 0.42f, 0.10f), () => AudioManager.Play(MaintenanceService.CallOutside(c.Battery.Condition) ? "UIClick" : "InvalidPlace"));
+        c.Outside.style.height = 30; c.Outside.style.fontSize = 12; c.Outside.style.marginTop = 7; c.Outside.style.marginLeft = c.Outside.style.marginRight = 0; c.Outside.style.display = DisplayStyle.None;
+        root.Add(c.Outside);
         return root;
     }
 
@@ -437,6 +453,20 @@ public class EquipmentBatteryPanels : MonoBehaviour
         c.Status.style.color = b.IsLow || b.IsDead ? ColLow : ColInk;
         c.Fill.style.width = Length.Percent(Mathf.Clamp(pct, 0f, 100f));
         c.Fill.style.backgroundColor = fill;
+
+        var cond = b.Condition;
+        if (cond == null) return;
+        c.Condition.text = $"Condition: {cond.Words()}";
+        c.Condition.style.color = cond.Damage >= MaintenanceRules.Red ? ColLow : ColInk;
+        c.Wear.style.width = Length.Percent(100f - cond.Damage);
+        c.Wear.style.backgroundColor = cond.Damage >= MaintenanceRules.Red ? ColLow : cond.Damage >= MaintenanceRules.Amber ? ColMid : ColGood;
+        if (cond.OutOfService && !b.IsCharging) c.Status.text = "Out of service";
+        if (cond.OutOfService) c.Condition.text += "\n" + MaintenanceService.Status(cond);
+        bool call = cond.OutOfService && cond.State == MachineState.Broken && cond.Mechanic == null;
+        c.Outside.style.display = call ? DisplayStyle.Flex : DisplayStyle.None;
+        if (!call) return;
+        string no = MaintenanceService.WhyNoOutside(cond);
+        c.Outside.text = no ?? $"Outside mechanic ${MaintenanceRules.OutsidePrice(cond.Kind):N0}"; c.Outside.SetEnabled(no == null);
     }
 
     private static string FormatHours(float h) => h >= 9.95f ? h.ToString("0") : h.ToString("0.0");

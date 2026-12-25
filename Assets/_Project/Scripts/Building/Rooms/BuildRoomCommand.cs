@@ -13,21 +13,28 @@ public class BuildRoomCommand : PlacementCommandBase
     readonly ObjDataRegistry _registry;
     readonly RoomRecord _room;
     bool _done;
+    /// <summary>The foundation and floor laid first, under the squares that had none.</summary>
+    readonly DragPlaceCommand _ground;
+    bool _groundLaid;
 
     /// <summary>The placed pieces, walls first, in the order they were given.</summary>
     public readonly List<GameObject> Placed = new();
     public RoomRecord Room => _room;
 
     public BuildRoomCommand(PlacementGrid grid, PlacementFinalizer finalizer, MoneyService money, ObjDataRegistry registry,
-                            RoomRecord room)
+                            RoomRecord room, List<Vector2Int> newGround = null)
         : base("Build room")
     {
         _grid = grid; _finalizer = finalizer; _money = money; _registry = registry; _room = room;
+        if (newGround == null || newGround.Count == 0) return;
+        var found = registry.GetByID(RoomRules.FoundationId);
+        _ground = new DragPlaceCommand(grid, finalizer, new List<Vector2Int>(newGround), found.GetFootprintOffsets(0f), found, 0f, money);
     }
 
     /// <summary>The whole room from a rectangle, its door and its furniture. Ring squares that already hold a wall are shared, not built.</summary>
     public static RoomRecord Plan(PlacementGrid grid, RoomType type, RectInt rect, Vector2Int door, IEnumerable<RoomRecord.Piece> furniture)
     {
+        var sides = RoomRules.DoorCells(type, rect, door);
         var room = new RoomRecord { id = System.Guid.NewGuid().ToString("N"), type = (int)type, x = rect.x, y = rect.y, w = rect.width, h = rect.height, level = grid.Level };
         bool Wall(Vector2Int c)
         {
@@ -48,8 +55,14 @@ public class BuildRoomCommand : PlacementCommandBase
             {
                 var c = new Vector2Int(x, y);
                 if (!RoomRules.IsWall(rect, c)) continue;
-                if (Wall(c)) continue;
+                if (Wall(c) && System.Array.IndexOf(sides, c) < 0) continue;   // the door may take a wall's place
                 if (c == door) { room.pieces.Add(new RoomRecord.Piece(RoomRules.DoorFor(type), x, y, RoomRules.DoorTurns(rect, c))); continue; }
+                int side = System.Array.IndexOf(sides, c);
+                if (side > 0)   // the two sides are one piece, turned round for the other one
+                {
+                    room.pieces.Add(new RoomRecord.Piece(RoomRules.ShopDoorSideId, x, y, (RoomRules.DoorTurns(rect, c) + (side == 1 ? 0 : 2)) & 3));
+                    continue;
+                }
                 var (id, turns) = RoomRules.WallPiece(Joins(c, Vector2Int.up), Joins(c, Vector2Int.right), Joins(c, Vector2Int.down), Joins(c, Vector2Int.left));
                 room.pieces.Add(new RoomRecord.Piece(RoomRules.StructureFor(type, id), x, y, turns));
             }
@@ -62,11 +75,18 @@ public class BuildRoomCommand : PlacementCommandBase
         _done = RoomService.Get(_room.id) == null;
         if (!_done) return;
         Placed.Clear();
+        if (_ground != null)
+        {
+            if (_groundLaid) _ground.Redo(); else _ground.Execute();
+            _groundLaid = true;
+        }
+        RoomService.OpenDoorways(_room, _grid, _finalizer, _money, _registry);
         Placed.AddRange(RoomService.Place(_room.pieces, _grid, _finalizer, _money, _registry));
         _room.paid = RoomRules.Price((RoomType)_room.type, _room.w, _room.h);
         _money.Deduct(_room.paid, "Walls");
         RoomService.JoinSharedWalls(_room, _grid, _finalizer, _registry);
         RoomService.Add(_room, _grid);
+        RoomService.ReshapeShared(_room.Rect, _grid, _finalizer, _money, _registry);
         RoomService.SyncWindows(_grid, _finalizer, _registry);
         RoomService.Changed(walls: true);
         PublishBuildEvent(GameEvents.Build.OnObjectPlaced);
@@ -81,9 +101,12 @@ public class BuildRoomCommand : PlacementCommandBase
         foreach (var p in room.pieces) if (p.extra && p.id != RoomRules.DeskId) RoomService.Stored.Add(p.id);
         RoomService.Forget(room);
         RoomService.Remove(room.pieces, _grid, _money);
+        RoomService.CloseDoorways(room, _grid, _finalizer, _money, _registry);
         RoomService.StraightenSharedWalls(room, _grid, _finalizer);
+        RoomService.ReshapeShared(room.Rect, _grid, _finalizer, _money, _registry);
         RoomService.SyncWindows(_grid, _finalizer, _registry);
         _money.Refund(room.paid, "Walls");
+        _ground?.Undo();
         RoomService.Changed(walls: true);
         Placed.Clear();
     }
@@ -115,7 +138,9 @@ public class SellRoomCommand : PlacementCommandBase
         _refund = RoomService.SellValue(_sold, _money);
         RoomService.Forget(_sold);
         RoomService.Remove(_sold.pieces, _grid, _money);
+        RoomService.CloseDoorways(_sold, _grid, _finalizer, _money, _registry);
         RoomService.StraightenSharedWalls(_sold, _grid, _finalizer);
+        RoomService.ReshapeShared(_sold.Rect, _grid, _finalizer, _money, _registry);
         RoomService.SyncWindows(_grid, _finalizer, _registry);
         foreach (var p in _sold.pieces) if (p.extra && p.id != RoomRules.DeskId) RoomService.Stored.Add(p.id);
         _money.Refund(_refund, "Walls");
@@ -128,10 +153,12 @@ public class SellRoomCommand : PlacementCommandBase
         // An extra that has been placed elsewhere since does not come back twice.
         _sold.pieces.RemoveAll(p => p.extra && p.id != RoomRules.DeskId && !RoomService.Stored.Remove(p.id));
         _sold.pieces.RemoveAll(p => p.extra && p.id == RoomRules.DeskId && RoomService.Group(_sold, p).Count < 2);
+        RoomService.OpenDoorways(_sold, _grid, _finalizer, _money, _registry);
         RoomService.Place(_sold.pieces, _grid, _finalizer, _money, _registry);
         _money.Deduct(_refund, "Walls");
         RoomService.JoinSharedWalls(_sold, _grid, _finalizer, _registry);
         RoomService.Add(_sold, _grid);
+        RoomService.ReshapeShared(_sold.Rect, _grid, _finalizer, _money, _registry);
         RoomService.SyncWindows(_grid, _finalizer, _registry);
         RoomService.Changed(walls: true);
     }

@@ -151,6 +151,7 @@ public class WallVisibilityManager : MonoBehaviour
     {
         if (_currentMode == mode) return;
         _currentMode = mode;
+        RoomService.FitHeights();   // what stands on an outside wall above the deck goes before the walls sink
         RefreshWallList();
 
         // No walls placed yet — there's nothing to slide, so skip the coroutine entirely

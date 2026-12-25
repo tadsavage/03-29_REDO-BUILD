@@ -14,7 +14,7 @@ namespace GameCore.Hud
     /// <summary>
     /// The living side dock (Mr Savage, 2026-12-24): money trouble makes it glow and burn, an unhappy crew makes it smoke, a big payday pours
     /// coins, a crew that has recovered gets rain and a rainbow. This half reads the game twice a second and decides; the other half
-    /// (DockMood.Show.cs) moves and draws. Rules and numbers: <see cref="DockMoodRules"/>. Pure decoration: it never takes the mouse and never
+    /// (DockMood.Show.cs) moves and draws, and DockMood.Hover.cs explains it when the mouse rests on it. Rules and numbers: <see cref="DockMoodRules"/>. Pure decoration: it never takes the mouse and never
     /// changes the game. Runs on unscaled time, so it also moves while paused.
     /// </summary>
     public sealed partial class DockMood
@@ -57,12 +57,13 @@ namespace GameCore.Hud
             dock.Strip.Insert(0, _inStrip);
             _front.schedule.Execute(Step).Every(16);
             _front.schedule.Execute(Sense).Every(500);
+            _front.schedule.Execute(Hover).Every(100);
         }
 
         void Dispose()
         {
             _events?.Unsubscribe<TransactionData>(GameEvents.Economy.OnTransactionApplied, OnMoney);
-            _events = null;
+            _events = null; CloseTip();
             _back.RemoveFromHierarchy(); _inStrip.RemoveFromHierarchy(); _front.RemoveFromHierarchy(); _reels?.RemoveFromHierarchy();
             if (Current == this) Current = null;
         }
@@ -99,7 +100,7 @@ namespace GameCore.Hud
             _minute = minute;
             if (jumped) { _payday.Clear(); _badSince = -1; }
 
-            int heat = DockMoodRules.Heat(_testCash ?? money.CurrentCapital, jumped ? 0 : _heat);
+            int heat = DockMoodRules.Heat(_cash = _testCash ?? money.CurrentCapital, jumped ? 0 : _heat);
             if (!jumped && heat < _heat) Steam();
             _heat = heat;
 

@@ -132,6 +132,9 @@ public static class MheParking
     {
         Vector3 body = BodyCentre(who, pos, fwd);
 
+        // Never in a room (2026-12-25: a reach truck parked in the break room and one in the maintenance shop, on the way to its bay), nor in front of a shop.
+        if (Grid != null && (RoomService.NoParking(Grid.WorldToCell(body)) || RoomService.NoParking(Grid.WorldToCell(pos)))) return false;
+
         // Cheapest tests first (2026-12-10): another station's pad, another machine. Same answers as before, just in a cheaper order.
         if (PalletJackParkingSpot.StationWithin(body, NameRadius + 0.3f) != null) return false;
         foreach (var o in EquipmentBattery.All)

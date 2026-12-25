@@ -140,6 +140,7 @@ public static partial class RoomPieceBuilder
             var seen = Bounds(root.transform);
             box.center = seen.center; box.size = seen.size;
         }
+        if (squares == Nine) { box.center = new Vector3(0, 0.03f, 0); box.size = new Vector3(Cell * 3 - 0.1f, 0.06f, Cell * 3 - 0.1f); }   // click its floor: a machine may stand on it
         root.AddComponent<PlacedObject>();
         root.AddComponent<BuildingData>();
         root.AddComponent<BuildingHighlighter>();
@@ -148,7 +149,7 @@ public static partial class RoomPieceBuilder
         var so = Data(soPath, "Vending_machine_blue");
         so.name = file; so.id = id; so.objName = title; so.cost = cost; so.hourlyCost = 0; so.category = "Office Furniture"; so.GL_Line = "Flavor";
         bool many = rug || squares != null;
-        so.footprint = squares == Four || rug ? new Vector2Int(2, 2) : squares == ThreeWide ? new Vector2Int(3, 1) : Vector2Int.one;
+        so.footprint = squares == Four || rug ? new Vector2Int(2, 2) : squares == ThreeWide ? new Vector2Int(3, 1) : squares == Nine ? new Vector2Int(3, 3) : Vector2Int.one;
         so.customShapeOffsets = squares ?? (many ? Four : One); so.bufferOffsets = new Vector2Int[0];
         so.canOverlapBufferCells = false; so.ignorePlacementRules = rug; so.pathfindingClear = walkThrough; so.navArea = walkThrough ? 0 : 1;
         so.objHeight = rug ? 0f : tall; so.worldYOffset = 0f; so.isStackable = false; so.isFloor = false;

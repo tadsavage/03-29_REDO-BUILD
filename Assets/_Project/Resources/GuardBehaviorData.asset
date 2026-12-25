@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 40f51a3e835b31746aa24d1b22ff3297, type: 3}
+  m_Name: GuardBehaviorData
+  m_EditorClassIdentifier: GameCore.Simulation::GuardBehaviorData
+  tryHard: 000000000100000002000000i
+  slacker: 030000000400000005000000i
+  paranoid: 060000000700000008000000i
+  ownBitChance: 0.8
+  feelingLoss: 2
+  hoursBetweenHits: 4
+  hitsPerDay: 2
+  plainStops: {x: 1, y: 2}
+  lookAroundSeconds: {x: 2, y: 5}
+  workerRange: 40
+  walkPatience: 70
+  speedLimitMph: 3
+  trapSeconds: 14
+  trapRange: 14
+  saluteSeconds: 4
+  inspectSeconds: 4.5
+  writeSeconds: 5
+  smokeSeconds: 16
+  smokeAlarmRange: 6
+  sniffSeconds: 7
+  sneakSpeed: 0.6
+  sneakSteps: {x: 2, y: 4}
+  sneakFreeze: 1.2
+  evidenceSeconds: 240
+  baton:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  radarGun:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  magnifier:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  notepad:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  pencil:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  soda:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1
+  cone:
+    model: {fileID: 0}
+    offset: {x: 0, y: 0, z: 0}
+    turn: {x: 0, y: 0, z: 0}
+    size: 1

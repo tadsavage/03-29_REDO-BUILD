@@ -79,7 +79,7 @@ public class EmployeeBodyLanguage : MonoBehaviour
         // Punching in at the time clock: held still by ShiftDutyService, so leftover agent speed is not walking (it cut the clip short).
         bool walking = _agent != null && _agent.enabled && _agent.velocity.sqrMagnitude > 0.04f && !ShiftDutyService.IsPunchingIn(_identity);
         bool carrying = Bool("CarryCase") || Bool("Carry") || Bool("CarryHold") || Bool("isReceiving");
-        bool onBreak = BreakService.IsOnBreak(_identity);
+        bool onBreak = BreakService.IsOnBreak(_identity) || SecurityGuardPatrol.OwnsBody(_identity);   // no yawning behind a radar gun
         float t = Time.time + _phase;
 
         // ── Mixamo clips (2026-12-15) ───────────────────────────────────────────────────────────────

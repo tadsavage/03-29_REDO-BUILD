@@ -70,7 +70,8 @@ public class DeckColumns : MonoBehaviour
         foreach (var s in SecondFloorStair.All)
             if (s.Placed.data != null) _keepClear.UnionWith(s.Foot);
         foreach (var r in RoomService.All)
-            if (r.level == 0 && r.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } door) _keepClear.Add(RoomRules.Outside(r.Rect, door.Cell));
+            if (r.level == 0 && r.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } door) 
+                foreach (var d in RoomRules.DoorCells((RoomType)r.type, r.Rect, door.Cell)) _keepClear.Add(RoomRules.Outside(r.Rect, d));
     }
 
     bool Free(Vector2Int c)

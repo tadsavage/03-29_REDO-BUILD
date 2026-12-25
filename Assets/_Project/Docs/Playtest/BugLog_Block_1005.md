@@ -190,3 +190,8 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-06-A1 names 00f7b133 - no object
 - day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 01-05-B0 names c3111344 - no object
 - day 3 23:30 | **START-STATE GHOST-SLOT** | SLOT 02-03-01 names dcd82a30 - no object
+- day 5 21:03 | **ERROR** | Internal build system error. Read the full binlog without getting a BuildFinishedMessage.
+- day 5 21:03 | **ERROR** | GC heap initialization failed with error 0x8007000E
+- day 5 21:03 | **ERROR** | GC: PER_HEAP_ISOLATED data members initialization failed
+- day 5 21:03 | **ERROR** | Failed to load System.Private.CoreLib.dll (error code 0x8007000E)
+- day 5 21:03 | **ERROR** | 

@@ -132,13 +132,13 @@ public class FloorView : MonoBehaviour
             foreach (var p in PlacedObjectRegistry.All)
             {
                 if (p == null || p.level != 1 || p.data == null) continue;
-                Draw(p.gameObject, up || (s_peek && p.data.id == SecondFloorRules.DeckId));
+                // A room wall that is the outside of the building belongs to the building: the ground floor's wall ends under it.
+                bool outer = RoomRules.IsStructure(p.data.id) && SecondFloor.Walled.Contains(new Vector2Int(p.gridX, p.gridY));
+                Draw(p.gameObject, up || (s_peek && p.data.id == SecondFloorRules.DeckId) || (outer && _walls == WallVisibilityManager.WallVisibilityMode.Full));
                 // Upstairs walls get shorter instead of sinking: they would come out under the deck.
-                // A room wall standing in a wall that runs up is a hair thinner, so the two do not flicker through each other.
                 if (RoomRules.IsStructure(p.data.id))
                 {
-                    float wide = SecondFloor.Walled.Contains(new Vector2Int(p.gridX, p.gridY)) ? 0.98f : 1f;
-                    var size = new Vector3(wide, tall, wide);
+                    var size = new Vector3(1f, tall, 1f);
                     if (p.transform.localScale != size) p.transform.localScale = size;
                 }
                 if (up) continue;

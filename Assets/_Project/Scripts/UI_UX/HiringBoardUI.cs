@@ -651,6 +651,14 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         weakChip.AddToClassList("hb-chip-weak");
         AttachTooltip(weakChip, HiringTraitLoader.GetDescription(c.weakness));
         if (lead == null) info.Add(weakChip);
+        if (c.record.role.Normalize() == EmployeeRole.Security)
+        {
+            var style = GuardPatrolRules.Style(c.record);
+            var styleChip = new Label(GuardPatrolRules.Name(style));
+            styleChip.AddToClassList("hb-chip");
+            AttachTooltip(styleChip, GuardPatrolRules.Tip(style));
+            info.Add(styleChip);
+        }
         string care = AccidentService.CareTag(c.record);
         if (care != null)
         {

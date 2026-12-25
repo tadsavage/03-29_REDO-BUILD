@@ -537,7 +537,7 @@ namespace GameCore.Labor
                 if (ds == null) break;
                 // Flat battery (Tad, 2026-10-17): the pallet that was on the forks has been delivered; take no more.
                 // The rest stays staged and the Load task goes back on the queue for another dock stocker.
-                if (battery != null && battery.NeedsCharge) { batteryDied = true; break; }
+                if (battery != null && battery.MustStop) { batteryDied = true; break; }   // or it broke (2026-12-24)
 
                 // Bound the SEQUENCE, not the mapped slot. The pair interleave isn't monotonic, so a
                 // sequence past the end folds back onto a low slot index (sequence 12 → slot 6) and a

@@ -257,29 +257,33 @@ public static partial class RoomPieceBuilder
 
     static void PlumberVan()
     {
+        var man = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/polyperfect/Low Poly Animated People/- Prefabs/man_plumber.prefab"));
+        man.GetComponentInChildren<Animator>().runtimeAnimatorController = Upright;
+        var vendor = PrefabUtility.SaveAsPrefabAsset(man, BathDir + "PlumberMan.prefab"); Object.DestroyImmediate(man);
+        PaintVan("PlumberVan", BathDir, Shiny("VanBody", new Color(0.16f, 0.36f, 0.62f), 0.5f), Shiny("VanStripe", new Color(0.95f, 0.95f, 0.92f), 0.4f), new Color(0.10f, 0.26f, 0.52f), "PLUMB\nCRAZY", vendor);
+    }
+
+    /// <summary>The snack van in other colours, with another name on it and somebody else at the wheel.</summary>
+    static void PaintVan(string name, string dir, Material body, Material stripe, Color letters, string sign, GameObject vendor)
+    {
         var van = PrefabUtility.LoadPrefabContents("Assets/_Project/Resources/Vending/VendingVan.prefab");
         try
         {
-            van.name = "PlumberVan";
-            var body = Shiny("VanBody", new Color(0.16f, 0.36f, 0.62f), 0.5f); var stripe = Shiny("VanStripe", new Color(0.95f, 0.95f, 0.92f), 0.4f);
+            van.name = name;
             foreach (var r in van.GetComponentsInChildren<Renderer>(true))
                 r.sharedMaterials = r.sharedMaterials.Select(m => m == null ? m : m.name == "Van_Body" ? body : m.name is "Van_Stripe" or "Van_Teal" or "Van_Red" ? stripe : m).ToArray();
-            Resign(van.transform);
-            var v = van.GetComponent<VendingVan>();
-            var man = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/polyperfect/Low Poly Animated People/- Prefabs/man_plumber.prefab"));
-            man.GetComponentInChildren<Animator>().runtimeAnimatorController = Upright;
-            v.vendor = PrefabUtility.SaveAsPrefabAsset(man, BathDir + "PlumberMan.prefab"); Object.DestroyImmediate(man);
-            PrefabUtility.SaveAsPrefabAsset(van, BathDir + "PlumberVan.prefab");
+            Resign(van.transform, dir + name + "Body.asset", letters, sign);
+            van.GetComponent<VendingVan>().vendor = vendor;
+            PrefabUtility.SaveAsPrefabAsset(van, dir + name + ".prefab");
         }
         finally { PrefabUtility.UnloadPrefabContents(van); }
     }
 
-    /// <summary>The snack company's raised letters come off the sides, the plumber's name goes on.</summary>
-    static void Resign(Transform van)
+    /// <summary>The snack company's raised letters come off the sides, another name goes on.</summary>
+    static void Resign(Transform van, string path, Color letters, string sign)
     {
-        const string path = BathDir + "PlumberVanBody.asset";
         var f = van.GetComponentsInChildren<MeshFilter>(true).First(x => x.name == "Body");
-        var mesh = Object.Instantiate(f.sharedMesh); mesh.name = "PlumberVanBody";
+        var mesh = Object.Instantiate(f.sharedMesh); mesh.name = Path.GetFileNameWithoutExtension(path);
         var at = mesh.vertices.Select(p => van.InverseTransformPoint(f.transform.TransformPoint(p))).ToArray();
         for (int m = 0; m < mesh.subMeshCount; m++)
         {
@@ -303,7 +307,7 @@ public static partial class RoomPieceBuilder
             var text = g.GetComponent<TMPro.TextMeshPro>();
             text.font = AssetDatabase.LoadAssetAtPath<TMPro.TMP_FontAsset>("Assets/_Project/Fonts/Plugins_Fonts/Grandstander/Grandstander-VariableFont_wght SDF.asset");
             text.rectTransform.sizeDelta = new Vector2(1.2f, 0.66f); text.alignment = TMPro.TextAlignmentOptions.Center;
-            text.fontSize = 3.1f; text.fontStyle = TMPro.FontStyles.Bold; text.lineSpacing = -25f; text.color = new Color(0.10f, 0.26f, 0.52f); text.text = "PLUMB\nCRAZY";
+            text.fontSize = 3.1f; text.fontStyle = TMPro.FontStyles.Bold; text.lineSpacing = -25f; text.color = letters; text.text = sign;
         }
     }
 
@@ -315,7 +319,12 @@ public static partial class RoomPieceBuilder
         so.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(OutDir + "/Bath" + Tiers[tier] + "Stall.prefab");
         so.icon = BathIcon(tier, "Assets/_Project/Prefabs/Rooms/" + file + "Icon.png");
         Register(so);
+        AddToOffices(so);
+    }
 
+    /// <summary>Onto the build menu's Offices list (needs Main.unity open).</summary>
+    static void AddToOffices(ObjDataSO so)
+    {
         var menu = Object.FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);
         if (menu == null) { Debug.LogError("[RoomPieceBuilder] No BuildMenuUI in the open scene: open Main.unity and run again."); return; }
         var s = new SerializedObject(menu); var cats = s.FindProperty("categories");
@@ -335,23 +344,29 @@ public static partial class RoomPieceBuilder
     }
 
     /// <summary>A little corner of the room: a toilet and a sink on the tier's tiles.</summary>
-    static Texture2D BathIcon(int tier, string path)
+    static Texture2D BathIcon(int tier, string path) => Shot(path, root =>
     {
-        var pru = new PreviewRenderUtility();
-        var root = new GameObject("BathIcon");
-        try
-        {
             GameObject Get(string n, float x)
             {
-                var g = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(OutDir + "/Bath" + Tiers[tier] + n + ".prefab"), root.transform);
+                var g = (GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(OutDir + "/Bath" + Tiers[tier] + n + ".prefab"), root);
                 g.transform.localPosition = new Vector3(x, 0f, 0f);
                 foreach (var hide in new[] { "Overflow", "OutOfOrder", "Running" }) { var t = g.transform.Find(hide); if (t != null) t.gameObject.SetActive(false); }
                 return g;
             }
             Get("Stall", -0.66f).transform.Find("Toilet_Stall_01").gameObject.SetActive(false);   // it would hide the toilet
             Get("Sink", 0.66f);
-            Box(root.transform, "Floor", new Vector3(0f, -0.05f, -0.2f), new Vector3(2.8f, 0.1f, 2.1f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Floor" + Tiers[tier] + ".mat"));
-            Box(root.transform, "Wall", new Vector3(0f, 1.2f, Back - 0.06f), new Vector3(2.8f, 2.5f, 0.1f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Wall" + Tiers[tier] + ".mat"));
+            Box(root, "Floor", new Vector3(0f, -0.05f, -0.2f), new Vector3(2.8f, 0.1f, 2.1f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Floor" + Tiers[tier] + ".mat"));
+            Box(root, "Wall", new Vector3(0f, 1.2f, Back - 0.06f), new Vector3(2.8f, 2.5f, 0.1f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Wall" + Tiers[tier] + ".mat"));
+    });
+
+    /// <summary>A build menu picture of what <paramref name="fill"/> puts together.</summary>
+    static Texture2D Shot(string path, System.Action<Transform> fill)
+    {
+        var pru = new PreviewRenderUtility();
+        var root = new GameObject("Icon");
+        try
+        {
+            fill(root.transform);
             pru.AddSingleGO(root);
             var b = Bounds(root.transform); var cam = pru.camera;
             cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0, 0, 0, 0); cam.fieldOfView = 30f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 100f;

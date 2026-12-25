@@ -7,11 +7,58 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-25: SECURITY GUARD PATROL (gate duty or patrol, nine comedy bits) - compiled 0 errors, EditMode 650/650, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-25-guard-patrol*` (approved). Staff Files: "Gate duty" / "Patrol" (or the Actions menu). Nobody at the gate = trucks drive in unchecked. Off in HAL blocks.
+- Personality by the guard's guid, saved: Try-Hard (speed trap, barrier salute, notepad), Slacker (secret smoke, break room sniff, nightstick), Paranoid (tip-toe, badge check, confiscating); 80% their own bits. Drivers never stop, people on foot do. Confiscated things come out of thin air, never the player's.
+- Code `Scripts/Actors/GuardPatrol/`: `GuardPatrolRules` (tested), `GuardBehaviorData` (every number; asset `Resources/GuardBehaviorData`, works while playing), `SecurityGuardPatrol` + `.Bits`, `GuardPoses` (arms and legs by code), `GuardProps` (meshes by code), `PatrolStops` (finds racks, doors, barriers; `PatrolWaypoint` is optional), `GuardLines`. Icons + sounds: `python Art/Tools/guard_fx.py`. No Animator parameters, nothing to wire.
+- Test in Play: guard on Patrol, then `guard.GetComponent<SecurityGuardPatrol>().Force(GuardBit.X)`.
+- Morale: 2 points off Appreciated (Fun in the break room), at most twice a day per worker. It was 4 in the design; numbers: `Shifts_Morale_Traits_Design.md`.
+- Seen in Play (autosave_a, bits started by command + 4.7 game hours left alone with two guards): all nine bits, held workers let go, gate duty in the middle of a bit and back, patrol and personality after a load, cards, Staff Files, Hiring Board. Frame rate the same with and without.
+- NOT seen: a real mouse on the buttons, a soda put down at the shack, a smoker caught, a hit in the break room, a driver ticketed, a guard's shift end or break in the middle of a bit, upstairs, a HAL block, 4:3, a standalone build; sounds not heard by ear.
+- Gotchas: about one rack in three has no reachable floor beside it: try several (`BesideRack`). A long Play run autosaves over `autosave_a` / `_b`: restore them.
+
+## 2026-12-25: AISLE PLACARDS on the rack ends - compiled 0 errors, EditMode 643/643, seen in Play, NOT committed
+
+- AISLE / number / arrow (up = travel goes ahead, down = it comes towards you) on both ends of every section of rack. Details: skill `racking-system`, last section. Code `Racking/AislePlacardRules.cs` (tested) + `AislePlacards.cs`; materials `Resources/Racking/`.
+- Seen in Play (his quicksave): 3 aisles from both ends, reverse, rename, a bay switched off (all by command). NOT seen: an aisle set up by hand through the dialog, 48" and half-bay racks, a standalone build.
+- Found, not fixed: in that save the racks at bay 01-16 have levels 0 and A swapped (the floor rack is called A).
+
+## 2026-12-25: SIDE DOCK EFFECTS EXPLAIN THEMSELVES (snide hover tooltips) - compiled 0 errors, EditMode 643/643, seen in Play, NOT committed
+
+- Rest the mouse on any effect of the living dock: headline names the cause, a quip, then the real number and when it stops (morale also names the crew's lowest feeling). FLAMES / GLOW = LOW CASH, never equipment; smoke = morale.
+- `Hud/DockMoodLines.cs` = all the words (tested; a new joke = one line), `Hud/DockMood.Hover.cs` = what is drawn under the pointer (`At`). The sheets still never take the mouse; buttons, widgets and windows go first. A new effect needs a `DockCause` (small bits: the `why` of `Add`). Smoking Morale tab: its own tooltip carries the explanation (`TabNote`). For drawn things: `RuntimeTooltip.ShowBeside / HideFor`.
+- Seen with a simulated mouse and pretended cash / morale: flames, smoke, shimmer, coins, marshmallows, fireflies, the Morale tab, giving way to a button. NOT seen: a real mouse, tips on the fireman, steam, rain / rainbow, reels and the wisp, open widgets, 4:3.
+- Testing gotcha: with Unity unfocused the left button can be stuck "pressed": queue a whole `MouseState`, not only the position.
+
+## 2026-12-25: MAINTENANCE SHOP (round 1 of 3) - compiled 0 errors, EditMode 643/643, seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-maintenance-shop*` (approved). Round 2 = driver mistakes and hits (machines, racks, doors), round 3 = the shop fixes racks, doors and toilets: only after he has played round 1. Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks.
+- Wall calendars "Colonel Chen's Easy Grip Tools" (EditMode 650/650, seen in Play, walls up / half / lowered) hang over the tool chests, welder and tire rack; two chests show two months (`ToolCalendar`). Mr Savage's own four pictures, only the lettering is new: `python Art/Tools/shop_calendars.py`, then `Tools > Rooms > Build Shop Pieces`. The plain calendar stays: it shows the next PM date.
+- Every machine has damage 0-100 (`MachineCondition`, saved behind the battery in `PlacedObject.customData`); 100 = broken after the job in hand. Until round 2 only driving wears it.
+- Shop = drag-out room (item 1005, from 8x8, wide door, 1 to 3 bays, every bay has a checked way in). A new job, Mechanic (`EmployeeRole` 15), always on the first Hiring Board. PM every 3 / 7 / 14 days or off. Outside mechanic: 3x the price, no shop needed.
+- Code `Scripts/Gameplay/Maintenance/`: `MaintenanceRules` (every number, tested), `MachineCondition` (one machine), `MaintenanceService` (who does what: walk, revive, drive in, work, drive out) + `.Outside` (the van), `MaintenanceShop` (bays + the way in), `ShopDoor`; `UI_UX/MaintenanceUI.cs` = Staff > Maintenance, the workbench, alerts. Rebuild pieces, tools and van: `Tools > Rooms > Build Shop Pieces` with Main.unity open; pictures + sounds: `python Art/Tools/shop_art.py`.
+- FIXED (old bug): `AgentAnimation` undid `CrewStage`'s turning every frame, so people in scenes (talks, fights, weddings, lessons) did not face what they look at.
+- Gotchas: a sold machine is only switched off (for undo): check `isActiveAndEnabled`, not only null. A machine may stand in the shop as good as new: `Mend()` = damage gone, `Fixed()` = back to work. Never `StopCoroutine` a `MheTravel` leg: let it end by its abort.
+- Unity ate 11 GB after many recompiles and the game view went black ("Resolving a destination texture that is NULL"): the PC was out of memory, not a game bug. Restart Unity.
+- No idle machine parks in a room or in front of a shop (`RoomRules.NoParking`, asked by `MheParking.IsClear`). After a repair the mechanic parks it anywhere on clear floor, never on the nearest: two of them there once shut the way in.
+- `MHEOperatorSlot.AcceptsOperator` is false for a switched-off (sold) machine: a driver who got on vanished with it.
+- Seen in Play (test save, mechanics hired by command, most breakdowns set by hand): six machines broken in a row all repaired in the shop; 33 hours unattended at 5x with two mechanics on shifts, a breakdown by natural wear and a PM by its date; hand-over at shift end, firing, machine / shop sold (undo too), save + load during a repair, two bays at once, the van with two machines, window and alerts at 16:9 and 4:3 (simulated mouse), HAL block off. No cost in frame time.
+- NOT seen: a real mouse, sounds by ear, a mechanic hurt while driving, a load after the parts are paid (the save text was read, `paid=1`), a trailer half unloaded when the only dock stocker breaks, weeks of play, a standalone build.
+- Known, left alone: moving a machine by hand calls its outside mechanic off (money back); a limping machine sometimes goes at a quarter speed instead of half.
+
+## 2026-12-24 (late night): UPSTAIRS ROOM IN AN OUTSIDE WALL = ONE WALL, NOT TWO - compiled 0 errors, EditMode 530/530, seen in Play, NOT committed
+
+- Where an upstairs room's wall stands on a wall that runs up (`SecondFloor.RunsUp`), the lower wall ends just under the deck's surface and the room's own wall goes on to the top of the building walls (4.36 m, not 3.3). Heights: `SecondFloorRules.OuterLower / OuterUpper`, set in `RoomService.FitHeights`; worked out, never saved; selling the room gives the wall back.
+- Where the outside wall goes on past the room, half a square of it still stands above the deck (`SecondFloorRules.GoesOn`, `RoomWallHeight.Arm`), only while the walls are fully up.
+- These upstairs walls are drawn from the ground view too (walls fully up): they are the outside of the building.
+- Seen in Play (his quicksave): inside, outside, corners, ground view, half and fully lowered, sell + undo by command. NOT seen: a real mouse, a bathroom upstairs against an outside wall, the roof on.
+
 ## 2026-12-24 (night): SECOND FLOOR AGAINST AN OUTSIDE WALL - compiled 0 errors, EditMode 520/520, seen in Play, committed
 
 - The deck has two kinds of edge, picked by the game (same item): in the open = beam + railing; against a wall that runs up past it = floor only, up to the middle of that wall. A ground floor room wall that is the outside of the building keeps its full 9 m under a deck (glass below, solid above), so the old gap above it is gone.
 - `SecondFloor.Walled` (deck squares with such a wall on them: no walking, no furniture), `Beside` (such walls next to the deck), `Outdoors`; worked out, never saved, followed through `RoofService.Version`. Rules `SecondFloorRules.OpenSides` / `FloorQuarters` (tested), the cut floor pieces `DeckLook.Floor`.
-- New: a deck may be drawn onto plain building walls ($250 a square like the rest; not doors), a building wall may be put up along a deck's edge, and an upstairs room may use the outer wall's squares (its pieces there are 2% thinner so they do not flicker).
+- New: a deck may be drawn onto plain building walls ($250 a square like the rest; not doors), a building wall may be put up along a deck's edge, and an upstairs room may use the outer wall's squares.
 - "Outside" = no roof over it, and off the foundation or the building is closed (`RoomService.OutsideBuilding`): while a building is still open, rooms on its floor keep the lowered walls and railings.
 - Seen in Play (his quicksave, decks and one room laid by command): his office block from inside and outside, a plain wall both ways, ground view, walls lowered, a wall taken out and put back, every open square reachable from the ground, save + load in memory. NOT seen: a real mouse, people walking up there after this change, a wall dragged by hand along a deck's edge.
 

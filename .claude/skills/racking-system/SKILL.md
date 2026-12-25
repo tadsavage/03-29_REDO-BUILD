@@ -119,3 +119,11 @@ attempt — do NOT resurrect `CorridorDetector`/`AislePad`/`GhostRack` from the 
 ## Fire marshal height rule (2026-12-20)
 
 A rack whose top would be less than 1 m below the ceiling cannot be placed: `RoofCeiling.IsRackTooTall` (Building/Roof/RoofCeiling.cs) runs in `PlacementValidator` (step 1b). Ceiling = ground + 9 (standard wall) - 0.9 (parapet). Rack top = `RoofCeiling.RackStackTop` (ground once + floors + rack pieces; pallets are NOT counted, they sit inside a level). Measured: 3 orange 80" levels top at 7.11 (fits, limit 8.16); a 4th does not. A blocked click plays a buzzer and shows `ConfirmationModal.ShowNotice` with a do-not-show-again tick box (PlayerPrefs `FireMarshalRackHeight`). Racks already too tall in a save are left alone; one warning is logged on load.
+
+## Aisle placards on the rack ends (2026-12-25, Mr Savage)
+
+- Off-white board, dull black AISLE / number / arrow, on both outer ends of every section of rack, one per row (so two on a double row). Arrow up = travel goes away from the reader (low-bay end), down = it comes towards them.
+- `AislePlacardRules` = where and which arrow (tested, plain geometry); `AislePlacards` = the picture, checked every 0.5 s unscaled against the racks. Worked out, never saved, no colliders. Setup, extend, rename, reverse, delete and load need no hook.
+- NOT children of the racks: rack addresses are read from the TextMeshPro texts under a rack (`RackSaveCodec`, `SlotRegistry`).
+- No placard where another rack stands against the end; a gap of more than 2 m in a row = two sections.
+- The floor rack is found by where it stands, not by `rackLevelIndex`: Mr Savage's save has bay 01-16 with levels 0 and A swapped (labels only seen, cause unknown, not fixed).

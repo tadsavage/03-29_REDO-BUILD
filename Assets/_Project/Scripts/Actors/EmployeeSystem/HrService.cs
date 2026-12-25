@@ -148,7 +148,7 @@ public partial class HrService : MonoBehaviour
     public static string Describe(EmployeeIdentity e)
     {
         if (e == null || e.Record == null || !Active) return null;
-        string talk = SupervisorTalks.Describe(e) ?? SupervisorTrouble.Describe(e);
+        string talk = SupervisorTalks.Describe(e) ?? SupervisorTrouble.Describe(e) ?? SecurityGuardPatrol.Describe(e);
         if (talk != null) return talk;
         if (s_meeting != null && s_meeting.e == e) return s_meeting.step == Step.Fetch ? "Called to HR: finishing the job first" : s_meeting.step == Step.Walk ? "On the way to HR" : "Sitting with HR";
         foreach (var s in s_slackers) if (s.e == e && s.started) return "Standing around";

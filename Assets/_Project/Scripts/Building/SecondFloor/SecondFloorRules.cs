@@ -16,6 +16,20 @@ public static class SecondFloorRules
     /// <summary>Nothing taller may stand under a deck.</summary>
     public const float TallestUnder = 4.2f;
     public const float UpperWall = 3.3f, UnderWall = 4.3f;
+    /// <summary>Where an upstairs room stands in the outside wall: the wall below ends just under the deck's surface, the room's own wall goes
+    /// on from there to the top of the walls beside it.</summary>
+    public const float OuterLower = Rise - 0.01f, OuterUpper = 9f - Rise;
+
+    static readonly Vector2Int[] s_ways = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
+
+    /// <summary>The ways a wall that gave its upper half to an upstairs room still goes on at full height: towards a neighbour that runs up
+    /// and did not give its own.</summary>
+    public static List<Vector2Int> GoesOn(Vector2Int c, ICollection<Vector2Int> given, System.Func<Vector2Int, bool> runsUp)
+    {
+        var ways = new List<Vector2Int>();
+        foreach (var way in s_ways) if (!given.Contains(c + way) && runsUp(c + way)) ways.Add(way);
+        return ways;
+    }
 
     static readonly Vector2Int[] Sides = { Vector2Int.up, Vector2Int.right, Vector2Int.down, Vector2Int.left };
 

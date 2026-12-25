@@ -139,6 +139,8 @@ public class SaveData
 
     // Messes on the floor, who was sent to clean them, and how long the crew has been without a bathroom (MessService).
     public SanitationState sanitation = new();
+    // The PM setting. Damage and repairs are saved with each machine (MachineCondition).
+    public MaintenanceState maintenance = new();
 
     // Vending machines: stock, open orders, what people bought lately (VendingService). An old save has none: they start with a cheap mix.
     public VendingState vending = new();

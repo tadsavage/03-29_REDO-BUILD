@@ -107,7 +107,7 @@ public static class SecondFloor
 
     /// <summary>Rooms, what goes in them, vending machines and decoration. Everything else stays on the ground floor.</summary>
     public static bool MayStandUpstairs(ObjDataSO d) =>
-        d != null && (RoomRules.TypeOfItem(d.id) != null || RoomRules.ExtraPrice(d.id) > 0
+        d != null && ((RoomRules.TypeOfItem(d.id) is { } room && !RoomRules.GroundOnly(room)) || RoomRules.ExtraPrice(d.id) > 0
                       || ((d.category == "Flavor" || d.category == "Office Furniture") && d.objHeight < SecondFloorRules.UpperWall));
 
     static IEnumerable<PlacementGrid.PlacedObject> Standing(PlacementGrid grid, Vector2Int c)

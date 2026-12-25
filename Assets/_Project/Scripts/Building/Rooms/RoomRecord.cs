@@ -26,5 +26,8 @@ public class RoomRecord
     /// <summary>Straight building walls this room turned into a T or cross: straightened again when it goes.</summary>
     public List<UnityEngine.Vector2Int> joined = new();
 
+    /// <summary>Building walls this room's door stands in place of: put back when it goes.</summary>
+    public List<Piece> replaced = new();
+
     public UnityEngine.RectInt Rect => new(x, y, w, h);
 }

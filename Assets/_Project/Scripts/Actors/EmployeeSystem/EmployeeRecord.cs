@@ -157,6 +157,10 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     /// <summary>Security only (GuardStats, 2026-12-17): 1-10, 0 = not rolled yet (rolled on first read and kept).
     /// Vigilance = faster gate checks, rarely dozes; Intimidation = fired workers' gate tantrums are shorter.</summary>
     public int vigilance, intimidation;
+    /// <summary>Security only: how they behave on patrol (GuardPatrolRules, 2026-12-25). None = not rolled yet.</summary>
+    public GuardStyle guardStyle;
+    /// <summary>When a patrolling guard last bothered this person, so nobody is bothered all day.</summary>
+    public GuardHassle guardHassle = new GuardHassle();
     /// <summary>Buyer experience: one point per purchase order she places for the player. Buyer II from <see cref="BuyerService.LevelTwoAt"/> points.</summary>
     public int buyerXp;
 

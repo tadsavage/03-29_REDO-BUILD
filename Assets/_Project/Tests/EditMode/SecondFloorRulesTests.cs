@@ -201,5 +201,39 @@ namespace GameCore.Tests
             CollectionAssert.AreEquivalent(SecondFloorRules.StairSquares(id, Vector2Int.zero, turns), so.GetFootprintOffsets(-90f * turns));
             Object.DestroyImmediate(so);
         }
+
+        [Test]
+        public void OuterWall_GoesOnPastTheRoomUpstairs_OnlyWhereItIsStillWhole()
+        {
+            // A wall along y = 0 from x = 0 to 9, a room upstairs standing in its squares 3 to 6.
+            var given = Block(3, 0, 4, 1);
+            bool RunsUp(Vector2Int c) => c.y == 0 && c.x >= 0 && c.x <= 9;
+            CollectionAssert.AreEqual(new[] { Vector2Int.left }, SecondFloorRules.GoesOn(new Vector2Int(3, 0), given, RunsUp));
+            CollectionAssert.AreEqual(new[] { Vector2Int.right }, SecondFloorRules.GoesOn(new Vector2Int(6, 0), given, RunsUp));
+            Assert.IsEmpty(SecondFloorRules.GoesOn(new Vector2Int(4, 0), given, RunsUp));
+        }
+
+        [Test]
+        public void OuterWall_LowerAndUpperPartMeetAndReachTheTop()
+        {
+            Assert.Less(SecondFloorRules.OuterLower, SecondFloorRules.Rise);
+            Assert.AreEqual(9f, SecondFloorRules.Rise + SecondFloorRules.OuterUpper, 0.001f);
+        }
+
+        [Test]
+        public void WallArm_IsTheUpperHalfOnOneSide([Values(0, 1, 2, 3)] int turns, [Values] bool toMinus)
+        {
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var wall = Object.Instantiate(box.GetComponent<MeshFilter>().sharedMesh);
+            Object.DestroyImmediate(box);
+            wall.vertices = wall.vertices.Select(p => new Vector3(p.x * 1.3f, (p.y + 0.5f) * 9f, p.z * 0.6f)).ToArray();
+            wall.RecalculateBounds();
+            var b = RoomWallHeight.Arm(wall, turns, toMinus, 4f).bounds;
+            var way = Quaternion.Euler(0f, turns * 90f, 0f) * (toMinus ? Vector3.left : Vector3.right);
+            Assert.AreEqual(4f, b.min.y, 0.001f);
+            Assert.AreEqual(9f, b.max.y, 0.001f);
+            Assert.AreEqual(0.4f, Vector3.Dot(b.center, way), 0.001f);   // from 0.15 to 0.65
+            Assert.AreEqual(0.25f, Mathf.Abs(Vector3.Dot(b.extents, way)), 0.001f);
+        }
     }
 }

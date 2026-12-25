@@ -446,6 +446,14 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         moodChip.AddToClassList(moodClass);
         chips.Add(moodChip);
 
+        if (r.role.Normalize() == EmployeeRole.Security)
+        {
+            var style = GuardPatrolRules.Style(r);
+            var styleChip = new Label(GuardPatrolRules.Name(style));
+            styleChip.AddToClassList("er-chip");
+            RuntimeTooltip.Attach(styleChip, GuardPatrolRules.Tip(style));
+            chips.Add(styleChip);
+        }
         string care = AccidentService.CareTag(r);
         if (care != null)
         {

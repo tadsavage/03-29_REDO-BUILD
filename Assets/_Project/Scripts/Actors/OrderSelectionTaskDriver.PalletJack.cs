@@ -48,7 +48,7 @@ namespace GameCore.Actors
             => jack != null && s_jackClaims.TryGetValue(jack, out var owner) && owner != null;
 
         /// <summary>The jack's battery went flat mid-run (EquipmentBattery.NeedsCharge).</summary>
-        private bool JackOutOfPower => _jack != null && _jack.GetComponent<EquipmentBattery>() is EquipmentBattery b && b.NeedsCharge;
+        private bool JackOutOfPower => _jack != null && _jack.GetComponent<EquipmentBattery>() is EquipmentBattery b && b.MustStop;   // flat, or broken (2026-12-24)
 
         /// <summary>This selector climbed off a flat jack: the jack finishes the delivery on its own, the selector patrols.</summary>
         private bool _ejectedFromJack;
@@ -358,7 +358,7 @@ namespace GameCore.Actors
                         // to a charger first (EquipmentBattery drives it there with them aboard). Picking anything else while still riding
                         // it would walk them off with the jack attached, so: no jack for now.
                         var ownBatt = own.GetComponent<EquipmentBattery>();
-                        if (ownBatt != null && (ownBatt.IsDead || ownBatt.NeedsCharge)) return null;
+                        if (ownBatt != null && (ownBatt.IsDead || ownBatt.NoNewWork)) return null;
                         return own;
                     }
 
@@ -383,7 +383,7 @@ namespace GameCore.Actors
                 if (s_jackClaims.TryGetValue(slot, out var owner) && owner != null && owner != this) continue;
                 // Battery: a dead jack stays on its charger; a low one (under an hour left) only if nothing better is free.
                 var batt = slot.GetComponent<EquipmentBattery>();
-                if (batt != null && (batt.IsDead || batt.NeedsCharge)) continue;   // flat, or on its way to / sitting on a charger
+                if (batt != null && (batt.IsDead || batt.NoNewWork)) continue;   // flat, or on its way to / sitting on a charger
                 if (batt != null && batt.VacatingBay) continue;                     // someone is being sent to drive it to a station
                 float d = PlanarDist(slot.transform.position, transform.position);
                 if (batt != null && batt.HoursLeft <= EquipmentBattery.LowHours) d += 1000f;
@@ -1302,7 +1302,7 @@ namespace GameCore.Actors
             var slot = GetComponentInParent<MHEOperatorSlot>();
             var batt = slot != null ? slot.GetComponent<EquipmentBattery>() : null;
             if (identity == null || slot == null || !slot.IsPalletJack || slot.CurrentOperator != identity || batt == null
-                || !batt.NeedsCharge || batt.IsCharging)
+                || !batt.MustStop || batt.IsCharging)
             { _deadJackRiderSeconds = 0f; return; }
 
             _deadJackRiderSeconds += GameClock.DeltaMinutes;   // game minutes

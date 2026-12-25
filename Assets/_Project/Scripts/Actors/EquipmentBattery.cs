@@ -106,7 +106,34 @@ public class EquipmentBattery : MonoBehaviour
     public bool IsFull => Charge01 >= 0.9999f;
 
     /// <summary>Speed factor the driving code applies: double while finishing a job driverless.</summary>
-    public float SpeedMultiplier => DriverlessRun ? DriverlessSpeedMultiplier : 1f;
+    public float SpeedMultiplier => (DriverlessRun ? DriverlessSpeedMultiplier : 1f) * (Condition != null && Condition.Crawls ? MaintenanceRules.LimpSpeed : 1f);
+
+    // ── Wear and breaking (2026-12-24): MachineCondition holds the damage, this class ticks it, saves it and stops the machine ──
+    public MachineCondition Condition { get; private set; }
+    /// <summary>Flat, charging or broken: nobody starts a job with it.</summary>
+    public bool NoNewWork => NeedsCharge || (Condition != null && Condition.Refuses);
+    /// <summary>Flat or broken in the middle of a job: put down what is aboard and stop there.</summary>
+    public bool MustStop => NeedsCharge || (Condition != null && Condition.OutOfService);
+    /// <summary>Driving itself somewhere between two jobs: parking, a lap, clearing a bay.</summary>
+    public bool OnOwnTrip => _trip != null || _idle != null || _lap != null || _yield != null || _vacate != null;
+
+    /// <summary>It broke and stands empty: the driver gets off (another machine of the kind, else on foot).</summary>
+    public void StepOffBroken()
+    {
+        _wantPark = false; _idlePos = null; _idleName = null;
+        DockStockerHome.Release(this);
+        if (Slot != null && Slot.IsOccupied) DismountOperator();
+        ParkNav();
+    }
+
+    /// <summary>Working again and empty: its driver comes back.</summary>
+    public void CallDriverBack()
+    {
+        if (!isActiveAndEnabled || Slot == null || Slot.IsPalletJack || Slot.IsOccupied) return;   // selectors take jacks per order
+        var who = PickOperatorToRecall();
+        if (who != null) who.GetComponent<AiNavigation>()?.SeekEquipment(Slot);
+        Slot.NotifyPlaced();
+    }
 
     /// <summary>Speed factor for the machine at <paramref name="t"/> (1 if it has no battery).</summary>
     public static float SpeedMultiplierFor(Component c)
@@ -170,7 +197,9 @@ public class EquipmentBattery : MonoBehaviour
     {
         if (go == null) return null;
         var b = go.GetComponent<EquipmentBattery>();
-        return b != null ? b : go.AddComponent<EquipmentBattery>();
+        if (b == null) b = go.AddComponent<EquipmentBattery>();
+        b.Condition = MachineCondition.Attach(b);
+        return b;
     }
 
     private void OnEnable() { if (!s_all.Contains(this)) s_all.Add(this); if (LinkId == 0) LinkId = s_nextLinkId++; }
@@ -178,8 +207,7 @@ public class EquipmentBattery : MonoBehaviour
     {
         s_all.Remove(this);
         if (_reserved != null) { _reserved.Release(Slot); _reserved = null; }
-        _trip = null;
-        _vacate = null;
+        _trip = _vacate = _idle = _lap = _yield = null;   // switching it off ended them all: one left behind and it counted as "on its own trip" for good
         VacatingBay = false;
     }
 
@@ -213,7 +241,7 @@ public class EquipmentBattery : MonoBehaviour
 
     /// <summary>True while standing still is part of the plan: on a charge trip, waiting for / sitting on a charger, or flat. The playtest
     /// bot must not call that "stuck".</summary>
-    public bool StandingStillOnPurpose => _trip != null || WaitingForCharger || NeedsCharge || _vacate != null || _helperTrip || _switchTrip;
+    public bool StandingStillOnPurpose => (Condition != null && Condition.OutOfService) || _trip != null || WaitingForCharger || NeedsCharge || _vacate != null || _helperTrip || _switchTrip;
 
     /// <summary>The driver is bored and patrolling for a few minutes ("I'm bored... doing a lap").</summary>
     public bool IsDoingLap { get; private set; }
@@ -227,7 +255,7 @@ public class EquipmentBattery : MonoBehaviour
         _nav.GoActive(op);   // the vehicle's own patrol along the waypoints
         float duration = DockStockerHome.IsDockStocker(this) ? Random.Range(6f, 10f) : Random.Range(2f, 5f);   // game minutes (a dock stocker's drive round the warehouse is a bit longer)
         float t = 0f;
-        while (this != null && t < duration && !IsBusy && !WantsStation && Slot != null && Slot.IsOccupied)
+        while (this != null && t < duration && !IsBusy && !WantsStation && Slot != null && Slot.IsOccupied && !MustStop)
         {
             if (_time == null) ServiceLocator.TryGet(out _time);
             t += GameClock.DeltaMinutes * (_time != null ? _time.TimeScale : 1f);
@@ -545,6 +573,14 @@ public class EquipmentBattery : MonoBehaviour
         if (IsDead && !NeedsCharge) OnBatteryDied();
 
         UpdateDriverless();
+        // Broken (2026-12-24): it stands where it is until a mechanic comes. Nothing below may send a helper to it or throw the mechanic off.
+        if (Condition != null)
+        {
+            Condition.Tick(IsMoving, minutes);
+            bool finishing = Condition.State == MachineState.Finishing && Condition.OutOfService;
+            if (finishing) _wantPark = false;   // no new trips; one under way ends by itself
+            if (Condition.Stopped || (finishing && !IsBusy)) { SaveCharge(); HandleClick(); return; }
+        }
         // NOTHING MOVES UNLESS AN EMPLOYEE IS DRIVING IT (Tad, 2026-10-18). A machine that has to go to a charger is either
         // driven there by whoever is aboard (once any job in hand is delivered), or an idle employee is sent to get it.
         bool occupied = Slot != null && Slot.IsOccupied;
@@ -1290,13 +1326,10 @@ public class EquipmentBattery : MonoBehaviour
             if (_nav != null) _nav.SetTaskBusy(false);
             return;
         }
-        if (Slot == null || Slot.IsPalletJack) return;   // selectors take jacks per order
         // Call an operator back: the one this machine ejected if they are still free, else the nearest idle
         // operator of this machine's type. (The placement broadcast below only reaches operators hired this
         // session - anyone loaded from a save never hears it, which left the charged truck standing empty.)
-        var who = PickOperatorToRecall();
-        if (who != null) who.GetComponent<AiNavigation>()?.SeekEquipment(Slot);
-        Slot.NotifyPlaced();
+        CallDriverBack();
     }
 
     private EmployeeIdentity _ejectedOperator;
@@ -1447,6 +1480,7 @@ public class EquipmentBattery : MonoBehaviour
                 else if (seg == NeedTag.TrimStart(';')) NeedsCharge = true;   // saved mid-charge / on its way: finish charging before anyone boards
             }
         }
+        Condition?.Load(cd);
         // A new machine (or one saved before batteries had a size): roll its own.
         if (!haveCap) CapacityHours = Mathf.Round(Random.Range(MinCapacityHours, MaxCapacityHours) * 10f) / 10f;
         if (!BatteriesEnabled) { Charge01 = 1f; NeedsCharge = false; }   // batteries off: a flat / charging save loads full
@@ -1466,7 +1500,7 @@ public class EquipmentBattery : MonoBehaviour
         if (!string.IsNullOrEmpty(_po.customData) && !_po.customData.StartsWith(Key)) return;   // someone else's field
         _po.customData = Key + Charge01.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture)
                        + ";" + CapKey + CapacityHours.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
-                       + (NeedsCharge ? NeedTag : "");
+                       + (NeedsCharge ? NeedTag : "") + (Condition != null ? Condition.Save() : "");
     }
 
     /// <summary>Writes the charge (and the needs-charge flag) into customData every 0.2% so a save always has it
@@ -1474,7 +1508,8 @@ public class EquipmentBattery : MonoBehaviour
     private void SaveCharge()
     {
         if (_po == null) return;
-        if (Mathf.Abs(Charge01 - _savedCharge) < 0.002f && _savedNeed == NeedsCharge) return;
+        bool worn = Condition != null && Condition.TakeDirty();
+        if (!worn && Mathf.Abs(Charge01 - _savedCharge) < 0.002f && _savedNeed == NeedsCharge) return;
         _savedCharge = Charge01;
         _savedNeed = NeedsCharge;
         WriteCustomData();

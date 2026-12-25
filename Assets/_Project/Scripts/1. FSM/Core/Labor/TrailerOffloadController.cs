@@ -263,6 +263,14 @@ namespace GameCore.Labor
                     stoppedAtIndex = i;
                     break;
                 }
+                // It broke (2026-12-24): the pallet that was on the forks has landed; the rest waits on the trailer for the next dock stocker.
+                if (MachineCondition.Of(slot) is { OutOfService: true })
+                {
+                    Debug.Log($"[TrailerOffload] {ds.name} broke down at {truck.name} - {pallets.Count - i} pallet(s) wait for the next dock stocker.");
+                    completedAllPallets = false;
+                    stoppedAtIndex = i;
+                    break;
+                }
                 // Full lap per pallet: from picking this one up in the trailer to picking the next one up (the drive back included).
                 if (lapStart >= 0f) OpsMetrics.Record(OpsMetrics.Kind.OffloadCycle, OpsMetrics.Now - lapStart);
                 lapStart = OpsMetrics.Now;

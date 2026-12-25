@@ -1,0 +1,72 @@
+using UnityEngine;
+
+public enum MachineKind { PalletJack, DockStocker, ReachTruck }
+
+/// <summary>Saved as numbers: append only.</summary>
+public enum MachineState { Working, Finishing, Broken, Limping, InBay, FixedOnSite, OutsideOrdered }
+
+public enum FixJob { Repair, Pm }
+
+public enum MachineAlert { None, Broken, Worn, PmLate }
+
+/// <summary>The maintenance shop (2026-12-24): every number and decision, no scene access. Design: docs/superpowers/specs/2026-12-24-maintenance-shop-design.md.</summary>
+public static class MaintenanceRules
+{
+    public const float WearPerHour = 0.8f, Amber = 60f, Red = 85f, Broken = 100f, LimpSpeed = 0.5f, StartDamageMax = 30f;
+    /// <summary>Game minutes: getting a dead machine limping, a PM, and how long the outside mechanic takes to arrive.</summary>
+    public const int LimpMinutes = 10, PmMinutes = 60, OutsideMin = 180, OutsideMax = 360, DefaultPmDays = 7;
+    public static readonly int[] PmChoices = { 0, 3, 7, 14 };
+
+    public static float Wear(float damage, float drivenMinutes) => Mathf.Clamp(damage + WearPerHour * drivenMinutes / 60f, 0f, Broken);
+
+    public static int Parts(MachineKind k, FixJob job) => job == FixJob.Pm
+        ? k switch { MachineKind.PalletJack => 50, MachineKind.DockStocker => 100, _ => 150 }
+        : k switch { MachineKind.PalletJack => 150, MachineKind.DockStocker => 600, _ => 1200 };
+
+    public static int OutsidePrice(MachineKind k) => Parts(k, FixJob.Repair) * 3;
+
+    /// <summary>Game minutes of work. Fixed where it stands takes twice as long as in a bay.</summary>
+    public static int BayMinutes(MachineKind k, FixJob job, float skill, bool onSite)
+    {
+        int work = job == FixJob.Pm ? PmMinutes : k switch { MachineKind.PalletJack => 60, MachineKind.DockStocker => 120, _ => 180 };
+        return Mathf.RoundToInt(work * (onSite ? 2 : 1) / CoachRules.SkillPace(skill));
+    }
+
+    public static bool PmDue(int pmDays, long lastPm, long now) => pmDays > 0 && now - lastPm >= pmDays * 1440L;
+
+    /// <summary>A PM never takes a machine from its work, nor the last working one of its kind while there is work for it.</summary>
+    public static bool MayTakeForPm(bool busy, bool carrying, int otherWorkingOfKind, bool workWaiting) =>
+        !busy && !carrying && (otherWorkingOfKind > 0 || !workWaiting);
+
+    /// <summary>Whose turn it is, lowest first: the player's choice, one that somebody is stuck behind, any other broken one, a PM. -1 = nothing to do for a mechanic.</summary>
+    public static int Turn(bool playersChoice, MachineState s, bool holdingUp, bool pmDue) => s switch
+    {
+        MachineState.Broken => playersChoice ? 0 : holdingUp ? 1 : 2,
+        MachineState.Working => pmDue ? 3 : -1,
+        _ => -1
+    };
+
+    /// <summary>A broken machine that is in other people's way: somebody waits behind it, or it stands in an aisle or on a staging lane.</summary>
+    public static bool InTheWay(bool holdingUp, bool inAisle, bool onLane) => holdingUp || inAisle || onLane;
+
+    /// <summary>Work on it was broken off: only a PM and it can go on working, or it still does not run.</summary>
+    public static MachineState Unfinished(float damage) => damage >= Broken ? MachineState.Broken : MachineState.Working;
+
+    /// <summary>What the player hears about it: the worst thing only, and nothing while it is being taken care of.</summary>
+    public static MachineAlert AlertFor(MachineState s, float damage, int pmDays, long lastPm, long now) => s switch
+    {
+        MachineState.Broken => MachineAlert.Broken,
+        MachineState.Working => damage >= Red ? MachineAlert.Worn : PmDue(pmDays, lastPm, now - 1440) ? MachineAlert.PmLate : MachineAlert.None,
+        _ => MachineAlert.None
+    };
+
+    /// <summary>A loaded machine never parks: it finishes first.</summary>
+    public static MachineState OnBroken(bool busy, bool carrying) => busy || carrying ? MachineState.Finishing : MachineState.Broken;
+
+    /// <summary>A repair under way starts again after a load; an ordered outside mechanic still comes.</summary>
+    public static MachineState AfterLoad(MachineState saved) =>
+        saved is MachineState.Limping or MachineState.InBay or MachineState.FixedOnSite ? MachineState.Broken : saved;
+
+    /// <summary>Machines out of a save from before the shop: 0 to 30, so they do not all come due together.</summary>
+    public static float StartDamage(float roll01) => Mathf.Clamp01(roll01) * StartDamageMax;
+}

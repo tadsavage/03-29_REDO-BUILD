@@ -379,6 +379,7 @@ public class FinancialBreakdownPanel : ITopBarPanel
         "Foundation" => "Building Maintenance",
         "Wall"       => "Walls",
         "Floor"      => "Floors",
+        nameof(EmployeeRole.Mechanic) => "Mechanics",
         _            => key
     };
 

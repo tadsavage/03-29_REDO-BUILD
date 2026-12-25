@@ -6,7 +6,7 @@ using UnityEngine;
 [DefaultExecutionOrder(1002)]
 public class ToolHands : MonoBehaviour
 {
-    private enum Job { None, Carry, Mop, Plunge, Rub, Wash }
+    private enum Job { None, Carry, Mop, Plunge, Rub, Wash, Push, Wrench }
     private Job _job;
     private Transform _tool, _rub;
     private readonly List<Animator> _bodies = new();
@@ -17,6 +17,10 @@ public class ToolHands : MonoBehaviour
 
     public void Carry(Transform tool) => Begin(Job.Carry, tool);
     public void Mop(Transform mop) => Begin(Job.Mop, mop);
+    /// <summary>Walking behind a cart, both hands on its handle.</summary>
+    public void Push(Transform cart) => Begin(Job.Push, cart);
+    /// <summary>Turning a bolt in front of them, the other hand holding on.</summary>
+    public void Wrench(Transform wrench) => Begin(Job.Wrench, wrench);
     public void Plunge(Transform plunger) => Begin(Job.Plunge, plunger);
     public void Rub(Transform shoes) { if (_rub == shoes && _job == (shoes != null ? Job.Rub : Job.None)) return; _rub = shoes; Begin(shoes != null ? Job.Rub : Job.None, null); }
     /// <summary>Hands under the running tap.</summary>
@@ -56,6 +60,19 @@ public class ToolHands : MonoBehaviour
             float s = Mathf.Sin(_t * 11f) * (wash ? 0.05f : 0.12f), apart = wash ? 0.05f : 0.12f;
             _hi = at + new Vector3(apart, 0.03f, s); _lo = at + new Vector3(-apart, 0.03f, -s);
         }
+        else if (_job == Job.Push)
+        {
+            _hi = new Vector3(0.20f, 0.98f, 0.40f); _lo = new Vector3(-0.20f, 0.98f, 0.40f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(new Vector3(0f, 0f, 0.78f)), transform.rotation);
+        }
+        else if (_job == Job.Wrench)
+        {
+            // a slow pull and a quick click back, now and then a rest
+            float turn = Mathf.PingPong(_t * 1.1f, 1f); turn *= turn;
+            var bolt = new Vector3(0.02f, 0.92f, 0.62f); var grip = bolt + Quaternion.Euler(0f, 0f, Mathf.Lerp(20f, -75f, turn)) * new Vector3(0f, 0.30f, -0.06f);
+            _hi = grip; _lo = new Vector3(-0.24f, 0.98f, 0.52f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(bolt), Quaternion.FromToRotation(Vector3.up, transform.TransformDirection(grip - bolt)));
+        }
         else if (_job != Job.None)
         {
             bool carry = _job == Job.Carry;
@@ -66,7 +83,7 @@ public class ToolHands : MonoBehaviour
         foreach (var a in _bodies)
         {
             if (a == null || !a.isActiveAndEnabled) continue;
-            float bow = _job == Job.Rub ? 20f : _job == Job.Plunge ? 28f : _job == Job.Mop ? 10f : 0f;
+            float bow = _job == Job.Rub ? 20f : _job == Job.Plunge ? 28f : _job == Job.Mop ? 10f : _job == Job.Wrench ? 16f : 0f;
             var spine = bow > 0f ? a.GetBoneTransform(HumanBodyBones.Spine) : null;
             if (spine != null) spine.rotation = Quaternion.AngleAxis(bow * _w, transform.right) * spine.rotation;
             Arm(a, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, _hi, 1f);

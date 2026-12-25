@@ -200,24 +200,26 @@ public class MHEOperatorSlot : MonoBehaviour
     /// takes it to the charger instead of working.</summary>
     public bool BatteryFlat
     {
-        get { var b = GetComponent<EquipmentBattery>(); return b != null && (b.NeedsCharge || b.VacatingBay); }
+        get { var b = GetComponent<EquipmentBattery>(); return b != null && (b.NoNewWork || b.VacatingBay); }
     }
 
     /// <summary>Like <see cref="AcceptsOperator"/>, but also true for the employee EquipmentBattery sent to take THIS machine
     /// to (or off) a charger: a machine that needs charging is boarded only by its designated helper.</summary>
     public bool AcceptsOperatorFrom(EmployeeIdentity who)
     {
+        if (!gameObject.activeInHierarchy) return false;
         if (AcceptsOperator) return true;
         var b = GetComponent<EquipmentBattery>();
-        return b != null && b.IsDesignatedHelper(who);
+        return b != null && (b.IsDesignatedHelper(who) || (who != null && b.Condition != null && b.Condition.Mechanic == who));
     }
 
     public bool AcceptsOperator
     {
         get
         {
+            if (!gameObject.activeInHierarchy) return false;   // sold, or in the player's hand: whoever got on would vanish with it
             var b = GetComponent<EquipmentBattery>();
-            return b == null || !b.NeedsCharge;
+            return b == null || !b.NoNewWork;
         }
     }
 

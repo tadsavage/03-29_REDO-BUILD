@@ -40,7 +40,7 @@ public class DeckLook : MonoBehaviour
     {
         // The roof counts every change to the building's walls.
         var roof = GameCore.Building.Roof.RoofService.Instance;
-        if (roof != null && roof.Version != _walls) { _walls = roof.Version; SecondFloor.WallsChanged(); }
+        if (roof != null && roof.Version != _walls) { _walls = roof.Version; SecondFloor.WallsChanged(); if (SecondFloor.Exists) RoomService.FitHeights(); }
 
         if (_shown == FloorView.DeckShown) return;
         _shown = FloorView.DeckShown;

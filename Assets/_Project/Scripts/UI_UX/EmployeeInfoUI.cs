@@ -808,7 +808,7 @@ public class EmployeeInfoUI : MonoBehaviour
     private void RefreshRoleAndPace()
     {
         var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
-        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record) + (SupervisorService.TraitsOf(record) is { } lead ? "\n" + SupervisorRules.Describe(lead) + (lead.focus != LeadFocus.Everything ? "\nFocus: " + CoachRules.Name(lead.focus) : "") : "");
+        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record) + (_displayRole == EmployeeRole.Security ? "  ·  " + GuardPatrolRules.Name(GuardPatrolRules.Style(record)) : "") + (SupervisorService.TraitsOf(record) is { } lead ? "\n" + SupervisorRules.Describe(lead) + (lead.focus != LeadFocus.Everything ? "\nFocus: " + CoachRules.Name(lead.focus) : "") : "");
         if (_feelingLabel != null)
         {
             string why = EmployeeFeelings.Describe(_currentIdentity != null ? _currentIdentity.Record : null);
