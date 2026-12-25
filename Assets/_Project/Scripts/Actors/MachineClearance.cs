@@ -154,6 +154,7 @@ namespace GameCore.Actors
             what = null;
             var grid = Grid();
             if (grid == null) return false;
+            if (DeckColumns.Covers(wp, grid)) { what = "Column"; return true; }
             var list = grid.GetObjectsInCell(grid.WorldToCell(wp));
             if (list == null) return false;
             for (int i = 0; i < list.Count; i++)

@@ -1227,7 +1227,8 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
             // stands on the target; otherwise the destination is issued again (the no-progress backstop below still ends a seek that
             // never gets a path back).
             Vector3 flatToTask = _taskTargetPosition - transform.position; flatToTask.y = 0f;
-            if (!agent.pathPending && !agent.hasPath && flatToTask.sqrMagnitude > 1.0f)
+            bool otherFloor = SecondFloor.OnDeck(_taskTargetPosition) != SecondFloor.OnDeck(transform.position);   // right under it is not there
+            if (!agent.pathPending && !agent.hasPath && (flatToTask.sqrMagnitude > 1.0f || otherFloor))
             {
                 SetDestinationSnapped(_taskTargetPosition);
             }
@@ -1248,7 +1249,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
                 // failure. Block 76 logged "cannot reach task position" for an employee exactly on the target, a false bug incident each time.
                 // Same 1 m radius as the arrival branch above, flat (the target's height can differ a few cm from the agent's).
                 Vector3 toTarget = _taskTargetPosition - transform.position; toTarget.y = 0f;
-                if (toTarget.sqrMagnitude > 1.0f)
+                if (toTarget.sqrMagnitude > 1.0f || otherFloor)
                     Debug.LogWarning($"[AiNavigation] {name} cannot reach task position at {_taskTargetPosition} (path invalid) — abandoning the walk and handing the task back.");
                 var callback = _onTaskArrived;
                 CancelSeekPosition();

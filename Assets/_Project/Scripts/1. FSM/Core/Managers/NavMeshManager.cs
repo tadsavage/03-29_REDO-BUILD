@@ -106,9 +106,12 @@ public class NavMeshManager : MonoBehaviour
             _rackingCache.Add(placed);
     }
 
+    // OnEnable registers a piece before its level is set, so its height counts too.
+    private static bool IsUpstairs(PlacedObject p) => p.level != 0 || p.transform.position.y > SecondFloor.HeadHeight;
+
     private void TryAddFloorToCache(PlacedObject placed)
     {
-        if (placed == null || placed.data == null || !placed.data.isFloor) return;
+        if (placed == null || placed.data == null || !placed.data.isFloor || IsUpstairs(placed)) return;   // the ground under a deck stays walkable
         if (placed.gameObject == null || !placed.gameObject.activeSelf) return;
 
         var key = new Vector2Int(placed.gridX, placed.gridY);
@@ -126,7 +129,7 @@ public class NavMeshManager : MonoBehaviour
             if (bd != null) _stairBuildingDataCache.Remove(bd);
         }
 
-        if (placed == null || placed.data == null || !placed.data.isFloor) return;
+        if (placed == null || placed.data == null || !placed.data.isFloor || IsUpstairs(placed)) return;
 
         var key = new Vector2Int(placed.gridX, placed.gridY);
         if (!_floorTopCache.TryGetValue(key, out var cur) || cur != placed) return;
@@ -179,6 +182,7 @@ public class NavMeshManager : MonoBehaviour
             AddStairRampSources(sources);
             AddDockTopNavMeshSources(sources, surface.defaultArea);
             AddShackDeckSources(sources, surface.defaultArea);
+            AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
 
             var settings = surface.GetBuildSettings();
             var newData = NavMeshBuilder.BuildNavMeshData(settings, sources, worldBounds, surface.transform.position, surface.transform.rotation);
@@ -381,6 +385,45 @@ public class NavMeshManager : MonoBehaviour
                 break;
             }
         }
+    }
+
+    // The second floor (2026-12-24): people walk on the deck and up the stairs. Machines get neither, and may not drive onto a stair's squares.
+    private void AddSecondFloorSources(List<NavMeshBuildSource> sources, int defaultArea, int agentTypeID)
+    {
+        const float thickness = 0.10f;
+        var grid = SceneLookup.Grid;
+        string agent = NavMesh.GetSettingsNameFromID(agentTypeID);
+        if (grid == null || (agent != "Human" && agent != "MHE")) return;
+
+        if (agent == "MHE")
+        {
+            foreach (var c in SecondFloor.StairCells)
+            {
+                var p = grid.GetCellCenter(c);
+                sources.Add(new NavMeshBuildSource
+                {
+                    transform = Matrix4x4.Translate(new Vector3(p.x, SecondFloor.GroundTop + 1f, p.z)),
+                    shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(grid.CellSize, 3f, grid.CellSize)
+                });
+            }
+            return;
+        }
+
+        foreach (var c in SecondFloor.Deck)
+        {
+            var p = grid.GetCellCenter(c);
+            sources.Add(new NavMeshBuildSource
+            {
+                transform = Matrix4x4.Translate(new Vector3(p.x, SecondFloor.Top - thickness * 0.5f, p.z)),
+                shape = NavMeshBuildSourceShape.Box, area = defaultArea, size = new Vector3(grid.CellSize, thickness, grid.CellSize)
+            });
+        }
+        foreach (var stair in SecondFloorStair.All)
+            if (stair.Walk != null && stair.Placed.data != null)
+                sources.Add(new NavMeshBuildSource
+                {
+                    transform = stair.transform.localToWorldMatrix, shape = NavMeshBuildSourceShape.Mesh, sourceObject = stair.Walk, area = defaultArea
+                });
     }
 
     // The guard shack's concrete platform (2026-12-20): the shack is left out of the bake (a blocking object, BuildingData), so the mesh under
@@ -819,6 +862,7 @@ public class NavMeshManager : MonoBehaviour
                 AddStairRampSources(sources);
                 AddDockTopNavMeshSources(sources, surface.defaultArea);
                 AddShackDeckSources(sources, surface.defaultArea);
+                AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
 
                 AsyncOperation op = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, settings, sources, worldBounds);
                 while (!op.isDone) yield return null;

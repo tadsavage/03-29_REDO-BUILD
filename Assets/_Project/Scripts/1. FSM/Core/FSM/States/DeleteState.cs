@@ -260,6 +260,21 @@ public class DeleteState : PlacementStateBase
                 return;
             }
 
+            if (bd.Data.id == SecondFloorRules.DeckId)
+            {
+                ClearHover();
+                SellDeck(new List<Vector2Int> { bd.RootCell });
+                return;
+            }
+            if (bd.TryGetComponent<SecondFloorStair>(out var stair))
+            {
+                ClearHover();
+                if (SecondFloor.StairSellProblem(stair) is { } why) { AudioManager.Play("InvalidPlace"); UIToast.Show(why); return; }
+                _fsm.History.Push(new StairCommand(_money, Object.FindAnyObjectByType<BuildMenuUI>().registry, stair.Id, stair.Root, stair.Turns, sell: true));
+                AudioManager.Play("Delete");
+                return;
+            }
+
             // A drag-out office: its extras are stored, its walls and furniture offer to sell the whole room.
             if (RoomService.PieceOf(bd, out var room) is { } roomPiece)
             {
@@ -321,6 +336,19 @@ public class DeleteState : PlacementStateBase
         }
 }
 
+    /// <summary>Sells these squares of the second floor, all or none.</summary>
+    private void SellDeck(List<Vector2Int> squares)
+    {
+        if (SecondFloor.SellProblem(squares) is { } problem)
+        {
+            AudioManager.Play("InvalidPlace");
+            UIToast.Show(problem);
+            return;
+        }
+        _fsm.History.Push(new SellDeckCommand(_money, Object.FindAnyObjectByType<BuildMenuUI>().registry, squares));
+        AudioManager.Play("Delete");
+    }
+
     private void UpdateHoverDelete(Vector2Int cell)
     {
         // Only show indicator if we have a valid hit to avoid a permanent square trail
@@ -340,7 +368,8 @@ public class DeleteState : PlacementStateBase
             var bd = _raycast.HitObject.GetComponentInParent<BuildingData>();
             if (bd != null && bd.Data != null && bd.GetComponent<EmployeeIdentity>() == null)
             {
-                if (bd.Data.isFloor)
+                if (bd.Data.id == SecondFloorRules.DeckId) targetBd = bd;
+                else if (bd.Data.isFloor)
                 {
                     // The ray hit a floor tile directly — bd is that TILE's own BuildingData (each
                     // floor tile carries one). If its parent cell's ground is a Foundation/Grounds
@@ -695,6 +724,7 @@ public class DeleteState : PlacementStateBase
     // Cells the current drag will revert to their foundation's default tile (custom tile removed but
     // the foundation kept) — parallel to _dragTargets, which are the objects that get fully deleted.
     private readonly List<Vector2Int> _revertCells = new();
+    private readonly List<Vector2Int> _sweptDeck = new();
 
     private void UpdateDragDelete(Vector3 dragEndWorld)
     {
@@ -728,7 +758,7 @@ public class DeleteState : PlacementStateBase
 
         foreach (var cell in footprint)
         {
-            if (RoomService.At(cell) != null) continue;   // a swipe never takes an office apart: click it to sell it
+            if (RoomService.At(cell, _grid.Level) != null) continue;   // a swipe never takes an office apart: click it to sell it
             var objs = _grid.GetObjectsInCell(cell);
             if (objs != null && objs.Count > 0)
             {
@@ -744,6 +774,7 @@ public class DeleteState : PlacementStateBase
                     if (entry.instance != null)
                     {
                         if (entry.instance.GetComponent<EmployeeIdentity>() != null) continue; // employees: terminate, not delete
+                        if (SecondFloorRules.IsStair(entry.data.id)) break;   // a swipe never takes a stair: click it to sell it
                         var ebd = entry.instance.GetComponent<BuildingData>();
 
                         if (RoomService.Touches(ebd)) break;
@@ -797,6 +828,17 @@ public class DeleteState : PlacementStateBase
             }
         }
 
+        // Upstairs a swipe takes what stands there; only a swipe over bare deck sells the deck.
+        _sweptDeck.Clear();
+        if (_grid.Level == 1 && newDeleteTargets.Count == 0)
+            foreach (var cell in footprint)
+            {
+                if (!SecondFloor.Deck.Contains(cell)) continue;
+                _sweptDeck.Add(cell);
+                foreach (var e in _grid.GetObjectsInCell(cell))
+                    if (e.data != null && e.data.id == SecondFloorRules.DeckId && e.instance != null && e.instance.TryGetComponent<BuildingHighlighter>(out var dh)) newHighlightTargets.Add(dh);
+            }
+
         // 2. Only update highlights if the selection changed
         foreach (var h in _lastDragTargets)
         {
@@ -824,6 +866,15 @@ public class DeleteState : PlacementStateBase
 
         if (Mouse.current.leftButton.wasReleasedThisFrame)
         {
+            if (_sweptDeck.Count > 0)
+            {
+                ClearDragHighlights();
+                _isDragging = false;
+                _indicator.ClearAll();
+                SellDeck(new List<Vector2Int>(_sweptDeck));
+                return;
+            }
+
             _fsm.History.BeginBatch();
 
             // Reverts first: swap each flagged cell's custom tile back to the foundation's default

@@ -50,7 +50,7 @@ public static class SceneRegistry<T> where T : Component
 /// <summary>Resets the registries and the cached grid at the start of every Play session.</summary>
 public static class SceneLookup
 {
-    static PlacementGrid s_grid;
+    static PlacementGrid s_grid, s_upper;
 
     /// <summary>The scene's PlacementGrid, found once and kept (it lives for the whole session). Same object
     /// <c>FindAnyObjectByType&lt;PlacementGrid&gt;()</c> returned.</summary>
@@ -58,15 +58,40 @@ public static class SceneLookup
     {
         get
         {
-            if (s_grid == null) s_grid = Object.FindAnyObjectByType<PlacementGrid>();
+            if (s_grid == null) s_grid = Search<PlacementGrid>(g => g.Level == 0);
             return s_grid;
         }
+    }
+
+    /// <summary>The second floor's grid, or null while there is none. <see cref="Grid"/> is always the ground floor's.</summary>
+    public static PlacementGrid Upper
+    {
+        get
+        {
+            if (s_upper == null && !Application.isPlaying) s_upper = Search<PlacementGrid>(g => g.Level == 1);
+            return s_upper;
+        }
+        internal set => s_upper = value;
+    }
+
+    public static PlacementGrid On(int level) => level == 0 ? Grid : Upper;
+
+    /// <summary>Each floor has its own finalizer and validator: a plain scene search could return either.</summary>
+    public static PlacementFinalizer Finalizer(int level = 0) => Search<PlacementFinalizer>(f => LevelOf(f.Grid) == level);
+    public static PlacementValidator Validator(int level = 0) => Search<PlacementValidator>(v => LevelOf(v.Grid) == level);
+
+    static int LevelOf(PlacementGrid g) => g != null ? g.Level : 0;
+
+    static T Search<T>(System.Predicate<T> wanted) where T : Component
+    {
+        foreach (var t in Object.FindObjectsByType<T>()) if (wanted(t)) return t;
+        return null;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        s_grid = null;
+        s_grid = s_upper = null;
         SceneRegistry<GameCore.Inventory.PalletData>.Clear();
         SceneRegistry<GameCore.Inventory.PalletMasterLink>.Clear();
         SceneRegistry<OutboundPalletBuilder>.Clear();

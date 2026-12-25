@@ -94,6 +94,8 @@ public static class IconSkin
             case "raise": return Get("Tools", "tool_raise_walls");
             case "lower": return Get("Tools", "tool_lower_walls");
             case "roof": return Get("Tools", "tool_roof");
+            case "floor": return Get("Tools", "floor_ground");
+            case "floor2": return Get("Tools", "floor_second");
             case "corgi": return Get("Tools", "tool_corgi");
             case "save": return Get("Tools", "top_save");
             case "load": return Get("Tools", "top_load");

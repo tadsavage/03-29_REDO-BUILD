@@ -143,6 +143,8 @@ public class RaycastController : MonoBehaviour
         CurrentRay = ray;
         CurrentObjectMask = dynamicObjectMask;
 
+        if (FloorView.Level == 1) { TickUpstairs(ray, dynamicObjectMask); return; }
+
         // ---------------------------------------------------------
         // 1. Detection Pass
         // ---------------------------------------------------------
@@ -234,6 +236,33 @@ public class RaycastController : MonoBehaviour
             if (HitObject != null)
                 Debug.DrawLine(start, HitObject.transform.position, _objectHitColor, 0f);
         }
+    }
+
+    private readonly RaycastHit[] _upstairsHits = new RaycastHit[64];
+
+    /// <summary>Looking at the second floor: the square is where the ray meets the deck, and only what is upstairs can be hit.</summary>
+    private void TickUpstairs(Ray ray, LayerMask mask)
+    {
+        HitObject = null;
+        HasHit = FloorView.DeckHit(ray, out float deck, out var cell) && SceneLookup.Upper.IsInsideGrid(cell);
+        if (!HasHit) return;
+        HitCell = cell;
+        HitPoint = RawHitPoint = ray.GetPoint(deck);
+
+        float nearest = float.MaxValue;
+        int n = Physics.RaycastNonAlloc(ray, _upstairsHits, 500f, mask, QueryTriggerInteraction.Collide);
+        for (int i = 0; i < n; i++)
+        {
+            var h = _upstairsHits[i];
+            if (h.distance >= nearest || !FloorView.OfUpstairs(h.collider)) continue;
+            nearest = h.distance;
+            HitObject = h.collider.gameObject;
+            RawHitPoint = h.point;
+        }
+        if (HitObject == null) HitObject = SceneLookup.Upper.GetTopObject(cell);
+        if (AllowPlacementEvents && HitCell != _lastHitCell) AudioManager.Play("NewCell");
+        _lastHitCell = HitCell;
+        if (AllowPlacementEvents) DrawRay(ray);
     }
 
     private bool CheckIfPointerOverUI()

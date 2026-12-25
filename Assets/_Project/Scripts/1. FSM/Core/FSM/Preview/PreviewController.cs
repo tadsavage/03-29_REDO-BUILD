@@ -5,6 +5,8 @@ public class PreviewController : MonoBehaviour
 {
     public static PreviewController Instance { get; private set; }
     private PlacementGrid _grid;
+    /// <summary>The floor being built on.</summary>
+    public void Use(PlacementGrid grid) => _grid = grid;
 
     // ---------------------------------------------------------
     // GHOST POOLING
@@ -277,7 +279,7 @@ public class PreviewController : MonoBehaviour
             // The ghost should snap to the HIGHEST surface available in that cell.
             // If there's a foundation (visualHeight) and a rack (stackHeight),
             // it must sit on the rack.
-            targetY = Mathf.Max(targetY, stackHeight, visualHeight);
+            targetY = Mathf.Max(targetY, _grid.BaseY + stackHeight, visualHeight);
 
             // Special Case: Agents (Workers/Vehicles) should usually sit on the floor surface,
             // not float on top of racks.
@@ -378,7 +380,7 @@ public class PreviewController : MonoBehaviour
         float stackY = IsGround(_currentData) ? 0f
             : _currentData.canOverlapBufferCells ? PlacementFinalizer.GetFloorTopY(_grid, cell)   // flat paving: on the ground
             : InventoryStacking.Applies(_currentData) ? InventoryStacking.RestY(_grid, cell)
-            : _grid.GetStackHeight(cell);
+            : _grid.BaseY + _grid.GetStackHeight(cell);
 
         Vector3 pos = _grid.GetCellCenter(cell);
         pos.y += stackY;

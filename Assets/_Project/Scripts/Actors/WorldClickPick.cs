@@ -40,6 +40,7 @@ public static class WorldClickPick
             hits = Physics.RaycastAll(ray, 500f, ~0, QueryTriggerInteraction.Collide);
             n = hits.Length;
         }
+        n = FloorView.KeepVisible(ray, hits, n);
         best = default;
         float bestDist = float.MaxValue;
         bool found = false;

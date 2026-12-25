@@ -221,8 +221,8 @@ namespace GameCore.Diagnostics
         static bool Ready()
         {
             _grid = SceneLookup.Grid;
-            _validator = UnityEngine.Object.FindAnyObjectByType<PlacementValidator>();
-            _finalizer = UnityEngine.Object.FindAnyObjectByType<PlacementFinalizer>();
+            _validator = SceneLookup.Validator();
+            _finalizer = SceneLookup.Finalizer();
             _fsm = UnityEngine.Object.FindAnyObjectByType<PlacementStateMachine>();
             var menu = UnityEngine.Object.FindAnyObjectByType<BuildMenuUI>();
             _registry = menu != null ? menu.registry : Resources.FindObjectsOfTypeAll<ObjDataRegistry>().FirstOrDefault();

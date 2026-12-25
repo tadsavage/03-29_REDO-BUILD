@@ -14,6 +14,7 @@ public class Mess
 {
     public int id, kind, order, seed;
     public int x, y;                     // where it comes from: the toilet's square
+    public int level;                    // 0 = ground floor, 1 = second floor
     public string room, by;              // the bathroom, and who did it
     public bool leaking;                 // the toilet is still blocked: it spreads
     public long since, nextSpread, due;  // game minutes; due = when the plumber gets here
@@ -29,6 +30,7 @@ public class SanitationState
     public List<Mess> messes = new();
     public int nextId = 1;
     public int warnedDay;                // the day the crew started asking for a bathroom, 0 = they have one
+    public int crewMinutes;              // game minutes the floor crew has been on site without one, until they start asking
 }
 
 /// <summary>Bathrooms (2026-12-24): every number, and how a puddle spreads and looks. No scene access.
@@ -37,7 +39,7 @@ public static class BathroomRules
 {
     // ── going ─────────────────────────────────────────────────────────────────────────────────────────────
     public const int FirstMin = 30, FirstMax = 200, AgainMin = 190, AgainMax = 280;   // game minutes on the clock: about twice in 8 hours
-    public const int LinePatience = 20, WarningDays = 3;
+    public const int LinePatience = 20, WarningDays = 3, AskAfterMinutes = 60;
     public const float SitMin = 12f, SitMax = 24f, WashSeconds = 4f, BushSeconds = 18f;   // real seconds at 1x
     public const float ShineChance = 0.4f;
 
@@ -52,6 +54,15 @@ public static class BathroomRules
 
     /// <summary>Do they wash their hands? The careful always do.</summary>
     public static bool Washes(float safety, float roll) => roll >= (safety < 40f ? 0.5f : safety < 75f ? 0.08f : 0f);
+
+    /// <summary>When the crew starts asking for a bathroom: once they have been on site for an hour without one. No floor crew = nobody asks.</summary>
+    public static void Holding(SanitationState s, bool noBathroom, bool crewHired, bool crewOnSite, int minutes, int today)
+    {
+        if (!noBathroom || !crewHired) { s.warnedDay = 0; s.crewMinutes = 0; return; }
+        if (s.warnedDay > 0) return;
+        if (crewOnSite) s.crewMinutes += minutes;
+        if (s.crewMinutes >= AskAfterMinutes) s.warnedDay = Mathf.Max(1, today);
+    }
 
     /// <summary>How many days are left before they give up asking: 0 = they use the bushes.</summary>
     public static int DaysLeft(int warnedDay, int today) => warnedDay <= 0 ? WarningDays : Mathf.Clamp(warnedDay + WarningDays - today, 0, WarningDays);

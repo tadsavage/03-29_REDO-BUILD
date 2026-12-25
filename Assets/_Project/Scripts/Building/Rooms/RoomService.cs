@@ -33,9 +33,9 @@ public static class RoomService
     // ── looking up ───────────────────────────────────────────────────
     public static RoomRecord Get(string id) => string.IsNullOrEmpty(id) ? null : s_rooms.Find(r => r.id == id);
 
-    public static RoomRecord At(Vector2Int cell)
+    public static RoomRecord At(Vector2Int cell, int level = 0)
     {
-        foreach (var r in s_rooms) if (r.Rect.Contains(cell)) return r;
+        foreach (var r in s_rooms) if (r.level == level && r.Rect.Contains(cell)) return r;
         return null;
     }
 
@@ -50,15 +50,18 @@ public static class RoomService
     {
         room = null;
         if (bd == null || bd.Data == null) return null;
+        int level = LevelOf(bd);
         foreach (var r in s_rooms)
             foreach (var p in r.pieces)
-                if (p.id == bd.Data.id && p.Cell == bd.RootCell) { room = r; return p; }
+                if (r.level == level && p.id == bd.Data.id && p.Cell == bd.RootCell) { room = r; return p; }
         return null;
     }
 
-    public static bool IsWallOfRoom(Vector2Int cell)
+    static int LevelOf(BuildingData bd) => bd.TryGetComponent<PlacedObject>(out var po) ? po.level : 0;
+
+    public static bool IsWallOfRoom(Vector2Int cell, int level = 0)
     {
-        foreach (var r in s_rooms) if (RoomRules.IsWall(r.Rect, cell)) return true;
+        foreach (var r in s_rooms) if (r.level == level && RoomRules.IsWall(r.Rect, cell)) return true;
         return false;
     }
 
@@ -67,7 +70,8 @@ public static class RoomService
     {
         if (s_rooms.Count == 0 || bd == null || bd.Data == null || bd.Offsets == null || bd.Data.canOverlapBufferCells) return false;
         if (bd.Data.category != "Walls" && bd.Data.category != "Foundation" && bd.Data.category != "Grounds" && !bd.Data.objName.StartsWith("Foundation")) return false;
-        foreach (var o in bd.Offsets) if (At(bd.RootCell + o) != null) return true;
+        int level = LevelOf(bd);
+        foreach (var o in bd.Offsets) if (At(bd.RootCell + o, level) != null) return true;
         return false;
     }
 
@@ -115,7 +119,8 @@ public static class RoomService
         Windows.Clear();
         if (windows != null) Windows.AddRange(windows);
         if (saved == null) return;
-        foreach (var r in saved) Add(r, grid);
+        foreach (var r in saved) Add(r, r.level == 0 ? grid : SceneLookup.On(r.level));
+        FitHeights();
     }
 
     public static void Add(RoomRecord room, PlacementGrid grid)
@@ -198,7 +203,7 @@ public static class RoomService
                 // Another office's window where this one's corner lands: solid wall again first, so it can become a T.
                 if (RoomRules.IsCorner(room.Rect, c)) CloseWindow(c, grid, finalizer, registry);
                 // A corner or T the player put there is theirs: only a straight wall, or one another room already turned, may change.
-                if (!walls.IsStraight(grid, c) && !s_rooms.Exists(r => r != room && r.joined.Contains(c))) continue;
+                if (!walls.IsStraight(grid, c) && !s_rooms.Exists(r => r != room && r.level == room.level && r.joined.Contains(c))) continue;
                 walls.Reshape(grid, finalizer, c);
                 if (!walls.IsStraight(grid, c)) room.joined.Add(c);
             }
@@ -219,8 +224,8 @@ public static class RoomService
     public static void SyncWindows(PlacementGrid grid, PlacementFinalizer finalizer, ObjDataRegistry registry)
     {
         var walls = WallConnectivityManager.Instance;
-        if (walls == null || finalizer == null) return;
-        List<RectInt> Rects(bool baths) => s_rooms.FindAll(r => RoomRules.TierOf((RoomType)r.type) != null == baths).ConvertAll(r => r.Rect);
+        if (walls == null || finalizer == null || grid.Level != 0) return;   // upstairs has no building walls
+        List<RectInt> Rects(bool baths) => s_rooms.FindAll(r => r.level == 0 && RoomRules.TierOf((RoomType)r.type) != null == baths).ConvertAll(r => r.Rect);
         var rects = Rects(false);
         var want = rects.Count > 0 ? RoomRules.WindowSquares(rects, Outdoors(grid), Rects(true)) : new HashSet<Vector2Int>();
         foreach (var w in new List<RoomRecord.Piece>(Windows)) if (!want.Contains(w.Cell)) CloseWindow(w.Cell, grid, finalizer, registry);
@@ -282,7 +287,7 @@ public static class RoomService
     public static bool HoldsUpAnother(RoomRecord room)
     {
         foreach (var r in s_rooms)
-            if (r != room && room.pieces.Exists(p => RoomRules.IsStructure(p.id) && RoomRules.IsWall(r.Rect, p.Cell))) return true;
+            if (r != room && r.level == room.level && room.pieces.Exists(p => RoomRules.IsStructure(p.id) && RoomRules.IsWall(r.Rect, p.Cell))) return true;
         return false;
     }
 
@@ -290,7 +295,45 @@ public static class RoomService
     {
         NavMeshManager.Instance?.MarkDirty();
         GameCore.Building.Roof.RoofService.Instance?.MarkDirty();
+        if (walls) FitHeights();
         if (walls && WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.FitNewWalls();
+    }
+
+    // ── lower walls ──────────────────────────────────────────────────
+    /// <summary>Upstairs the walls end under the roof, and a room with a deck over any of its squares ends under the deck.</summary>
+    public static float WallHeightFor(RoomRecord room)
+    {
+        if (room.level == 1) return SecondFloorRules.UpperWall;
+        if (SecondFloor.Exists) foreach (var c in room.Rect.allPositionsWithin) if (SecondFloor.IsUnderDeck(c)) return SecondFloorRules.UnderWall;
+        return RoomWallHeight.Full;
+    }
+
+    /// <summary>Every room's walls at the height they should have now. A wall two rooms share goes by the lower one.</summary>
+    public static void FitHeights()
+    {
+        if (s_rooms.Count == 0) return;
+        var want = new Dictionary<GameObject, float>();
+        foreach (var r in s_rooms)
+        {
+            var grid = SceneLookup.On(r.level);
+            if (grid == null) continue;
+            float height = WallHeightFor(r);
+            foreach (var c in r.Rect.allPositionsWithin)
+            {
+                if (!RoomRules.IsWall(r.Rect, c) || grid.GetObjectsInCell(c) is not { } list) continue;
+                foreach (var e in list)
+                    if (e.instance != null && e.data != null && RoomRules.IsStructure(e.data.id))
+                        want[e.instance] = want.TryGetValue(e.instance, out float other) ? Mathf.Min(other, height) : height;
+            }
+        }
+        foreach (var (piece, height) in want)
+            if (RoomWallHeight.Fit(piece, height) && WallVisibilityManager.Instance != null) WallVisibilityManager.Instance.Remeasure(piece.transform);
+    }
+
+    /// <summary>What the bathrooms upstairs draw besides their placed pieces (FloorView hides it with the rest).</summary>
+    public static IEnumerable<GameObject> DrawnUpstairs()
+    {
+        foreach (var r in s_rooms) if (r.level == 1 && s_baths.TryGetValue(r.id, out var bath) && bath != null) yield return bath.gameObject;
     }
 
     /// <summary>What makes the room work: one working place per chair that has its desk in front of it, or the break room. A place whose

@@ -24,6 +24,7 @@ public class BathroomService : MonoBehaviour
     private static readonly Dictionary<EmployeeIdentity, long> s_next = new();
     private static readonly List<Visit> s_visits = new();
     private float _tick;
+    private long _last;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_instance = null; s_next.Clear(); s_visits.Clear(); }
@@ -87,7 +88,11 @@ public class BathroomService : MonoBehaviour
         _tick = 0.5f;
         if (!MessService.Active || GameWeek.Service() == null || ShiftDutyService.Loading || EmployeeRegistry.Instance == null) return;
         long now = GameWeek.NowMinute;
-        MessService.Warning(Bathroom.All.Count == 0);
+        bool hired = CrewHired(out bool onSite);
+        // A jump of the clock (a load, a skipped night) is not time on site.
+        long passed = now - _last;
+        _last = now;
+        MessService.Warning(Bathroom.All.Count == 0, hired, onSite, passed is > 0 and <= 10 ? (int)passed : 0);
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             if (e == null || e.Record == null || !BreakService.IsFloorRole(e.Record.role)) continue;
@@ -96,6 +101,20 @@ public class BathroomService : MonoBehaviour
             if (now < at || !CrewStage.Available(e) || !BreakService.IsBetweenJobs(e)) continue;
             s_next[e] = now + (Send(e) ? Random.Range(BathroomRules.AgainMin, BathroomRules.AgainMax) : 10);
         }
+    }
+
+    /// <summary>Is there any floor crew at all, and is one of them on site now?</summary>
+    public static bool CrewHired(out bool onSite)
+    {
+        bool hired = onSite = false;
+        if (EmployeeRegistry.Instance == null) return false;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (e == null || e.Record == null || e.SystemManaged || !BreakService.IsFloorRole(e.Record.role)) continue;
+            hired = true;
+            if (ShiftDutyService.IsOnProperty(e)) { onSite = true; break; }
+        }
+        return hired;
     }
 
     private bool Send(EmployeeIdentity e)

@@ -18,6 +18,8 @@ public class RoomRecord
 
     public string id;
     public int type;
+    /// <summary>0 = ground floor, 1 = second floor.</summary>
+    public int level;
     public int x, y, w, h;
     public int paid;
     public List<Piece> pieces = new();

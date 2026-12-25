@@ -63,9 +63,11 @@ public class Bathroom : MonoBehaviour
         Destroy(gameObject);
     }
 
+    public int Level { get; private set; }
+
     public void Bind(RoomRecord room, BathroomTier tier, PlacementGrid grid)
     {
-        RoomId = room.id; Tier = tier;
+        RoomId = room.id; Tier = tier; Level = room.level;
         name = "RoomBath " + tier;
         Stalls.Clear(); Sinks.Clear(); Stand = null;
         var rect = room.Rect;

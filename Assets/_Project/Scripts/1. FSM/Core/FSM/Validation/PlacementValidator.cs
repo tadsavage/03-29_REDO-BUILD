@@ -4,6 +4,10 @@ public class PlacementValidator : MonoBehaviour
 {
     [SerializeField] private PlacementGrid _grid;
 
+    /// <summary>The second floor has a validator of its own.</summary>
+    public void Use(PlacementGrid grid) => _grid = grid;
+    public PlacementGrid Grid => _grid;
+
     // =========================================================
     //  FULL FOOTPRINT VALIDATION (used for actual placement)
     // =========================================================
@@ -13,6 +17,9 @@ public class PlacementValidator : MonoBehaviour
         ObjDataSO data,
         GameObject ignore = null)
     {
+        foreach (var o in offsets)
+            if (!FloorAllows(root + o, data)) return false;
+
         // Yard tiles: bare terrain inside the game area only (see ObjDataSO.yardGroundOnly).
         if (data.yardGroundOnly)
         {
@@ -228,8 +235,20 @@ public class PlacementValidator : MonoBehaviour
         return false;
     }
 
+    /// <summary>The second floor carries rooms and decoration on its deck; under a deck nothing tall may stand.</summary>
+    private bool FloorAllows(Vector2Int cell, ObjDataSO data)
+    {
+        if (_grid.Level == 1)
+            return SecondFloor.Deck.Contains(cell) && !SecondFloor.Exits.Contains(cell) && (SecondFloor.MayStandUpstairs(data) || RoomRules.IsStructure(data.id));
+        if (!SecondFloor.IsUnderDeck(cell)) return true;
+        return SecondFloor.MayStandUnder(data)
+            && (!data.isStackable || _grid.GetStackHeight(cell) + data.objHeight <= SecondFloor.GroundTop + SecondFloorRules.TallestUnder);
+    }
+
     private bool IsSingleCellValid(Vector2Int cell, ObjDataSO data, GameObject ignore)
     {
+        if (!FloorAllows(cell, data)) return false;
+
         if (data.yardGroundOnly && !IsYardGroundCell(cell, data, ignore))
             return false;
 

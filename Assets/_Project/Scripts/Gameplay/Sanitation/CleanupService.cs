@@ -112,7 +112,7 @@ public class CleanupService : MonoBehaviour
         {
             if (m.Order != MessOrder.Sanitation || s_jobs.Exists(j => j.m == m)) continue;
             if (!s_asked.TryGetValue(m.id, out long at)) s_asked[m.id] = at = now;
-            var e = Staff().Where(x => HrService.OnTheClock(x) && CrewStage.Available(x)).OrderBy(x => (x.transform.position - MessService.Center(m.Source)).sqrMagnitude).FirstOrDefault();
+            var e = Staff().Where(x => HrService.OnTheClock(x) && CrewStage.Available(x)).OrderBy(x => (x.transform.position - MessService.Center(m.Source, m.level)).sqrMagnitude).FirstOrDefault();
             if (e != null && Start(m, e)) continue;
             if (now - at > NobodyMinutes) { m.Order = MessOrder.None; SystemsLogWindow.Log("Nobody from sanitation could get to the mess."); }
         }
@@ -125,7 +125,7 @@ public class CleanupService : MonoBehaviour
         var spot = CrewStage.Reachable(e, to, 1.6f);
         if (spot == null) return false;
         var j = new Job { m = m, e = e };
-        j.part = new CrewStage.Part { e = e, spot = spot.Value, look = () => MessService.Center(m.Source), what = "Cleaning up", minutes = 240, patience = 5 };
+        j.part = new CrewStage.Part { e = e, spot = spot.Value, look = () => MessService.Center(m.Source, m.level), what = "Cleaning up", minutes = 240, patience = 5 };
         if (!CrewStage.Join(j.part)) return false;
         j.tools = MakeTools();
         s_jobs.Add(j);
@@ -184,8 +184,8 @@ public class CleanupService : MonoBehaviour
         while (!Gone() && m.cells.Count > 0)
         {
             // from the outside in, always the nearest edge
-            var cell = m.cells.OrderBy(c => (MessService.Center(c) - who.position).sqrMagnitude).First();
-            var at = MessService.Center(cell); var off = who.position - at; off.y = 0f;
+            var cell = m.cells.OrderBy(c => (MessService.Center(c, m.level) - who.position).sqrMagnitude).First();
+            var at = MessService.Center(cell, m.level); var off = who.position - at; off.y = 0f;
             hands.Carry(tools.mop);
             if (off.magnitude > 1.1f) yield return go(at + off.normalized * 0.8f, at);
             if (Gone()) break;
@@ -205,7 +205,7 @@ public class CleanupService : MonoBehaviour
     private static Vector3 Stand(Mess m, Vector3 from)
     {
         if (m.leaking) { var b = Bathroom.Of(m.room); var s = b != null ? b.StallAt(m.Source) : null; if (s != null) return s.StandPoint; }
-        return m.cells.Count > 0 ? MessService.Center(m.cells.OrderBy(c => (MessService.Center(c) - from).sqrMagnitude).First()) : MessService.Center(m.Source);
+        return m.cells.Count > 0 ? MessService.Center(m.cells.OrderBy(c => (MessService.Center(c, m.level) - from).sqrMagnitude).First()) : MessService.Center(m.Source, m.level);
     }
 
     // ── the plumber ───────────────────────────────────────────────────────────────────────────────────────
@@ -228,7 +228,7 @@ public class CleanupService : MonoBehaviour
         if (m == null) return;
         var prefab = Resources.Load<GameObject>(PlumberVan);
         if (prefab == null || !EmployeeCarService.HasYard || now - m.due > NoRoadMinutes) { Quietly(now); return; }
-        _van = EmployeeCarService.TryDispatchAmbulance(prefab, MessService.Center(m.Source), OnScene, "Plumber's Van");
+        _van = EmployeeCarService.TryDispatchAmbulance(prefab, MessService.Center(m.Source, m.level), OnScene, "Plumber's Van");
         _vanSince = now;
     }
 
@@ -278,7 +278,7 @@ public class CleanupService : MonoBehaviour
                 Debug.LogWarning("[CleanupService] No way on foot to the mess - cleaned up without it.");
                 Quietly(GameWeek.NowMinute); break;
             }
-            yield return Go(to, MessService.Center(m.Source));
+            yield return Go(to, MessService.Center(m.Source, m.level));
             if (man == null) yield break;
             WorldSpeechBubbles.Show(man, SanitationLines.Pick(SanitationLines.PlumberStart), 4f);
             yield return Work(m, man, tools, Go, SanitationLines.PlumberDone);
@@ -311,6 +311,7 @@ public class CleanupService : MonoBehaviour
     public static GameObject Extra(GameObject prefab, Vector3 at, Quaternion rot, Transform parent)
     {
         var man = Instantiate(prefab, at, rot, parent);
+        FloorView.Watch(man);
         foreach (var c in man.GetComponentsInChildren<Behaviour>(true)) if (!(c is Animator)) c.enabled = false;   // the pack's own wander script and agent
         foreach (var c in man.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         var anim = man.GetComponentInChildren<Animator>();

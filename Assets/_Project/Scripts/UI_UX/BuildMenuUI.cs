@@ -506,6 +506,13 @@ public class BuildMenuUI : MonoBehaviour
         _dock.SetToolLit("move", state is MoveState);
         _dock.SetToolLit("delete", state is DeleteState);
         _dock.SetToolLit("roof", _lastRoofLit);
+        int floor = SecondFloor.Exists && !GameCore.Building.Roof.RoofService.ForceHidden ? FloorView.Level : -1;
+        if (floor == _lastFloor && _floorDock == _dock) return;
+        _lastFloor = floor; _floorDock = _dock;
+        _dock.SetFloor(floor);
+        if (_btnFloor == null) return;
+        _btnFloor.style.display = floor < 0 ? DisplayStyle.None : DisplayStyle.Flex;
+        _btnFloor.EnableInClassList("selected", floor == 1);
     }
 
     /// <summary>Every placement tool, pressed from the build bar's tool row or from the dock's quads.</summary>
@@ -521,6 +528,7 @@ public class BuildMenuUI : MonoBehaviour
                 roof.ShowRoof = !roof.ShowRoof;
                 AudioManager.Play("NewCell");
                 break;
+            case "floor": FloorView.Toggle(); break;
             case "corgi": _dock?.PressCorgi(); break;
             default: HandleGenericUtilityClick(id); break;
         }
@@ -996,7 +1004,7 @@ public class BuildMenuUI : MonoBehaviour
             }
             row.Add(ve);
 
-            if (util.id.ToLower() == "raise") AddRoofButton(row, util);
+            if (util.id.ToLower() == "raise") { AddRoofButton(row, util); AddFloorButton(row); }
         }
     }
 
@@ -1015,6 +1023,30 @@ public class BuildMenuUI : MonoBehaviour
         button.tooltip = "Show or hide the roof";
         button.clicked += () => RunTool("roof");
         _btnRoof = button;
+        row.Add(ve);
+    }
+
+    private Button _btnFloor;
+    private int _lastFloor = -2;
+    private object _floorDock;
+
+    private void AddFloorButton(VisualElement row)
+    {
+        var ve = utilityButtonUxml.Instantiate();
+        var button = ve.Q<Button>("UtilityButton");
+        if (button == null) return;
+        if (ve.Q<Label>("Label") is { } label) label.text = "FLOOR";
+        if (ve.Q<VisualElement>("Icon") is { } icon && IconSkin.Tool("floor") is { } tex)
+        {
+            icon.style.backgroundImage = new StyleBackground(tex);
+            icon.style.unityBackgroundImageTintColor = Color.white;
+        }
+        button.name = "BtnFloor";
+        button.tooltip = "Ground floor / 2nd floor";
+        button.style.display = DisplayStyle.None;
+        button.clicked += () => RunTool("floor");
+        _btnFloor = button;
+        _lastFloor = -2;
         row.Add(ve);
     }
 

@@ -184,7 +184,7 @@ public partial class AccidentService
                 break;
 
             case Step.WalkingOut:
-                Vector3 d = s.e.transform.position - s.goal; d.y = 0f;
+                Vector3 d = SameFloor.Gap(s.e.transform.position, s.goal);
                 var nav = s.e.GetComponent<AiNavigation>();
                 bool there = d.magnitude < 3f;
                 if (!there && now - s.since <= GoHomeMinutes && nav != null)

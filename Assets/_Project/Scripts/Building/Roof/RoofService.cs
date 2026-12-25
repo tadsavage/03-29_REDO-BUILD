@@ -47,7 +47,7 @@ namespace GameCore.Building.Roof
         private static void EnsureForScene()
         {
             if (Instance != null) return;
-            if (Object.FindAnyObjectByType<PlacementGrid>() == null) return;   // menus etc.: no roof
+            if (SceneLookup.Grid == null) return;   // menus etc.: no roof
             new GameObject("RoofService").AddComponent<RoofService>();
         }
 
@@ -238,7 +238,7 @@ namespace GameCore.Building.Roof
             set { _forceHidden = value; if (Instance != null) Instance.ApplyVisibility(); }
         }
 
-        public bool Visible => (ShowRoof || ForceShown) && !_forceHidden && WallsFullyRaised();
+        public bool Visible => (ShowRoof || ForceShown) && !_forceHidden && !FloorView.DeckShown && WallsFullyRaised();
 
         // ---------------------------------------------------------------- lifecycle
 

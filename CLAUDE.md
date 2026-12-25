@@ -7,6 +7,29 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-24 (evening): SECOND FLOOR COLUMNS + bathroom warning fix - compiled 0 errors, EditMode 516/516, seen in Play, committed
+
+- Concrete columns (yellow to 5 ft, white above) under the deck: corners, edges, rows inside, at most 6 squares (7.95 m) apart. `SecondFloor/DeckColumnRules` = where (tested), `DeckColumns` = what counts as free, picture, blocking. Worked out, never saved, free of charge. A taken square moves its column up to 2 squares or leaves it out: none on the dock apron, lanes, in rooms, between racks, beside doors, chargers or a stair's foot. NavMesh obstacle + `MachineClearance.SolidAt` keep people and machines off them. Texture: `python Art/Tools/column_concrete.py`.
+- Bathroom warning starts after the floor crew has been on site for 60 game minutes (`BathroomRules.Holding`, `SanitationState.crewMinutes`), never with nobody hired; an old save's false warning is hidden and cleared.
+- Gotcha: a mesh that gets more submeshes after it was first drawn keeps being drawn with the old layout: assign a new Mesh.
+- Seen in Play (the quicksave, deck laid by command): both floors, a vending machine put on a column's square, save + load in memory, selling the deck, the warning 60 min after a hire. NOT seen: a machine or person going round a column, a room under the deck, a real mouse, days of play.
+
+## 2026-12-24: SECOND FLOOR (deck by the square, two stairs, rooms upstairs) - compiled 0 errors, EditMode 511/511, seen in Play, committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-24-second-floor*`. Build > Break room & offices: Second Floor Deck ($250 a square, item 1002), Industrial Stair ($12,000, 1003), Spiral Stair ($7,500, 1004). Floor button in the dock (only once a deck exists, never in HAL blocks) switches ground / second floor view. Rooms, vending and decoration may go up; racks, machines and pallets may not.
+- A second `PlacementGrid` (`Level` 1, surface at 5.75). `SceneLookup.Grid` = ground, `SceneLookup.On(level)` / `Finalizer(level)` / `Validator(level)`: never find a grid, finalizer or validator with a scene search. Everything on squares needs its level (`PlacedObject.level`, `RoomRecord.level`, `Mess.level`). Distances between people: `SameFloor`, never flat x/z alone.
+- Code `Scripts/Building/SecondFloor/`: `SecondFloorRules` (every number, tested), `SecondFloor` (what may go where, laying, selling), `FloorView` (what is drawn and clicked), `DeckLook` (railings), `SecondFloorStair`. Walls: `Rooms/RoomWallHeight` (3.3 m upstairs, 4.3 m under a deck; nothing is squashed). Rebuild the pieces: `SecondFloorSetup.BuildAll()`. Railings, wall heights and stair openings are worked out, never saved.
+- The stairs' paint lives in `Models/BlenderFiles/MHE/Stairs_Compilation.blend` (UVs laid out for painting).
+- Upstairs things are only not DRAWN from the ground view: a switched-off object leaves the registry and the save.
+- Seen in Play: both stairs in all 4 turns walked, a buyer at an upstairs desk, a night shift of 11 people using the upstairs break room while orders were picked and loaded, bathroom, clog, cleaner, plumber, selling with people upstairs, save + load, old saves, HAL start, 16:9 and 4:3. Median frame 28 ms with and without the floor view.
+- NOT seen: a real mouse, days of play, an accident / ambulance, HR meeting, romance scene or party upstairs, a standalone build.
+- Known: a ground floor room that IS the building's outer wall leaves a gap above it when a deck lowers it; stair rails are yellow, deck rails orange; speech bubbles of people upstairs may show in the ground view; in the second floor view things on the ground cannot be hovered; ceiling lights block a deck on their square.
+
+## 2026-12-24: HEAD 2.0 LOWPOLY + 13 HAIRDOS - compiled 0 errors, seen in Play, NOT committed
+
+- In the game as normal Avatar 2.0 parts. Details, hat rule, eyelid rule, what was not seen: skill `ModularAvatarSystem`, last addendum. Backup of the old master .blend / FBX / parts: `_AvatarBackups/2026-12-24_before_Head_2.0-LowPoly/`.
+- Adding parts can change the random look of existing women.
+
 ## 2026-12-24: RATS + CONTRACT EXTERMINATOR (round 1 of 3) - compiled, EditMode 447/447, seen in Play, committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-24-rodents*` (approved). Round 2 = rat phobia, morale, a "BuzzReel" video (-200 reputation), inspector. Round 3 = 1.25 m mother rat after 10 days. Both only after he has played round 1.

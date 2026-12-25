@@ -48,6 +48,7 @@ namespace GameCore.Hud
             { "Vending Machine (Blue)", "breakroom" }, { "Vending Machine (Red)", "breakroom" }, { "Bench1", "breakroom" },
             { "Bench2", "breakroom" }, { "Computer Chair", "breakroom" }, { "Filing Cabinet", "breakroom" },
             { "Water Cooler", "breakroom" }, { "Work Station", "breakroom" },
+            { "Second Floor Deck", "breakroom" }, { "Industrial Stair", "breakroom" }, { "Spiral Stair", "breakroom" },
             { "Extinguisher", "safety" },
         };
 

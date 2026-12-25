@@ -702,7 +702,7 @@ public class ShiftDutyService : MonoBehaviour
         // The give-up clock only runs while the line is not moving (a 5-real-second punch at 8x is a lot of game time each).
         if (s.place >= 0 && place < s.place) s.since = now;
         Vector3 spot = s.clock.SpotFor(place);
-        Vector3 d = e.transform.position - spot; d.y = 0f;
+        Vector3 d = SameFloor.Gap(e.transform.position, spot);
         if (e.AssignedSlot != null) WalkOnFoot(e);   // something boarded them on the way: off again, the line is on foot
         // At the front: on the spot, or as close as the floor lets them get (a rail or bin in front of the wall).
         bool atClock = d.sqrMagnitude < 0.8f * 0.8f;
@@ -772,7 +772,7 @@ public class ShiftDutyService : MonoBehaviour
         }
         if (s.spot != null && !nav.IsSeekingTask && s.seekTries < 6)
         {
-            Vector3 d = e.transform.position - s.spot.position; d.y = 0f;
+            Vector3 d = SameFloor.Gap(e.transform.position, s.spot.position);
             if (d.sqrMagnitude > 1f) { s.seekTries++; nav.SeekPosition(s.spot.position, null); }
         }
     }

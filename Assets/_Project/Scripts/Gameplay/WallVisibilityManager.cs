@@ -94,6 +94,8 @@ public class WallVisibilityManager : MonoBehaviour
                 if (obj.transform.parent != null && ((1 << obj.transform.parent.gameObject.layer) & wallLayer.value) != 0)
                     continue;
 
+                if (obj.GetComponentInParent<PlacedObject>() is { level: 1 }) continue;   // upstairs walls get shorter instead (FloorView)
+
                 WallData existing = _trackedWalls.Find(w => w.transform == obj.transform);
                 if (existing == null)
                 {
@@ -134,6 +136,15 @@ public class WallVisibilityManager : MonoBehaviour
         foreach (var r in renderers)
             if (r != null && r.enabled && r.gameObject.activeInHierarchy) top = Mathf.Max(top, r.bounds.max.y);
         return top > float.MinValue ? top : fallback;
+    }
+
+    /// <summary>A wall that got lower or higher (a deck came or went over its room): where its top is when it stands up.</summary>
+    public void Remeasure(Transform piece)
+    {
+        var wall = _trackedWalls.Find(w => w.transform == piece);
+        if (wall == null) return;
+        foreach (var r in wall.renderers) if (r != null) { if (r.enabled) wall.originallyHidden.Remove(r); else wall.originallyHidden.Add(r); }
+        wall.originalWorldTopY = VisibleTopY(wall.renderers, piece.position.y) + wall.originalPosition.y - piece.position.y;
     }
 
     public void SetVisibilityMode(WallVisibilityMode mode)

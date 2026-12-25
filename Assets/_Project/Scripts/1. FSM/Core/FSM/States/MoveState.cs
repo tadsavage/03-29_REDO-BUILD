@@ -232,6 +232,13 @@ public class MoveState : PlacementStateBase
         // see ResolveMoveTarget.
         var bd = ResolveMoveTarget(_raycast.HitObject, _raycast.HitCell);
 
+        if (bd != null && bd.Data != null && (SecondFloorRules.IsStair(bd.Data.id) || bd.Data.id == SecondFloorRules.DeckId))
+        {
+            AudioManager.Play("InvalidPlace");
+            UIToast.Show("Sell it and place it again");
+            return;
+        }
+
         // Validate we found a movable object. Decorative floor-pattern tiles can only be replaced,
         // not moved — but Foundation/Grounds slabs are ALSO flagged isFloor (they're walkable) while
         // still being legitimately movable structural objects, so isFloor alone can't be the gate.
@@ -643,7 +650,7 @@ Vector2Int newRoot = hitCell - _selectionDelta;
             // Racks and Inventory (Pallets) are not movable.
             // Highlight them red immediately on hover.
             bool ofRoom = RoomService.PieceOf(bd, out _) is { } roomPiece;
-            if (cat == "Racking" || cat == "Inventory" || (ofRoom ? RoomRules.IsStructure(bd.Data.id) : RoomService.Touches(bd)))
+            if (cat == "Racking" || cat == "Inventory" || SecondFloorRules.IsStair(bd.Data.id) || (ofRoom ? RoomRules.IsStructure(bd.Data.id) : RoomService.Touches(bd)))
             {
                 isValid = false;
             }

@@ -966,6 +966,6 @@ public partial class BreakActivity : MonoBehaviour
     }
 
     private static float Smooth(float x) => x * x * (3f - 2f * x);
-    private static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+    private static float Flat(Vector3 a, Vector3 b) => SameFloor.Distance(a, b);
     private static Vector3 Flat3(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
 }

@@ -28,7 +28,7 @@ public class BuildRoomCommand : PlacementCommandBase
     /// <summary>The whole room from a rectangle, its door and its furniture. Ring squares that already hold a wall are shared, not built.</summary>
     public static RoomRecord Plan(PlacementGrid grid, RoomType type, RectInt rect, Vector2Int door, IEnumerable<RoomRecord.Piece> furniture)
     {
-        var room = new RoomRecord { id = System.Guid.NewGuid().ToString("N"), type = (int)type, x = rect.x, y = rect.y, w = rect.width, h = rect.height };
+        var room = new RoomRecord { id = System.Guid.NewGuid().ToString("N"), type = (int)type, x = rect.x, y = rect.y, w = rect.width, h = rect.height, level = grid.Level };
         bool Wall(Vector2Int c)
         {
             var list = grid.GetObjectsInCell(c);

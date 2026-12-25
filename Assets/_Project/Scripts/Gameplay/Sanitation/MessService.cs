@@ -64,7 +64,7 @@ public class MessService : MonoBehaviour
     {
         if (stall == null || stall.Broken) return null;
         long now = GameWeek.NowMinute;
-        var m = new Mess { id = s_state.nextId++, kind = (int)MessKind.Sewage, seed = Random.Range(1, 9999), x = stall.Cell.x, y = stall.Cell.y, room = b.RoomId,
+        var m = new Mess { id = s_state.nextId++, kind = (int)MessKind.Sewage, seed = Random.Range(1, 9999), x = stall.Cell.x, y = stall.Cell.y, level = b.Level, room = b.RoomId,
             by = who != null ? who.Record.employeeName : "Somebody", leaking = true, since = now, nextSpread = now + BathroomRules.SpreadMinutes };
         m.cells.Add(m.Source);
         s_state.messes.Add(m);
@@ -95,14 +95,15 @@ public class MessService : MonoBehaviour
         if (s_views.Remove(m.id, out var v) && v != null) v.DryUp();
     }
 
-    /// <summary>No bathroom at all: the days of warning run from the first day it is noticed.</summary>
-    public static void Warning(bool none) { if (!none) s_state.warnedDay = 0; else if (s_state.warnedDay == 0) s_state.warnedDay = Mathf.Max(1, GameWeek.Today); }
+    /// <summary>No bathroom at all: the days of warning run from the day the crew starts asking (<see cref="BathroomRules.Holding"/>).</summary>
+    public static void Warning(bool none, bool crewHired, bool crewOnSite, int minutes) =>
+        BathroomRules.Holding(s_state, none, crewHired, crewOnSite, minutes, GameWeek.Today);
     public static int DaysLeft => BathroomRules.DaysLeft(s_state.warnedDay, GameWeek.Today);
 
     public static void KeepAlerts()
     {
         if (!Active) return;
-        if (s_state.warnedDay > 0)
+        if (s_state.warnedDay > 0 && BathroomService.CrewHired(out _))   // asked here too: while paused nothing clears an old save's warning
         {
             int left = DaysLeft;
             HudAlerts.Keep("no-bathroom", HudAlertLevel.Warning, left > 0 ? "The crew wants a bathroom" : "The crew is using the bushes",
@@ -113,7 +114,7 @@ public class MessService : MonoBehaviour
             {
                 int id = m.id;
                 HudAlerts.Keep("mess-" + id, m.cells.Count > 6 ? HudAlertLevel.Danger : HudAlertLevel.Warning, m.leaking ? "A toilet is overflowing" : "Sewage on the floor",
-                    $"{m.by} did it. {m.cells.Count} square{(m.cells.Count == 1 ? "" : "s")} of floor so far.", Center(m.Source), () => MessUI.Open(id), "Click to deal with it");
+                    $"{m.by} did it. {m.cells.Count} square{(m.cells.Count == 1 ? "" : "s")} of floor so far.", Center(m.Source, m.level), () => MessUI.Open(id), "Click to deal with it");
             }
     }
 
@@ -134,8 +135,9 @@ public class MessService : MonoBehaviour
         {
             if (!m.leaking || now < m.nextSpread) continue;
             m.nextSpread = now + BathroomRules.SpreadMinutes;
-            float level = Center(m.Source).y;
-            if (BathroomRules.Spread(m, c => Open(grid, c, level)) is { } next) { m.cells.Add(next); s_views[m.id].Refresh(); }
+            float height = Center(m.Source, m.level).y;
+            var floor = SceneLookup.On(m.level);
+            if (floor != null && BathroomRules.Spread(m, c => Open(floor, c, height)) is { } next) { m.cells.Add(next); s_views[m.id].Refresh(); }
         }
         if (EmployeeRegistry.Instance == null) return;
         foreach (var e in EmployeeRegistry.Instance.All)
@@ -143,23 +145,23 @@ public class MessService : MonoBehaviour
             if (e == null || e.Record == null || e.SystemManaged || e.AssignedSlot != null || !e.isActiveAndEnabled || CleanupService.IsCleaning(e)) continue;
             var cell = grid.WorldToCell(e.transform.position);
             foreach (var m in s_state.messes)
-                if (m.cells.Contains(cell) && Mathf.Abs(e.transform.position.y - Center(cell).y) < 0.6f) { Step(e, m, now); break; }
+                if (m.cells.Contains(cell) && Mathf.Abs(e.transform.position.y - Center(cell, m.level).y) < 0.6f) { Step(e, m, now); break; }
         }
     }
 
     /// <summary>Floor at the same height with nothing solid on it.</summary>
-    private static bool Open(PlacementGrid grid, Vector2Int c, float level)
+    private static bool Open(PlacementGrid grid, Vector2Int c, float height)
     {
-        if (Mathf.Abs(Center(c).y - level) > 0.1f) return false;
+        if (Mathf.Abs(Center(c, grid.Level).y - height) > 0.1f) return false;
         var list = grid.GetObjectsInCell(c);
         if (list == null) return false;
         foreach (var o in list) if (o.data != null && GameCore.Actors.MachineClearance.IsSolidData(o.data)) return false;
         return true;
     }
 
-    public static Vector3 Center(Vector2Int c)
+    public static Vector3 Center(Vector2Int c, int level = 0)
     {
-        var grid = SceneLookup.Grid;
+        var grid = SceneLookup.On(level);
         if (grid == null) return Vector3.zero;
         var p = grid.GetCellCenter(c);
         p.y += PlacementFinalizer.GetFloorTopY(grid, c);
@@ -193,17 +195,25 @@ public class MessService : MonoBehaviour
             var c = hits[i].collider;
             if (c == null) continue;
             var stall = c.GetComponentInParent<BathroomStall>();
-            if (stall != null && stall.Broken) foreach (var m in s_state.messes) if (m.leaking && m.Source == stall.Cell) return m;
+            if (stall != null && stall.Broken) foreach (var m in s_state.messes) if (m.leaking && m.Source == stall.Cell && Bathroom.Of(m.room)?.StallAt(m.Source) == stall) return m;
             if (stall == null && (!c.isTrigger || c.GetComponentInParent<EmployeeIdentity>() != null)) wall = Mathf.Min(wall, hits[i].distance);
         }
         var grid = SceneLookup.Grid;
         if (grid == null || ray.direction.y >= -0.01f) return null;
         foreach (var m in s_state.messes)
         {
-            float d = (Center(m.Source).y - ray.origin.y) / ray.direction.y;
+            if (m.level == 1 && FloorView.Level == 0) continue;
+            float d = (Center(m.Source, m.level).y - ray.origin.y) / ray.direction.y;
+            if (FloorView.Blocks(ray, d) && m.level == 0) continue;
             if (d > 0f && d < wall + 0.4f && m.cells.Contains(grid.WorldToCell(ray.GetPoint(d)))) return m;
         }
         return null;
+    }
+
+    /// <summary>Puddles upstairs, for FloorView.</summary>
+    public static IEnumerable<GameObject> DrawnUpstairs()
+    {
+        foreach (var m in s_state.messes) if (m.level == 1 && s_views.TryGetValue(m.id, out var v) && v != null) yield return v.gameObject;
     }
 
     public static void Sound(string clip, Vector3 at)

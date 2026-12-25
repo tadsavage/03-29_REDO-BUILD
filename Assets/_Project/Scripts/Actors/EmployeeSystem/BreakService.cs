@@ -454,7 +454,7 @@ public class BreakService : MonoBehaviour
         // took the whole break there): not there yet, so keep walking; Advance asks again once the seek has ended.
         if (s.spot != null)
         {
-            Vector3 d = e.transform.position - s.spot.position; d.y = 0f;
+            Vector3 d = SameFloor.Gap(e.transform.position, s.spot.position);
             if (d.magnitude > 2.5f) return;
         }
         long now = _clock.TotalMinutesElapsed;

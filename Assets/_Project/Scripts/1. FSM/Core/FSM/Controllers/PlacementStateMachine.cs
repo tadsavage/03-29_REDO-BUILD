@@ -37,6 +37,20 @@ public class PlacementStateMachine : MonoBehaviour
     private BuildState _buildState;
     private DeleteState _deleteState;
     private MoveState _moveState;
+    private DeckBuildState _deckState;
+    private StairBuildState _stairState;
+    private Tools _ground, _upper;
+
+    /// <summary>Each floor has its own set of tools, bound to its own grid.</summary>
+    private class Tools
+    {
+        public PlacementGrid grid;
+        public RaycastPlacementState look;
+        public BuildState build;
+        public DeleteState delete;
+        public MoveState move;
+        public RoomBuildState room;
+    }
 
     private readonly Stack<IPlacementState> _stateStack = new();
 
@@ -126,9 +140,6 @@ public class PlacementStateMachine : MonoBehaviour
         _raycast = FindAnyObjectByType<RaycastController>();
         _indicator = FindAnyObjectByType<CellIndicatorController>();
         _preview = FindAnyObjectByType<PreviewController>();
-        PlacementValidator validator = FindAnyObjectByType<PlacementValidator>();
-        PlacementFinalizer finalizer = FindAnyObjectByType<PlacementFinalizer>();
-        PlacementGrid grid = SceneLookup.Grid;
         _buildMenuUI = FindAnyObjectByType<BuildMenuUI>();
         _topBar = FindAnyObjectByType<TopBarUI>();
 
@@ -151,44 +162,7 @@ public class PlacementStateMachine : MonoBehaviour
 
         // Construct states
         _idleState = new IdleState();
-        _raycastState = new RaycastPlacementState(_raycast, _indicator, grid);
-
-        _buildState = new BuildState(
-            _actions,
-            _preview,
-            validator,
-            finalizer,
-            grid,
-            this,
-            _raycast,
-            _indicator,
-            Context.MoneyService,
-            _costUI,
-            _buildMenuUI);
-
-        _deleteState = new DeleteState(
-            _raycast,
-            grid,
-            finalizer,
-            this,
-            _indicator,
-            _actions,
-            Context.MoneyService,
-            destructionDuration,
-            destructionSinkAmount,
-            destructionVibrationAmount,
-            destructionVibrationSpeed);
-
-        _moveState = new MoveState(
-            _actions,
-            _preview,
-            validator,
-            finalizer,
-            grid,
-            this,
-            _raycast,
-            _indicator,
-            Context.MoneyService);
+        Take(_ground = MakeTools(0));
 
         // Start in Idle
         _currentState = _idleState;
@@ -202,7 +176,9 @@ public class PlacementStateMachine : MonoBehaviour
                 // Offices and the break room are drawn by dragging, not placed as one box.
                 if (data != null && RoomRules.TypeOfItem(data.id) is { } room) EnterRoom(room);
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
-                else if (data != null && data.id == CoolingRules.ItemId) EnterCooling(null);
+                else if (data != null && data.id == CoolingRules.ItemId) { FloorView.Set(0); EnterCooling(null); }
+                else if (data != null && data.id == SecondFloorRules.DeckId) EnterDeck();
+                else if (data != null && SecondFloorRules.IsStair(data.id)) EnterStair(data);
                 else EnterBuild(data);
             };
             _buildMenuUI.OnDeleteClicked += () => EnterDelete();
@@ -212,6 +188,28 @@ public class PlacementStateMachine : MonoBehaviour
             _buildMenuUI.OnCancelClicked += () => ReturnToPrevious();
             // Rotation is handled via input actions (R key), not UI button
         }
+    }
+
+    private Tools MakeTools(int level)
+    {
+        var grid = SceneLookup.On(level);
+        var validator = SceneLookup.Validator(level);
+        var finalizer = SceneLookup.Finalizer(level);
+        var money = Context.MoneyService;
+        return new Tools
+        {
+            grid = grid,
+            look = new RaycastPlacementState(_raycast, _indicator, grid),
+            build = new BuildState(_actions, _preview, validator, finalizer, grid, this, _raycast, _indicator, money, _costUI, _buildMenuUI),
+            delete = new DeleteState(_raycast, grid, finalizer, this, _indicator, _actions, money,
+                destructionDuration, destructionSinkAmount, destructionVibrationAmount, destructionVibrationSpeed),
+            move = new MoveState(_actions, _preview, validator, finalizer, grid, this, _raycast, _indicator, money),
+        };
+    }
+
+    private void Take(Tools t)
+    {
+        _raycastState = t.look; _buildState = t.build; _deleteState = t.delete; _moveState = t.move; _roomState = t.room;
     }
 
     // ---------------------------------------------------------
@@ -454,6 +452,7 @@ private void HandleIdleHover(bool tickRaycast = true)
             // specific hit (pallet, rack slot/label) further along the same ray win instead.
             WorldClickPick.SyncPhysicsIfPaused();
             int count = Physics.RaycastNonAlloc(_raycast.CurrentRay, _hoverHitsBuffer, 500f, _raycast.CurrentObjectMask, QueryTriggerInteraction.Collide);
+            count = FloorView.KeepVisible(_raycast.CurrentRay, _hoverHitsBuffer, count);
             System.Array.Sort(_hoverHitsBuffer, 0, count, Comparer<RaycastHit>.Create((a, b) => a.distance.CompareTo(b.distance)));
 
             GameObject fallbackBuildingHit = null;
@@ -720,8 +719,44 @@ private void HandleIdleHover(bool tickRaycast = true)
     public void EnterIdle() => SetState(_idleState, push: false);
     public void EnterRaycast() => SetState(_raycastState, push: false);
 
+    /// <summary>Puts down whatever is held and picks up the tools of the other floor.</summary>
+    public void UseFloor(int level)
+    {
+        CancelAll();
+        var grid = SceneLookup.On(level);
+        if (level == 1 && (_upper == null || _upper.grid != grid)) _upper = MakeTools(1);
+        Take(level == 1 ? _upper : _ground);
+        _preview?.Use(grid);
+        _indicator?.Use(grid);
+        if (_currentState == null || _currentState == _idleState) _raycast?.EnableRay();
+    }
+
+    // Stairs stand on the ground floor; the deck they lead to is shown while one is in hand.
+    private void EnterStair(ObjDataSO data)
+    {
+        FloorView.Set(0);
+        if (_currentState == _stairState) CancelAll();
+        _stairState ??= new StairBuildState(this, _raycast, _indicator, _preview, _actions, Context.MoneyService, _buildMenuUI.registry);
+        _stairState.Pick(data);
+        SetState(_stairState);
+    }
+
+    private void EnterDeck()
+    {
+        FloorView.Set(0);
+        if (_currentState == _deckState) CancelAll();
+        _deckState ??= new DeckBuildState(this, _raycast, _indicator, Context.MoneyService, _buildMenuUI.registry);
+        SetState(_deckState);
+    }
+
     public void EnterBuild(ObjDataSO data)
     {
+        if (FloorView.Level == 1 && !SecondFloor.MayStandUpstairs(data))
+        {
+            AudioManager.Play("InvalidPlace");
+            UIToast.Show("That stays on the ground floor");
+            return;
+        }
         _buildState.SetBuildData(data);
         SetState(_buildState);
     }
@@ -729,7 +764,8 @@ private void HandleIdleHover(bool tickRaycast = true)
     private RoomBuildState RoomTool()
     {
         if (_currentState == _roomState) CancelAll();
-        return _roomState ??= new RoomBuildState(_actions, _preview, FindAnyObjectByType<PlacementFinalizer>(), SceneLookup.Grid, this, _raycast, _indicator,
+        var tools = FloorView.Level == 1 ? _upper : _ground;
+        return _roomState = tools.room ??= new RoomBuildState(_actions, _preview, SceneLookup.Finalizer(tools.grid.Level), tools.grid, this, _raycast, _indicator,
             Context.MoneyService, _buildMenuUI.registry);
     }
 
@@ -792,5 +828,6 @@ private void HandleIdleHover(bool tickRaycast = true)
     {
         _preview?.ResetAllVisuals();
         _indicator?.ClearAll();
+        FloorView.Refresh();
     }
 }

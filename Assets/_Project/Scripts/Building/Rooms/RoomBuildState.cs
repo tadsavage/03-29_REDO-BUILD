@@ -215,17 +215,30 @@ public class RoomBuildState : PlacementStateBase
     {
         if (!RoomRules.Fits(_type, _rect.width, _rect.height)) return $"Too small: {RoomRules.SmallestSize(_type).w} x {RoomRules.SmallestSize(_type).h} at least";
         foreach (var r in RoomService.All)
-            if (r.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } door && RoomRules.Clash(_rect, r.Rect, door.Cell)) return "Too close to another room";
+            if (r.level == _map.Level && r.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } door && RoomRules.Clash(_rect, r.Rect, door.Cell)) return "Too close to another room";
         for (int x = _rect.xMin; x < _rect.xMax; x++)
             for (int y = _rect.yMin; y < _rect.yMax; y++)
             {
                 var c = new Vector2Int(x, y);
                 if (RoomRules.IsWall(_rect, c) && SharedWall(c)) continue;
-                if (!HasFloor(c)) return "No floor there";
+                if (!HasFloor(c)) return Up ? "Must stand on the second floor" : "No floor there";
                 if (RoomRules.TierOf(_type) != null && IsLane(c)) return "That is a staging lane";   // trucks would unload into it
                 if (!OpenFloor(c)) return "Something is in the way";
             }
+        if (Up && SecondFloor.Exits.Count == 0) return "Build a stair up here first";
+        if (_stage == Stage.Furniture && !Served(_door)) return "No stairs lead to that door";
         return _money.CurrentCapital < RoomRules.Price(_type, _rect.width, _rect.height) ? "Not enough money" : null;
+    }
+
+    bool Up => _map.Level == 1;
+
+    /// <summary>Upstairs: with this room here, can people still walk from a stair to its door and to every other room's?</summary>
+    bool Served(Vector2Int door)
+    {
+        if (!Up) return true;
+        var rooms = SecondFloor.RoomsUpstairs();
+        rooms.Add((_rect, door));
+        return SecondFloorRules.AllServed(SecondFloor.Deck, SecondFloor.Exits, rooms);
     }
 
     IEnumerable<PlacementGrid.PlacedObject> Active(Vector2Int c)
@@ -260,20 +273,21 @@ public class RoomBuildState : PlacementStateBase
         _blocked.Clear();
         foreach (var p in PlacedObjectRegistry.All)
         {
-            if (p == null || !p.isActiveAndEnabled || p.data == null) continue;
+            if (p == null || !p.isActiveAndEnabled || p.data == null || p.level != _map.Level) continue;
             var d = p.data;
             if (IsBase(d) || d.canOverlapBufferCells || d.category == "Walls" || d.category == "Foundation" || d.category == "Grounds" || d.wallMounted) continue;
             _blocked.Add(_map.WorldToCell(p.transform.position));
         }
-        foreach (var p in SceneRegistry<GameCore.Inventory.PalletData>.Active()) _blocked.Add(_map.WorldToCell(p.transform.position));
-        foreach (var e in Object.FindObjectsByType<EmployeeIdentity>(FindObjectsSortMode.None)) _blocked.Add(_map.WorldToCell(e.transform.position));
+        if (!Up) foreach (var p in SceneRegistry<GameCore.Inventory.PalletData>.Active()) _blocked.Add(_map.WorldToCell(p.transform.position));
+        foreach (var e in Object.FindObjectsByType<EmployeeIdentity>(FindObjectsSortMode.None)) if (FloorView.IsUpstairs(e.transform.position) == Up) _blocked.Add(_map.WorldToCell(e.transform.position));
     }
 
     // ── door ─────────────────────────────────────────────────────────
     void PlaceDoor(Vector2Int cell, bool overUI, bool press)
     {
-        _ui.Hint("Click a wall to place the door  ·  Right-click to cancel");
-        bool ok = !overUI && RoomRules.DoorAllowed(_rect, cell, OpenFloor) && !SharedWall(cell);
+        bool ok = !overUI && RoomRules.DoorAllowed(_rect, cell, OpenFloor) && !SharedWall(cell), cutOff = ok && !Served(cell);
+        _ui.Hint(cutOff ? "No stairs lead to that door" : "Click a wall to place the door  ·  Right-click to cancel");
+        ok &= !cutOff;
         bool onWall = !overUI && RoomRules.IsWall(_rect, cell);
         var wall = onWall && _shellAt.TryGetValue(cell, out var w) ? w : null;
         if (wall != _opened)
@@ -351,7 +365,7 @@ public class RoomBuildState : PlacementStateBase
             steps = Mathf.Abs(off.x) + Mathf.Abs(off.y);
         }
         var at = cell - RoomRules.Front(turns) * steps;
-        if (RoomRules.IsWallPiece(_carryId) && RoomService.At(at) is { } around && around.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } way)
+        if (RoomRules.IsWallPiece(_carryId) && RoomService.At(at, _map.Level) is { } around && around.pieces.Find(p => RoomRules.IsDoor(p.id)) is { } way)
             turns = Against(around.Rect, way.Cell, _carryId, at, turns);
         var pieces = new List<RoomRecord.Piece> { new(_carryId, at.x, at.y, turns, _home == null || _lifted[0].extra) };
         if (set)
@@ -365,7 +379,7 @@ public class RoomBuildState : PlacementStateBase
             }
         }
 
-        var room = RoomService.At(at);
+        var room = RoomService.At(at, _map.Level);
         string problem = room == null || (_home != null && room != _home) ? (_home != null ? "Stays in its room" : "Goes inside a room")
             : set && _home == null && (RoomType)room.type != RoomType.BuyerOffice ? "Goes in a Buyer's Office"
             : !Fits(room, pieces) ? "Does not fit there" : price > _money.CurrentCapital ? "Not enough money" : null;
@@ -455,7 +469,13 @@ public class RoomBuildState : PlacementStateBase
         g.transform.SetPositionAndRotation(Floor(c), Quaternion.Euler(0f, turns * 90f, 0f));
         // Once the size is set the walls shrink, so the floor inside is easy to see and click.
         bool low = _stage != Stage.Dragging && RoomRules.IsStructure(id);
-        g.transform.localScale = new Vector3(1f, low ? 0.22f : 1f, 1f);
+        float tall = RoomWallHeight.Full;
+        if (RoomRules.IsStructure(id))
+        {
+            tall = RoomService.WallHeightFor(new RoomRecord { x = _rect.x, y = _rect.y, w = _rect.width, h = _rect.height, level = _map.Level });
+            RoomWallHeight.Fit(g, tall);
+        }
+        g.transform.localScale = new Vector3(1f, low ? 2f / tall : 1f, 1f);
         _preview.ApplyFlatHighlight(g, ok ? good : PreviewController.HighlightRed);
     }
 

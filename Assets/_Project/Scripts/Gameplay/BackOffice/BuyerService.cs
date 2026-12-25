@@ -253,7 +253,7 @@ public class BuyerService : MonoBehaviour
         }
     }
 
-    private static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+    private static float Flat(Vector3 a, Vector3 b) => SameFloor.Distance(a, b);
 
     private static void GoTo(EmployeeIdentity e, AiNavigation nav, State st, Vector3 target, Mode mode)
     {

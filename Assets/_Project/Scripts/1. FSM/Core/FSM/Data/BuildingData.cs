@@ -35,6 +35,16 @@ public class BuildingData : MonoBehaviour
         // Objects with a NavMeshAgent are dynamic agents — never add an obstacle to them.
         if (GetComponent<NavMeshAgent>() != null) return;
 
+        // The second floor's deck and stairs are added to the walking surface by hand (NavMeshManager.AddSecondFloorSources): people only.
+        if (Data.id == SecondFloorRules.DeckId || SecondFloorRules.IsStair(Data.id))
+        {
+            if (TryGetComponent<NavMeshObstacle>(out var box)) DestroyImmediate(box);
+            if (!TryGetComponent(out _modifier)) _modifier = gameObject.AddComponent<NavMeshModifier>();
+            _modifier.applyToChildren = true;
+            _modifier.ignoreFromBuild = true;
+            return;
+        }
+
         // 1. ClearsGridAfterPlacement objects (Racks, Doors) — agents pass through freely.
         if (Data.ClearsGridAfterPlacement)
         {
@@ -224,6 +234,16 @@ public class BuildingData : MonoBehaviour
 
         _obstacle.size   = new Vector3(gridSpaceX, Data.objHeight, gridSpaceZ);
         _obstacle.center = new Vector3(centerX, Data.objHeight * 0.45f, centerZ);
+        if (TryGetComponent<RoomWallHeight>(out var wall)) FitObstacle(wall.Height);
+    }
+
+    /// <summary>A lower room wall blocks no higher than it stands, or it would cut a hole in the deck above.</summary>
+    public void FitObstacle(float height)
+    {
+        if (_obstacle == null && !TryGetComponent(out _obstacle)) return;
+        height = Mathf.Min(height, Data.objHeight);
+        _obstacle.size = new Vector3(_obstacle.size.x, height, _obstacle.size.z);
+        _obstacle.center = new Vector3(_obstacle.center.x, height * 0.45f, _obstacle.center.z);
     }
 
     /// <summary>A pallet riding on a machine (a reach truck's PalletAnchor, a dock stocker's or jack's forks) must not carve the NavMesh: with

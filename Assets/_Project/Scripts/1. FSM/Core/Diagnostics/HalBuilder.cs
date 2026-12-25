@@ -116,8 +116,8 @@ namespace GameCore.Diagnostics
             }
 
             _grid = SceneLookup.Grid;
-            _validator = FindAnyObjectByType<PlacementValidator>();
-            _finalizer = FindAnyObjectByType<PlacementFinalizer>();
+            _validator = SceneLookup.Validator();
+            _finalizer = SceneLookup.Finalizer();
             _fsm = FindAnyObjectByType<PlacementStateMachine>();
             var buildMenu = FindAnyObjectByType<BuildMenuUI>();
             _registry = buildMenu != null ? buildMenu.registry : Resources.FindObjectsOfTypeAll<ObjDataRegistry>().FirstOrDefault();

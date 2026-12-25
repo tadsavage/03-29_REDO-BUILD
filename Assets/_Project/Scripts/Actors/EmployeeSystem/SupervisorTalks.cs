@@ -217,7 +217,7 @@ public class SupervisorTalks : MonoBehaviour
         if (f.sqrMagnitude > 0.04f) who.rotation = Quaternion.RotateTowards(who.rotation, Quaternion.LookRotation(f), 300f * Time.deltaTime);
     }
 
-    private static float Flat(Vector3 a, Vector3 b) { a.y = b.y = 0f; return Vector3.Distance(a, b); }
+    private static float Flat(Vector3 a, Vector3 b) => SameFloor.Distance(a, b);
 
     private static void Advance(Talk t, long now)
     {

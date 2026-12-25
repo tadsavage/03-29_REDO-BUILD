@@ -11,6 +11,7 @@ public class PlacedObject : MonoBehaviour
     public int gridX;
     public int gridY;
     public int rotation;
+    public int level;   // 0 = ground floor, 1 = second floor
     public string customData;
     public float worldSpaceYHeight = 0f; // World Y position for objects that need vertical height tracking (e.g., stacked pallets)
     // Absolute world-space position and rotation at save time. Only used for mobile objects

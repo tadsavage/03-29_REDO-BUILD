@@ -25,7 +25,7 @@ public class MessView : MonoBehaviour
         var r = go.GetComponent<MeshRenderer>();
         r.sharedMaterial = Resources.Load<Material>("Bathrooms/Sewage");
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        go.transform.position = MessService.Center(m.Source) + Vector3.up * (0.022f + 0.001f * (m.id % 5));
+        go.transform.position = MessService.Center(m.Source, m.level) + Vector3.up * (0.022f + 0.001f * (m.id % 5));
         v.Refresh();
         return v;
     }

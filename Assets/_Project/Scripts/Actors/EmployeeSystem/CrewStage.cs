@@ -150,7 +150,7 @@ public class CrewStage : MonoBehaviour
         }
         if (!p.there)
         {
-            Vector3 d = p.e.transform.position - p.spot; d.y = 0f;
+            Vector3 d = SameFloor.Gap(p.e.transform.position, p.spot);
             var nav = p.e.GetComponent<AiNavigation>();
             if (p.e.AssignedSlot != null) { BreakService.StepOffMachine(p.e); Walk(p); return; }   // was on the way to a machine and got on it after all
             if (d.magnitude > 1.1f && now - p.since < 30)

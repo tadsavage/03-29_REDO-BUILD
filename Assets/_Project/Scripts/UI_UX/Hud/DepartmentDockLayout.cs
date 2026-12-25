@@ -47,6 +47,7 @@ namespace GameCore.Hud
         {
             var z = Sizes[density];
             float w = RowEdges + QuadCount * (z.Quad + 2f * z.Gap);   // the quads beside BUILD
+            if (s_floorShown) w += z.Quad * 0.5f + 2f * z.Gap;
             foreach (var d in HudCatalog.Departments)
             {
                 if (d.DevOnly && !dev) continue;
@@ -74,6 +75,8 @@ namespace GameCore.Hud
                 quad.style.width = z.Quad;
                 quad.style.marginLeft = quad.style.marginRight = z.Gap;
             }
+            _floorTool.style.width = z.Quad * 0.5f;
+            _floorTool.style.marginLeft = _floorTool.style.marginRight = z.Gap;
             foreach (var sep in _seps) sep.style.marginLeft = sep.style.marginRight = z.SepGap;
         }
         private float _nextBadgePoll;
@@ -180,6 +183,7 @@ namespace GameCore.Hud
                 _quads.Add(MakeToolQuad("HudViewTools",
                     ("raise", "Raise walls"), ("lower", "Lower walls"), ("roof", "Show or hide the roof"), ("corgi", "Dev tools and dev settings")));
                 foreach (var quad in _quads) _row.Add(quad);
+                _row.Add(_floorTool = MakeFloorTool());
             }
 
             _dock.Add(_tray);
@@ -284,6 +288,30 @@ namespace GameCore.Hud
                 _toolCells[id] = cell;
             }
             return quad;
+        }
+
+        private static bool s_floorShown;
+        private VisualElement _floorTool;
+
+        /// <summary>One tall button that switches between the ground floor and the second floor. Only there once a second floor is.</summary>
+        private VisualElement MakeFloorTool()
+        {
+            var column = MakeToolQuad("HudFloorTool", ("floor", "Ground floor / 2nd floor"));
+            column.style.width = Sizes[0].Quad * 0.5f;
+            column.style.display = DisplayStyle.None;
+            column[0].style.width = column[0].style.height = Length.Percent(100);
+            s_floorShown = false;
+            return column;
+        }
+
+        /// <summary>Which floor is looked at: -1 = there is no second floor, so no button.</summary>
+        public void SetFloor(int level)
+        {
+            s_floorShown = level >= 0;
+            _floorTool.style.display = s_floorShown ? DisplayStyle.Flex : DisplayStyle.None;
+            SetToolLit("floor", level == 1);
+            var tex = IconSkin.Tool(level == 1 ? "floor2" : "floor");
+            if (tex != null) _toolCells["floor"][0].style.backgroundImage = new StyleBackground(tex);
         }
 
         /// <summary>Lights a tool quarter while its mode or setting is on.</summary>

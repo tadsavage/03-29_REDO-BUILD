@@ -22,6 +22,8 @@ public class CellIndicatorController : MonoBehaviour
     [SerializeField] private GameObject indicatorPrefab;
 
     [SerializeField] private PlacementGrid grid;
+    /// <summary>The floor being built on.</summary>
+    public void Use(PlacementGrid g) { ClearAll(); grid = g; }
 
     private float yOffset = 0.0f;
 
@@ -74,7 +76,7 @@ public class CellIndicatorController : MonoBehaviour
     {
         ClearActive();
 
-        float stackY = grid.GetStackHeight(cell);
+        float stackY = grid.BaseY + grid.GetStackHeight(cell);
 
         GameObject ind = GetIndicator();
         Vector3 pos = grid.GetCellCenter(cell);
@@ -95,7 +97,7 @@ public class CellIndicatorController : MonoBehaviour
 
         foreach (var cell in cells)
         {
-            float stackY = grid.GetStackHeight(cell);
+            float stackY = grid.BaseY + grid.GetStackHeight(cell);
 
             GameObject ind = GetIndicator();
             Vector3 pos = grid.GetCellCenter(cell);

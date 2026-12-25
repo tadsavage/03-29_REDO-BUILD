@@ -198,6 +198,7 @@ public class SavedObject
     public int x;    // Grid X
     public int y;    // Grid Y
     public int rot;  // Rotation index (0–3)
+    public int level;   // 0 = ground floor, 1 = second floor
     public string customData;
     public float worldY;  // World Y (absolute height) — used for stacked pallets on dock
 

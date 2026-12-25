@@ -10,6 +10,10 @@ public class PlacementGrid : MonoBehaviour
     public int Width = 50;
     public int Height = 50;
     public Vector3 Origin = Vector3.zero;
+    /// <summary>0 = the ground floor, 1 = the second floor (its own grid, made by <see cref="SecondFloor"/>).</summary>
+    [System.NonSerialized] public int Level;
+    /// <summary>World height this grid's stacks start at: 0 on the ground, the underside of the deck upstairs.</summary>
+    [System.NonSerialized] public float BaseY;
 
     [Header("Stacking Settings")]
     public float maxStackHeight = 9f;
@@ -301,7 +305,7 @@ public class PlacementGrid : MonoBehaviour
                 if (!isParentedChild && bd.RootCell == cell)
                 {
                     Vector3 pos = GetCellCenter(cell);
-                    pos.y = yPos;
+                    pos.y = BaseY + yPos;
 
                     var agent = entry.instance.GetComponent<NavMeshAgent>();
                     if (agent != null && agent.isActiveAndEnabled)
@@ -321,7 +325,7 @@ public class PlacementGrid : MonoBehaviour
             {
                 // Fallback for items without building data
                 Vector3 pos = GetCellCenter(cell);
-                pos.y = yPos;
+                pos.y = BaseY + yPos;
 
                 var agent = entry.instance.GetComponent<NavMeshAgent>();
                 if (agent != null && agent.isActiveAndEnabled)
@@ -784,7 +788,7 @@ public class PlacementGrid : MonoBehaviour
         // Populate from registry
         foreach (var placed in PlacedObjectRegistry.All)
         {
-            if (placed == null || placed.data == null)
+            if (placed == null || placed.data == null || placed.level != Level)
                 continue;
 
             // CRITICAL FIX: Use world position to determine the root cell for scene objects
@@ -880,7 +884,7 @@ public class PlacementGrid : MonoBehaviour
 
         foreach (var placed in PlacedObjectRegistry.All)
 {
-            if (placed == null || placed.data == null) continue;
+            if (placed == null || placed.data == null || placed.level != Level) continue;
 
             Vector2Int expected = new Vector2Int(placed.gridX, placed.gridY);
 

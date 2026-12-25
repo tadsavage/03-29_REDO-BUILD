@@ -352,6 +352,7 @@ public partial class HrService : MonoBehaviour
     /// <summary>Within this many metres with no wall in between.</summary>
     public static bool Sees(EmployeeIdentity a, EmployeeIdentity b, float meters)
     {
+        if (!SameFloor.Is(a.transform.position, b.transform.position)) return false;
         Vector3 from = a.transform.position + Vector3.up * 1.6f, to = b.transform.position + Vector3.up * 1.4f;
         if ((to - from).sqrMagnitude > meters * meters) return false;
         foreach (var h in Physics.RaycastAll(from, to - from, Vector3.Distance(from, to), ~0, QueryTriggerInteraction.Ignore))

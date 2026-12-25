@@ -163,6 +163,30 @@ namespace GameCore.Tests
         }
 
         [Test]
+        public void NobodyHired_NobodyAsks()
+        {
+            var s = new SanitationState { warnedDay = 1 };   // an older save that already warned an empty building
+            for (int i = 0; i < 500; i++) BathroomRules.Holding(s, true, false, false, 1, 4);
+            Assert.AreEqual(0, s.warnedDay);
+        }
+
+        [Test]
+        public void CrewAsks_AfterAnHourOnSite()
+        {
+            var s = new SanitationState();
+            for (int i = 0; i < 300; i++) BathroomRules.Holding(s, true, true, false, 1, 1);   // hired, still at home
+            Assert.AreEqual(0, s.warnedDay);
+            for (int i = 0; i < 59; i++) BathroomRules.Holding(s, true, true, true, 1, 2);
+            Assert.AreEqual(0, s.warnedDay);
+            BathroomRules.Holding(s, true, true, true, 1, 2);
+            Assert.AreEqual(2, s.warnedDay);
+            BathroomRules.Holding(s, true, true, false, 1, 3);   // gone home: the days keep running
+            Assert.AreEqual(2, s.warnedDay);
+            BathroomRules.Holding(s, false, true, true, 1, 3);
+            Assert.AreEqual(0, s.warnedDay);
+        }
+
+        [Test]
         public void Morale_NoneIsWorseThanDingy_IsWorseThanModern_IsWorseThanExecutive()
         {
             float Sum((float a, float b) x) => x.a + x.b;

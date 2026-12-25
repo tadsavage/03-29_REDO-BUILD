@@ -614,6 +614,7 @@ public class PlacementSystem : MonoBehaviour
             obj.x = entry.gridX;
             obj.y = entry.gridY;
             obj.rot = entry.rotation;
+            obj.level = entry.level;
             // Prefer the explicitly-recorded worldSpaceYHeight if set; otherwise use current transform Y
             obj.worldY = entry.worldSpaceYHeight > 0f ? entry.worldSpaceYHeight : entry.transform.position.y;
 
@@ -1056,7 +1057,7 @@ public class PlacementSystem : MonoBehaviour
             // that stacks on the correct restored instance.
             if (so.prefab != null && so.prefab.GetComponent<TruckController>() != null) continue;
 
-            var spawned = SpawnFromSave(so, objSave.x, objSave.y, objSave.rot, objSave.customData, objSave.worldY, objSave.hasTransform, objSave.pos, objSave.rotation);
+            var spawned = SpawnFromSave(so, objSave.x, objSave.y, objSave.rot, objSave.customData, objSave.worldY, objSave.hasTransform, objSave.pos, objSave.rotation, objSave.level);
             if (spawned != null && !string.IsNullOrEmpty(objSave.inventoryPalletId))
                 PalletMasterLink.Attach(spawned.gameObject, objSave.inventoryPalletId);
         }
@@ -1137,11 +1138,11 @@ public class PlacementSystem : MonoBehaviour
         ShiftDutyService.BeginLoad();   // hold the shift rules until the saved duty states are back (end of the coroutine below)
         StartCoroutine(RespawnEmployeesAfterDestroyFlush(save.employeeRecords ?? new List<EmployeeRecord>(), save.carriedPallets, save.parkedCars, save.dutyStates));
 
-        grid.RebuildFromRegistry();
+        RebuildGrids();
         ServiceLocator.Get<EconomyService>()?.RebuildFromRegistry();
         RoomService.Restore(save.rooms, save.storedOfficeExtras, save.officeWindows, grid);
         // Offices built before windows existed get theirs here.
-        RoomService.SyncWindows(grid, FindAnyObjectByType<PlacementFinalizer>(), registry);
+        RoomService.SyncWindows(grid, SceneLookup.Finalizer(), registry);
         if (RoomService.Windows.Count > 0) RoomService.Changed(walls: true);
 
         // ── INSTANTIATE PALLET VISUALS ──────────────────────────────────────
@@ -1154,7 +1155,7 @@ public class PlacementSystem : MonoBehaviour
 
         // Rebuild grid AGAIN after pallet visuals are instantiated, since they now affect cell occupancy
         // (This ensures the placement grid knows about restored pallets in lanes)
-        grid.RebuildFromRegistry();
+        RebuildGrids();
         GameCore.Building.Roof.RoofCeiling.LogExistingViolations(grid);   // fire-marshal rule: report, never remove
         GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();     // roof is derived from the walls, never saved
         CoolingService.Restore(save.cooling);
@@ -1244,7 +1245,7 @@ public class PlacementSystem : MonoBehaviour
         // Rebuild again now that the old objects' deferred Destroy() → Unregister has
         // completed — the RebuildFromRegistry called synchronously above (same frame as
         // ClearAll) still saw those about-to-be-destroyed objects.
-        grid.RebuildFromRegistry();
+        RebuildGrids();
         ServiceLocator.Get<EconomyService>()?.RebuildFromRegistry();
 
         // Refresh rack labels again (they were refreshed earlier, but grid rebuild may have
@@ -1386,8 +1387,10 @@ public class PlacementSystem : MonoBehaviour
     // LOAD GAME SPAWNING
     // ---------------------------------------------------------
     public PlacedObject SpawnFromSave(ObjDataSO so, int x, int y, int rot, string customData = "", float worldY = 0f, 
-                                      bool hasTransform = false, Vector3 pos = default, Quaternion rotation = default)
+                                      bool hasTransform = false, Vector3 pos = default, Quaternion rotation = default, int level = 0)
     {
+        if (level != 0) SecondFloor.Ensure();
+        var grid = level == 0 ? this.grid : SceneLookup.On(level);
         EnsureContainer();
         // A broken prefab reference must skip this one object, not throw out of ApplySaveData
         // and leave the whole load (and the loading screen) hanging.
@@ -1433,6 +1436,7 @@ public class PlacementSystem : MonoBehaviour
             return null;
         }
         po.Initialize(so, x, y, rot);
+        po.level = level;
         po.customData = customData;
         po.worldSpaceYHeight = worldPos.y; // Restore world-space Y for stacked objects
 
@@ -1546,7 +1550,7 @@ public class PlacementSystem : MonoBehaviour
             if (obj != null)
             {
                 Vector2Int cell = new Vector2Int(obj.gridX, obj.gridY);
-                grid.RemoveStackObject(cell, obj.gameObject, obj.data);
+                (SceneLookup.On(obj.level) ?? grid).RemoveStackObject(cell, obj.gameObject, obj.data);
 
                 // Destroy() is deferred to end-of-frame, but a load can synchronously Instantiate the
                 // NEW placed objects (including doors) later in this SAME call stack (see
@@ -1578,6 +1582,13 @@ public class PlacementSystem : MonoBehaviour
             Destroy(outbound.gameObject);
         }
         grid.InitializeGrid();
+        SecondFloor.Clear();
+    }
+
+    private void RebuildGrids()
+    {
+        grid.RebuildFromRegistry();
+        SecondFloor.Rebuild();
     }
     private void OnSlotSaveCompleted(int slotIndex)
     {

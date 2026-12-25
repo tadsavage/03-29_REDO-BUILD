@@ -6,6 +6,10 @@ public class PlacementFinalizer : MonoBehaviour
 {
     [SerializeField] private PlacementGrid _grid;
 
+    /// <summary>The second floor has a finalizer of its own.</summary>
+    public void Use(PlacementGrid grid) => _grid = grid;
+    public PlacementGrid Grid => _grid;
+
     // Original no-arg entry point
     public GameObject FinalizePlacement(
         Vector2Int root,
@@ -143,7 +147,10 @@ public class PlacementFinalizer : MonoBehaviour
         // Initialize PlacedObject
         var po = instance.GetComponent<PlacedObject>();
         if (po != null)
+        {
             po.Initialize(data, root.x, root.y, (int)(rotation / 90f));
+            po.level = _grid.Level;
+        }
 
         instance.GetComponent<MHEOperatorSlot>()?.NotifyPlaced();
 
@@ -213,7 +220,7 @@ public class PlacementFinalizer : MonoBehaviour
     // visibly clipped into the ground until something else moved them.
     public static float GetFloorTopY(PlacementGrid grid, Vector2Int cell)
     {
-        float topY = 0f;
+        float topY = grid.BaseY;
         var cellObjects = grid.GetObjectsInCell(cell);
         if (cellObjects == null) return topY;
 
