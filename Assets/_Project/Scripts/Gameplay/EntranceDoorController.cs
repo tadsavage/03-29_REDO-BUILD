@@ -118,6 +118,9 @@ public class EntranceDoorController : MonoBehaviour
     // ---------------------------------------------------------
     // TRIGGER — open / close
     // ---------------------------------------------------------
+    /// <summary>The part that swings.</summary>
+    public Transform Leaf => doorTransform;
+
     private bool IsAllowed(Collider other)
     {
         var tag = other.GetComponentInParent<AgentTypeTag>();
@@ -169,7 +172,7 @@ public class EntranceDoorController : MonoBehaviour
             doorTransform.localRotation = Quaternion.RotateTowards(
                 doorTransform.localRotation,
                 target,
-                speed * Time.deltaTime);
+                speed * JumpInPlayer.DoorDelta);
             yield return null;
         }
 

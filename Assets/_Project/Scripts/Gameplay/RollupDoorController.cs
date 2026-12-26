@@ -210,7 +210,7 @@ public class RollupDoorController : MonoBehaviour
         
         while (Vector3.Distance(doorPanel.localPosition, targetPos) > 0.001f)
         {
-            doorPanel.localPosition = Vector3.MoveTowards(doorPanel.localPosition, targetPos, speed * Time.deltaTime);
+            doorPanel.localPosition = Vector3.MoveTowards(doorPanel.localPosition, targetPos, speed * JumpInPlayer.DoorDelta);
             yield return null;
         }
         doorPanel.localPosition = targetPos;

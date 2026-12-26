@@ -68,6 +68,9 @@ public class ManDoorController : MonoBehaviour
             _allowedAgents = bd.Data.allowedAgents;
     }
 
+    /// <summary>The part that swings.</summary>
+    public Transform Leaf => doorTransform;
+
     private bool IsAllowed(Collider other)
     {
         var tag = other.GetComponentInParent<AgentTypeTag>();
@@ -120,7 +123,7 @@ public class ManDoorController : MonoBehaviour
             doorTransform.localRotation = Quaternion.RotateTowards(
                 doorTransform.localRotation,
                 targetRotation,
-                speed * Time.deltaTime
+                speed * JumpInPlayer.DoorDelta
             );
             yield return null;
         }

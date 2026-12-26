@@ -7,6 +7,15 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: JUMP IN (V): SOLID WAREHOUSE, STAIRS, REAL JUMP - compiled 0 errors, EditMode 730/731 (the old `WallHeights`), seen in Play, committed
+
+- The warehouse's own colliders are click areas (triggers) and stop nobody. `Actors/JumpInSolids` keeps solid copies of everything DRAWN within 8 m in a physics scene of its own; the walker (`JumpInWalker`, CharacterController) lives there, the visible body follows it and only carries a trigger for doors. Clicks, placement, trucks, staff never see the copies. Never add solid colliders to prefabs for the player.
+- Not solid on purpose: people, vines / grass / shrubs, leaves of swinging doors, effects (see-through, not glass). `JumpInSolids.IsSolid`. Dock shutters are solid and roll up from either side (`UpdateDockDoors`).
+- Doors also open while the game is paused (`JumpInPlayer.DoorDelta`, `UpdateDoors`). Climbing to the second floor switches `FloorView`; leaving puts the old floor back.
+- Jump 1.6 m (`JumpInMotion`, tested). Two states in `Resources/JumpIn/JumpInPlayer.controller`, played by `JumpPhase` = how fast the body rises or falls, no clock.
+- In a build a mesh without Read/Write becomes a box: anything the player must walk INSIDE or climb needs Read/Write on (`Stairs_Spiral.fbx` has it now).
+- Seen in Play (simulated keys): walls, dock edge, stair side, racks, dumpster, pallet stack (blocked, then jumped onto), exit stairs, spiral stair up and down, man door, dock door both ways, paused and running, V in and out. NOT seen: a real mouse / keyboard, the break-room table from above, a moving machine or truck hitting him, industrial stair, a trailer, a standalone build.
+
 ## 2026-12-25: TITLE MENU LINEUP CINEMATIC (made by GitHub Copilot) - EditMode 723/724 (the old `WallHeights`), seen in Play, committed
 
 - Before the FORK IT! card: top 5 by jobs finished (MVP last), or a rat with popcorn when the newest save has no staff. Only from `TitleMenu.unity`. Preview: `Tools > Lineup Cinematic`. `SessionLineupTracker` (saved as `SaveData.lastSessionLineup`), `StartupLineupCinematic`, `StartupCinematicAudio`. Workers are drawn silhouettes, not their avatars.

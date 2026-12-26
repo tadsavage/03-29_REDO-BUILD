@@ -9,27 +9,29 @@ public class ShopDoor : MonoBehaviour
     public AudioClip openClip, closeClip;
 
     private const float Seconds = 1.6f, Rolled = 0.05f, StayOpen = 1.5f;
-    private float _up, _nextLook, _openUntil;
+    private float _clock, _up, _nextLook, _openUntil;
     private bool _open;
     private AudioSource _audio;
 
     private void Update()
     {
-        if (Time.time >= _nextLook)
+        _clock += JumpInPlayer.DoorDelta;
+        if (_clock >= _nextLook)
         {
-            _nextLook = Time.time + 0.2f;
-            if (SomebodyClose()) _openUntil = Time.time + StayOpen;
-            bool want = Time.time < _openUntil;
+            _nextLook = _clock + 0.2f;
+            if (SomebodyClose()) _openUntil = _clock + StayOpen;
+            bool want = _clock < _openUntil;
             if (want != _open) { _open = want; Play(want ? openClip : closeClip); }
         }
         float goal = _open ? 1f : 0f;
         if (Mathf.Approximately(_up, goal)) return;
-        _up = Mathf.MoveTowards(_up, goal, Time.deltaTime / Seconds);
+        _up = Mathf.MoveTowards(_up, goal, JumpInPlayer.DoorDelta / Seconds);
         roll.localScale = new Vector3(1f, Mathf.Lerp(1f, Rolled, _up), 1f);
     }
 
     private bool SomebodyClose()
     {
+        if (JumpInPlayer.IsActive && Near(JumpInPlayer.Feet, 1.8f, 2f)) return true;
         foreach (var m in MachineCondition.All) if (m != null && Near(m.transform.position, 4.2f, 2.4f)) return true;
         if (EmployeeRegistry.Instance == null) return false;
         foreach (var e in EmployeeRegistry.Instance.All) if (e != null && e.isActiveAndEnabled && Near(e.transform.position, 1.8f, 2f)) return true;
