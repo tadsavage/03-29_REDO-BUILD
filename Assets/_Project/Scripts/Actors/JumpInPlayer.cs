@@ -16,6 +16,8 @@ public sealed class JumpInPlayer : MonoBehaviour
     private const float Gravity = 20f;
     private const float JumpSpeed = 6f;
     private const float InteractDistance = 3f;
+    private const float MaxZoom = 5f;
+    private const float ZoomPerClick = 0.6f;   // metres for one click of the wheel
     private const int JumpInVolumeLayer = 28;
 
     private Camera _camera;
@@ -29,7 +31,7 @@ public sealed class JumpInPlayer : MonoBehaviour
     private Volume _focusOverride;
     private VolumeProfile _focusProfile;
     private bool _addedVolumeLayer;
-    private float _vertical, _yaw, _pitch, _distance, _bob;
+    private float _vertical, _yaw, _pitch, _distance, _zoom, _bob;
     private bool _active, _looking;
     private CursorLockMode _previousLock;
     private bool _previousVisible;
@@ -84,7 +86,9 @@ public sealed class JumpInPlayer : MonoBehaviour
                 _pitch = Mathf.Clamp(_pitch - delta.y * 0.12f, -80f, 80f);
             }
             if (!UIInputGuard.IsPointerOverUIToolkit() || _looking)
-                _distance = Mathf.Clamp(_distance - mouse.scroll.ReadValue().y * 0.003f, 0f, 5f);
+                _zoom = Mathf.Clamp(_zoom - WheelClicks(mouse.scroll.ReadValue().y) * ZoomPerClick, 0f, MaxZoom);
+            _distance = Mathf.Lerp(_distance, _zoom, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            if (Mathf.Abs(_distance - _zoom) < 0.01f) _distance = _zoom;
             Move(keyboard);
             if (keyboard.eKey.wasPressedThisFrame && (_looking || !UIInputGuard.IsPointerOverUIToolkit())) Interact();
         }
@@ -95,6 +99,9 @@ public sealed class JumpInPlayer : MonoBehaviour
         }
         PositionCamera();
     }
+
+    /// <summary>One click of the wheel is 1 here (Input System, uniform scroll); with the platform's own numbers it is 120 on Windows.</summary>
+    private static float WheelClicks(float scroll) => Mathf.Abs(scroll) >= 30f ? scroll / 120f : scroll;
 
     private void Enter()
     {
@@ -156,8 +163,9 @@ public sealed class JumpInPlayer : MonoBehaviour
             _steps.spatialBlend = 0f;
         }
         _yaw = _camera.transform.eulerAngles.y;
+        _body.transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
         _pitch = 0f;
-        _distance = 0f;
+        _distance = _zoom = 0f;
         _vertical = 0f;
         _bob = 0f;
         _previousLock = Cursor.lockState;
