@@ -260,6 +260,7 @@ MonoBehaviour:
     - {fileID: 11400000, guid: 88e5f03ab0c8d9c479acf30af1e620e1, type: 2}
     - {fileID: 11400000, guid: 6a807ae6978461f4486fd64e556c98ee, type: 2}
     - {fileID: 11400000, guid: 7136f1c80618cec45add97ab35b5471f, type: 2}
+    - {fileID: 11400000, guid: 0129bbc18a3fda34992838f33ee2003b, type: 2}
   - id: Walls
     displayName: Walls
     icon: {fileID: 2800000, guid: fa57bfbed552d07478809fc1778425db, type: 3}
@@ -5281,8 +5282,6 @@ MonoBehaviour:
   _fatiguePerWorkDay: 15
   _overtimeFatigueMultiplier: 2
   _fatigueReplenishPerRestDay: 20
-  _skillPointsPerWorkDay: 0.5
-  _skillPointsPerOvertimeDay: 0.3
   _safetyPerWorkDay: 0.2
 --- !u!114 &2036422710
 MonoBehaviour:

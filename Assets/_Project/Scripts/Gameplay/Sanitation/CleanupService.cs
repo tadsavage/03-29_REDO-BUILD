@@ -72,7 +72,7 @@ public class CleanupService : MonoBehaviour
     /// <summary>Somebody from another job who does it on their own (skills Janitor's Best Friend and Plumber's Buddy).</summary>
     public static bool Volunteer(Mess m, EmployeeIdentity e)
     {
-        if (s_instance == null || m == null || m.Order != MessOrder.None || s_jobs.Exists(j => j.m == m) || !s_instance.Start(m, e)) return false;
+        if (s_instance == null || m == null || m.Order != MessOrder.None || s_jobs.Exists(j => j.m == m) || !s_instance.TryBegin(m, e)) return false;
         m.Order = MessOrder.Sanitation; s_asked[m.id] = GameWeek.NowMinute;
         SystemsLogWindow.Log($"{e.Record.employeeName} saw the mess and grabbed a mop.");
         return true;
@@ -122,13 +122,13 @@ public class CleanupService : MonoBehaviour
             if (m.Order != MessOrder.Sanitation || s_jobs.Exists(j => j.m == m)) continue;
             if (!s_asked.TryGetValue(m.id, out long at)) s_asked[m.id] = at = now;
             var e = Staff().Where(x => HrService.OnTheClock(x) && CrewStage.Available(x)).OrderBy(x => (x.transform.position - MessService.Center(m.Source, m.level)).sqrMagnitude).FirstOrDefault();
-            if (e != null && Start(m, e)) continue;
+            if (e != null && TryBegin(m, e)) continue;
             if (now - at > NobodyMinutes) { m.Order = MessOrder.None; SystemsLogWindow.Log("Nobody from sanitation could get to the mess."); }
         }
         Plumber(now);
     }
 
-    private bool Start(Mess m, EmployeeIdentity e)
+    private bool TryBegin(Mess m, EmployeeIdentity e)
     {
         var to = Stand(m, e.transform.position);
         var spot = CrewStage.Reachable(e, to, 1.6f);

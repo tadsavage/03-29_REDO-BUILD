@@ -203,6 +203,7 @@ namespace GameCore.TitleMenu
             bool splash = TitleSplash.ShouldRun;
             _holdRadio = splash;
             SetupAudio();
+            gameObject.AddComponent<TitleTruckPass>();   // a truck rolls past the open dock door now and then
 
             _saves = TitleSaveInfo.Scan();
             _newest = TitleSaveInfo.Newest(_saves);
@@ -1223,7 +1224,8 @@ namespace GameCore.TitleMenu
             if (_logo != null) Set(_logo, Prop.Opacity, 0f);
             if (_radio != null) Set(_radio, Prop.Opacity, 0f);
             foreach (var it in _main.items) Set(it.el, Prop.Opacity, 0f);
-            TitleSplash.Show(GetComponent<UIDocument>(), default,
+            LastSessionLineupData lineup = ResolveStartupLineup();
+            TitleSplash.Show(GetComponent<UIDocument>(), default, lineup,
                 onTitleImpact: () => { _holdRadio = false; if (_radioOn) NextTrack(); },
                 onFinished: () =>
                 {
@@ -1231,6 +1233,19 @@ namespace GameCore.TitleMenu
                     if (_holdRadio) { _holdRadio = false; if (_radioOn) NextTrack(); }
                     PlayIntro(false, -0.45f);
                 });
+        }
+
+        private LastSessionLineupData ResolveStartupLineup()
+        {
+            switch (SessionLineupTracker.DebugMode)
+            {
+                case LineupCinematicDebugMode.ForcePopulated:
+                    return SessionLineupTracker.DebugOverrideLineup ?? SessionLineupTracker.CreateDebugSampleLineup();
+                case LineupCinematicDebugMode.ForceEmptyRat:
+                    return new LastSessionLineupData();
+                default:
+                    return TitleSaveInfo.ReadLineup(_newest?.DataPath);
+            }
         }
 
         private void PlayIntro(bool fadeFromBlack, float shift = 0f)

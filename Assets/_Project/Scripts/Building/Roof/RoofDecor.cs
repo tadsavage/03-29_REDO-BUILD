@@ -37,7 +37,7 @@ namespace GameCore.Building.Roof
                     hash = ((hash * 31 + u.x) * 31 + u.y) * 31 + u.turns;
                 foreach (var l in RoofLadders.All)
                     hash = ((hash * 31 + l.x) * 31 + l.y) * 31 + l.side;
-                return hash;
+                return hash * 31 + Skylights.Version;
             }
         }
 
@@ -64,6 +64,14 @@ namespace GameCore.Building.Roof
                 var b = CoolingService.Footprint(u);
                 blocked.Add(new RectInt(b.xMin - 2, b.yMin - 2, b.width + 4, b.height + 4));
             }
+            // Nothing on a skylight, or between the sun and the patch it throws on the floor.
+            foreach (var s in Skylights.All)
+            {
+                var b = Skylights.Footprint(s);
+                blocked.Add(new RectInt(b.xMin - 1, b.yMin - 1, b.width + 2, b.height + 2));
+                var at = grid.WorldToCell(Skylights.Landing(b));
+                blocked.Add(new RectInt(at.x - 1, at.y - 1, 3, 3));
+            }
             foreach (var l in RoofLadders.All)
             {
                 var cell = new Vector2Int(l.x, l.y) - RoofLadders.Dir(l.side);
@@ -76,6 +84,7 @@ namespace GameCore.Building.Roof
             {
                 // Ladders and electrical boxes require a wall or their own functional installation.
                 if (child.name.Contains("Ladder |") || child.name.Contains("Electrical |")) continue;
+                if (child.name.Contains("Skylight")) continue;   // the player buys those now (2026-12-25)
                 var model = child.GetComponent<RoofDecorProp>();
                 if (model == null || model.size.x <= 0f || model.size.y <= 0f) continue;
                 models.Add(model);

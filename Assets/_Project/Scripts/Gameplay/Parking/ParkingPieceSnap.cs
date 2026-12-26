@@ -9,7 +9,8 @@ using UnityEngine;
 public class ParkingPieceSnap : MonoBehaviour
 {
     public const float AuthoredHeight = 1.062f;     // paint height above the origin as built by ParkingSetup
-    public const float Lift = 0.012f;               // above the ground, so the lines never z-fight
+    public const float Lift = 0.012f;               // plain asphalt: just above the ground
+    public const float PaintLift = 0.022f;          // parking and curbs: just above plain asphalt, so they never z-fight
 
     [SerializeField] private Transform surface;
     [SerializeField] private Transform[] stalls;
@@ -83,7 +84,9 @@ public class ParkingPieceSnap : MonoBehaviour
         }
         if (!ground.HasValue) return;
 
-        float wanted = ground.Value + Lift - transform.position.y - AuthoredHeight;          // shift from the authored height
+        var own = GetComponent<PlacedObject>();
+        float lift = own != null && PavingRules.IsBlankAsphalt(own.data) ? Lift : PaintLift;
+        float wanted = ground.Value + lift - transform.position.y - AuthoredHeight;          // shift from the authored height
         if (Mathf.Abs(wanted - _applied) < 0.002f) return;
         float delta = wanted - _applied;
         _applied = wanted;

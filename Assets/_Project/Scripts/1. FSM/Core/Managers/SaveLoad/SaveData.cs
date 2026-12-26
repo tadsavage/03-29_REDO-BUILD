@@ -25,6 +25,10 @@ public class SaveData
 
     public List<EmployeeRecord> employeeRecords = new();
 
+    // Last play session's per-employee WQ completions & underlying score for the startup lineup
+    // cinematic. Absent in older saves (empty entries → fallback check or empty-roster rat scene).
+    public LastSessionLineupData lastSessionLineup = new();
+
     // Per-lane operational config (max stack, usage, FIFO/LIFO). Empty in older saves.
     public List<LaneConfigEntry> laneConfigs = new();
 
@@ -148,6 +152,9 @@ public class SaveData
 
     // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
     public CoolingState cooling = new();
+
+    // Skylights the player put on the roof (Skylights). Not grid objects; an old save has none.
+    public GameCore.Building.Roof.SkylightState skylights = new();
 
     // The Associate Insight Survey: forms, score, when the next may run (SurveyService).
     public SurveyState survey = new();

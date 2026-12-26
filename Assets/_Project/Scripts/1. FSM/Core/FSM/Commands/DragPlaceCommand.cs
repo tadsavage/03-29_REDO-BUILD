@@ -30,6 +30,9 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
     private ObjDataSO _autoFloorData;
     private readonly List<GameObject> _autoFloorDisabled = new();
 
+    // Markings each dragged asphalt piece took away
+    private readonly List<PavingRules.Covered> _covered = new();
+
     private static bool IsGround(ObjDataSO d) =>
         d != null && (d.category == "Foundation" || d.category == "Grounds");
 
@@ -56,6 +59,7 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
     {
         _instances.Clear();
         _disabledFloors.Clear();
+        _covered.Clear();
 
         foreach (var cell in _cells)
         {
@@ -69,6 +73,13 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
             if (placed != null)
             {
                 _instances.Add(placed);
+
+                if (PavingRules.Replaces(_data))
+                {
+                    var covered = new PavingRules.Covered();
+                    covered.Take(_grid, System.Array.ConvertAll(_offsets, o => cell + o), placed, _money);
+                    _covered.Add(covered);
+                }
 
                 _money.Deduct(_data.cost);
                 _money.AddHourlyCost(_data.hourlyCost, FinanceCategory.ForHourlyCost(_data.category), _data.category);
@@ -213,6 +224,8 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
                 PublishBuildEvent(GameEvents.Build.OnObjectDeleted, instance.GetComponent<PlacedObject>());
         }
 
+        foreach (var covered in _covered) covered.Restore(_grid, _money);
+
         // 3. Re-enable displaced floors and reverse their refund
         bool revealedFloor = false;
         foreach (var floor in _disabledFloors)
@@ -249,6 +262,8 @@ public class DragPlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
 
     public override void Redo()
     {
+        foreach (var covered in _covered) covered.Remove(_grid, _money);
+
         // 1. Re-disable floors displaced by the original placement and re-apply their refund
         foreach (var floor in _disabledFloors)
             if (floor != null) floor.SetActive(false);

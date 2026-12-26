@@ -165,5 +165,55 @@ namespace GameCore.TitleMenu
                 if (!e.IsHal && (best == null || e.Ticks > best.Ticks)) best = e;
             return best;
         }
+
+        [Serializable]
+        private class LineupOnlySave
+        {
+            public LastSessionLineupData lastSessionLineup;
+            public List<EmployeeRecord> employeeRecords;
+        }
+
+        /// <summary>
+        /// Reads only the <c>lastSessionLineup</c> block (falling back to <c>employeeRecords</c> for
+        /// legacy saves written before lineup tracking existed) so the startup cinematic can display
+        /// the top 5 performers and MVP without loading the game scene.
+        /// Returns an empty <see cref="LastSessionLineupData"/> if missing, corrupt, or no save exists.
+        /// </summary>
+        public static LastSessionLineupData ReadLineup(string dataPath)
+        {
+            if (string.IsNullOrEmpty(dataPath) || !File.Exists(dataPath))
+                return new LastSessionLineupData();
+            try
+            {
+                string text = File.ReadAllText(dataPath);
+                var parsed = JsonUtility.FromJson<LineupOnlySave>(text);
+                if (parsed?.lastSessionLineup != null && parsed.lastSessionLineup.entries != null && parsed.lastSessionLineup.entries.Count > 0)
+                    return parsed.lastSessionLineup;
+
+                if (parsed?.employeeRecords != null && parsed.employeeRecords.Count > 0)
+                {
+                    var fallback = new LastSessionLineupData();
+                    for (int i = 0; i < parsed.employeeRecords.Count; i++)
+                    {
+                        var r = parsed.employeeRecords[i];
+                        if (r == null || string.IsNullOrEmpty(r.employeeGuid)) continue;
+                        fallback.entries.Add(new EmployeeSessionStats
+                        {
+                            employeeGuid = r.employeeGuid,
+                            employeeName = string.IsNullOrEmpty(r.employeeName) ? "WAREHOUSE PRO" : r.employeeName,
+                            role = r.role,
+                            wqTasksCompleted = r.career != null ? r.career.tasksToday : 0,
+                            underlyingScore = r.career != null ? r.career.tasksToday : 0,
+                        });
+                    }
+                    return fallback;
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[TitleMenu] Could not read lineup from save: {e.Message}");
+            }
+            return new LastSessionLineupData();
+        }
     }
 }

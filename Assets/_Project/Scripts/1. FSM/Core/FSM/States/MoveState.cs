@@ -219,6 +219,12 @@ public class MoveState : PlacementStateBase
             _fsm.EnterCooling(cooler);
             return;
         }
+        if (Mouse.current.leftButton.wasPressedThisFrame && !_raycast.IsPointerOverUI && GameCore.Building.Roof.Skylight.UnderMouse() is { } skylight)
+        {
+            ClearHoverHighlight();
+            _fsm.EnterSkylight(skylight);
+            return;
+        }
         if (Mouse.current.leftButton.wasPressedThisFrame && !_raycast.IsPointerOverUI && RoofLadder.UnderMouse() is { } ladder)
         {
             ClearHoverHighlight();

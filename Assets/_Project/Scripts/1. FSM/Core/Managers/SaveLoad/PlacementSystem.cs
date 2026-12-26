@@ -583,6 +583,7 @@ public class PlacementSystem : MonoBehaviour
         save.sanitation = MessService.Capture();
         save.maintenance = MaintenanceService.Capture();
         save.cooling = CoolingService.Capture();
+        save.skylights = GameCore.Building.Roof.Skylights.Capture();
         save.survey = SurveyService.Capture();
         save.hr = HrService.Capture();
         save.rooms = RoomService.Capture();
@@ -698,6 +699,9 @@ public class PlacementSystem : MonoBehaviour
         if (FormerEmployeeArchive.HasInstance)
             save.formerEmployees = FormerEmployeeArchive.Instance.Snapshot();
 
+        // Last-session lineup data for the pro-sports startup cinematic.
+        save.lastSessionLineup = SessionLineupTracker.CaptureForSave();
+
         // ── MHE OPERATOR CARRIED-PALLET PERSISTENCE ──────────────────────────
         // Any pallet currently riding an operator's forks/anchor mid-task (mid-putaway on a Reach
         // Truck, or the rare late-stage Dock Stocker carry) — see MHEOperatorPersistenceService.
@@ -720,7 +724,9 @@ public class PlacementSystem : MonoBehaviour
         MessService.Restore(null);
         MaintenanceService.Restore(null);
         CoolingService.Clear();   // back once the walls and the roof of the save stand
+        GameCore.Building.Roof.Skylights.Clear();
         if (tools != null) { tools.CancelAll(); tools.History?.Clear(); }   // nothing half drawn survives a load, and nothing from before it can be undone
+        SessionLineupTracker.ResetSession();
         // Employee world banners belong to the session that opened them. A load rebuilds the HUD and the staff, so a card left
         // up from before the load can be stranded on screen, swallowing clicks and camera drags. Clear them all first.
         EmployeeWorldBanners.Existing?.HideAll();
@@ -1162,6 +1168,7 @@ public class PlacementSystem : MonoBehaviour
         GameCore.Building.Roof.RoofCeiling.LogExistingViolations(grid);   // fire-marshal rule: report, never remove
         GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();     // roof is derived from the walls, never saved
         CoolingService.Restore(save.cooling);
+        GameCore.Building.Roof.Skylights.Restore(save.skylights);
         MaintenanceService.Restore(save.maintenance);
         MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
 

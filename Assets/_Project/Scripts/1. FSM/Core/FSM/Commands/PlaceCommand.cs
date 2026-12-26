@@ -49,6 +49,8 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
     private static bool IsGround(ObjDataSO d) =>
         d != null && (d.category == "Foundation" || d.category == "Grounds");
 
+    private PavingRules.Covered _covered;   // markings this asphalt took away
+
     public PlaceCommand(PlacementGrid grid, PlacementFinalizer finalizer,
         Vector2Int root, Vector2Int[] offsets, ObjDataSO data,
         float rotation, MoneyService money, Vector3? worldXZOverride = null)
@@ -74,6 +76,12 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
         if (_instance == null) return;
 
         _instance.SetActive(true);
+
+        if (PavingRules.Replaces(_data))
+        {
+            _covered = new PavingRules.Covered();
+            _covered.Take(_grid, System.Array.ConvertAll(_offsets, o => _root + o), _instance, _money);
+        }
 
         // Fire RackPlacedEvent if this is a racking object
         if (_data != null && _data.category == "Racking")
@@ -305,6 +313,7 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
 
         _money.Refund(_data.cost, _data.category);
         _money.RemoveHourlyCost(_data.hourlyCost, FinanceCategory.ForHourlyCost(_data.category), _data.category);
+        _covered?.Restore(_grid, _money);
 
         // Restore walls that were replaced by this door
         if (_replacedWalls.Count > 0)
@@ -370,6 +379,8 @@ public class PlaceCommand : PlacementCommandBase, IWallInstanceRelocatable
                 _money.RemoveHourlyCost(po.data.hourlyCost, FinanceCategory.ForHourlyCost(po.data.category), po.data.category);
             }
         }
+
+        _covered?.Remove(_grid, _money);
 
         // 1. Re-disable floors replaced by primary object
         foreach (var floor in _disabledFloors)

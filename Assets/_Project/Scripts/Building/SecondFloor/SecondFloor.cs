@@ -170,7 +170,8 @@ public static class SecondFloor
     public static bool IsBareFloor(Vector2Int c) => Founded(c) && Clear(c);
 
     /// <summary>May a stair stand on this? Bare floor only: a truck would unload into a stair on a staging lane.</summary>
-    public static bool MayCarryStair(ObjDataSO d) => !IsLane(d) && (d.isFloor || d.category == "Foundation" || d.category == "Grounds");
+    public static bool MayCarryStair(ObjDataSO d) => !IsLane(d) && (d.isFloor || d.category == "Foundation" || d.category == "Grounds"
+                                                               || d.canOverlapBufferCells || d.category == "Parking");   // paving lies under the floor
 
     static bool IsLane(ObjDataSO d) => d.objName == "Ship Lane";
 

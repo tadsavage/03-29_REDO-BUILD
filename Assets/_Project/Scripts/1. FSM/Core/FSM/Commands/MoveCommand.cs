@@ -72,8 +72,16 @@ public class MoveCommand : PlacementCommandBase
         _riders = riders ?? new List<RiderObject>();
     }
 
+    private PavingRules.Covered _covered;   // markings the moved asphalt took away
+
     public override void Execute()
     {
+        if (PavingRules.Replaces(_data))
+        {
+            _covered = new PavingRules.Covered();
+            _covered.Take(_grid, System.Array.ConvertAll(_newOffsets, o => _newRoot + o), _instance, _money);
+        }
+
         if (IsFoundation(_data))
             HandleReplacement(_newRoot, _newOffsets);
 
@@ -108,6 +116,7 @@ public class MoveCommand : PlacementCommandBase
 
         if (_replaced.Count > 0)
             RestoreReplaced();
+        _covered?.Restore(_grid, _money);
 
         // See the matching comment in Execute() -- Undo() repositions the same transforms back, so
         // it needs the same explicit sync.

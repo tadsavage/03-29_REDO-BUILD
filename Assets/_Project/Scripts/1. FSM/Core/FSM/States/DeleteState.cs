@@ -40,6 +40,7 @@ public class DeleteState : PlacementStateBase
     private bool _isDragging;
     private CoolingUnit _pressedCooler;
     private RoofLadder _pressedLadder;
+    private GameCore.Building.Roof.Skylight _pressedSkylight;
     private Vector3 _dragStartWorld;
     private Vector2Int _dragStartCell;
 
@@ -146,6 +147,21 @@ public class DeleteState : PlacementStateBase
             if (lmb.wasReleasedThisFrame && _pressedCooler == cooler)
             {
                 _fsm.History.Push(new SellCoolingCommand(_money, cooler.Record));
+                AudioManager.Play("Delete");
+            }
+            return;
+        }
+        var skylight = _isDragging ? null : GameCore.Building.Roof.Skylight.UnderMouse();
+        if (lmb.wasPressedThisFrame) _pressedSkylight = skylight;
+        if (skylight != null)
+        {
+            ClearHover();
+            _indicator.ClearAll();
+            skylight.Highlight();
+            hoverUI?.TickHover(true, "Skylight", GameCore.Building.Roof.Skylights.Price, 0, skylight.Model[0].transform.position + Vector3.up * 2f, Camera.main);
+            if (lmb.wasReleasedThisFrame && _pressedSkylight == skylight)
+            {
+                _fsm.History.Push(new GameCore.Building.Roof.SellSkylightCommand(_money, skylight.Record));
                 AudioManager.Play("Delete");
             }
             return;
@@ -406,8 +422,8 @@ public class DeleteState : PlacementStateBase
                     }
                     else
                     {
-                        // Redirect to foundation. Yard pads (no group) are ignored.
-                        targetBd = parentGround;
+                        // Redirect to foundation. Yard pads (no group) are ignored. Paint out on the yard is its own target.
+                        targetBd = parentGround != null ? parentGround : PavingRules.IsMarking(bd.Data) ? bd : null;
                     }
                 }
                 else
@@ -415,27 +431,17 @@ public class DeleteState : PlacementStateBase
                     // Non-floor objects (racks, walls) are directly deletable
                     targetBd = bd;
 
-                    // Flat paving (asphalt / curbs) lies under whatever stands on it: when something else
-                    // is in this cell, delete THAT, not the paving beneath it.
-                    if (bd.Data.canOverlapBufferCells)
-                    {
-                        var above = _grid.GetObjectsInCell(cell);
-                        if (above != null)
-                        {
-                            for (int i = above.Count - 1; i >= 0; i--)
-                            {
-                                var e = above[i];
-                                if (e.instance == null || !e.instance.activeSelf || e.data == null) continue;
-                                if (e.data.canOverlapBufferCells || e.data.isFloor || e.data.ignorePlacementRules || e.data.ClearsGridAfterPlacement) continue;
-                                // Only what may stand on paving (a guard shack's reserved strip must not catch the click)
-                                if (e.data.category != "Barrier" && e.data.category != "Flavor") continue;
-                                var other = e.instance.GetComponent<BuildingData>();
-                                if (other != null && other.GetComponent<EmployeeIdentity>() == null) { targetBd = other; break; }
-                            }
-                        }
-                    }
                 }
             }
+        }
+
+        // Asphalt is first down, last out (PavingRules): what lies on the pointed square goes first, and a piece with
+        // something on any of its squares stays.
+        if (targetBd != null && PavingRules.Layer(targetBd.Data) < 2)
+        {
+            var above = PavingRules.TopOn(_grid, cell, targetBd);
+            if (above != null) targetBd = above;
+            if (PavingRules.HasSomethingOn(_grid, targetBd)) targetBd = null;
         }
 
         BuildingHighlighter newHover = targetBd != null ? targetBd.GetComponent<BuildingHighlighter>() : null;
@@ -770,7 +776,6 @@ public class DeleteState : PlacementStateBase
         HashSet<BuildingHighlighter> newDeleteTargets = new HashSet<BuildingHighlighter>();
         HashSet<BuildingHighlighter> newHighlightTargets = new HashSet<BuildingHighlighter>();
         _revertCells.Clear();
-        var swept = new HashSet<Vector2Int>(footprint);
 
         foreach (var cell in footprint)
         {
@@ -786,7 +791,7 @@ public class DeleteState : PlacementStateBase
                     var entry = objs[i];
                     if (entry.data != null && entry.data.isFloor && !IsFoundationData(entry.data)) continue;
                     // Asphalt / curbs lie at the bottom but come last in the list: whatever stands on them goes first.
-                    if (entry.data != null && entry.data.canOverlapBufferCells && PavingIsCovered(entry.instance, cell, swept)) continue;
+                    if (entry.instance != null && PavingRules.HasSomethingOn(_grid, entry.instance.GetComponent<BuildingData>())) continue;
                     if (entry.instance != null)
                     {
                         if (entry.instance.GetComponent<EmployeeIdentity>() != null) continue; // employees: terminate, not delete
@@ -927,27 +932,6 @@ public class DeleteState : PlacementStateBase
             _isDragging = false;
             _indicator.ClearAll();
         }
-    }
-
-    /// <summary>Top down: a paving piece stays while this swipe also catches a slab lying on it (one 8x8 asphalt can carry many
-    /// slabs), or a barrier / prop in this very cell. The next swipe takes the paving.</summary>
-    private bool PavingIsCovered(GameObject paving, Vector2Int cell, HashSet<Vector2Int> swept)
-    {
-        if (HasActive(cell, d => d.category == "Barrier" || d.category == "Flavor")) return true;
-        var bd = paving != null ? paving.GetComponent<BuildingData>() : null;
-        if (bd == null || bd.Offsets == null) return HasActive(cell, IsFoundationData);
-        foreach (var o in bd.Offsets)
-            if (swept.Contains(bd.RootCell + o) && HasActive(bd.RootCell + o, IsFoundationData)) return true;
-        return false;
-    }
-
-    private bool HasActive(Vector2Int cell, System.Predicate<ObjDataSO> match)
-    {
-        var objs = _grid.GetObjectsInCell(cell);
-        if (objs == null) return false;
-        foreach (var e in objs)
-            if (e.instance != null && e.instance.activeSelf && e.data != null && match(e.data)) return true;
-        return false;
     }
 
     private void ClearDragHighlights()

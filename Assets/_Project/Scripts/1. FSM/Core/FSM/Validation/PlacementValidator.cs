@@ -70,6 +70,14 @@ public class PlacementValidator : MonoBehaviour
         if (GameCore.Building.Roof.RoofCeiling.IsRackTooTall(_grid, root, offsets, data, ignore))
             return false;
 
+        // Plain asphalt goes under anything, over any height (2026-12-25, PavingRules): only the grid's edge stops it.
+        if (PavingRules.IsBlankAsphalt(data))
+        {
+            foreach (var o in offsets)
+                if (!IsSingleCellValid(root + o, data, ignore)) return false;
+            return true;
+        }
+
         // --- 2. LEVEL SURFACE CHECK ---
         // When placing a door that replaces walls, exclude replaceable-wall heights from
         // the comparison so that partial-wall coverage doesn't fail the check.
@@ -264,6 +272,9 @@ public class PlacementValidator : MonoBehaviour
         if (!_grid.IsInsideGrid(cell))
             return false;
 
+        if (PavingRules.IsBlankAsphalt(data))
+            return true;
+
         var list = _grid.GetObjectsInCell(cell);
         if (list == null || list.Count == 0)
             return true;
@@ -280,6 +291,10 @@ public class PlacementValidator : MonoBehaviour
                 continue;
 
             bool entryIsGround = IsGround(entry.data);
+
+            // Paint never goes on paint: the two would flicker through each other (PavingRules).
+            if (PavingRules.IsMarking(data) && PavingRules.IsMarking(entry.data))
+                return false;
 
             // 1. Placing Ground/Foundation: only allowed to sit on top of Floor tiles.
             // Another Foundation/Ground already here always blocks placement — letting

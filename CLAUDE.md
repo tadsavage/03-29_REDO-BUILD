@@ -7,6 +7,27 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-25: TITLE MENU LINEUP CINEMATIC (made by GitHub Copilot) - EditMode 723/724 (the old `WallHeights`), seen in Play, committed
+
+- Before the FORK IT! card: top 5 by jobs finished (MVP last), or a rat with popcorn when the newest save has no staff. Only from `TitleMenu.unity`. Preview: `Tools > Lineup Cinematic`. `SessionLineupTracker` (saved as `SaveData.lastSessionLineup`), `StartupLineupCinematic`, `StartupCinematicAudio`. Workers are drawn silhouettes, not their avatars.
+- Title warehouse: `TitleTruckPass` (added by the controller at runtime) sends a silhouette of the LTL truck slowly past the open dock door, first after 6 s, then every 30 to 60 s, either way. Meshes only, `TitleMenu/Resources/TitleTruck/` (own shader that takes little fog). Scene file not touched. Seen in Play left to right only; no engine sound.
+- Brought over file by file from branch `tadsavage-startup-lineup-cinematic`. **Its roof commit `2592a28b6` was left out on purpose** (a second skylight system): do not merge that branch whole.
+
+## 2026-12-25: THE ROOF SHADES, SKYLIGHTS YOU BUY - compiled, seen in Play on all three presets, committed
+
+- `Building/Roof/RoofShade` = one shadows-only mesh over every roofed square, so the inside is shaded even with the roof faded or hidden. Skylight holes are cut into it (`RoofShadeRules.Cut`, tested).
+- Skylight = item 1017, $6,000, Build > Equipment. `Skylights` (records, `SaveData.skylights`, numbers) / `SkylightService` / `Skylight` (bluish grey-white shafts, floor pool, dust: his choice of colour) / `SkylightTools` (place, sell, move). Not a grid object: Delete and Move ask it themselves. Rebuild: `Tools > Roof > Build Skylight`.
+- Shadow distance raised: Good 60 -> 75, Toaster 35 -> 75 (at 35 the shade stopped short when zoomed out). No frame time difference measured in the Editor.
+- Seen in Play: buy, place, delete, drag with a simulated mouse; undo / redo, sell, save + load by command. NOT seen: his own mouse, a skylight over a second floor or over racks, night, a standalone build.
+- Later: the shafts fall STRAIGHT down (his arrows; no lean, R only turns the glass) and reach the floor (`Skylight.ShaftFade`, tested; the old fade used `SmoothStep` as an edge function).
+- Then (his words): half the strength, and a cone twice as wide at the floor (`Skylight.Spread`, pool and dust follow). Seen in Play; light on vs off within 0.5 ms on Ultra, Good and Toaster (Editor).
+
+## 2026-12-25: ASPHALT RULES - EditMode 714/715 (the old `WallHeights`), seen in Play, committed
+
+- His rules: asphalt is first down, last out. Everything outside the parking family goes on top of it (stairs too). Asphalt laid on parking / curbs / lanes removes them, and asphalt pieces its own size or smaller; a curb removes the asphalt under it (any size, whole). Undo returns them. Delete takes what is on top first.
+- `FSM/Core/FSM/Commands/PavingRules.cs` (tested). Parking paint sits 1 cm above plain asphalt (`ParkingPieceSnap`), so overlaps in old saves no longer flicker. Paint never goes on paint (refused).
+- NOT seen: a real mouse, drag-placing asphalt, moving it, a swipe delete.
+
 ## 2026-12-25: LEVELS, EXPERIENCE, SKILL TREES, LEVEL-UP SHOW (round 1) - compiled 0 errors, EditMode 696/697 (the old `WallHeights`), seen in Play, NOT committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-25-employee-skills*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Round 2 = traits every 5th level, second jobs, Self-Starter ("Not available yet" now); the union comes LAST. Both only after he has played round 1.

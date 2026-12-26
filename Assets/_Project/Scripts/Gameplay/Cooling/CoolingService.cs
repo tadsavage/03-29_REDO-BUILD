@@ -119,6 +119,7 @@ public class CoolingService : MonoBehaviour
             if (r != room) return "Not over two rooms";
         }
         foreach (var u in s_state.units) if (u.id != ignoreId && Footprint(u).Overlaps(rect)) return "Another unit is in the way";
+        if (GameCore.Building.Roof.Skylights.Overlaps(rect)) return "A skylight is in the way";
         return null;
     }
 

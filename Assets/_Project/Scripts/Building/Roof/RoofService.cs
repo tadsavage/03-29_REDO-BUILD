@@ -16,8 +16,8 @@ namespace GameCore.Building.Roof
     /// (same vertices, so nothing visibly changes). Removed roof lifts away and shrinks.
     ///
     /// Three modes on the ROOF button (<see cref="RoofMode"/>). Regular: visible while the walls are fully raised, and
-    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. Renderers cast no shadows, have no colliders and
-    /// sit on Ignore Raycast, so the roof never takes a click.
+    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. The drawn roof casts no shadows (RoofShade does that, always), has no colliders and
+    /// sits on Ignore Raycast, so the roof never takes a click.
     /// </summary>
     public class RoofService : MonoBehaviour
     {
@@ -280,6 +280,8 @@ namespace GameCore.Building.Roof
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             gameObject.AddComponent<RoofDecor>();
+            gameObject.AddComponent<SkylightService>();
+            gameObject.AddComponent<RoofShade>();
             _mats = new[]
             {
                 Resources.Load<Material>("Materials/Roof/RoofMembrane"),

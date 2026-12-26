@@ -92,6 +92,7 @@ public class PlacementStateMachine : MonoBehaviour
     private RoomBuildState _roomState;
     private CoolingBuildState _coolingState;
     private RoofLadderBuildState _ladderState;
+    private GameCore.Building.Roof.SkylightBuildState _skylightState;
 
     public int DebugStackDepth => _stateStack.Count;
 
@@ -179,6 +180,7 @@ public class PlacementStateMachine : MonoBehaviour
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
                 else if (data != null && data.id == CoolingRules.ItemId) { FloorView.Set(0); EnterCooling(null); }
                 else if (data != null && data.id == CoolingRules.LadderId) { FloorView.Set(0); EnterLadder(null); }
+                else if (data != null && data.id == GameCore.Building.Roof.Skylights.ItemId) { FloorView.Set(0); EnterSkylight(null); }
                 else if (data != null && data.id == SecondFloorRules.DeckId) EnterDeck();
                 else if (data != null && SecondFloorRules.IsStair(data.id)) EnterStair(data);
                 else EnterBuild(data);
@@ -814,6 +816,15 @@ private void HandleIdleHover(bool tickRaycast = true)
         _ladderState ??= new RoofLadderBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
         _ladderState.Set(move);
         SetState(_ladderState, push: move == null);
+    }
+
+    /// <summary>A skylight on the roof: a new one, or <paramref name="move"/> picked up again.</summary>
+    public void EnterSkylight(GameCore.Building.Roof.Skylight move)
+    {
+        if (_currentState == _skylightState) CancelAll();
+        _skylightState ??= new GameCore.Building.Roof.SkylightBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
+        _skylightState.Set(move);
+        SetState(_skylightState, push: move == null);
     }
 
     public void EnterDelete() => SetState(_deleteState);
