@@ -243,7 +243,7 @@ public static class SessionLineupTracker
                 new() { employeeGuid = "dbg-2", employeeName = "MARGE 'PALLET'",  role = EmployeeRole.ReachTruckOperator,  wqTasksCompleted = 35, underlyingScore = 35 },
                 new() { employeeGuid = "dbg-3", employeeName = "GARY FORK",       role = EmployeeRole.OrderSelector,       wqTasksCompleted = 29, underlyingScore = 29 },
                 new() { employeeGuid = "dbg-4", employeeName = "LENA STACKS",     role = EmployeeRole.Receiver,            wqTasksCompleted = 24, underlyingScore = 24 },
-                new() { employeeGuid = "dbg-5", employeeName = "RICKY TAPE",      role = EmployeeRole.SanitationPorter,    wqTasksCompleted = 18, underlyingScore = 18 },
+                new() { employeeGuid = "dbg-5", employeeName = "RICKY TAPE",      role = EmployeeRole.Sanitation,          wqTasksCompleted = 18, underlyingScore = 18 },
                 new() { employeeGuid = "dbg-6", employeeName = "BENCH WARMER",    role = EmployeeRole.OrderSelector,       wqTasksCompleted = 9,  underlyingScore = 9  },
             }
         };

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 /// <summary>
@@ -1027,7 +1026,7 @@ public sealed class StartupLineupCinematic
         EmployeeRole.ReachTruckOperator  => CyanSpot,
         EmployeeRole.OrderSelector       => ForkYellow,
         EmployeeRole.Receiver            => Hex(0x52FF9C),
-        EmployeeRole.SanitationPorter    => Hex(0xB88CFF),
+        EmployeeRole.Sanitation          => Hex(0xB88CFF),
         _                                => OffWhite,
     };
 
