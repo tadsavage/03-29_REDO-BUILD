@@ -284,7 +284,7 @@ public class NegotiatorStage : MonoBehaviour
         {
             var list = new List<string>();
             foreach (var p in lib.VariantsFor(gender, slot))
-                if (p.ObjectName.IndexOf(contains, System.StringComparison.OrdinalIgnoreCase) >= 0 && !p.ObjectName.ToUpper().Contains("NSFW")) list.Add(p.ObjectName);
+                if (p.WornIn == GearClimate.None && p.ObjectName.IndexOf(contains, System.StringComparison.OrdinalIgnoreCase) >= 0 && !p.ObjectName.ToUpper().Contains("NSFW")) list.Add(p.ObjectName);
             return list.Count == 0 ? null : list[rng.Next(list.Count)];
         }
         string shirt = Pick("torso", "Tshirt"); if (shirt != null) ov["torso"] = shirt;

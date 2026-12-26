@@ -265,7 +265,8 @@ namespace GameCore.Inventory
             _pendingShipments.Add(shipment);
             foreach (var li in items) RecordPurchaseCost(li.SkuId, li.Quantity, li.UnitCost);
 
-            int cost = shipment.TotalCost;
+            if (SkillEffects.Best("recv.golden_stamp", false) > 0) shipment.Discount = shipment.TotalCost / 100;
+            int cost = shipment.TotalCost - shipment.Discount;
             // Deduct(), not RemoveCapital(): this is a one-time purchase, and Deduct is what routes it
             // into the Spent Today panel's Purchases section instead of being counted as hourly upkeep.
             if (cost > 0) _moneyService?.Deduct(cost, "Inventory");
@@ -328,7 +329,7 @@ namespace GameCore.Inventory
             // under ("Inventory" for goods, Transportation for freight) instead of being booked as
             // Case Pick income — a cancelled PO was never picked or sold.
             if (shipment.PlayerOrdered && shipment.TotalCost > 0)
-                _moneyService?.ReverseDeduct(shipment.TotalCost, "Inventory");
+                _moneyService?.ReverseDeduct(shipment.TotalCost - shipment.Discount, "Inventory");
             if (shipment.PlayerOrdered && shipment.DeliveryFee > 0)
                 _moneyService?.ReverseDeduct(shipment.DeliveryFee, FinanceCategory.Transportation);
 
@@ -558,6 +559,7 @@ namespace GameCore.Inventory
                 li.Dropped = true;
                 credited += li.TotalCost;
             }
+            credited = shipment.Paid(credited);
 
             if (credited > 0)
                 // A refund for freight that never arrived - un-spend the purchase (like a cancelled PO) rather than booking it as Case Pick INCOME (Tad, 2026-10-11).
@@ -697,6 +699,7 @@ namespace GameCore.Inventory
                     playerOrdered = s.PlayerOrdered,
                     isSalvage = s.IsSalvage,
                     deliveryFee = s.DeliveryFee,
+                    discount = s.Discount,
                     isBackfillPending = s.IsBackfillPending
                 };
                 foreach (var li in s.LineItems)
@@ -740,6 +743,7 @@ namespace GameCore.Inventory
                     PlayerOrdered = snap.playerOrdered,
                     IsSalvage = snap.isSalvage,
                     DeliveryFee = snap.deliveryFee,
+                    Discount = snap.discount,
                     IsBackfillPending = snap.isBackfillPending
                 };
                 foreach (var liSnap in snap.lineItems)

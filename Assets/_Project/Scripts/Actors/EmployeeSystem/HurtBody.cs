@@ -14,6 +14,8 @@ public class HurtBody : MonoBehaviour
     private readonly List<Behaviour> _off = new();
     private Vector3 _face;
     private bool _onBack;
+    /// <summary>Somebody else turns and walks this body (a tech on the roof).</summary>
+    public bool Free;
 
     public static HurtBody Take(EmployeeIdentity e)
     {
@@ -73,7 +75,7 @@ public class HurtBody : MonoBehaviour
     private void Update()
     {
         _face.y = 0f;
-        if (!_onBack && _face.sqrMagnitude > 0.01f)
+        if (!Free && !_onBack && _face.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(_face), 360f * Time.deltaTime);
     }
 

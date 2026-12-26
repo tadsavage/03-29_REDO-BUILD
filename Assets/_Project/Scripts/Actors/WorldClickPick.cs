@@ -49,6 +49,7 @@ public static class WorldClickPick
             var h = hits[i];
             var c = h.collider;
             if (c == null) continue;
+            if (JumpInPlayer.IsOwnCollider(c)) continue;
             if (c.isTrigger && !IsClickTarget(c)) continue;
             if (_groundLayer >= 0 && c.gameObject.layer == _groundLayer) continue;
             if (c.GetComponentInParent<PalletJackParkingSpot>() != null && c.GetComponentInParent<EquipmentBattery>() == null) continue;

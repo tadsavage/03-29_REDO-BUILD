@@ -16,6 +16,7 @@ public static class RoleColors
             case EmployeeRole.TruckDriver:         return new Color32(205, 150, 60, 255);
             case EmployeeRole.HR:                  return new Color32(226, 104, 166, 255);
             case EmployeeRole.Buyer:               return new Color32(214, 182, 50, 255);
+            case EmployeeRole.RefrigerationTech:   return new Color32(96, 200, 240, 255);   // ice blue
             default:                               return new Color32(130, 150, 170, 255);
         }
     }

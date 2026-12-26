@@ -555,6 +555,9 @@ namespace GameCore.Actors
             // should be driven by priority only, not by which lane happens to be closest to this truck.
             WorkTask best = null;
             WorkTask bestBlocker = null;
+            // Skill Never Drives Empty: among jobs that are equally urgent, the one closest by. Priority still decides first.
+            bool nearest = _operatorSlot != null && _operatorSlot.CurrentOperator != null && SkillEffects.Rank(_operatorSlot.CurrentOperator.Record, "reach.never_drives_empty") > 0;
+            float bestWay = -1f;
 
             foreach (var t in pending)
             {
@@ -673,8 +676,13 @@ namespace GameCore.Actors
                 }
 
                 // Higher Priority value wins (Replenish defaults to 250, Putaway to 100).
-                if (best == null || t.Priority > best.Priority)
-                    best = t;
+                if (best == null || t.Priority > best.Priority) { best = t; bestWay = -1f; }
+                else if (nearest && t.Priority == best.Priority)
+                {
+                    if (bestWay < 0f) bestWay = WayTo(best);
+                    float way = WayTo(t);
+                    if (way < bestWay) { best = t; bestWay = way; }
+                }
             }
 
             if (bestBlocker != null) best = bestBlocker;
@@ -2745,7 +2753,7 @@ namespace GameCore.Actors
             while (_forks != null && _forks.localPosition.y > _forkRestLocalY + 0.005f)
             {
                 if (_busy) yield break;
-                float y = Mathf.MoveTowards(_forks.localPosition.y, _forkRestLocalY, _forkLiftSpeed * Time.deltaTime);
+                float y = Mathf.MoveTowards(_forks.localPosition.y, _forkRestLocalY, _forkLiftSpeed * SkillEffects.ReachForks(_operatorSlot) * Time.deltaTime);
                 _forks.localPosition = new Vector3(_forks.localPosition.x, y, _forks.localPosition.z);
                 yield return null;
             }
@@ -2948,7 +2956,7 @@ namespace GameCore.Actors
         {
             while (Mathf.Abs(forks.localPosition.y - targetLocalY) > 0.005f)
             {
-                forks.localPosition = new Vector3(forks.localPosition.x, Mathf.MoveTowards(forks.localPosition.y, targetLocalY, _forkLiftSpeed * WorkPace.Skill(_operatorSlot != null ? _operatorSlot.CurrentOperator : null) * Time.deltaTime), forks.localPosition.z);
+                forks.localPosition = new Vector3(forks.localPosition.x, Mathf.MoveTowards(forks.localPosition.y, targetLocalY, _forkLiftSpeed * WorkPace.Skill(_operatorSlot != null ? _operatorSlot.CurrentOperator : null) * SkillEffects.ReachForks(_operatorSlot) * Time.deltaTime), forks.localPosition.z);
                 yield return null;
             }
             forks.localPosition = new Vector3(forks.localPosition.x, targetLocalY, forks.localPosition.z);
@@ -3058,6 +3066,14 @@ namespace GameCore.Actors
             if (front == null) return rear;
             if (rear  == null) return front;
             return Vector3.Dot(front.position, depthAxis) >= Vector3.Dot(rear.position, depthAxis) ? front : rear;
+        }
+
+        /// <summary>Straight metres to where a job starts; far away when that is not known.</summary>
+        private float WayTo(WorkTask t)
+        {
+            var pallet = string.IsNullOrEmpty(t.PalletId) ? null : PalletMasterLink.Find(t.PalletId);
+            var at = pallet != null ? pallet.transform : FindLocationTransform(t.FromLocation);
+            return at == null ? 9999f : Vector3.Distance(new Vector3(at.position.x, transform.position.y, at.position.z), transform.position);
         }
 
         private static Transform FindLocationTransform(string address)

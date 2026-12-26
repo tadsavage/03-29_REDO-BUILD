@@ -32,7 +32,31 @@ namespace GameCore.Tests
             Assert.Greater(mesh.GetIndices(RoofMeshBuilder.SubMembrane).Length, 0);
             Assert.AreEqual(0, mesh.GetIndices(RoofMeshBuilder.SubInsulation).Length);
             Assert.AreEqual(0, mesh.GetIndices(RoofMeshBuilder.SubSteel).Length);
-            Assert.AreEqual(DeckY, mesh.bounds.max.y, 0.05f);
+            Assert.AreEqual(WallTopY, mesh.bounds.max.y, 0.05f);
+        }
+
+        [TestCase(1, 0, -1f, 0f)]
+        [TestCase(0, 1, 0f, -1f)]
+        [TestCase(-1, 0, 1f, 0f)]
+        [TestCase(0, -1, 0f, 1f)]
+        public void WallEdge_HasInwardFacingParapet(int dx, int dz, float nx, float nz)
+        {
+            var roof = new bool[3, 3];
+            var walls = new bool[3, 3];
+            roof[1, 1] = true;
+            walls[1 + dx, 1 + dz] = true;
+            var parts = new RoofMeshBuilder.MeshParts();
+            Builder().AddCell(new Vector2Int(1, 1), roof, walls, parts);
+            var mesh = parts.ToMesh();
+            var indices = mesh.GetIndices(RoofMeshBuilder.SubCoping);
+            Assert.AreEqual(6, indices.Length);
+            var vertices = mesh.vertices;
+            var normal = Vector3.Cross(vertices[indices[1]] - vertices[indices[0]],
+                                       vertices[indices[2]] - vertices[indices[0]]).normalized;
+            Assert.That(Vector3.Dot(normal, new Vector3(nx, 0f, nz)), Is.GreaterThan(0.999f));
+            foreach (var index in indices)
+                Assert.That(vertices[index].y, Is.EqualTo(DeckY).Within(0.001f).Or.EqualTo(WallTopY).Within(0.001f));
+            Object.DestroyImmediate(mesh);
         }
 
         [Test]

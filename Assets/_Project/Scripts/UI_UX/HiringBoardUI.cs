@@ -151,6 +151,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         _hApplicant  = root.Q<Label>("hb-h-applicant");
         _hPosition   = root.Q<Label>("hb-h-position");
         _hExperience = root.Q<Label>("hb-h-experience");
+        if (_hExperience != null) _hExperience.style.display = DisplayStyle.None;   // everybody starts at level 1: nothing to sort
         _hSalary     = root.Q<Label>("hb-h-salary");
 
         // Full-screen, unclipped layer so cards can fly past the modal edges.
@@ -573,12 +574,12 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
         var roleName = new Label(c.role.DisplayName().ToUpper());
         roleName.AddToClassList("hb-band-role");
         band.Add(roleName);
-        string ribbon = c.counterAccepted ? "DEAL!" : c.yearsExperience >= 8 ? "VETERAN" : c.yearsExperience <= 2 ? "ROOKIE" : null;
+        string ribbon = c.counterAccepted ? "DEAL!" : null;   // everybody is a rookie now
         if (ribbon != null)
         {
             var r = new Label(ribbon);
             r.AddToClassList("hb-ribbon");
-            r.AddToClassList(c.counterAccepted ? "hb-ribbon-deal" : c.yearsExperience >= 8 ? "hb-ribbon-vet" : "hb-ribbon-rookie");
+            r.AddToClassList("hb-ribbon-deal");
             band.Add(r);
         }
         card.Add(band);
@@ -606,17 +607,7 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
 
         var expRow = new VisualElement();
         expRow.AddToClassList("hb-exp-row");
-        var pips = new VisualElement();
-        pips.AddToClassList("hb-pips");
-        for (int i = 0; i < 10; i++)
-        {
-            var pip = new VisualElement();
-            pip.AddToClassList("hb-pip");
-            if (i < c.yearsExperience) pip.AddToClassList("hb-pip-on");
-            pips.Add(pip);
-        }
-        expRow.Add(pips);
-        var exp = new Label(c.yearsExperience == 1 ? "1 yr" : $"{c.yearsExperience} yrs");
+        var exp = new Label("Level 1");
         exp.AddToClassList("hb-exp");
         expRow.Add(exp);
         info.Add(expRow);

@@ -69,6 +69,23 @@ public static class CoolingSetup
             for (int i = 0; i < n; i++) { int j = (i + 1) % n; Face(s, Vector3.up, a[i], a[j], b[j], b[i]); }
         }
 
+        /// <summary>A mesh of somebody else's in one colour, every corner put through <paramref name="at"/>.</summary>
+        public void Add(Mesh mesh, Matrix4x4 to, System.Func<Vector3, Vector3> at, Swatch s, System.Func<Vector3, bool> only = null)
+        {
+            var v = mesh.vertices; var u = Uv(s); bool flip = to.determinant < 0f;
+            for (int sub = 0; sub < mesh.subMeshCount; sub++)
+            {
+                var t = mesh.GetTriangles(sub);
+                for (int i = 0; i < t.Length; i += 3)
+                {
+                    Vector3 a = to.MultiplyPoint3x4(v[t[i]]), b = to.MultiplyPoint3x4(v[t[i + 1]]), c = to.MultiplyPoint3x4(v[t[i + 2]]);
+                    if (only != null && !(only(a) && only(b) && only(c))) continue;
+                    if (flip) (b, c) = (c, b);
+                    int n = _v.Count; _v.Add(at(a)); _v.Add(at(b)); _v.Add(at(c)); _uv.Add(u); _uv.Add(u); _uv.Add(u); _t.Add(n); _t.Add(n + 1); _t.Add(n + 2);
+                }
+            }
+        }
+
         public Mesh Save(string name)
         {
             string path = $"{Dir}/{name}.asset";
@@ -170,7 +187,7 @@ public static class CoolingSetup
         {
             var q = Quaternion.Euler(0f, i * 72f, 0f);
             Vector3 a = q * new Vector3(-0.09f, 0.05f, 0.12f), b = q * new Vector3(0.09f, -0.05f, 0.12f), c = q * new Vector3(0.27f, -0.08f, 0.85f), d = q * new Vector3(-0.17f, 0.08f, 0.85f);
-            m.Face(Swatch.Slat, Vector3.up, a, b, c, d); m.Face(Swatch.Blade, Vector3.down, a, b, c, d);
+            m.Face(i == 0 ? Swatch.Hub : Swatch.Slat, Vector3.up, a, b, c, d); m.Face(Swatch.Blade, Vector3.down, a, b, c, d);
         }
         return m.Save("CoolingUnitFan");
     }
@@ -190,15 +207,122 @@ public static class CoolingSetup
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
         Object.DestroyImmediate(root);
 
-        var so = AssetDatabase.LoadAssetAtPath<ObjDataSO>(SoPath); bool fresh = so == null;
+        var ladder = Ladder(mat); Props(mat); Cold();
+        Item(SoPath, CoolingRules.ItemId, "Cooling Unit", CoolingRules.Price, prefab, new Vector2Int(CoolingRules.Length, CoolingRules.Depth), 2.7f);
+        Item(Path.GetDirectoryName(SoPath).Replace('\\', '/') + "/RoofLadder.asset", CoolingRules.LadderId, "Roof Ladder", CoolingRules.LadderPrice, ladder, Vector2Int.one, 9f);
+    }
+
+    static void Item(string path, int id, string name, int price, GameObject prefab, Vector2Int footprint, float height)
+    {
+        var so = AssetDatabase.LoadAssetAtPath<ObjDataSO>(path); bool fresh = so == null;
         if (fresh) so = ScriptableObject.CreateInstance<ObjDataSO>();
-        so.id = CoolingRules.ItemId; so.objName = "Cooling Unit"; so.cost = CoolingRules.Price; so.hourlyCost = 0;
-        so.category = "Vehicles"; so.GL_Line = "Maintenance"; so.prefab = prefab; so.footprint = new Vector2Int(CoolingRules.Length, CoolingRules.Depth); so.objHeight = 2.7f;
-        if (fresh) AssetDatabase.CreateAsset(so, SoPath); else EditorUtility.SetDirty(so);
+        so.id = id; so.objName = name; so.cost = price; so.hourlyCost = 0;
+        so.category = "Vehicles"; so.GL_Line = "Maintenance"; so.prefab = prefab; so.footprint = footprint; so.objHeight = height;
+        if (fresh) AssetDatabase.CreateAsset(so, path); else EditorUtility.SetDirty(so);
         var registry = AssetDatabase.LoadAssetAtPath<ObjDataRegistry>(RegistryPath);
         if (!registry.buttonSOs.Contains(so)) { registry.buttonSOs.Add(so); EditorUtility.SetDirty(registry); }
         AssetDatabase.SaveAssets();
         AddToMenu(so);
+    }
+
+    // ── Mr Savage's ladder (his FBX is read, never written) ──────────────────────────────────────────────
+
+    const string LadderFbx = "Assets/_Project/Models/Ladder_To_Roof.fbx";
+
+    /// <summary>His ladder, as high as our roof, with the curved rails long enough to reach over the thick cap of our walls, and two more rungs to step off from.</summary>
+    static GameObject Ladder(Material mat)
+    {
+        const float Taller = 1.219f, Over = 1.45f, ArchFrom = 0.40f, ArchHeight = 7f, Rung = 0.42f, TopRung = 7.35f;
+        var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(LadderFbx);
+        if (fbx == null) { Debug.LogError("[CoolingSetup] " + LadderFbx + " is missing"); return null; }
+        var importer = (ModelImporter)AssetImporter.GetAtPath(LadderFbx); bool readable = importer.isReadable;
+        if (!readable) { importer.isReadable = true; importer.SaveAndReimport(); fbx = AssetDatabase.LoadAssetAtPath<GameObject>(LadderFbx); }
+        var parts = new List<(Mesh mesh, Matrix4x4 to)>(); var box = new Bounds(); bool first = true;
+        foreach (var f in fbx.GetComponentsInChildren<MeshFilter>())
+        {
+            parts.Add((f.sharedMesh, f.transform.localToWorldMatrix));
+            foreach (var v in f.sharedMesh.vertices) { var p = f.transform.localToWorldMatrix.MultiplyPoint3x4(v); if (first) { box = new Bounds(p, Vector3.zero); first = false; } else box.Encapsulate(p); }
+        }
+        // Turned so that the hooks point to +Z (the wall), the feet at 0 and the middle of the rails at x = 0.
+        bool deepX = box.size.x > box.size.z; float rails = 0f;                // the rails stand on one side of the box, the hooks reach to the other
+        foreach (var (mesh, to) in parts) foreach (var v in mesh.vertices) { var p = to.MultiplyPoint3x4(v); if (p.y < box.min.y + box.size.y * 0.5f) rails += deepX ? p.x - box.center.x : p.z - box.center.z; }
+        bool plus = rails < 0f;
+        var turn = Quaternion.Euler(0f, deepX ? (plus ? -90f : 90f) : plus ? 0f : 180f, 0f);
+        var set = Matrix4x4.Rotate(turn) * Matrix4x4.Translate(-new Vector3(box.center.x, box.min.y, box.center.z)); float depth = Mathf.Min(box.size.x, box.size.z) == box.size.x && !deepX ? box.size.z : deepX ? box.size.x : box.size.z;
+        float front = -depth * 0.5f + 0.04f;                                      // the front of the rails is z = 0
+        set = Matrix4x4.Translate(Vector3.back * front) * set;
+        var m = new Shape();
+        Vector3 At(Vector3 p, float up) { if (p.y > ArchHeight && p.z > ArchFrom) p.z += Over; else if (p.z > 0.14f && p.y < ArchHeight) p.z += 0.09f; p.y = (p.y + up) * Taller; return p; }
+        foreach (var (mesh, to) in parts)
+        {
+            m.Add(mesh, set * to, p => At(p, 0f), Swatch.Yellow);
+            for (int k = 1; k <= 2; k++) m.Add(mesh, set * to, p => At(p, Rung * k), Swatch.Yellow, p => Mathf.Abs(p.y - TopRung) < 0.09f && Mathf.Abs(p.x) < 0.30f && p.z < 0.12f);
+        }
+        Debug.Log($"[CoolingSetup] Ladder: his box {box.size}, hooks to {(plus ? "+" : "-")}{(deepX ? "x" : "z")}");
+        if (!readable) { importer.isReadable = false; importer.SaveAndReimport(); }
+        return Prefab("Assets/_Project/Resources/Prefabs/RoofLadder.prefab", "RoofLadder", m.Save("RoofLadder"), mat);
+    }
+
+    static GameObject Prefab(string path, string name, Mesh mesh, Material mat)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        var root = new GameObject(name); Part(root.transform, "Mesh", mesh, mat, Vector3.zero);
+        var p = PrefabUtility.SaveAsPrefabAsset(root, path); Object.DestroyImmediate(root);
+        return p;
+    }
+
+    const string ColdDir = "Assets/_Project/Resources/Cold";
+
+    static void Props(Material mat)
+    {
+        var b = new Shape();
+        b.Block(Swatch.Hub, new Vector3(-0.26f, 0f, -0.13f), new Vector3(0.26f, 0.19f, 0.13f)); b.Block(Swatch.Hub, new Vector3(-0.24f, 0.19f, -0.10f), new Vector3(0.24f, 0.24f, 0.10f));
+        b.Block(Swatch.Frame, new Vector3(-0.27f, 0.17f, -0.14f), new Vector3(0.27f, 0.195f, 0.14f));
+        foreach (float x in new[] { -0.14f, 0.11f }) { b.Block(Swatch.Black, new Vector3(x, 0.24f, -0.015f), new Vector3(x + 0.03f, 0.31f, 0.015f)); b.Block(Swatch.Slat, new Vector3(x, 0.12f, 0.13f), new Vector3(x + 0.04f, 0.19f, 0.145f)); }
+        b.Block(Swatch.Black, new Vector3(-0.14f, 0.30f, -0.02f), new Vector3(0.14f, 0.33f, 0.02f));
+        Prefab(ColdDir + "/Toolbox.prefab", "Toolbox", b.Save("Toolbox"), mat);
+        var f = new Shape();
+        f.Block(Swatch.Black, new Vector3(-0.036f, -0.075f, -0.008f), new Vector3(0.036f, 0.075f, 0.008f)); f.Block(Swatch.PipeBlue, new Vector3(-0.031f, -0.062f, -0.010f), new Vector3(0.031f, 0.062f, -0.007f));
+        Prefab(ColdDir + "/Phone.prefab", "Phone", f.Save("Phone"), mat);
+    }
+
+    // ── cold (pictures and the hum: python Art/Tools/cold_art.py) ────────────────────────────────────────
+
+    static void Cold()
+    {
+        AssetDatabase.Refresh();
+        void Picture(string name, bool repeat)
+        {
+            string p = $"{ColdDir}/{name}.png"; if (AssetImporter.GetAtPath(p) is not TextureImporter ti) { Debug.LogError("[CoolingSetup] " + p + " is missing: python Art/Tools/cold_art.py"); return; }
+            ti.alphaIsTransparency = true; ti.wrapMode = repeat ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; ti.mipmapEnabled = repeat || name != "ScreenIce"; ti.npotScale = TextureImporterNPOTScale.None;
+            ti.maxTextureSize = 2048; ti.textureCompression = TextureImporterCompression.CompressedHQ; ti.SaveAndReimport();
+        }
+        Picture("Frost", true); Picture("Sparkle", false); Picture("Breath", false); Picture("ScreenIce", false);
+        Glass("Frost", "Universal Render Pipeline/Particles/Simple Lit", "Frost", false, new Color(0.93f, 0.98f, 1f, 1f));
+        Glass("Sparkle", "Universal Render Pipeline/Particles/Unlit", "Sparkle", true, new Color(1.6f, 1.8f, 2f, 1f));
+        Glass("Breath", "Universal Render Pipeline/Particles/Unlit", "Breath", false, new Color(0.92f, 0.96f, 1f, 0.8f));
+        var ice = Get("Ice", "Universal Render Pipeline/Lit");
+        ice.SetColor("_BaseColor", new Color(0.72f, 0.90f, 1f)); ice.SetFloat("_Smoothness", 0.86f); ice.SetFloat("_Metallic", 0f);
+        ice.EnableKeyword("_EMISSION"); ice.SetColor("_EmissionColor", new Color(0.10f, 0.17f, 0.22f)); ice.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        EditorUtility.SetDirty(ice); AssetDatabase.SaveAssets();
+    }
+
+    static Material Get(string name, string shader)
+    {
+        string path = $"{ColdDir}/{name}.mat"; var mat = AssetDatabase.LoadAssetAtPath<Material>(path); var s = Shader.Find(shader);
+        if (mat == null) { mat = new Material(s); AssetDatabase.CreateAsset(mat, path); } else mat.shader = s;
+        return mat;
+    }
+
+    static void Glass(string name, string shader, string picture, bool adds, Color color)
+    {
+        var mat = Get(name, shader);
+        mat.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{ColdDir}/{picture}.png")); mat.SetColor("_BaseColor", color);
+        mat.SetFloat("_Surface", 1f); mat.SetFloat("_Blend", adds ? 2f : 0f); mat.SetFloat("_ZWrite", 0f); mat.SetFloat("_Smoothness", 0.4f);
+        mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); mat.SetFloat("_DstBlend", (float)(adds ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+        mat.SetFloat("_SrcBlendAlpha", 1f); mat.SetFloat("_DstBlendAlpha", (float)(adds ? UnityEngine.Rendering.BlendMode.One : UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha));
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); mat.SetOverrideTag("RenderType", "Transparent"); mat.renderQueue = 3000; mat.SetShaderPassEnabled("ShadowCaster", false); mat.SetShaderPassEnabled("DepthOnly", false);
+        EditorUtility.SetDirty(mat);
     }
 
     static void Part(Transform root, string name, Mesh mesh, Material mat, Vector3 at)

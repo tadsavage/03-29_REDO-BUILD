@@ -10,7 +10,8 @@ using UnityEngine.SceneManagement;
 /// <summary>A closed room with its climate. Rooms follow from the walls and are made again whenever those change.</summary>
 public class CoolingRoom
 {
-    public int number, squares, running;
+    public int number, squares, running;                 // running = units that are switched on and not broken
+    public float strength;                               // what those are worth
     public Vector2Int anchor;
     public float temp, setpoint, effort;
     public readonly List<CoolingUnitRecord> units = new();
@@ -41,7 +42,7 @@ public class CoolingService : MonoBehaviour
     float _nextCheck;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { s_instance = null; s_views.Clear(); Clear(); }
+    static void ResetStatics() { s_instance = null; s_views.Clear(); RoofLadders.Clear(); Clear(); }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
@@ -59,6 +60,7 @@ public class CoolingService : MonoBehaviour
     /// <summary>Everything gone: a new scene, or a save about to load.</summary>
     public static void Clear()
     {
+        CoolingTechs.Clear(); RoofLadders.Clear();
         foreach (var v in s_views.Values) if (v != null) Destroy(v.gameObject);
         s_views.Clear(); s_rooms.Clear(); s_cold.Clear();
         s_state = new CoolingState();
@@ -69,6 +71,10 @@ public class CoolingService : MonoBehaviour
     public static bool Active => AccidentService.Active;
 
     public static IReadOnlyList<CoolingUnitRecord> Units => s_state.units;
+    public static CoolingState State => s_state;
+    public static IReadOnlyList<CoolingRoom> Rooms => s_rooms;
+    /// <summary>Goes up whenever the rooms were made again.</summary>
+    public static int RoomsVersion { get; private set; }
     public static IEnumerable<CoolingUnit> Views => s_views.Values;
     public static bool HasRooms => s_rooms.Count > 0;
     public static float KwhToday => s_state.kwhToday;
@@ -164,18 +170,52 @@ public class CoolingService : MonoBehaviour
 
     // ── what the player can do ───────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Calls the mechanic: maintenance, a repair or a new unit, whichever this unit needs. False when there is not enough money.</summary>
-    public static bool StartJob(CoolingUnitRecord u)
+    /// <summary>What the button in the widget would do now: the job, its price, and whether one of our own does it. Price 0 = nothing to press.</summary>
+    public static (CoolingStage job, int price, bool own) Offer(CoolingUnitRecord u)
     {
         var (job, price, _) = CoolingRules.Job(u);
+        int parts = CoolingRules.OwnParts(u);
+        bool own = parts > 0 && CoolingTechs.OwnOnShift;
+        if (price <= 0 || (u.order != 0 && (u.outside || own))) return (job, 0, own);   // somebody is on it
+        return (job, own ? parts : price, own);
+    }
+
+    /// <summary>Sends for a tech: maintenance, a repair or a new unit, whichever this unit needs. The company is paid now, parts for our own tech
+    /// when the work starts. The unit goes on running until somebody works on it. False when there is not enough money.</summary>
+    public static bool StartJob(CoolingUnitRecord u)
+    {
+        var (job, price, own) = Offer(u);
         if (price <= 0 || !ServiceLocator.TryGet<MoneyService>(out var money) || money == null) return false;
         if (!money.CanAfford(price)) { UIToast.Show($"This costs ${price:N0}, and there is not enough money"); return false; }
-        CoolingRules.StartJob(u);
+        string what = job == CoolingStage.Servicing ? "maintenance" : job == CoolingStage.Repairing ? "a repair" : "a replacement";
+        u.order = (int)job; u.outside = !own;
+        if (own) { SystemsLogWindow.Log($"Cooling unit {NumberOf(u)}: your refrigeration tech will do {what}."); return true; }
+        u.due = GameWeek.NowMinute + Random.Range(CoolingRules.VisitMin, CoolingRules.VisitMax);
+        Pay(money, price);
+        SystemsLogWindow.Log($"Cooling unit {NumberOf(u)}: a service tech is coming for {what}, ${price:N0}. He gets here around {GameWeek.Clock((int)(u.due % 1440))}.");
+        return true;
+    }
+
+    public static void Pay(MoneyService money, int price)
+    {
         money.RemoveCapital(price, FinanceCategory.Maintenance, "Cooling units");
         money.RecordSpentTodayByObjectCategory(FinanceCategory.Maintenance, price);
-        string what = job == CoolingStage.Servicing ? "maintenance" : job == CoolingStage.Repairing ? "a repair" : "a replacement";
-        SystemsLogWindow.Log($"Cooling unit {NumberOf(u)}: {what} for ${price:N0}. It is off until the mechanic is done.");
-        return true;
+    }
+
+    /// <summary>The switch in the widget: every unit of the room.</summary>
+    public static void Switch(CoolingRoom room, bool on)
+    {
+        if (room == null) return;
+        foreach (var u in room.units) u.off = !on;
+        Count(room);
+    }
+    public static bool IsOn(CoolingRoom room) { foreach (var u in room.units) if (!u.off) return true; return false; }
+
+    static void Count(CoolingRoom r)
+    {
+        r.running = 0; r.strength = 0f;
+        foreach (var u in r.units) if (u.On) { r.running++; r.strength += CoolingRules.Strength(u); }
+        r.effort = CoolingRules.Effort(r.temp, r.setpoint, r.squares, r.strength);
     }
 
     public static void ChangeSetpoint(CoolingRoom room, float by) { if (room != null) room.setpoint = CoolingRules.ClampSet(room.setpoint + by); }
@@ -202,10 +242,8 @@ public class CoolingService : MonoBehaviour
 
         foreach (var r in s_rooms)
         {
-            r.running = 0;
-            foreach (var u in r.units) if (u.Working) r.running++;
-            r.effort = CoolingRules.Effort(r.temp, r.setpoint, r.squares, r.running);
-            r.temp = CoolingRules.Step(r.temp, r.setpoint, r.squares, r.running, 1f);
+            Count(r);
+            r.temp = CoolingRules.Step(r.temp, r.setpoint, r.squares, r.strength, 1f);
             float kwh = r.Kw / 60f;
             s_state.kwhToday += kwh;
             s_state.costToday += kwh * CoolingRules.PricePerKwh;
@@ -213,8 +251,8 @@ public class CoolingService : MonoBehaviour
         }
         foreach (var u in s_state.units)
         {
-            bool runs = u.Working && RoomOfUnit(u) is { effort: > 0f };
-            var happened = CoolingRules.StepUnit(u, runs, 1f, () => Random.value);
+            bool runs = u.On && RoomOfUnit(u) is { effort: > 0f };
+            var happened = CoolingRules.StepUnit(u, runs, 1f, () => Random.value, CoolingTechs.IsAt(u));
             if (happened != CoolingEvent.None) Tell(u, happened);
         }
         if (minute % 60 == 0) { Bill(); KeepCold(); }
@@ -223,14 +261,22 @@ public class CoolingService : MonoBehaviour
     static CoolingRoom RoomOfUnit(CoolingUnitRecord u) { foreach (var r in s_rooms) if (r.units.Contains(u)) return r; return null; }
 
     /// <summary>Is this unit's fan turning?</summary>
-    public static bool Runs(CoolingUnitRecord u) => Active && u.Working && RoomOfUnit(u) is { effort: > 0f };
+    public static bool Runs(CoolingUnitRecord u) => Active && u.On && RoomOfUnit(u) is { effort: > 0f };
+
+    /// <summary>0 = still, 1 = flat out. A unit that is on but has nothing to do for now idles.</summary>
+    public static float FanSpeed(CoolingUnitRecord u) => !Active || !u.On || RoomOfUnit(u) is not { } r ? 0f : r.effort <= 0f ? 0.3f : Mathf.Lerp(0.55f, 1f, r.effort);
 
     static void Tell(CoolingUnitRecord u, CoolingEvent e)
     {
         string name = $"Cooling unit {NumberOf(u)}";
         if (e == CoolingEvent.BrokeDown)
             SystemsLogWindow.LogWarning(u.finished ? $"{name} broke down and is beyond repair. The room is warming up." : $"{name} broke down. The room is warming up.");
-        else SystemsLogWindow.Log(e == CoolingEvent.Serviced ? $"{name}: maintenance done, it runs again." : e == CoolingEvent.Repaired ? $"{name} is repaired and runs again." : $"{name} was replaced and runs again.");
+        else
+        {
+            string line = e == CoolingEvent.Serviced ? $"{name}: maintenance done, it runs again." : e == CoolingEvent.Repaired ? $"{name} has been fixed" : $"{name} was replaced and runs again.";
+            SystemsLogWindow.Log(line);
+            if (e != CoolingEvent.Serviced) HudAlerts.Raise("cooling-fixed-" + u.id, HudAlertLevel.Good, e == CoolingEvent.Repaired ? line : $"{name} has been replaced", "It is running again.", ViewOf(u.id)?.transform.position, 30f);
+        }
     }
 
     static void Bill()
@@ -286,19 +332,22 @@ public class CoolingService : MonoBehaviour
             for (int y = map.GetLength(1) - 1; y >= 0; y--) if (map[x, y] >= 0) s_rooms[map[x, y]].anchor = new Vector2Int(x, y);
         Sort();
         foreach (var v in s_views.Values) if (v != null) v.Seat();   // the deck may have moved
+        foreach (var v in RoofLadders.Views) if (v != null) v.Seat();
+        RoomsVersion++;
     }
 
     /// <summary>A unit whose roof is gone is sold, but not while the player still has something in hand: a wall being moved is not a wall gone.</summary>
     void CheckRoofs(RoofService roof)
     {
-        if (s_state.units.Count == 0) return;
+        if (s_state.units.Count == 0 && s_state.ladders.Count == 0) return;
         if (_tools == null) _tools = FindAnyObjectByType<PlacementStateMachine>();
         bool busy = _tools != null && _tools.HasToolInHand;
+        RoofLadders.Check(busy);
         for (int i = s_state.units.Count - 1; i >= 0; i--)
         {
             var u = s_state.units[i];
             bool roofed = true;
-            foreach (var c in Footprint(u).allPositionsWithin) if (!roof.HasRoofAt(c)) { roofed = false; break; }
+            foreach (var c in Footprint(u).allPositionsWithin) if (!roof.HasRoofAt(c) && !roof.HasWallAt(c)) { roofed = false; break; }   // a room built under it later: its walls hold it up
             var view = ViewOf(u.id); if (view != null) view.Roofed = roofed;
             if (roofed) { _noRoofSince.Remove(u.id); continue; }
             if (busy || !_noRoofSince.TryGetValue(u.id, out float since)) { _noRoofSince[u.id] = Time.unscaledTime; continue; }
@@ -334,6 +383,7 @@ public class CoolingService : MonoBehaviour
     public static void KeepAlerts()
     {
         if (!Active) return;
+        CoolingTechs.KeepAlerts();
         foreach (var u in s_state.units)
         {
             if (u.Working && RoomOfUnit(u) == null)
@@ -342,8 +392,9 @@ public class CoolingService : MonoBehaviour
             int n = NumberOf(u);
             if (u.Stage == CoolingStage.Broken)
                 HudAlerts.Keep("cooling-broken-" + u.id, HudAlertLevel.Danger, $"Cooling unit {n} broke down", u.finished
-                    ? $"Beyond repair. Replace it for ${CoolingRules.Price:N0} or remove it, in the Cooling widget."
-                    : $"The room is warming up. A repair costs ${CoolingRules.RepairPrice:N0}, in the Cooling widget.", at);
+                    ? u.order != 0 ? "Beyond repair. A new one is on its way." : $"Beyond repair. Replace it for ${CoolingRules.Price:N0} or remove it, in the Cooling widget."
+                    : u.order != 0 ? "The room is warming up. A tech is coming." : $"The room is warming up. A repair costs ${CoolingRules.RepairPrice:N0}, in the Cooling widget.", at);
+            else if (u.order != 0) continue;
             else if (u.Overdue)
                 HudAlerts.Keep("cooling-late-" + u.id, HudAlertLevel.Danger, $"Cooling unit {n}: maintenance overdue",
                     $"It can break down any day now. Maintenance costs ${CoolingRules.ServicePrice:N0}.", at);
@@ -369,11 +420,14 @@ public class CoolingService : MonoBehaviour
         Clear();
         if (saved == null) return;
         s_state = JsonUtility.FromJson<CoolingState>(JsonUtility.ToJson(saved));   // a copy: the same save may be loaded twice
-        s_state.units ??= new(); s_state.rooms ??= new(); s_state.cold ??= new();
+        s_state.units ??= new(); s_state.rooms ??= new(); s_state.cold ??= new(); s_state.ladders ??= new();
+        foreach (var u in s_state.units)
+            if (!u.Working && u.Stage != CoolingStage.Broken && u.order == 0) { u.order = u.stage; u.outside = true; u.due = 0; }   // before 2026-12-25 work went on without anybody there
         foreach (var c in s_state.cold) if (!string.IsNullOrEmpty(c.id)) s_cold[c.id] = c.credit;
         s_fromSave = true;
         var roof = RoofService.Instance;
         foreach (var u in s_state.units) MakeView(u);
+        RoofLadders.Restore();
         if (roof != null && roof.Built) FindRooms(roof);
     }
 }

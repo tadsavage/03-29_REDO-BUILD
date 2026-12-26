@@ -78,7 +78,7 @@ namespace GameCore.Labor
                 return;
 
             // Advance fill amount
-            _elapsedTime += Time.deltaTime * WorkPace.Skill(_who ??= GetComponentInParent<EmployeeIdentity>());   // skilled receivers are quicker
+            _elapsedTime += Time.deltaTime * WorkPace.Skill(_who ??= GetComponentInParent<EmployeeIdentity>()) * SkillEffects.Up(_who != null ? _who.Record : null, "recv.fast_scanner", 0.05f);   // skilled receivers are quicker
             _fillAmount = Mathf.Clamp01(_elapsedTime / _fillerDuration);
 
             if (_fillImage != null)

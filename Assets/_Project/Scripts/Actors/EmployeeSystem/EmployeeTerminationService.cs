@@ -27,6 +27,7 @@ public static class EmployeeTerminationService
         var how = quit ? EmploymentStatus.Resigned : EmploymentStatus.Terminated;   // quit = they walked (JobTalkService), same way out
         if (identity.Record.injuryFate != InjuryFate.Recovers) { UIToast.Show($"{identity.Record.employeeName} is already leaving for good.", 3f); return; }
 
+        CoolingTechs.ComeDown(identity);
         AudioManager.Play("ButtonClick");
 
         // 1) HR / model change (also broadcasts OnFired). Guarantee the status even if the

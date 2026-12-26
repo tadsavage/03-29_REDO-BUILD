@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace GameCore.Hud
 {
-    public enum HudAlertLevel { Warning, Danger }
+    public enum HudAlertLevel { Warning, Danger, Good }
 
     public sealed class HudAlert
     {

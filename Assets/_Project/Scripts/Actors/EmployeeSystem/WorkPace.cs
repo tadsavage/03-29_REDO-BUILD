@@ -30,7 +30,7 @@ public static class WorkPace
         float f = Mathf.Clamp(r.fatigue, 0f, 100f);
         float ft = f <= FatigueStart ? 1f : Mathf.Lerp(1f, FatigueFloor, (f - FatigueStart) / (100f - FatigueStart));
         float p = mt * ft * (JobTalkService.IsSulking(r) ? JobTalkRules.SulkPace : 1f) * SurveyService.PaceFactor(r) * RomanceService.PaceFactor(r) * SupervisorService.PaceFactor(r) * SupervisorTalks.PaceFactor(r);
-        return float.IsNaN(p) ? 1f : Mathf.Clamp(p, Min, Max);
+        return float.IsNaN(p) ? 1f : Mathf.Clamp(p, Min, Max) * SkillActions.CrewPace(r);   // a good leader or a Hype Man gets more than the usual top out of people
     }
 
     public static float For(EmployeeIdentity e) => For(e != null ? e.Record : null) * (AccidentService.IsLimping(e) ? 0.55f : 1f);
@@ -38,8 +38,11 @@ public static class WorkPace
     /// <summary>A wait that a pace of 1 would take <paramref name="seconds"/>: slower people take longer.</summary>
     public static float Scale(float seconds, EmployeeIdentity e) => seconds / (For(e) * Skill(e));
 
-    /// <summary>What skill does to hand work (step 3 of the supervisors): picking, receiving, working the forks. x0.88 .. x1.12, 1 in HAL blocks.</summary>
-    public static float Skill(EmployeeRecord r) => r == null || !Enabled || HalIsPlaying() ? 1f : CoachRules.SkillPace(r.skill);
+    /// <summary>The same for picking up and putting down cases.</summary>
+    public static float ScaleCases(float seconds, EmployeeIdentity e) => Scale(seconds, e) / SkillEffects.Cases(e != null ? e.Record : null);
+
+    /// <summary>What the level does to hand work: picking, receiving, working the forks. x0.85 at level 1, x1 at 5, x1.15 at 20, 1 in HAL blocks.</summary>
+    public static float Skill(EmployeeRecord r) => r == null || !Enabled || HalIsPlaying() ? 1f : GrowthRules.HandPace(r.skillLevel);
     public static float Skill(EmployeeIdentity e) => Skill(e != null ? e.Record : null);
 
     /// <summary>"Work pace 87% (tired, fed up)" for cards. Null when pace is plain 100%.</summary>
@@ -54,6 +57,7 @@ public static class WorkPace
         if (SurveyService.PaceFactor(r) > 1f) why.Add("scared of you");
         if (r.morale <= 25f) why.Add("miserable"); else if (r.morale < 40f) why.Add("fed up");
         else if (r.morale >= 80f) why.Add("fired up"); else if (r.morale >= 65f) why.Add("happy");
+        if (SkillActions.CrewPace(r) > 1f) why.Add("good company");
         string boss = SupervisorService.PaceWord(r);
         if (boss != null) why.Add(boss);
         if (SupervisorTalks.PaceFactor(r) > 1f) why.Add("got a talking-to");

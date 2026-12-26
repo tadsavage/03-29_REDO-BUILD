@@ -288,6 +288,7 @@ public class AODPanel : IUIPanel
     private readonly List<(EmployeeRole role, Chip chip)> _roleChips = new();
     private readonly Dictionary<string, Chip> _slotChips = new();
     private Chip _missingOnlyChip;
+    private readonly List<(GearClimate climate, Chip chip)> _coldChips = new();   // browse only the cooler / freezer gear
 
     private bool _visible;
     private bool _minimized;
@@ -327,6 +328,7 @@ public class AODPanel : IUIPanel
         ("hair", "Hairstyle"),
         ("hat.hardhat", "Hard Hat"),
         ("hat.cap", "Cap"),
+        ("hat.knit", "Stocking Cap / Ski Mask"),
         ("facialhair", "Facial Hair"),
         ("neck", "Neck Items"),
         ("glasses", "Glasses / Shades"),
@@ -630,6 +632,18 @@ public class AODPanel : IUIPanel
             _genderChips.Add(chip);
             genderRow.Add(chip.Root);
         }
+        var wornLbl = new Label("WORN IN");
+        ApplyLilita(wornLbl, true, HeaderLabelSize);
+        wornLbl.style.color = ColSubtleText;
+        wornLbl.style.marginLeft = 40f; wornLbl.style.marginRight = 14f;
+        genderRow.Add(wornLbl);
+        foreach (var (climate, label) in new[] { (GearClimate.Cooler, "Cooler"), (GearClimate.Freezer, "Freezer") })
+        {
+            var chip = new Chip(label, header: true, tint: climate == GearClimate.Cooler ? new Color32(0xA8, 0xDC, 0xDC, 255) : new Color32(0x9C, 0xC4, 0xF0, 255));
+            chip.OnChanged += _ => Refresh();
+            _coldChips.Add((climate, chip));
+            genderRow.Add(chip.Root);
+        }
 
         // "Missing Data Only" + "Rescan Folder" live on the GENDER row (pushed to its right end), per Tad's mockup 2026-10-09.
         var showGroup = new VisualElement { name = "aod-show-group" };
@@ -850,6 +864,7 @@ public class AODPanel : IUIPanel
         }
         _missingOnlyChip.SetSelected(false, silent: true);
         _missingOnlyChip.SetLocked(true, dim: true);
+        foreach (var (_, chip) in _coldChips) { chip.SetSelected(false, silent: true); chip.SetLocked(true, dim: true); }
 
         var editable = ModularAvatarAssembler.EditableOverrideKeys
             .Select(k => ModularAvatarAssembler.OverrideCategoryInfo(k).slot).ToHashSet();
@@ -875,6 +890,7 @@ public class AODPanel : IUIPanel
         foreach (var c in _genderChips) { c.SetLocked(false, false); c.SetSelected(false, silent: true); }
         foreach (var (_, chip) in _roleChips) { chip.SetLocked(false, false); chip.SetSelected(false, silent: true); }
         _missingOnlyChip.SetLocked(false, false);
+        foreach (var (_, chip) in _coldChips) chip.SetLocked(false, false);
         foreach (var kv in _slotChips)
         {
             kv.Value.Root.style.display = DisplayStyle.Flex;
@@ -1132,13 +1148,16 @@ public class AODPanel : IUIPanel
         var selectedRoles = _roleChips.Where(t => t.chip.Selected).Select(t => t.role).ToHashSet();
         var selectedSlots = _slotChips.Where(kv => kv.Value.Selected).Select(kv => kv.Key).ToHashSet();
         bool missingOnly = _missingOnlyChip.Selected;
+        var cold = GearClimate.None;
+        foreach (var (climate, chip) in _coldChips) if (chip.Selected) cold |= climate;
 
         var filtered = shownParts.Where(p =>
             (!HideMaleParts || p.Gender != "male") &&
             (selectedGenders.Count == 0 || selectedGenders.Contains(p.Gender)) &&
             (selectedRoles.Count == 0 || p.AllowedRoles.Count == 0 || p.AllowedRoles.Any(selectedRoles.Contains)) &&
             (selectedSlots.Count == 0 || selectedSlots.Contains(p.Slot)) &&
-            (!missingOnly || !p.MetadataReviewed)
+            (!missingOnly || !p.MetadataReviewed) &&
+            (cold == GearClimate.None || (p.WornIn & cold) != 0)
         ).OrderBy(p => p.Slot).ThenBy(p => p.Gender).ThenBy(p => p.Variant).ToList();
 
         int visibleTotal = HideMaleParts ? shownParts.Count(p => p.Gender != "male") : shownParts.Count;
@@ -1215,6 +1234,21 @@ public class AODPanel : IUIPanel
         sub.style.paddingTop = 3f * CardScale; sub.style.paddingBottom = 3f * CardScale;
         sub.pickingMode = PickingMode.Ignore;
         card.Add(sub);
+
+        if (part.WornIn != GearClimate.None)
+        {
+            var cold = new Label(part.WornIn == GearClimate.Freezer ? "FREEZER" : part.WornIn == GearClimate.Cooler ? "COOLER" : "COLD");
+            ApplyFont(cold, true, (int)(8 * CardScale));
+            cold.style.position = Position.Absolute;
+            cold.style.top = 3 * CardScale; cold.style.right = 3 * CardScale;
+            cold.style.backgroundColor = part.WornIn == GearClimate.Freezer ? new Color(0.13f, 0.36f, 0.62f) : new Color(0.20f, 0.50f, 0.55f);
+            cold.style.color = Color.white;
+            cold.style.paddingLeft = cold.style.paddingRight = 4f * CardScale;
+            cold.style.borderTopLeftRadius = cold.style.borderTopRightRadius =
+                cold.style.borderBottomLeftRadius = cold.style.borderBottomRightRadius = 4f * CardScale;
+            cold.pickingMode = PickingMode.Ignore;
+            card.Add(cold);
+        }
 
         if (!part.MetadataReviewed)
         {
@@ -1829,6 +1863,17 @@ public class AODPanel : IUIPanel
                 };
                 hideRow.Add(chip.Root);
             }
+        }
+
+        Section("WORN IN  (none selected = everyday clothes; else only in a room that cold)");
+        var wornRow = new VisualElement { style = { flexDirection = FlexDirection.Row, flexWrap = Wrap.Wrap } };
+        scroll.Add(wornRow);
+        foreach (var (climate, label) in new[] { (GearClimate.Cooler, "Cooler (36 to 55 F)"), (GearClimate.Freezer, "Freezer (below 36 F)") })
+        {
+            var chip = new Chip(label);
+            chip.SetSelected((part.WornIn & climate) != 0, silent: true);
+            chip.OnChanged += selected => part.WornIn = selected ? part.WornIn | climate : part.WornIn & ~climate;
+            wornRow.Add(chip.Root);
         }
 
         Section("COLOR VARIANTS  (click a swatch to add/remove it)");

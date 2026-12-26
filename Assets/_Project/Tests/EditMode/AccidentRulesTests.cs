@@ -32,6 +32,11 @@ public class AccidentRulesTests
     [TestCase(0, 15f)] [TestCase(1, 8f)] [TestCase(2, 0f)] [TestCase(9, 0f)]
     public void Coffee(int cups, float expected) => Assert.AreEqual(expected, AccidentRules.CoffeeRelief(cups));
 
+    [Test] public void ACoffeePoweredPersonGetsMoreCups()
+    {
+        Assert.AreEqual(8f, AccidentRules.CoffeeRelief(3, 2)); Assert.AreEqual(0f, AccidentRules.CoffeeRelief(4, 2)); Assert.AreEqual(0f, AccidentRules.CoffeeRelief(2, 0));
+    }
+
     [TestCase(0f, "Careless")] [TestCase(39.9f, "Careless")] [TestCase(40f, null)] [TestCase(74.9f, null)] [TestCase(75f, "Careful")] [TestCase(100f, "Careful")]
     public void CareTag(float safety, string expected) => Assert.AreEqual(expected, AccidentRules.CareTag(safety));
 

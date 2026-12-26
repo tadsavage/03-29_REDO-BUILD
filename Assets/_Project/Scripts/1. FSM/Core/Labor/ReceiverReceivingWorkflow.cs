@@ -339,6 +339,8 @@ namespace GameCore.Labor
                 return;
             }
 
+            SkillActions.Received(GetComponentInParent<EmployeeIdentity>(), _palletMasterRecord);
+
             // License plate is assigned HERE, at actual receiving — not at the earlier staging drop.
             if (string.IsNullOrEmpty(_palletMasterRecord.LoadId))
                 _palletMasterRecord.LoadId = GameCore.Labor.LoadIDGenerator.Generate();

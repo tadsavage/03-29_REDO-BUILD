@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e9e232887a9b4645b1f651208bf32a4, type: 3}
+  m_Name: Male_Legs_CoolerCargo-Khaki
+  m_EditorClassIdentifier: GameCore.Simulation::AvatarPartAsset
+  objectName: Male_Legs_CoolerCargo-Khaki
+  gender: male
+  slot: legs
+  variant: CoolerCargo-Khaki
+  finalizedPrefab: {fileID: 375566758530932337, guid: f6fb6f050de076f47992a6f79cc466a7, type: 3}
+  allowedRoles: 
+  colorVariants: []
+  defaultWeight: 50
+  verifiedInGame: 1
+  hiddenBodySlots: []
+  wornIn: 1

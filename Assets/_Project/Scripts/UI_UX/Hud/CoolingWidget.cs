@@ -12,12 +12,12 @@ namespace GameCore.Hud
     {
         const string NoUnits = "No cooling units yet. Build > Equipment > Cooling Unit, on the roof of a closed building.";
         const int MaxRows = 3;
-        const float RowHeight = 28f, TopHeight = 172f;
+        const float RowHeight = 28f, TopHeight = 176f, SwitchHeight = 34f;
 
-        // Cold blue over teal and yellow to red.
+        // Ice white over blue and teal to yellow and red.
         static readonly (float t, Color c)[] Scale =
         {
-            (30f, new Color(0.35f, 0.72f, 1f)), (42f, new Color(0.36f, 0.86f, 0.92f)), (54f, new Color(0.47f, 0.84f, 0.45f)),
+            (-25f, new Color(0.90f, 0.97f, 1f)), (0f, new Color(0.68f, 0.88f, 1f)), (30f, new Color(0.35f, 0.72f, 1f)), (42f, new Color(0.36f, 0.86f, 0.92f)), (54f, new Color(0.47f, 0.84f, 0.45f)),
             (64f, new Color(1f, 0.76f, 0.25f)), (75f, new Color(0.96f, 0.38f, 0.28f)),
         };
 
@@ -36,15 +36,17 @@ namespace GameCore.Hud
         List<CoolingRoom> _rooms = new List<CoolingRoom>();
         CoolingRoom _room; Vector2Int _anchor = new Vector2Int(-1, -1);
         readonly List<Row> _rows = new List<Row>();
-        Thermometer _glass; Label _name, _temp, _state, _set, _kw, _today, _lasts, _empty, _more; VisualElement _next, _main;
+        Thermometer _glass; Label _name, _temp, _state, _set, _kw, _today, _lasts, _empty, _more, _outside, _switchText; VisualElement _next, _main, _switch, _knob; Ice _ice;
 
         protected override float TrayWidth => 250f;
 
         public CoolingWidget(Func<VisualElement> floatRoot) : base("HudCard_Cooling", new HudSideInfo
         {
             Title = "Cooling", Icon = () => new HudIcon(HudIcon.Kind.Thermometer, () => s_face), Order = 4, Tip = "room temperature, power and maintenance of the cooling units",
-            DefaultOpen = false, MinHeight = 150f, PrefHeight = () => s_rows == 0 ? 150f : TopHeight + 68f + Mathf.Min(s_rows, MaxRows + 1) * RowHeight,
+            DefaultOpen = false, MinHeight = 150f, PrefHeight = () => s_rows == 0 ? 150f : TopHeight + 68f + SwitchHeight + Mathf.Min(s_rows, MaxRows + 1) * RowHeight,
         }, floatRoot, new Vector2(480f, 330f)) { }
+
+        static readonly Color IceInk = new Color(0.72f, 0.90f, 1f);
 
         protected override void Collect()
         {
@@ -68,10 +70,10 @@ namespace GameCore.Hud
 
         static string StateOf(CoolingRoom r)
         {
-            if (r.running == 0) return r.temp < CoolingRules.Outside - 0.05f ? "off, warming up" : "off";
+            if (r.running == 0) return (CoolingService.IsOn(r) ? "not running" : "switched off") + (r.temp < CoolingRules.Outside - 0.05f ? ", warming up" : "");
             if (r.temp < r.setpoint - 0.05f) return "warming up to the setting";
             if (r.temp <= r.setpoint + 0.05f) return "holding";
-            return r.temp <= CoolingRules.LowestTemp(r.squares, r.running) + 0.05f ? "too few units for this room" : "cooling down";
+            return r.temp <= CoolingRules.LowestTemp(r.squares, r.strength) + 0.05f ? $"{(r.running < r.units.Count ? "a unit is down" : "too few units")}, {Mathf.RoundToInt(r.temp)}°F is all they can do" : "cooling down";
         }
 
         // ── drawing ──────────────────────────────────────────────────────────
@@ -85,7 +87,11 @@ namespace GameCore.Hud
             _empty.style.whiteSpace = WhiteSpace.Normal; _empty.style.marginTop = 6;
 
             _main = Box(null, Body); _main.style.flexGrow = 1; _main.style.flexShrink = 0;
-            var top = Box("hw-row", _main); top.style.height = tray ? 90 : TopHeight; top.style.flexShrink = 0; top.style.alignItems = Align.Stretch;
+            _ice = new Ice(); Body.Insert(0, _ice);
+            var bar = Box("hw-row", _main); bar.style.height = tray ? 18 : SwitchHeight; bar.style.flexShrink = 0; bar.style.justifyContent = Justify.SpaceBetween;
+            _outside = Text(bar, tray ? 11f : 13f, Ink, true, $"OUTSIDE {CoolingRules.Outside:0}°F");
+            MakeSwitch(bar, tray);
+            var top = Box("hw-row", _main); top.style.height = tray ? 74 : TopHeight; top.style.flexShrink = 0; top.style.alignItems = Align.Stretch;
             _glass = new Thermometer(tray); top.Add(_glass);
             var side = Box(null, top); side.style.flexGrow = 1; side.style.marginLeft = 8;
 
@@ -122,6 +128,23 @@ namespace GameCore.Hud
                 _rows.Add(row);
             }
             _more = Text(_main, 13f, Dim);
+        }
+
+        /// <summary>The power switch of the room: a knob that slides to ON.</summary>
+        void MakeSwitch(VisualElement parent, bool tray)
+        {
+            var row = Box("hw-row", parent); row.pickingMode = PickingMode.Position; row.AddToClassList("hw-click");
+            row.style.height = tray ? 17 : 26; row.style.paddingLeft = 8; row.style.paddingRight = 4; row.style.alignItems = Align.Center;
+            _switchText = Text(row, tray ? 11f : 14f, Ink, true); _switchText.style.width = tray ? 28 : 34;
+            float w = tray ? 28f : 42f, h = tray ? 13f : 20f;
+            _switch = new VisualElement { pickingMode = PickingMode.Ignore }; _switch.style.width = w; _switch.style.height = h; _switch.style.flexShrink = 0;
+            _switch.style.borderTopLeftRadius = _switch.style.borderTopRightRadius = _switch.style.borderBottomLeftRadius = _switch.style.borderBottomRightRadius = h * 0.5f;
+            _knob = new VisualElement { pickingMode = PickingMode.Ignore }; _knob.style.position = Position.Absolute; _knob.style.top = 2; _knob.style.width = _knob.style.height = h - 4f;
+            _knob.style.borderTopLeftRadius = _knob.style.borderTopRightRadius = _knob.style.borderBottomLeftRadius = _knob.style.borderBottomRightRadius = h * 0.5f;
+            _knob.style.backgroundColor = Color.white;
+            _knob.style.transitionProperty = new List<StylePropertyName> { new StylePropertyName("left") }; _knob.style.transitionDuration = new List<TimeValue> { new TimeValue(0.16f, TimeUnit.Second) };
+            _switch.Add(_knob); row.Add(_switch);
+            row.RegisterCallback<ClickEvent>(_ => { if (_room == null) return; HudFx.Sound("UIClick"); CoolingService.Switch(_room, !CoolingService.IsOn(_room)); Collect(); Refresh(); });
         }
 
         static Label Pair(VisualElement parent, string name)
@@ -179,7 +202,12 @@ namespace GameCore.Hud
             if (!any) { SetText(_empty, CoolingService.Units.Count > 0 ? "The building under your cooling units is not closed. Close the walls and they start again." : NoUnits); return; }
 
             _glass.Aim(_room.temp, _room.setpoint);
-            SetText(_temp, Mathf.RoundToInt(_room.temp) + "°F"); _temp.style.color = Color.Lerp(ColorOf(_room.temp), Color.white, 0.25f);
+            bool on = CoolingService.IsOn(_room);
+            SetText(_switchText, on ? "ON" : "OFF"); _switchText.style.color = on ? Green : Dim;
+            _switch.style.backgroundColor = on ? new Color(0.20f, 0.62f, 0.34f) : new Color(0.24f, 0.30f, 0.38f);
+            _knob.style.left = on ? _switch.style.width.value.value - _knob.style.width.value.value - 2f : 2f;
+            _ice.Amount = CoolingRules.Frost(_room.temp);
+            SetText(_temp, Mathf.RoundToInt(_room.temp) + "°F"); _temp.style.color = _room.temp < 50f ? Color.Lerp(Color.Lerp(ColorOf(_room.temp), Color.white, 0.25f), IceInk, Mathf.InverseLerp(50f, 32f, _room.temp)) : Color.Lerp(ColorOf(_room.temp), Color.white, 0.25f);
             SetText(_set, Mathf.RoundToInt(_room.setpoint) + "°F");
             SetText(_state, char.ToUpperInvariant(StateOf(_room)[0]) + StateOf(_room).Substring(1));
             _state.style.color = _room.running == 0 ? Amber : Dim;
@@ -194,29 +222,29 @@ namespace GameCore.Hud
             SetText(_lasts, times < 1.05f ? "no longer" : $"{times:0.0}x longer"); _lasts.style.color = times < 1.05f ? Dim : Green;
 
             // The ones that need something first.
-            var units = _room.units.OrderBy(u => u.Stage == CoolingStage.Broken ? -100000f : u.Working ? u.hoursLeft : 1000f).ToList();
+            var units = _room.units.OrderBy(u => u.Stage == CoolingStage.Broken ? -100000f : u.Working ? u.hoursLeft : -50000f).ToList();
             for (int i = 0; i < _rows.Count; i++)
             {
                 var row = _rows[i];
                 row.unit = i < units.Count ? units[i] : null;
                 row.root.style.display = row.unit != null ? DisplayStyle.Flex : DisplayStyle.None;
                 if (row.unit == null) continue;
-                var u = row.unit; var (job, price, _) = CoolingRules.Job(u);
+                var u = row.unit; var (job, price, own) = CoolingService.Offer(u);
                 SetText(row.text, $"Unit {CoolingService.NumberOf(u)}  {CoolingRules.Line(u)}");
                 row.text.style.color = u.Stage == CoolingStage.Broken || u.Overdue ? new Color(1f, 0.52f, 0.46f) : u.Working && u.hoursLeft <= CoolingRules.ServiceSoonHours ? Amber : Ink;
                 row.button.style.display = price > 0 ? DisplayStyle.Flex : DisplayStyle.None;
-                SetText(row.buttonText, (job == CoolingStage.Servicing ? "Service $" : job == CoolingStage.Repairing ? "Repair $" : "Replace $") + (price / 1000) + "k");
+                SetText(row.buttonText, (job == CoolingStage.Servicing ? "Service $" : job == CoolingStage.Repairing ? "Repair $" : "Replace $") + (price % 1000 == 0 ? price / 1000 + "k" : (price / 1000f).ToString("0.0") + "k"));
                 row.button.style.backgroundColor = u.Stage == CoolingStage.Broken || u.Overdue ? new StyleColor(new Color(0.75f, 0.22f, 0.18f, 0.9f)) : new StyleColor(StyleKeyword.Null);
                 row.second.style.display = u.Stage == CoolingStage.Broken && u.finished ? DisplayStyle.Flex : DisplayStyle.None;
             }
             _more.style.display = units.Count > _rows.Count ? DisplayStyle.Flex : DisplayStyle.None;
-            SetText(_more, $"+ {units.Count - _rows.Count} more units, all with more hours left");
+            SetText(_more, $"+ {units.Count - _rows.Count} more {(units.Count - _rows.Count == 1 ? "unit" : "units")} with more hours left");
         }
 
         /// <summary>A glass tube with a bulb: the column glides to the temperature, a yellow arrow marks the setting.</summary>
         sealed class Thermometer : VisualElement
         {
-            const float Low = 25f, High = 80f;
+            const float Low = -32f, High = 82f;
             readonly bool _small; readonly List<(Label l, float t)> _marks = new List<(Label, float)>();
             float _shown = 75f, _temp = 75f, _set = 36f; IVisualElementScheduledItem _run;
 
@@ -226,7 +254,7 @@ namespace GameCore.Hud
                 style.width = small ? 50 : 92; style.flexShrink = 0;
                 generateVisualContent += Draw;
                 if (small) return;
-                for (int t = 30; t <= 70; t += 10)
+                for (int t = -20; t <= 80; t += 20)
                 {
                     var l = Text(this, 12f, Dim, true, t.ToString()); l.style.position = Position.Absolute; l.style.left = 2; l.style.width = 22; l.style.unityTextAlign = TextAnchor.MiddleRight;
                     _marks.Add((l, t));
@@ -270,14 +298,54 @@ namespace GameCore.Hud
                 p.strokeColor = new Color(1f, 1f, 1f, 0.30f); p.lineWidth = 2f; p.BeginPath(); p.MoveTo(new Vector2(x - half * 0.45f, 14f)); p.LineTo(new Vector2(x - half * 0.45f, by - bulb)); p.Stroke();
 
                 if (!_small)
-                    for (int t = 30; t <= 75; t += 5)
+                    for (int t = -30; t <= 80; t += 10)
                     {
-                        p.strokeColor = new Color(1f, 1f, 1f, t % 10 == 0 ? 0.65f : 0.3f); p.lineWidth = 1.5f;
-                        p.BeginPath(); p.MoveTo(new Vector2(x - half - 5f, Y(t))); p.LineTo(new Vector2(x - half - (t % 10 == 0 ? 12f : 9f), Y(t))); p.Stroke();
+                        p.strokeColor = new Color(1f, 1f, 1f, t % 20 == 0 ? 0.65f : 0.3f); p.lineWidth = 1.5f;
+                        p.BeginPath(); p.MoveTo(new Vector2(x - half - 5f, Y(t))); p.LineTo(new Vector2(x - half - (t % 20 == 0 ? 12f : 9f), Y(t))); p.Stroke();
                     }
 
                 float sy = Y(_set), sx = x + half + 5f, a = _small ? 7f : 10f;
                 p.fillColor = new Color(1f, 0.79f, 0.16f); p.BeginPath(); p.MoveTo(new Vector2(sx, sy)); p.LineTo(new Vector2(sx + a * 1.3f, sy - a * 0.7f)); p.LineTo(new Vector2(sx + a * 1.3f, sy + a * 0.7f)); p.ClosePath(); p.Fill();
+            }
+        }
+
+        /// <summary>Frost creeping in from the edges of the panel, icicles from its top. Drawn once for every amount, from the same numbers each time.</summary>
+        sealed class Ice : VisualElement
+        {
+            float _amount = -1f;
+            public float Amount { set { float v = Mathf.Round(value * 20f) / 20f; if (Mathf.Approximately(v, _amount)) return; _amount = v; MarkDirtyRepaint(); } }
+
+            public Ice()
+            {
+                pickingMode = PickingMode.Ignore; style.position = Position.Absolute; style.left = style.right = style.top = style.bottom = 0;
+                generateVisualContent += Draw;
+            }
+
+            void Draw(MeshGenerationContext ctx)
+            {
+                if (_amount <= 0f) return;
+                var r = contentRect; var p = ctx.painter2D; var rng = new System.Random(7);
+                float F() => (float)rng.NextDouble();
+                void Shard(Vector2 a, Vector2 b, Vector2 c, float alpha) { p.fillColor = new Color(0.80f, 0.93f, 1f, alpha); p.BeginPath(); p.MoveTo(a); p.LineTo(b); p.LineTo(c); p.ClosePath(); p.Fill(); }
+                float deep = 10f + 26f * _amount;
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    float d = deep * (1f - layer * 0.27f), alpha = 0.10f + 0.10f * _amount;
+                    for (float x = -10f; x < r.width;) { float w = 9f + F() * 20f, len = d * (0.35f + F()); Shard(new Vector2(x, 0f), new Vector2(x + w * 1.4f, 0f), new Vector2(x + w * F(), len), alpha); x += w; }
+                    for (float x = -10f; x < r.width;) { float w = 9f + F() * 20f, len = d * (0.2f + F() * 0.6f); Shard(new Vector2(x, r.height), new Vector2(x + w * 1.4f, r.height), new Vector2(x + w * F(), r.height - len), alpha); x += w; }
+                    for (float y = -10f; y < r.height;)
+                    {
+                        float w = 10f + F() * 22f;
+                        Shard(new Vector2(0f, y), new Vector2(0f, y + w * 1.4f), new Vector2(d * (0.1f + F() * 0.35f), y + w * F()), alpha);
+                        Shard(new Vector2(r.width, y), new Vector2(r.width, y + w * 1.4f), new Vector2(r.width - d * (0.1f + F() * 0.35f), y + w * F()), alpha); y += w;
+                    }
+                }
+                for (float x = 4f; x < r.width; x += 13f + F() * 34f)
+                {   // icicles, a bright side and a dark side
+                    float w = 3f + F() * 3.5f, len = (8f + F() * 24f) * _amount + 4f; var tip = new Vector2(x + w * 0.5f, len);
+                    Shard(new Vector2(x, 0f), new Vector2(x + w * 0.5f, 0f), tip, 0.75f);
+                    p.fillColor = new Color(0.50f, 0.76f, 0.95f, 0.7f); p.BeginPath(); p.MoveTo(new Vector2(x + w * 0.5f, 0f)); p.LineTo(new Vector2(x + w, 0f)); p.LineTo(tip); p.ClosePath(); p.Fill();
+                }
             }
         }
     }

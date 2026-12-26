@@ -130,6 +130,8 @@ namespace GameCore.Inventory
         /// slot.
         /// </summary>
         public bool WasLate;
+        /// <summary>Extra minutes the driver gave us (skill The Driver Likes Them). Saved.</summary>
+        public int FavorMinutes;
 
         /// <summary>Absolute game minute (day x 1440 + minute of day) at which this appointment's OUTBOUND truck cleared the gate; 0 until it does.
         /// The truck driver's own clock starts here (Tad, 2026-11-03): see DockScheduleService.DeadlineMinute. Saved.</summary>
@@ -245,6 +247,7 @@ namespace GameCore.Inventory
         /// <summary>False/0 in a save written before the LATE badge existed — the forgiving default,
         /// same reasoning as the other penalty flags above.</summary>
         public bool wasLate;
+        public int favorMinutes;
         /// <summary>0 in a save written before the gate-pass clock existed: the deadline then falls back to the booked slot, as before.</summary>
         public int gatePassAbs;
         public int lateFineAmount;
@@ -426,7 +429,7 @@ namespace GameCore.Inventory
         public int DeadlineMinute(DockAppointment appt)
         {
             ServiceLocator.TryGet(out OrderService orders);
-            int allowed = AllowedMinutes(appt, orders);
+            int allowed = AllowedMinutes(appt, orders) + appt.FavorMinutes;
             int fromSlot = appt.Day * 1440 + appt.StartMinute + allowed;
             // An outbound driver's clock starts when the truck passes the gate (Tad, 2026-11-03): the drive from the gate to the door is
             // budgeted on top of the loading allowance, so a driver who is held up at the gate or in the yard never costs the player the
@@ -2094,6 +2097,8 @@ namespace GameCore.Inventory
                     .Where(o => o != null && appt.OrderIds.Contains(o.OrderId))
                     .ToList();
 
+                if (apptOrders.Count > 0 && appt.FavorMinutes == 0 && SkillActions.DriverWaits(apptOrders)) { appt.FavorMinutes = SkillActions.FavorMinutes; continue; }
+
                 // Everything still on this trailer missed the window it was promised. Shipped orders
                 // have already been archived out of ActiveOrders, so anything left here by definition
                 // did not go out in time.
@@ -2292,6 +2297,7 @@ namespace GameCore.Inventory
             offSlotPenaltyApplied = a.OffSlotPenaltyApplied,
             closedOut = a.ClosedOut,
             wasLate = a.WasLate,
+            favorMinutes = a.FavorMinutes,
             gatePassAbs = a.GatePassAbs,
             lateFineAmount = a.LateFineAmount,
             lateRelationshipPenalty = a.LateRelationshipPenalty
@@ -2325,6 +2331,7 @@ namespace GameCore.Inventory
                     OffSlotPenaltyApplied = s.offSlotPenaltyApplied,
                     ClosedOut = s.closedOut,
                     WasLate = s.wasLate,
+                    FavorMinutes = s.favorMinutes,
                     GatePassAbs = s.gatePassAbs,
                     LateFineAmount = s.lateFineAmount,
                     LateRelationshipPenalty = s.lateRelationshipPenalty

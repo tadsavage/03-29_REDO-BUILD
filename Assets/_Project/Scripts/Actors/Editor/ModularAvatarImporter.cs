@@ -234,8 +234,10 @@ public static class ModularAvatarImporter
                 if (finalizedNames.Contains(part.objectName.ToLowerInvariant()))
                     continue;
 
+                part.wornIn = ColdGearRules.FromName(part.variant);
                 if (oldMetadataByName.TryGetValue(part.objectName.ToLowerInvariant(), out var oldPart))
                 {
+                    part.wornIn = oldPart.wornIn;
                     part.allowedRoles  = oldPart.allowedRoles;
                     part.colorVariants = oldPart.colorVariants;
                     part.defaultWeight = oldPart.defaultWeight;

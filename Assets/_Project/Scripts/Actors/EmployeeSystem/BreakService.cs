@@ -393,6 +393,7 @@ public class BreakService : MonoBehaviour
                 if (t != null && t.Status == WorkTaskStatus.Assigned && t.AssignedToEmployeeGuid == guid) return false;
 
         if (MaintenanceService.IsDriving(e)) return false;   // a machine on its way to the shop
+        if (CoolingTechs.HasTools(e)) return false;   // on the roof
         if (EquipmentBattery.IsHelper(e)) return false;   // taking a machine to / from a charger
 
         var selector = e.GetComponent<GameCore.Actors.OrderSelectionTaskDriver>();

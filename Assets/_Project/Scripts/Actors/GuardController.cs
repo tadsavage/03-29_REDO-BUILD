@@ -310,6 +310,7 @@ public class GuardController : MonoBehaviour
     [Header("Audio")]
     [SerializeField] private AudioClip footstepClip;
     [SerializeField, Range(0f, 1f)] private float footstepVolume = 0.4f;
+    public AudioClip FootstepClip => footstepClip;
 
     [Header("State (read-only)")]
     [SerializeField] private GuardState _state = GuardState.Posted;
@@ -921,6 +922,7 @@ public class GuardController : MonoBehaviour
                 {
                     StopWaveAnim();
                     if (_preCheck) EndPreCheck(cleared: true);
+                    GrowthService.Award(GetComponent<EmployeeIdentity>(), GrowthRules.TruckChecked);
                     _onCleared?.Invoke();
                     _onCleared = null;
                     SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);

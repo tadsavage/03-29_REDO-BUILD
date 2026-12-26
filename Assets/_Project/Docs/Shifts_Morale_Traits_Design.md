@@ -293,7 +293,7 @@ Numbers in `MaintenanceRules` (tested). Off in HAL blocks. Every jack, dock stoc
 - Wear 0.8 per hour of driving, so about 125 hours of driving from new to broken without a PM. Worn from 60, smoke and squeaks from 85. Machines out of an older save start at 0 to 30.
 - A broken machine finishes the job in hand first. A mechanic gets it limping (10 min, half speed), drives it into a bay, repairs it and drives it out. Cannot get in = fixed where it stands, twice the time.
 - PM: off / 3 / 7 / 14 days, 7 to start with. Damage back to 0. Never while the machine works, never the last one of its kind while there is work for it.
-- A skilled mechanic is faster (the `CoachRules.SkillPace` rule). Mechanics earn $22 to $34 an hour.
+- A skilled mechanic is faster (the `GrowthRules.HandPace` rule). Mechanics earn $22 to $34 an hour.
 
 | | Pallet jack | Dock stocker | Reach truck |
 |---|---|---|---|
@@ -310,3 +310,37 @@ Every number is in `Resources/GuardBehaviorData` (open it in the Inspector, chan
 - Hits: speed ticket, notepad on a person, tip-toe ending, badge check, confiscated drink or cone, sniffing round people on a break. No hit: salute, cigarette, nightstick.
 - Measured in Play: two guards, 9 workers, 4.7 game hours = 8 hits, so one guard costs a worker about 0.7 hits, 1.4 points of Appreciated, a shift. Morale is the average of five feelings, so that is about 0.3 points of morale.
 - The design said 4 points. A rough simulation with that gave 5 to 9 points of morale lost in three weeks with a crew of 8, too much for a joke.
+
+## Levels, experience and skills, round 1 (built 2026-12-25)
+
+Numbers in `GrowthRules`, skills and texts in `SkillBook`, both tested. Off in HAL blocks (no experience, every skill counts as nothing). This replaces "every day of work adds 0.5 skill".
+
+- Everybody is hired at level 1, top is 20. From level L to the next: 10 + 10 x L experience (20, 30, 40 ...). 1 point per level.
+- People in an old save keep their level and start at the bottom of it, with one free point per level.
+
+| Work done | Experience |
+|---|---|
+| Picking trip (one task) | 8 |
+| Any other job in the Work Queue | 1 |
+| Pallet off a trailer | 1 |
+| Repair / checkup | 8 / 4 |
+| Cooling unit visit | 10 |
+| Mess cleaned up | 4 |
+| Truck checked at the gate | 3 |
+| Purchase order | 3 |
+| HR meeting | 6 |
+| Talk held by a supervisor | 3 |
+| Lesson, for the one who learns | 10 (level 1) to 4 (level 20), times the teacher |
+| Coached after a mistake | 2 |
+| Jobs with none of these | 2 an hour |
+
+| Level | 1 | 5 | 10 | 20 |
+|---|---|---|---|---|
+| Hand work (picking, receiving, forks, repairs) | 85% | 100% | 108% | 115% |
+| Mistakes | x1.6 | x1 | x0.7 | x0.4 |
+| Accident risk | x1.3 | x1 | x0.85 | x0.7 |
+| Fair wage, share of the job's range | 0% | 37.5% | 75% | 125% |
+
+- Trees: Warehouse Basics for everybody, plus Order Selector, Reach Truck, Dock Stocker and Receiver. Other jobs only have Basics until round 2. A skill opens when the one above it is FULL.
+- Points spent can be taken back until the window closes. Starting over costs $1,000 (money line "Training").
+- Golden Stamp: 1% off purchase orders, and every refund gives back only what was paid. Damage Detective pays into the income line "Vendor Claims".

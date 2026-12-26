@@ -50,7 +50,7 @@ public class AgentAnimation : MonoBehaviour
         get
         {
             if (!_identityLooked) { _identity = GetComponent<EmployeeIdentity>(); _identityLooked = true; }
-            return _identity != null ? walkSpeed * WorkPace.For(_identity) : walkSpeed;
+            return _identity != null ? walkSpeed * WorkPace.For(_identity) * SkillEffects.Walk(_identity.Record) : walkSpeed;
         }
     }
 

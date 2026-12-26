@@ -262,6 +262,7 @@ public partial class MaintenanceService : MonoBehaviour
         j.step = Step.Working;
         yield return Work(j, MaintenanceRules.BayMinutes(m.Kind, j.what, j.e.Record.skillLevel, onSite));
         m.Mend();
+        GrowthService.Award(j.e, j.what == FixJob.Pm ? GrowthRules.Checkup : GrowthRules.Repair);
         Say(j.e, MaintenanceLines.Done);
         SystemsLogWindow.Log($"{j.e.Record.employeeName} {(j.what == FixJob.Pm ? "did the PM on" : "fixed")} {m.Battery.Label}.");
         if (!onSite)

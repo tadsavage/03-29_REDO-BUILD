@@ -6,7 +6,7 @@ using UnityEngine;
 /// Daily tick service for employee stat changes.
 /// Handles:
 /// - Fatigue decay when working, replenish when resting
-/// - Skill progression (only while working and not on leave)
+/// - Experience for jobs paid by the hour (the rest: GrowthService)
 /// - Leave status recovery (no experience gain while on leave)
 /// - Overtime tracking (prevents fatigue replenish off-shift)
 ///
@@ -47,14 +47,6 @@ public class EmployeeStatSystem : MonoBehaviour
     /// to 100 and stayed there (Mr Savage, 2026-12-22). Only people with a schedule go home, so only they get it.</summary>
     public const float NightRest = 10f;
 
-    /// <summary>Skill points gained per work day (when not on leave).</summary>
-    [SerializeField]
-    private float _skillPointsPerWorkDay = 0.5f;
-
-    /// <summary>Skill points gained per overtime shift (bonus).</summary>
-    [SerializeField]
-    private float _skillPointsPerOvertimeDay = 0.3f;
-
     /// <summary>Safety improvement per work day (skill-based).</summary>
     [SerializeField]
     private float _safetyPerWorkDay = 0.2f;
@@ -62,9 +54,6 @@ public class EmployeeStatSystem : MonoBehaviour
     // ─── Events ───────────────────────────────────────────────────────────────
     /// <summary>Daily stat tick completed for an employee.</summary>
     public event Action<EmployeeRecord> OnStatsTicked;
-
-    /// <summary>Employee skill increased (data: skill points gained).</summary>
-    public event Action<EmployeeRecord, float> OnSkillIncreased;
 
     /// <summary>Employee fatigue changed critically (near 100 or near 0).</summary>
     public event Action<EmployeeRecord> OnFatigueAlert;
@@ -84,8 +73,6 @@ public class EmployeeStatSystem : MonoBehaviour
         float perDay = s != null ? s._fatiguePerWorkDay : 15f;
         float otMult = s != null ? s._overtimeFatigueMultiplier : 2f;
         float rest = s != null ? s._fatigueReplenishPerRestDay : 20f;
-        float skillDay = s != null ? s._skillPointsPerWorkDay : 0.5f;
-        float skillOt = s != null ? s._skillPointsPerOvertimeDay : 0.3f;
         float safetyDay = s != null ? s._safetyPerWorkDay : 0.2f;
 
         bool onLeave = record.status == EmploymentStatus.OnLeave;
@@ -97,7 +84,7 @@ public class EmployeeStatSystem : MonoBehaviour
         if (worked)
         {
             float shifts = scheduled ? (workedMinutes - overtimeMinutes) / Block + overtimeMinutes / Block * otMult : 1f;
-            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record) - (scheduled ? NightRest : 0f), 0f, 100f);
+            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record) * SkillEffects.Fatigue(record) - (scheduled ? NightRest : 0f), 0f, 100f);
         }
         else
             record.fatigue = Mathf.Clamp(record.fatigue - rest, 0f, 100f);
@@ -105,10 +92,7 @@ public class EmployeeStatSystem : MonoBehaviour
         // ─── Skill & Experience (NOT on leave) ────────────────────────────────
         if (worked)
         {
-            float skillGain = overtimeMinutes > 0 ? skillDay + skillOt : skillDay;
-            AddSkill(record, skillGain);
-            if (s != null) s.OnSkillIncreased?.Invoke(record, skillGain);
-
+            if (GrowthService.ByTheHour(record.role)) GrowthService.Award(record, workedMinutes / 60f * GrowthRules.PerHour);
             record.safety = Mathf.Clamp(record.safety + safetyDay * (record.skill / 100f), 0f, 100f);
         }
 
@@ -132,17 +116,6 @@ public class EmployeeStatSystem : MonoBehaviour
             s.OnStatsTicked?.Invoke(record);
             if (record.fatigue >= 95f || record.fatigue <= 5f) s.OnFatigueAlert?.Invoke(record);
         }
-    }
-
-    /// <summary>The one place where people get better: a day of work, a lesson, a mistake explained. True = reached the next level (one at a time).</summary>
-    public static bool AddSkill(EmployeeRecord record, float gain)
-    {
-        record.skill = Mathf.Clamp(record.skill + gain, 0f, 100f);
-        int threshold = 20 + record.skillLevel * 15; // 35, 50, 65, 80 for level 2, 3, 4, 5
-        if (record.skill < threshold || record.skillLevel >= 5) return false;
-        record.skillLevel++;
-        if (Application.isPlaying) EmployeeCareer.Note(record, $"Reached level {record.skillLevel}", 1);
-        return true;
     }
 
     /// <summary>Old entry point (Editor context menu): one standard worked day.</summary>
@@ -169,9 +142,6 @@ public class EmployeeStatSystem : MonoBehaviour
 
     public float GetFatigueReplenishPerRestDay() => _fatigueReplenishPerRestDay;
     public void SetFatigueReplenishPerRestDay(float value) => _fatigueReplenishPerRestDay = value;
-
-    public float GetSkillPointsPerWorkDay() => _skillPointsPerWorkDay;
-    public void SetSkillPointsPerWorkDay(float value) => _skillPointsPerWorkDay = value;
 
     // ─── Editor Debug ─────────────────────────────────────────────────────────
 #if UNITY_EDITOR

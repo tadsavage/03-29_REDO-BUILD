@@ -253,7 +253,7 @@ public class TopBarUI : MonoBehaviour
 
         // Space: pause / resume (Tad, 2026-12-10). Fixed key, like Esc (KeyBindings reserves Space). Resumes at the speed you
         // paused from. Not while typing in a text field or while a menu / modal owns the keyboard.
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && !UIModalGuard.IsCapturing
+        if (!JumpInPlayer.IsActive && Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame && !UIModalGuard.IsCapturing
             && !UIModalGuard.IsBlockingWorld && !IsTyping())
         {
             SetSpeed(Time.timeScale > 0f ? 0f : _resumeSpeed);

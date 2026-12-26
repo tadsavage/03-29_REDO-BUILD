@@ -64,6 +64,7 @@ public partial class HrService : MonoBehaviour
         s_state = saved ?? new HrState();
         s_state.romances ??= new List<Romance>(); s_state.breakUps ??= new List<BreakUp>(); s_state.dramas ??= new List<Drama>();
         RomanceService.Clear();
+        SkillActions.Clear();
         Clear(); if (s_instance != null) s_instance._lastHour = -1;
     }
 
@@ -85,7 +86,7 @@ public partial class HrService : MonoBehaviour
         return f;
     }
 
-    public static float Liked(EmployeeRecord r) => Of(r).liked;
+    public static float Liked(EmployeeRecord r) => Mathf.Min(100f, Of(r).liked + 8f * SkillEffects.Rank(r, "basics.everybodys_friend"));
     public static void Like(EmployeeRecord r, float by) { var f = Of(r); f.liked = Mathf.Clamp(f.liked + by, 0f, 100f); }
 
     public static IEnumerable<EmployeeIdentity> Staff() => WithRole(EmployeeRole.HR);
@@ -232,7 +233,7 @@ public partial class HrService : MonoBehaviour
             if (!BreakService.IsFloorCrew(e) || !OnTheClock(e) || BreakService.IsOnBreak(e)) continue;
             var r = e.Record;
             bool scared = HrRules.Scared(Of(r), day);
-            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared) * SupervisorService.MistakeFactor(r) * SupervisorCoaching.MistakeFactor(r)) Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90);
+            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared) * SupervisorService.MistakeFactor(r) * SupervisorCoaching.MistakeFactor(r) * SkillEffects.Down(r, "sel.eagle_eye", 0.20f)) { SkillActions.EndStreak(r); Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90); }
             if (Random.value < HrRules.RecklessChance(r.accidentRisk, scared)) Notice(e, Infraction.Reckless, Unsafe[Random.Range(0, Unsafe.Length)], now + 45);
             if (Random.value < HrRules.SlackChance(r.morale, scared) * SupervisorService.SlackFactor(r)) Slack(e);
         }

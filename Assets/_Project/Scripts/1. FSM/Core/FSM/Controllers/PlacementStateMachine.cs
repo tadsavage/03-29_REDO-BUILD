@@ -91,6 +91,7 @@ public class PlacementStateMachine : MonoBehaviour
 
     private RoomBuildState _roomState;
     private CoolingBuildState _coolingState;
+    private RoofLadderBuildState _ladderState;
 
     public int DebugStackDepth => _stateStack.Count;
 
@@ -177,6 +178,7 @@ public class PlacementStateMachine : MonoBehaviour
                 if (data != null && RoomRules.TypeOfItem(data.id) is { } room) EnterRoom(room);
                 else if (data != null && RoomRules.ExtraPrice(data.id) > 0) EnterRoomExtra(data.id);
                 else if (data != null && data.id == CoolingRules.ItemId) { FloorView.Set(0); EnterCooling(null); }
+                else if (data != null && data.id == CoolingRules.LadderId) { FloorView.Set(0); EnterLadder(null); }
                 else if (data != null && data.id == SecondFloorRules.DeckId) EnterDeck();
                 else if (data != null && SecondFloorRules.IsStair(data.id)) EnterStair(data);
                 else EnterBuild(data);
@@ -803,6 +805,15 @@ private void HandleIdleHover(bool tickRaycast = true)
         _coolingState ??= new CoolingBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
         if (move != null) _coolingState.SetMove(move); else _coolingState.SetNew();
         SetState(_coolingState, push: move == null);
+    }
+
+    /// <summary>A roof ladder on an outside wall: a new one, or <paramref name="move"/> picked up again.</summary>
+    public void EnterLadder(RoofLadder move)
+    {
+        if (_currentState == _ladderState) CancelAll();
+        _ladderState ??= new RoofLadderBuildState(_actions, this, _raycast, Context.MoneyService, _buildMenuUI.registry);
+        _ladderState.Set(move);
+        SetState(_ladderState, push: move == null);
     }
 
     public void EnterDelete() => SetState(_deleteState);

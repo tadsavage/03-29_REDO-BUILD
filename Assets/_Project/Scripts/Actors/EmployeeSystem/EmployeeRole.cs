@@ -27,6 +27,7 @@ public enum EmployeeRole
 	TruckDriver         = 13,  // PLACEHOLDER — not yet implemented
 	Buyer               = 14,  // Back-office buyer: brokers purchase orders from the Scheduler (BuyerService); levels I -> II with experience
 	Mechanic            = 15,  // Repairs machines and does their PMs in the maintenance shop (MaintenanceService)
+	RefrigerationTech   = 16,  // Ammonia certified: maintenance and repairs of the cooling units on the roof (CoolingTechs)
 }
 
 // ─── Extensions ───────────────────────────────────────────────────────────
@@ -57,6 +58,7 @@ public static class EmployeeRoleExtensions
 		EmployeeRole.Exterminator       => "Exterminator",
 		EmployeeRole.Buyer              => "Buyer",
 		EmployeeRole.Mechanic           => "Mechanic",
+		EmployeeRole.RefrigerationTech  => "Refrigeration Tech",
 		_                               => role.ToString()
 	};
 

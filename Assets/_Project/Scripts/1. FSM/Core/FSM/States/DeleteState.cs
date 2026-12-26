@@ -39,6 +39,7 @@ public class DeleteState : PlacementStateBase
 
     private bool _isDragging;
     private CoolingUnit _pressedCooler;
+    private RoofLadder _pressedLadder;
     private Vector3 _dragStartWorld;
     private Vector2Int _dragStartCell;
 
@@ -145,6 +146,21 @@ public class DeleteState : PlacementStateBase
             if (lmb.wasReleasedThisFrame && _pressedCooler == cooler)
             {
                 _fsm.History.Push(new SellCoolingCommand(_money, cooler.Record));
+                AudioManager.Play("Delete");
+            }
+            return;
+        }
+        var ladder = _isDragging ? null : RoofLadder.UnderMouse();
+        if (lmb.wasPressedThisFrame) _pressedLadder = ladder;
+        if (ladder != null)
+        {
+            ClearHover();
+            _indicator.ClearAll();
+            ladder.Highlight();
+            hoverUI?.TickHover(true, "Roof Ladder", CoolingRules.LadderPrice, 0, ladder.transform.position + Vector3.up * 5f, Camera.main);
+            if (lmb.wasReleasedThisFrame && _pressedLadder == ladder)
+            {
+                _fsm.History.Push(new SellLadderCommand(_money, ladder.Record));
                 AudioManager.Play("Delete");
             }
             return;

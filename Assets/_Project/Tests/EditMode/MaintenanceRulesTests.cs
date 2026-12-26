@@ -16,14 +16,14 @@ public class MaintenanceRulesTests
         Assert.AreEqual(parts, MaintenanceRules.Parts(k, FixJob.Repair));
         Assert.AreEqual(pm, MaintenanceRules.Parts(k, FixJob.Pm));
         Assert.AreEqual(outside, MaintenanceRules.OutsidePrice(k));
-        Assert.AreEqual(minutes, MaintenanceRules.BayMinutes(k, FixJob.Repair, CoachRules.SkillNormal, false));
-        Assert.AreEqual(minutes * 2, MaintenanceRules.BayMinutes(k, FixJob.Repair, CoachRules.SkillNormal, true));
-        Assert.AreEqual(60, MaintenanceRules.BayMinutes(k, FixJob.Pm, CoachRules.SkillNormal, false));
+        Assert.AreEqual(minutes, MaintenanceRules.BayMinutes(k, FixJob.Repair, 5, false));
+        Assert.AreEqual(minutes * 2, MaintenanceRules.BayMinutes(k, FixJob.Repair, 5, true));
+        Assert.AreEqual(60, MaintenanceRules.BayMinutes(k, FixJob.Pm, 5, false));
     }
 
     [Test] public void SkilledMechanic_IsFaster() => Assert.Less(
-        MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 90f, false),
-        MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 20f, false));
+        MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 18, false),
+        MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 2, false));
 
     [Test] public void PmDue_AfterTheChosenDays_NeverWhenOff()
     {

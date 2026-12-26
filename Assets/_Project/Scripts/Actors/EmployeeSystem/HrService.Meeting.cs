@@ -213,6 +213,7 @@ public partial class HrService
     {
         var r = e.Record; var f = Of(r);
         int day = GameWeek.Today;
+        GrowthService.Award(hr, GrowthRules.HrMeeting);
         var step = NextStep(r, w);
         if (call == BossCall.Harder) step = HrRules.Harder(step);
         w.open = false; w.mood = mood; w.letOff = call == BossCall.LetOff; w.step = call == BossCall.LetOff ? HrStep.None : step;

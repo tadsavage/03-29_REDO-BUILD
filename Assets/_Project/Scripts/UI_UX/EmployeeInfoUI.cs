@@ -706,11 +706,7 @@ public class EmployeeInfoUI : MonoBehaviour
 
         SetBar(_fatigueBar, _fatigueValue, _employeeData.fatigue, "~{0:F0}%");
         SetBar(_moraleBar, _moraleValue, _employeeData.morale, "~{0:F0}%");
-        SetBar(_skillBar, _skillValue, _employeeData.skill, "{0:F0}%");
-
-        if (_skillLevelLabel != null)
-            _skillLevelLabel.text = $"LVL {_employeeData.skillLevel}";
-
+        _shownGrowth = null;
         RefreshRisk();
         RefreshStatus();
         RefreshRoleAndPace();
@@ -791,9 +787,30 @@ public class EmployeeInfoUI : MonoBehaviour
         HudDropdownStyle.Apply(_actionsDropdown);
     }
 
+    // Level, experience, what they have learned and the way into the skill window (2026-12-25). Rebuilt only when something changed.
+    private VisualElement _growthBox;
+    private string _shownGrowth;
+    private void RefreshGrowth()
+    {
+        var r = _currentIdentity != null ? _currentIdentity.Record : null;
+        if (r == null || _panel == null || _skillLevelLabel == null) return;
+        string now = $"{r.employeeGuid} {r.skillLevel} {GrowthService.XpShort(r)} {SkillBook.Spent(r.growth)} {r.growth.skills.Count}";
+        if (now == _shownGrowth) return;
+        _shownGrowth = now;
+        SetBar(_skillBar, _skillValue, GrowthService.Progress(r) * 100f, "{0:F0}%");
+        if (_skillValue != null) _skillValue.text = GrowthService.XpShort(r);
+        _skillLevelLabel.text = $"LVL {r.skillLevel}";
+        _growthBox?.RemoveFromHierarchy();
+        _growthBox = new VisualElement { style = { flexShrink = 0f, paddingLeft = 6f, paddingRight = 6f } };
+        if (r.growth.skills.Count > 0) { var l = SkillTreeUI.Learned(r, 26f); l.style.justifyContent = Justify.Center; _growthBox.Add(l); }
+        _growthBox.Add(SkillTreeUI.OpenButton(r));
+        _skillLevelLabel.parent.Insert(_skillLevelLabel.parent.IndexOf(_skillLevelLabel) + 1, _growthBox);
+    }
+
     /// <summary>The RISK bar moves while the card is open (the others are read when it opens).</summary>
     private void RefreshRisk()
     {
+        RefreshGrowth();
         if (_riskBar == null || _panel == null) return;
         var r = _currentIdentity != null ? _currentIdentity.Record : null;
         float risk = r != null ? r.accidentRisk : 0f;

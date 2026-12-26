@@ -71,5 +71,5 @@ public static class AccidentRules
     };
 
     /// <summary>Risk a coffee takes off, given the cups already had this shift.</summary>
-    public static float CoffeeRelief(int cupsThisShift) => cupsThisShift <= 0 ? 15f : cupsThisShift == 1 ? 8f : 0f;
+    public static float CoffeeRelief(int cupsThisShift, int extra = 0) => cupsThisShift <= 0 ? 15f : cupsThisShift <= 1 + extra ? 8f : 0f;
 }

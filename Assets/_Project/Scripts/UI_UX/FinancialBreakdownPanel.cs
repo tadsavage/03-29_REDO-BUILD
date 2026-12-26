@@ -380,6 +380,7 @@ public class FinancialBreakdownPanel : ITopBarPanel
         "Wall"       => "Walls",
         "Floor"      => "Floors",
         nameof(EmployeeRole.Mechanic) => "Mechanics",
+        nameof(EmployeeRole.RefrigerationTech) => "Refrigeration Techs",
         _            => key
     };
 

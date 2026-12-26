@@ -40,7 +40,7 @@ public class EmployeeWorldBanners : MonoBehaviour
     private static readonly Color ColSub    = new Color(150 / 255f, 190 / 255f, 220 / 255f, 1f);
     private static readonly Color ColFatigue = new Color(220 / 255f, 60 / 255f, 60 / 255f, 1f);
     private static readonly Color ColMorale  = new Color(76 / 255f, 200 / 255f, 90 / 255f, 1f);
-    private static readonly Color ColSkill   = new Color(240 / 255f, 240 / 255f, 240 / 255f, 1f);
+    private static readonly Color ColSkill   = new Color(244 / 255f, 200 / 255f, 70 / 255f, 1f);
 
     private class Banner
     {
@@ -326,7 +326,9 @@ public class EmployeeWorldBanners : MonoBehaviour
         b.Risk = StatRow("RISK", AccidentService.RiskColor(rec.accidentRisk), rec.accidentRisk, "{0:F0}%");
         root.Add(b.Risk);
         root.Add(StatRow("MORALE", ColMorale, rec.morale, "~{0:F0}%"));
-        root.Add(StatRow("SKILL", ColSkill, rec.skill, "{0:F0}%"));
+        var exp = StatRow("EXP", ColSkill, GrowthService.Progress(rec) * 100f, "{0:F0}%");
+        ((Label)exp[3]).text = GrowthService.XpShort(rec);
+        root.Add(exp);
 
         var lvl = MakeLabel($"LVL {rec.skillLevel}{AccidentService.CareSuffix(rec)}", 21, new Color(130 / 255f, 175 / 255f, 205 / 255f, 1f), TextAnchor.MiddleCenter, wrap: false);
         lvl.style.marginTop = 6f; root.Add(lvl);

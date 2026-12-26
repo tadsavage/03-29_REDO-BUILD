@@ -57,17 +57,33 @@ namespace GameCore.Building.Roof
                 into.Quad(SubSeam, new Vector3(x0, top + SeamLift, z0 - SeamWidth * 0.5f), new Vector3(x0, top + SeamLift, z0 + SeamWidth * 0.5f),
                                    new Vector3(x1, top + SeamLift, z0 + SeamWidth * 0.5f), new Vector3(x1, top + SeamLift, z0 - SeamWidth * 0.5f));
 
-            // Exposed edges: a side whose neighbour is neither roof nor wall shows the cut.
+            // Wall edges close the inside of the parapet; open edges show the roof's cut.
             for (int side = 0; side < 4; side++)
             {
                 var n = cell + Dir(side);
-                if (Get(roof, n.x, n.y) || Get(walls, n.x, n.y)) continue;
-                AddSection(cell, side, into);
+                if (Get(roof, n.x, n.y)) continue;
+                if (Get(walls, n.x, n.y)) AddParapetFace(cell, side, into);
+                else AddSection(cell, side, into);
             }
         }
 
         private static readonly Vector2Int[] Dirs = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
         private static Vector2Int Dir(int side) => Dirs[side];
+
+        private void AddParapetFace(Vector2Int cell, int side, MeshParts into)
+        {
+            float x0 = cell.x * _cs - _origin.x, z0 = cell.y * _cs - _origin.z;
+            Vector3 a, b;
+            switch (side)
+            {
+                case 0: a = new Vector3(x0 + _cs, 0, z0); b = new Vector3(x0 + _cs, 0, z0 + _cs); break;
+                case 1: a = new Vector3(x0 + _cs, 0, z0 + _cs); b = new Vector3(x0, 0, z0 + _cs); break;
+                case 2: a = new Vector3(x0, 0, z0 + _cs); b = new Vector3(x0, 0, z0); break;
+                default: a = new Vector3(x0, 0, z0); b = new Vector3(x0 + _cs, 0, z0); break;
+            }
+            into.Quad(SubCoping, a + Vector3.up * _deckY, b + Vector3.up * _deckY,
+                b + Vector3.up * _wallTopY, a + Vector3.up * _wallTopY);
+        }
 
         /// <summary>The layered cut along one side of a cell (0 = +X, 1 = +Z, 2 = -X, 3 = -Z).</summary>
         private void AddSection(Vector2Int cell, int side, MeshParts into)

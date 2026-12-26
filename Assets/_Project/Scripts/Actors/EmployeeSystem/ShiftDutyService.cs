@@ -171,7 +171,7 @@ public class ShiftDutyService : MonoBehaviour
     // ── queries ───────────────────────────────────────────────────────────────────────────────────────────
 
     /// <summary>The jobs that come and go by the Shift Manager: the floor, the Buyer, and since 2026-12-23 HR and the supervisors.</summary>
-    public static bool HasShifts(EmployeeRole role) => BreakService.IsFloorRole(role) || role == EmployeeRole.HR || role == EmployeeRole.Supervisor || role == EmployeeRole.Sanitation || role == EmployeeRole.Mechanic;
+    public static bool HasShifts(EmployeeRole role) => BreakService.IsFloorRole(role) || role == EmployeeRole.HR || role == EmployeeRole.Supervisor || role == EmployeeRole.Sanitation || role == EmployeeRole.Mechanic || role == EmployeeRole.RefrigerationTech;
     private static bool OnShifts(EmployeeIdentity e) => BreakService.IsFit(e) && HasShifts(e.Record.role);
 
     /// <summary>Clocking out, walking out or at home: takes no new work.</summary>

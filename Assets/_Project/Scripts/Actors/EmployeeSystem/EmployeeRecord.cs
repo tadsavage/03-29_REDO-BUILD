@@ -56,7 +56,10 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public float safety;
     public float morale;
     public float skill;
+    /// <summary>1 to 20 (GrowthRules). The skill number above is worked out from it.</summary>
     public int   skillLevel;
+    /// <summary>Experience toward the next level and the skills learned with the points (2026-12-25).</summary>
+    public EmployeeGrowth growth = new EmployeeGrowth();
     /// <summary>Accident risk 0-100: work fills it, rest empties it (AccidentService, 2026-12-22).</summary>
     public float accidentRisk;
     /// <summary>Coffees the player sent them for since they came in: each helps less.</summary>

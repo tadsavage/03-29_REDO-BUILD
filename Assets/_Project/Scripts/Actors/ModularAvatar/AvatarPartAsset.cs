@@ -30,6 +30,8 @@ public class AvatarPartAsset : ScriptableObject, IAvatarPart
     // Skyrim-style clipping fix (2026-09-30) — see IAvatarPart.HiddenBodySlots.
     public List<string> hiddenBodySlots = new();
 
+    public GearClimate wornIn;   // cold gear, see IAvatarPart.WornIn
+
     public string ObjectName => objectName;
     public string Gender { get => gender; set => gender = value; }
     public string Slot => slot;
@@ -39,6 +41,7 @@ public class AvatarPartAsset : ScriptableObject, IAvatarPart
     public List<AvatarPartLibrary.ColorVariant> ColorVariants => colorVariants;
     public float DefaultWeight { get => defaultWeight; set => defaultWeight = value; }
     public List<string> HiddenBodySlots => hiddenBodySlots;
+    public GearClimate WornIn { get => wornIn; set => wornIn = value; }
 
     // Existence in AvatarPartLibrary.finalizedParts IS "reviewed" — there is no in-between state for
     // an AvatarPartAsset, unlike the raw Part class's mutable boolean.

@@ -7,6 +7,40 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-25: LEVELS, EXPERIENCE, SKILL TREES, LEVEL-UP SHOW (round 1) - compiled 0 errors, EditMode 696/697 (the old `WallHeights`), seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-25-employee-skills*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Round 2 = traits every 5th level, second jobs, Self-Starter ("Not available yet" now); the union comes LAST. Both only after he has played round 1.
+- Everybody is hired at level 1, top 20, 1 point a level. A skill opens when the one above it is full (yellow line). People in old saves keep their level.
+- Code `Scripts/Actors/EmployeeSystem/Growth/`: `GrowthRules` (numbers, tested), `SkillBook` (trees and texts, tested), `GrowthService` (`Award` = the only place people level up), `SkillEffects` (factors, asked by the driving / picking code), `SkillActions` (skills that do something). `UI_UX/SkillTreeUI.cs` = Staff > Skills, `LevelUpShow.cs` + `GlassShards.cs` = the show (Menu > Settings: every level / every 5th / card only; test: `LevelUpShow.Test(record)`). Icons, sounds: `python Art/Tools/skill_icons.py`, `levelup_fx.py`.
+- A new skill = one line in `SkillBook` + where it works. `EmployeeRecord.skill` is only worked out from the level now: never add to it.
+- FIXED on the way: the first Hiring Board had NO order selectors (nine guaranteed jobs threw all eight out); at least 4 stay (`HiringService.SelectorsKept`).
+- 3 days with 10 rookies at 5x (new two-door company, HAL's buying and booking, people systems on): 4 orders / 48 pallets shipped, 6 fined, levels 2 to 4, 16 shows by themselves, 2 accidents. Picking paid too little experience (22 a selector against 32 to 103 for the rest), now 8 a trip instead of 3: NOT run again since.
+- Seen in Play: window and show at 16:9 and 4:3, cards, on foot, on a moving reach truck, skipped, Esc, two at once, fired or loaded in the middle, a tool in hand, all three settings, save + load. Speed factors: walking +15% measured, drive / dock +15% and forks +24% read from the machine, not timed. No cost in frame time (one 0.1 s hitch when it starts).
+- NOT seen: a real mouse on the tree, a level above 5, most of the "does something" skills firing (Hype Man, Janitor, Plumber, Driver Likes Them), a show upstairs or under the always-on roof, a standalone build; sounds not heard by ear. `Resources/Audio/TugLevelUp1..7` do not exist yet: Tug's line is only text until Mr Savage records them.
+- New hires can arrive up to 95% tired (old rule): with a rookie's higher risk that means accidents on day one.
+
+## 2026-12-25: FREEZER AND COOLER CLOTHES - compiled 0 errors, EditMode 703/704 (the old `WallHeights`), seen in Play
+
+- 138 garments (69 each for men and women, made by code in `Art/ColdGear/source`) in the AOD. Below 36 F everybody in the room wears coat, bib, boots, gloves and cap or ski mask; 36 to 55 F lighter tops, long pants, sometimes boots / gloves / cap. On at once, off after 20 game minutes in the warm. Off in HAL blocks.
+- Code `Scripts/Actors/ModularAvatar/`: `ColdGearRules` (every number, tested), `ColdWardrobe` + `ColdWardrobeService` (over the running avatar, never a rebuild). AOD: "WORN IN" chips per part, badges, Cooler / Freezer filter, "Stocking Cap / Ski Mask" row in Pimp My Employee. Details, rebuild steps: skill `ModularAvatarSystem`, last addendum.
+- One-piece staff models (supervisor, guard, cleaner, mechanic, techs, exterminator, office, boss, HR) change too: `ColdWardrobe.WearStaff`, with their own head, hat and hands cut out of the model (`Resources/ColdGear/<Gender>_Staff.fbx`). Guards have their own black coats with a badge (`-Guard`, nobody else gets them). In the cooler a hard hat, ball cap or guard cap stays on.
+- Staff seen in Play (16 hired by command, all six models, men and women): freezer and cooler, idle and gestures, everyday look back exactly (16 of 16), save + load (same outfits), a guard walking and tip-toeing. NOT seen: a new model (truck driver / paramedic has no pieces and just stays as it is), the van exterminator, plumber and other visitors (not employees, they never change), staff on a machine, frame time with staff.
+- Seen in Play (autosave_a, crew hired and room temperature set by command): both sets front and back, walking, jumping, on two machines, change at 20 min, save + load (same outfits), everyday clothes back exactly, AOD window. 12 people in view: no difference in frame time.
+- NOT seen: a HAL block, a gear piece picked by hand for one person, somebody walking through a door between rooms by themselves, breaks / accidents / scenes in the gear, a standalone build. A cap or scarf can clip in a wild pose.
+
+## 2026-12-25: COOLING THAT WORKS, TECHS, ROOF LADDER, ICE - compiled 0 errors, EditMode 660/661, seen in Play, NOT committed
+
+- Spec `docs/superpowers/specs/2026-12-25-cooling-techs-ladder-ice-design.md`. Fans turn, hum close by, ON / OFF per room, outside temperature, setpoint -25 to 60 F, icy panel. 220 kW a unit; stock up to 4x as long at -10 F.
+- **HIDDEN, never put it in any game text (Mr Savage):** a unit with overdue maintenance has half the strength (`CoolingRules.NeglectedStrength`).
+- 32 F and below (`ColdFx`, strongest at -10): frost, icicles, corner ice, sparkles, breath, frosted screen edges (camera inside). Art and sounds: `python Art/Tools/cold_art.py`; model pieces and ladder: `Tools > Cooling > Build Cooling Unit`.
+- Roof Ladder (item 1016, $4,500): `RoofLadders` (his `Models/Ladder_To_Roof.fbx` is untouched), way over the roof = `RoofPath`. Not a grid object: Delete and Move ask it themselves, like the units.
+- `CoolingTechs` = the service company's van (service $3,000, repair $20,000) and our own Refrigeration Tech (`EmployeeRole`, always one on the Hiring Board, parts $500 / $6,000). Poses by code = `TechPoses`, words = `CoolingLines`. No ladder: window + camera, 60 real seconds, then he leaves and keeps $3,000.
+- Gotchas: the NavMesh is baked from every drawn mesh, also on Ignore Raycast: anything effects lay on the floor needs `CoolingUnit.NotFloor(go)` (the frost once cut the break room off). `CrewStage` drops people for whom `BreakService.IsFree` is false. Right after a load the staff list is empty for a moment: never read that as "let go" (`CoolingTechs.Long`).
+- FIXED: a unit was sold by itself when a room was built under it (its wall counted as "no roof").
+- Seen in Play (his autosave, units and most orders by command; the ladder he put up himself with the mouse): everything above, both visits (ladder in time / he gives up), ladder sold and tech fired while on the roof, undo, save + load in a repair, a room without a unit stays 75 F. Frame time 31.9 ms with the ice, 30.7 without.
+- NOT seen: a breakdown or maintenance by itself over days, moving a ladder by mouse, several units broken at once, a HAL block, 4:3, a standalone build; sounds not heard by ear.
+- `RoomLevelTests.WallHeights` fails (expects 4.3, gets 9.0): not from this work, the committed second floor rule changed and the test did not.
+
 ## 2026-12-25: ROOF BUTTON HAS THREE MODES - compiled 0 errors, seen in Play, committed
 
 - Each press: regular (green, fades zoomed in, as before) -> always on (light blue) -> always off (red). `RoofService.Mode` / `Next`, saved in the old `Roof.Show` pref (0 off, 1 regular, 2 always on). Tints: `.roof-mode--*` in `HudDock.uss` and `BuildCatalog.uss`.

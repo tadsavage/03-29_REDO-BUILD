@@ -98,7 +98,7 @@ public static class ModularAvatarAssembler
     /// post-pass below and by AODPanel to build its category tabs. "hat" splits into two
     /// independent keys because hardhat and headphones are two independent rolls that can both be
     /// worn at once — see the Build loop's own "hat" handling.</summary>
-    public static readonly string[] EditableOverrideKeys = { "hair", "hat.hardhat", "hat.cap", "facialhair", "neck",
+    public static readonly string[] EditableOverrideKeys = { "hair", "hat.hardhat", "hat.cap", "hat.knit", "facialhair", "neck",
                                                                        "glasses", "waist", "face", "torso", "vest", "hands", "legs", "feet", "head" };
 
     public static (string slot, System.Func<IAvatarPart, bool> matches) OverrideCategoryInfo(string key) => key switch
@@ -106,6 +106,7 @@ public static class ModularAvatarAssembler
         "hair"           => ("hair", (System.Func<IAvatarPart, bool>)(p => true)),
         "hat.hardhat"    => ("hat",  (System.Func<IAvatarPart, bool>)(p => p.Variant.ToLower().Contains("hardhat"))),
         "hat.cap"        => ("hat",  (System.Func<IAvatarPart, bool>)(p => p.Variant.ToLower().StartsWith("cap"))),
+        "hat.knit"       => ("hat",  (System.Func<IAvatarPart, bool>)(p => ColdGearRules.IsKnitCap(p.Variant) || ColdGearRules.IsMask(p.Variant))),
         "facialhair"     => ("facialhair", (System.Func<IAvatarPart, bool>)(p => true)),
         "neck"           => ("neck", (System.Func<IAvatarPart, bool>)(p => true)),
         _ => (key, (System.Func<IAvatarPart, bool>)(p => true)),
@@ -145,7 +146,7 @@ public static class ModularAvatarAssembler
         rng ??= new System.Random();
         gender = gender.ToLower();
 
-        var slots = lib.SlotsFor(gender);
+        var slots = lib.SlotsFor(gender, everydayOnly: true);   // cold gear is put on by ColdWardrobe, never picked here
         if (slots.Count == 0) { Debug.LogWarning($"[ModularAvatar] No parts for gender '{gender}'."); return null; }
 
         // ── Choose one part per slot ──────────────────────────────────────────────
@@ -160,7 +161,7 @@ public static class ModularAvatarAssembler
             if (HeadPositionSlots.Contains(slot)) continue;   // handled by the head pick below
             if (DeprecatedSlots.Contains(slot)) continue;     // legacy head slot — see comment above
 
-            var allVariants = lib.VariantsFor(gender, slot);
+            var allVariants = lib.VariantsFor(gender, slot).Where(p => p.WornIn == GearClimate.None).ToList();
             var variants = FilterRole(allVariants, role);
 
             // Body slots (torso, legs, hands, head, feet, ...): wardrobe items replace the slot's nude "Body"
@@ -433,6 +434,7 @@ public static class ModularAvatarAssembler
         ApplyBodyPartMasking(root, chosen);
         TrimHairUnderHats(root);
         TuckNewHairUnderHats(root);
+        FitHairUnderKnit(root, chosen);
         TrimBodyUnderVest(root);
         ApplyMoodExpression(root, gender, EmployeeMood.Neutral);
         ApplyLatexMaterial(root);
@@ -1063,6 +1065,90 @@ public static class ModularAvatarAssembler
         ReboundMeshCache.Clear();
         TrimmedHairCache.Clear();
         TrimmedTorsoCache.Clear();
+        KnitHairCache.Clear();
+        Fitted.Clear();
+    }
+
+    // ── Cold gear (2026-12-25), put on a RUNNING avatar by ColdWardrobe ──
+    private static readonly Dictionary<(string gender, string part), (Mesh mesh, Material[] mats, string[] bones, string root)> Fitted = new();
+    private static readonly Dictionary<Mesh, Mesh> KnitHairCache = new();
+
+    /// <summary>The slot in a part's object name, or null when it is no avatar part.</summary>
+    public static string SlotOf(string objectName) => ParsesAsPart(objectName) && objectName.Split('_') is { Length: >= 3 } seg ? seg[1].ToLower() : null;
+
+    /// <summary>One more part on an avatar that is already walking about. It is fitted once on a body at rest (the running one is in the middle of a pose);
+    /// after that it is only a renderer that finds its bones by name.</summary>
+    public static SkinnedMeshRenderer PutOn(AvatarPartLibrary lib, string gender, IAvatarPart part, Transform avatar, Dictionary<string, Transform> bones, GameObject staffModel = null)
+    {
+        var body = staffModel == null ? lib.VariantsFor(gender, "torso").FirstOrDefault(IsBodyDefault) : null;
+        return PutOn(gender, part.ObjectName, part, () => lib.PrefabFor(part), staffModel != null ? staffModel : body != null ? lib.PrefabFor(body) : null, staffModel != null, avatar, bones);
+    }
+
+    /// <summary>A piece out of <paramref name="source"/> that is not in the AOD: a staff model's own head, hat or hands.</summary>
+    public static SkinnedMeshRenderer PutOnOwn(GameObject source, string objectName, string gender, GameObject staffModel, Transform avatar, Dictionary<string, Transform> bones) =>
+        PutOn(gender, objectName, new AvatarPartLibrary.Part { objectName = objectName }, () => source, staffModel, true, avatar, bones);
+
+    // the one-piece staff models all rest in the same pose, so one fit does for every one of them ("staff" in the key)
+    private static SkinnedMeshRenderer PutOn(string gender, string name, IAvatarPart part, System.Func<GameObject> partPrefab, GameObject bodyPrefab, bool staff, Transform avatar, Dictionary<string, Transform> bones)
+    {
+        if (staff) gender += "/staff";
+        if (!Fitted.TryGetValue((gender, name), out var fit) || fit.mesh == null)
+        {
+            var prefab = partPrefab();
+            if (bodyPrefab == null || prefab == null) return null;
+            var shelf = new GameObject("Fitting"); shelf.SetActive(false);   // switched off: a staff model's own walking scripts must not wake up
+            var rest = Object.Instantiate(bodyPrefab, shelf.transform); var temp = Object.Instantiate(prefab, shelf.transform);
+            var smr = FindSkinnedMesh(temp.transform, name);
+            var byName = rest.GetComponentsInChildren<Transform>(true).GroupBy(b => b.name).ToDictionary(g => g.Key, g => g.First());
+            if (smr != null && TryRebindToBody(rest, temp.transform, smr, part, bodyPrefab, byName))
+                fit = (smr.sharedMesh, smr.sharedMaterials, smr.bones.Select(b => b.name).ToArray(), smr.rootBone != null ? smr.rootBone.name : "Root_M");
+            SafeDestroy(shelf);
+            if (fit.mesh == null) return null;
+            Fitted[(gender, name)] = fit;
+        }
+        var to = new Transform[fit.bones.Length];
+        for (int i = 0; i < to.Length; i++) if (!bones.TryGetValue(fit.bones[i], out to[i])) return null;
+        var go = new GameObject(name);
+        go.transform.SetParent(avatar, false);
+        var r = go.AddComponent<SkinnedMeshRenderer>();
+        r.sharedMesh = fit.mesh; r.sharedMaterials = fit.mats; r.bones = to;
+        r.rootBone = bones.TryGetValue(fit.root, out var rb) ? rb : null;
+        return r;
+    }
+
+    /// <summary>A stocking cap or ski mask chosen for one person in the AOD (worn everywhere).</summary>
+    private static void FitHairUnderKnit(GameObject root, List<IAvatarPart> chosen)
+    {
+        var hat = chosen.FirstOrDefault(p => p.Slot == "hat" && (ColdGearRules.IsKnitCap(p.Variant) || ColdGearRules.IsMask(p.Variant)));
+        if (hat == null) return;
+        foreach (var r in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+        {
+            if (SlotOf(r.name) != "hair" || r.sharedMesh == null) continue;
+            if (ColdGearRules.IsMask(hat.Variant)) r.enabled = false; else r.sharedMesh = HairUnderKnit(r.sharedMesh);
+        }
+    }
+
+    /// <summary>The same hair with its crown pressed in under a stocking cap; what hangs below the rim stays. Mesh space: metres, Z up, face toward -Y.</summary>
+    public static Mesh HairUnderKnit(Mesh src)
+    {
+        if (KnitHairCache.TryGetValue(src, out var done) && done != null) return done;
+        var v = src.vertices;
+        for (int i = 0; i < v.Length; i++)
+        {
+            var p = v[i];
+            float k = Mathf.Clamp01((p.z - 1.68f) / 0.012f);
+            if (k <= 0f) continue;
+            p.z = Mathf.Min(p.z, 1.79f);
+            float dy = p.y + 0.03f, f = 1f - 0.5f * Mathf.Max(0f, (p.z - 1.73f) / 0.10f);
+            float m = new Vector2(p.x / (0.092f * f), dy / ((dy < 0f ? 0.102f : 0.116f) * f)).magnitude;
+            if (m > 1f) { p.x = Mathf.Lerp(p.x, p.x / m, k); p.y = Mathf.Lerp(p.y, dy / m - 0.03f, k); }
+            v[i] = p;
+        }
+        done = Object.Instantiate(src);
+        done.name = src.name + "_knit"; done.hideFlags = HideFlags.HideAndDontSave;
+        done.vertices = v;
+        KnitHairCache[src] = done;
+        return done;
     }
 
     private static SkinnedMeshRenderer FindSkinnedMesh(Transform partRoot, string objectName)
@@ -1503,6 +1589,15 @@ public static class ModularAvatarAssembler
         var cfg = AvatarWeightConfig.Load();
         float w = cfg != null ? cfg.GetWeight(role, gender, p.Slot, p.Variant, p.DefaultWeight) : p.DefaultWeight;
         return Mathf.Max(0f, w);
+    }
+
+    /// <summary>One of the pool by its AOD weight for a roll of 0 to 1; null when everything is at 0%.</summary>
+    public static IAvatarPart ByWeight(List<IAvatarPart> pool, float roll, EmployeeRole? role, string gender)
+    {
+        float total = pool.Sum(p => EffectiveWeight(p, role, gender)), at = 0f;
+        if (total <= 0f) return null;
+        foreach (var p in pool) { at += EffectiveWeight(p, role, gender); if (roll * total < at) return p; }
+        return pool.Last(p => EffectiveWeight(p, role, gender) > 0f);
     }
 
     /// <summary>Weighted random selection over a pool that's already been through the

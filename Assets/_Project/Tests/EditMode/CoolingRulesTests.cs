@@ -1,44 +1,68 @@
 using System;
+using GameCore.Economy;
 using NUnit.Framework;
+using UnityEngine;
+using Random = System.Random;
 
 public class CoolingRulesTests
 {
     // ── temperature ──
     [Test] public void OneUnitFullyCools400Squares()
     {
-        Assert.AreEqual(30f, CoolingRules.LowestTemp(400, 1), 0.01f);
-        Assert.AreEqual(52.5f, CoolingRules.LowestTemp(800, 1), 0.01f);
-        Assert.AreEqual(30f, CoolingRules.LowestTemp(800, 2), 0.01f);
+        Assert.AreEqual(-25f, CoolingRules.LowestTemp(400, 1), 0.01f);
+        Assert.AreEqual(25f, CoolingRules.LowestTemp(800, 1), 0.01f);
+        Assert.AreEqual(-25f, CoolingRules.LowestTemp(800, 2), 0.01f);
         Assert.AreEqual(75f, CoolingRules.LowestTemp(400, 0), 0.01f);
+        Assert.AreEqual(-25f, CoolingRules.ClampSet(-40f));
     }
 
-    [Test] public void TheRoomMovesSixDegreesAnHourAndStopsAtTheSetpoint()
+    [Test] public void TheRoomCoolsTwiceAsFastAsItWarmsUpAndStopsAtTheSetpoint()
     {
-        Assert.AreEqual(69f, CoolingRules.Step(75f, 36f, 400, 1, 60f), 0.01f);
+        Assert.AreEqual(63f, CoolingRules.Step(75f, 36f, 400, 1, 60f), 0.01f);
         Assert.AreEqual(36f, CoolingRules.Step(38f, 36f, 400, 1, 60f), 0.01f);
         Assert.AreEqual(42f, CoolingRules.Step(36f, 36f, 400, 0, 60f), 0.01f, "no unit running: it warms up");
         Assert.AreEqual(75f, CoolingRules.Step(74f, 36f, 400, 0, 60f), 0.01f);
-        Assert.AreEqual(52.5f, CoolingRules.Step(53f, 36f, 800, 1, 60f), 0.01f, "too few units: it stops part of the way");
+        Assert.AreEqual(25f, CoolingRules.Step(26f, -25f, 800, 1, 60f), 0.01f, "too few units: it stops part of the way");
     }
 
-    [Test] public void PowerCostsAboutAThousandADayFlatOutAndLessWhenWarmer()
+    [Test] public void PowerIsVeryExpensiveAndLessWhenWarmer()
     {
-        Assert.AreEqual(1008f, CoolingRules.FullKw * 24f * CoolingRules.PricePerKwh, 1f);
+        Assert.AreEqual(2218f, CoolingRules.FullKw * 24f * CoolingRules.PricePerKwh, 1f);
         Assert.AreEqual(1f, CoolingRules.Effort(60f, 36f, 400, 1));
         Assert.Less(CoolingRules.Effort(60f, 60f, 400, 1), CoolingRules.Effort(36f, 36f, 400, 1));
+        Assert.Less(CoolingRules.Effort(36f, 36f, 400, 1), CoolingRules.Effort(-25f, -25f, 400, 1));
         Assert.AreEqual(2f * CoolingRules.Effort(36f, 36f, 400, 2), CoolingRules.Effort(36f, 36f, 400, 1), 0.01f, "two units share the work");
         Assert.AreEqual(0f, CoolingRules.Effort(36f, 50f, 400, 1), "colder than asked for");
         Assert.AreEqual(0f, CoolingRules.Effort(60f, 36f, 400, 0));
     }
 
+    [Test] public void AWellKeptUnitIsWorthTwoNeglectedOnes()
+    {
+        var u = new CoolingUnitRecord();
+        Assert.AreEqual(1f, CoolingRules.Strength(u));
+        u.hoursLeft = -1f; Assert.AreEqual(0.5f, CoolingRules.Strength(u));
+        u.off = true; Assert.AreEqual(0f, CoolingRules.Strength(u)); Assert.IsFalse(u.On);
+        Assert.AreEqual(2f * CoolingRules.Effort(36f, 36f, 400, 1f), CoolingRules.Effort(36f, 36f, 400, 0.5f), 0.01f, "twice the power for the same cold");
+    }
+
     // ── stock ──
-    [Test] public void ColdDoublesTheLifeOfStock()
+    [Test] public void ColdDoublesTheLifeOfStockAndFreezingDoublesItAgain()
     {
         Assert.AreEqual(2f, CoolingRules.LastsTimes(36f), 0.001f);
-        Assert.AreEqual(2f, CoolingRules.LastsTimes(30f), 0.001f);
+        Assert.AreEqual(2f, CoolingRules.LastsTimes(32f), 0.001f);
+        Assert.AreEqual(4f, CoolingRules.LastsTimes(0f), 0.001f);
+        Assert.AreEqual(4f, CoolingRules.LastsTimes(-25f), 0.001f);
         Assert.AreEqual(1f, CoolingRules.LastsTimes(60f), 0.001f);
         Assert.AreEqual(1f, CoolingRules.LastsTimes(75f), 0.001f);
         Assert.AreEqual(0.5f, CoolingRules.Coldness(48f), 0.001f);
+    }
+
+    [Test] public void IceComesAtFreezingAndIsThickAtMinusTen()
+    {
+        Assert.AreEqual(0f, CoolingRules.Frost(34f));
+        Assert.AreEqual(0.25f, CoolingRules.Frost(32f), 0.001f);
+        Assert.AreEqual(1f, CoolingRules.Frost(-10f), 0.001f);
+        Assert.AreEqual(1f, CoolingRules.Frost(-25f), 0.001f);
     }
 
     static int DaysAlive(int life, float temp)
@@ -54,6 +78,7 @@ public class CoolingRulesTests
     [Test] public void EveryCodeDateGetsExactlyTwiceTheDays([Values(3, 4, 5, 6, 7)] int life)
     {
         Assert.AreEqual(life * 2, DaysAlive(life, 36f));
+        Assert.That(DaysAlive(life, -10f), Is.InRange(life * 4 - 1, life * 4), "ice cream");
         Assert.AreEqual(life, DaysAlive(life, 75f));
         Assert.That(DaysAlive(life, 48f), Is.InRange(life + 1, life * 2 - 1));
     }
@@ -88,17 +113,18 @@ public class CoolingRulesTests
         var u = new CoolingUnitRecord { hoursLeft = -14f };
         Assert.AreEqual(3000, CoolingRules.Job(u).price);
         CoolingRules.StartJob(u);
-        Assert.AreEqual(CoolingEvent.None, CoolingRules.StepUnit(u, false, 119f, () => 0f));
+        Assert.AreEqual(CoolingEvent.None, CoolingRules.StepUnit(u, false, 500f, () => 0f, attended: false), "nobody is at it");
+        Assert.AreEqual(CoolingEvent.None, CoolingRules.StepUnit(u, false, 59f, () => 0f));
         Assert.AreEqual(CoolingEvent.Serviced, CoolingRules.StepUnit(u, false, 1f, () => 0f));
         Assert.AreEqual(240f, u.hoursLeft);
 
         u = new CoolingUnitRecord { stage = (int)CoolingStage.Broken };
-        Assert.AreEqual((CoolingStage.Repairing, 20000, 360f), CoolingRules.Job(u));
+        Assert.AreEqual((CoolingStage.Repairing, 20000, 180f), CoolingRules.Job(u));
         u.finished = true;
-        Assert.AreEqual((CoolingStage.Replacing, 75000, 720f), CoolingRules.Job(u));
+        Assert.AreEqual((CoolingStage.Replacing, 75000, 360f), CoolingRules.Job(u));
         CoolingRules.StartJob(u);
         Assert.AreEqual(0, CoolingRules.Job(u).price, "not twice");
-        Assert.AreEqual(CoolingEvent.Replaced, CoolingRules.StepUnit(u, false, 720f, () => 0f));
+        Assert.AreEqual(CoolingEvent.Replaced, CoolingRules.StepUnit(u, false, 360f, () => 0f));
         Assert.IsFalse(u.finished);
     }
 
@@ -108,6 +134,41 @@ public class CoolingRulesTests
         Assert.AreEqual(36250, CoolingRules.SellValue(new CoolingUnitRecord { stage = (int)CoolingStage.Broken }, 56250));
         Assert.AreEqual(0, CoolingRules.SellValue(new CoolingUnitRecord { stage = (int)CoolingStage.Broken, finished = true }, 56250));
         Assert.AreEqual(0, CoolingRules.SellValue(new CoolingUnitRecord { stage = (int)CoolingStage.Broken }, 10000));
+    }
+
+    // ── the tech ──
+    [Test] public void TheVisitIsPaidEvenWithoutALadder()
+    {
+        var pm = new CoolingUnitRecord { order = (int)CoolingStage.Servicing, outside = true };
+        Assert.AreEqual(0, CoolingRules.RefundWithoutLadder(pm, true));
+        var broken = new CoolingUnitRecord { stage = (int)CoolingStage.Broken, order = (int)CoolingStage.Repairing, outside = true };
+        Assert.AreEqual(17000, CoolingRules.RefundWithoutLadder(broken, true));
+        Assert.AreEqual(20000, CoolingRules.RefundWithoutLadder(broken, false), "one visit, one fee");
+        CoolingRules.StartJob(broken); Assert.AreEqual(0, CoolingRules.PaidAhead(broken), "he is at it: no money back");
+        broken.outside = false; CoolingRules.Undone(broken);
+        Assert.AreEqual(CoolingStage.Broken, broken.Stage); Assert.AreEqual(0, broken.order);
+    }
+
+    [Test] public void OurOwnTechNeedsPartsOnlyAndDoesNotBuildNewUnits()
+    {
+        Assert.AreEqual(500, CoolingRules.OwnParts(new CoolingUnitRecord()));
+        Assert.AreEqual(6000, CoolingRules.OwnParts(new CoolingUnitRecord { stage = (int)CoolingStage.Broken }));
+        Assert.AreEqual(0, CoolingRules.OwnParts(new CoolingUnitRecord { stage = (int)CoolingStage.Broken, finished = true }));
+        Assert.AreEqual((50f, 55f), EmployeeGenerator.GetWageRange(EmployeeRole.RefrigerationTech));
+        Assert.AreEqual("Refrigeration Tech", EmployeeRole.RefrigerationTech.DisplayName());
+        Assert.AreEqual(FinanceCategory.Maintenance, FinanceCategory.ForWageGLLine(EmployeeRole.RefrigerationTech).topCategory);
+        Assert.IsTrue(ShiftDutyService.HasShifts(EmployeeRole.RefrigerationTech));
+        Assert.AreEqual(16, (int)EmployeeRole.RefrigerationTech, "saved as a number");
+    }
+
+    [Test] public void TheWayOverTheRoofGoesRoundUnits()
+    {
+        bool Free(Vector2Int c) => c.x >= 0 && c.y >= 0 && c.x < 9 && c.y < 9 && !(c.x == 4 && c.y < 8);
+        var way = RoofPath.Find(Free, new Vector2Int(1, 1), new Vector2Int(7, 1));
+        Assert.AreEqual(new Vector2Int(1, 1), way[0]); Assert.AreEqual(new Vector2Int(7, 1), way[^1]);
+        Assert.IsTrue(way.Exists(c => c.y == 8)); Assert.LessOrEqual(way.Count, 5);
+        Assert.IsNull(RoofPath.Find(c => Free(c) && c.x != 4, new Vector2Int(1, 1), new Vector2Int(7, 1)));
+        Assert.AreEqual(2, RoofPath.Find(Free, new Vector2Int(0, 0), new Vector2Int(3, 8)).Count, "straight across");
     }
 
     // ── rooms ──

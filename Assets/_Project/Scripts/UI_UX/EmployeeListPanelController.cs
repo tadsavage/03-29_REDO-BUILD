@@ -742,7 +742,16 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         if (g != Group.Former)
             s.Add(_riskRow = StatBar("Risk", r.accidentRisk, AccidentService.RiskColor(r.accidentRisk), r.accidentRisk >= AccidentRules.Red));
         s.Add(StatBar("Morale", r.morale, new Color32(80, 200, 100, 255), r.morale < 25f));
-        s.Add(StatBar("Skill", r.skill, new Color32(230, 238, 246, 255), false));
+        s.Add(StatBar("To next level", GrowthService.Progress(r) * 100f, new Color32(244, 200, 70, 255), false));
+        if (g != Group.Former || GrowthService.Of(r).skills.Count > 0)
+        {
+            var learned = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 4f, marginBottom = 4f } };
+            var tiles = SkillTreeUI.Learned(r, 30f); tiles.style.flexShrink = 1f; tiles.style.flexGrow = 1f; tiles.style.flexBasis = 0f;
+            if (r.growth.skills.Count == 0) tiles.Add(Txt("No skills learned yet.", 13, Soft));
+            learned.Add(tiles);
+            if (g != Group.Former) { var open = SkillTreeUI.OpenButton(r); open.style.marginTop = 0f; open.style.width = 160f; learned.Add(open); }
+            s.Add(learned);
+        }
         if (r.role == EmployeeRole.Security)   // the two guard stats (GuardStats, 2026-12-17), 1-10 shown as 10-100
         {
             s.Add(StatBar("Vigilance", GuardStats.Vigilance(r) * 10f, RoleColors.BadgeGold, false));
@@ -761,7 +770,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             {
                 float hands = WorkPace.Skill(r);
                 var handChip = Pill($"Hand work {Mathf.RoundToInt(hands * 100f)}%", hands < 0.95f ? WarnC : hands > 1.02f ? GoodC : Soft);
-                RuntimeTooltip.Attach(handChip, "From their skill: how fast they pick, receive and work the forks. Every day of work adds a little, a lesson from a supervisor adds more.");
+                RuntimeTooltip.Attach(handChip, "From their level: how fast they pick, receive and work the forks. Work and lessons from a supervisor bring the next level.");
                 chips.Add(handChip);
             }
             if (r.fatigue >= 75f) chips.Add(Pill("Exhausted", BadC));

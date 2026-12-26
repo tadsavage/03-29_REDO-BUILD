@@ -92,7 +92,7 @@ public class JobTalkUI : MonoBehaviour
         }, Close));
 
         int days = Mathf.Max(0, GameWeek.Today - r.hireGameDay);
-        _card.Add(Text($"Level {Mathf.Clamp(r.skillLevel, 1, 5)} {r.role.DisplayName()}, here for {days} day{(days == 1 ? "" : "s")}", 15, Dim));
+        _card.Add(Text($"Level {Mathf.Clamp(r.skillLevel, 1, GrowthRules.Top)} {r.role.DisplayName()}, here for {days} day{(days == 1 ? "" : "s")}", 15, Dim));
 
         string say = _mode switch
         {
