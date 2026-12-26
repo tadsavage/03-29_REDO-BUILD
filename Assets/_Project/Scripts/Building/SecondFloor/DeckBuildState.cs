@@ -46,7 +46,8 @@ public class DeckBuildState : PlacementStateBase
         if (_ui != null) Object.Destroy(_ui.gameObject);
         _ui = null;
         FloorView.Peek = false;
-        if (_bought) FloorView.ShowSoon(1);
+        // Not after build mode was closed with the deck still in hand: leaving build means the ground floor.
+        if (_bought && BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsBuildOpen) FloorView.ShowSoon(1);
         base.OnExit();
     }
 

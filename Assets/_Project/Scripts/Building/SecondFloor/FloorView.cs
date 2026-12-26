@@ -58,7 +58,7 @@ public class FloorView : MonoBehaviour
 
     public static void Toggle() => Set(1 - Level);
 
-    /// <summary>Switches once nothing is in hand any more.</summary>
+    /// <summary>Switches once nothing is in hand any more. -1 = forget a switch still waiting.</summary>
     public static void ShowSoon(int level) => s_soon = level;
 
     public static void Set(int level)

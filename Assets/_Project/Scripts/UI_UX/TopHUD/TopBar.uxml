@@ -23,7 +23,8 @@
                 <ui:Button name="SpeedHalf" class="topbar-speed-btn" text="1/2" />
                 <ui:Button name="Speed1x" class="topbar-speed-btn" text="&gt;" />
                 <ui:Button name="Speed2x" class="topbar-speed-btn" text="&gt;&gt;" />
-                <ui:Button name="Speed3x" class="topbar-speed-btn" text="&gt;&gt;&gt;" />
+                <ui:Button name="Speed5x" class="topbar-speed-btn" text="5x" />
+                <ui:Button name="Speed10x" class="topbar-speed-btn" text="10x" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:Button name="MainMenuButton" text="MENU (ESC)" class="topbar-box topbar-mainmenu-btn" picking-mode="Position"/>

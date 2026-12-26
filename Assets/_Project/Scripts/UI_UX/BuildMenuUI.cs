@@ -829,6 +829,9 @@ public class BuildMenuUI : MonoBehaviour
         SetHidden(_buildBar, _mode != HudMode.Build);
         bool nowBuild = _mode == HudMode.Build;
         if (_hudSoundPrimed && nowBuild != _wasBuildMode) GameCore.Hud.HudFx.Sound(nowBuild ? "UI_Open" : "UI_Close");
+        // Leaving build mode goes back to the ground floor, so build never reopens upstairs. Something still on the mouse waits
+        // until it is put down; reopening build before then drops the wait.
+        if (nowBuild != _wasBuildMode) FloorView.ShowSoon(nowBuild ? -1 : 0);
         _hudSoundPrimed = true; _wasBuildMode = nowBuild;
         if (!nowBuild) _catalogTray?.ResetHighlights();
         if (_tint == null && _mode == HudMode.Build && _uiDoc != null) _tint = GameCore.Hud.BuildModeTint.Create(_uiDoc.panelSettings);

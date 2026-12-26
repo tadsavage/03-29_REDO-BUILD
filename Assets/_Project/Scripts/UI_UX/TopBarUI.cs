@@ -38,7 +38,7 @@ public class TopBarUI : MonoBehaviour
     private TopBarSettingsPanel _settingsPanel;
 
     // Game-speed (time advancer) buttons.
-    private Button _spdPause, _spdQuarter, _spdHalf, _spd1x, _spd2x, _spd3x, _spd5x, _spd8x;
+    private Button _spdPause, _spdQuarter, _spdHalf, _spd1x, _spd2x, _spd5x, _spd10x;
 
     private MoneyService _moneyService;
     private SimulationTimeService _timeService;
@@ -156,7 +156,6 @@ public class TopBarUI : MonoBehaviour
         // HUD phase 1 (2026-12-20): one money plate (capital + today's profit). The "Today | Yesterday" spend box goes;
         // its breakdown is still in the capital and expense panels.
         if (_spent.parent != null) _spent.parent.style.display = DisplayStyle.None;
-        ApplyDevSpeeds(BuildMenuUI.DevOverlayOn);
 
         _saveButton      = topBar.Q<Button>("SaveButton");
         _loadButton      = topBar.Q<Button>("LoadButton");
@@ -244,7 +243,6 @@ public class TopBarUI : MonoBehaviour
         TickFps();
         // Update panels that need periodic refresh
         _newItemPanel?.Update();
-        if (_devSpeedsShown != BuildMenuUI.DevOverlayOn) ApplyDevSpeeds(BuildMenuUI.DevOverlayOn);
 
         // All routed through UIKeyBindingManager rather than toggled directly. Toggling a panel
         // straight left every other panel open — the manager is what closes the incumbent first, and
@@ -482,19 +480,16 @@ public class TopBarUI : MonoBehaviour
         _spdHalf    = topBar.Q<Button>("SpeedHalf");
         _spd1x      = topBar.Q<Button>("Speed1x");
         _spd2x      = topBar.Q<Button>("Speed2x");
-        _spd3x      = topBar.Q<Button>("Speed3x");
-        // 5x / 8x on the regular bar (Tad, 2026-11-05: "put them up there on the regular old speed bar").
         _spd5x      = topBar.Q<Button>("Speed5x");
-        _spd8x      = topBar.Q<Button>("Speed8x");
+        _spd10x     = topBar.Q<Button>("Speed10x");
 
         _spdPause?.RegisterCallback<ClickEvent>(_ => SetSpeed(0f));
         _spdQuarter?.RegisterCallback<ClickEvent>(_ => SetSpeed(0.25f));
         _spdHalf?.RegisterCallback<ClickEvent>(_ => SetSpeed(0.5f));
         _spd1x?.RegisterCallback<ClickEvent>(_ => SetSpeed(1f));
         _spd2x?.RegisterCallback<ClickEvent>(_ => SetSpeed(2f));
-        _spd3x?.RegisterCallback<ClickEvent>(_ => SetSpeed(3f));
         _spd5x?.RegisterCallback<ClickEvent>(_ => SetSpeed(5f));
-        _spd8x?.RegisterCallback<ClickEvent>(_ => SetSpeed(8f));
+        _spd10x?.RegisterCallback<ClickEvent>(_ => SetSpeed(10f));
 
         IconSkin.ApplyTopBar(topBar);     // picture speed buttons + menu icon (2026-12-20)
 
@@ -525,17 +520,6 @@ public class TopBarUI : MonoBehaviour
         return false;
     }
 
-    /// <summary>HUD phase 1 (2026-12-20): the player sees Pause / 1x / 2x / 3x; the test speeds (1/4, 1/2, 5x, 8x) show only with
-    /// the dev overlay (` key). A speed with no visible button (HAL runs at 5x) lights nothing.</summary>
-    private bool _devSpeedsShown = true;
-    private void ApplyDevSpeeds(bool show)
-    {
-        _devSpeedsShown = show;
-        var d = show ? DisplayStyle.Flex : DisplayStyle.None;
-        foreach (var b in new[] { _spdQuarter, _spdHalf, _spd5x, _spd8x }) if (b != null) b.style.display = d;
-        SetSpeedHighlight(Time.timeScale);
-    }
-
     private void SetSpeed(float scale)
     {
         Time.timeScale = scale;
@@ -543,30 +527,14 @@ public class TopBarUI : MonoBehaviour
         SetSpeedHighlight(scale);
     }
 
+    /// <summary>Lights the button of this speed. All seven always show (Mr Savage, 2026-12-26). A speed with no button (HAL can
+    /// run at 3x) lights nothing.</summary>
     private void SetSpeedHighlight(float scale)
     {
-        _spdPause?.RemoveFromClassList("topbar-speed-btn--active");
-        _spdQuarter?.RemoveFromClassList("topbar-speed-btn--active");
-        _spdHalf?.RemoveFromClassList("topbar-speed-btn--active");
-        _spd1x?.RemoveFromClassList("topbar-speed-btn--active");
-        _spd2x?.RemoveFromClassList("topbar-speed-btn--active");
-        _spd3x?.RemoveFromClassList("topbar-speed-btn--active");
-        _spd5x?.RemoveFromClassList("topbar-speed-btn--active");
-        _spd8x?.RemoveFromClassList("topbar-speed-btn--active");
+        Mark(_spdPause, 0f); Mark(_spdQuarter, 0.25f); Mark(_spdHalf, 0.5f); Mark(_spd1x, 1f);
+        Mark(_spd2x, 2f); Mark(_spd5x, 5f); Mark(_spd10x, 10f);
 
-        Button active = scale <= 0f ? _spdPause
-                      : Mathf.Approximately(scale, 0.25f) ? _spdQuarter
-                      : Mathf.Approximately(scale, 0.5f) ? _spdHalf
-                      : scale >= 8f ? _spd8x
-                      : scale >= 5f ? _spd5x
-                      : scale >= 3f ? _spd3x
-                      : scale >= 2f ? _spd2x
-                                    : _spd1x;
-        bool exact = scale <= 0f || Mathf.Approximately(scale, 0.25f) || Mathf.Approximately(scale, 0.5f) ||
-                     Mathf.Approximately(scale, 1f) || Mathf.Approximately(scale, 2f) || Mathf.Approximately(scale, 3f) ||
-                     Mathf.Approximately(scale, 5f) || Mathf.Approximately(scale, 8f);
-        if (!exact || (active != null && active.style.display == DisplayStyle.None)) active = null;
-        active?.AddToClassList("topbar-speed-btn--active");
+        void Mark(Button b, float speed) => b?.EnableInClassList("topbar-speed-btn--active", Mathf.Approximately(scale, speed));
     }
 
     // Only one of the TopBar dropdowns may be open at a time.

@@ -51,7 +51,7 @@ public static class IconSkin
         var speeds = new (string name, string file)[]
         {
             ("SpeedPause", "speed_pause"), ("SpeedQuarter", "speed_quarter"), ("SpeedHalf", "speed_half"), ("Speed1x", "speed_1x"),
-            ("Speed2x", "speed_2x"), ("Speed3x", "speed_3x"), ("Speed5x", "speed_5x"), ("Speed8x", "speed_8x"),
+            ("Speed2x", "speed_2x"), ("Speed5x", "speed_5x"), ("Speed10x", "speed_10x"),
         };
         foreach (var (name, file) in speeds)
         {
@@ -70,7 +70,7 @@ public static class IconSkin
     static string SpeedTip(string name) => name switch
     {
         "SpeedPause" => "Pause", "SpeedQuarter" => "Quarter speed", "SpeedHalf" => "Half speed", "Speed1x" => "Normal speed",
-        "Speed2x" => "Double speed", "Speed3x" => "Triple speed", "Speed5x" => "5x speed", "Speed8x" => "8x speed", _ => "",
+        "Speed2x" => "Double speed", "Speed5x" => "5x speed", "Speed10x" => "10x speed", _ => "",
     };
 
     /// <summary>Build-menu category card icon by its display name (Flavor, Grounds 2.0, Loss Prevention...).</summary>
