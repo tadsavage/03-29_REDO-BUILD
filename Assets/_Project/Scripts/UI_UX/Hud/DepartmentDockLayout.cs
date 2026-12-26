@@ -509,7 +509,6 @@ namespace GameCore.Hud
             {
                 var card = new VisualElement { name = "HudCard_" + a.Id, pickingMode = PickingMode.Position };
                 card.AddToClassList("hud-card");
-                if (dept.Actions.Count > 6) card.style.width = 126f;   // seven cards take the room of six
                 var icon = new VisualElement { pickingMode = PickingMode.Ignore };
                 icon.AddToClassList("hud-card-icon");
                 IconSkin.Set(icon, a.IconFolder, a.IconFile);
@@ -532,6 +531,20 @@ namespace GameCore.Hud
                 _cardViews.Add(new CardView { Action = a, Card = card, Badge = badge });
             }
             _nextBadgePoll = 0f;
+            FitCards();
+        }
+
+        /// <summary>Keeps the card row on screen: over the middle of the dock where there is room, else moved in from the edge (the dock
+        /// itself goes left when the message log is docked beside it); narrower cards when the whole row does not fit.</summary>
+        private void FitCards()
+        {
+            if (_cardViews.Count == 0 || _dock.panel == null) return;
+            Rect screen = _dock.panel.visualTree.worldBound, dock = _dock.worldBound;
+            if (float.IsNaN(dock.width) || dock.width < 1f || screen.width < 1f) return;
+            CardRowFit.Fit(_cardViews.Count, dock.xMin, dock.width, SideDock.StripWidth + 8f, screen.width - 8f, out float card, out float left);
+            foreach (var c in _cardViews) c.Card.style.width = card;
+            _tray.style.alignSelf = Align.FlexStart;
+            _tray.style.left = left - dock.xMin;
         }
 
         /// <summary>Call about four times a second: lit states follow windows closed by Tab, Esc or their own X; badges refresh once a second.</summary>
@@ -549,6 +562,7 @@ namespace GameCore.Hud
                 if (anyOpen) _hadOpenWindow = true;
             }
             SyncLit();
+            FitCards();
 
             if (Time.unscaledTime < _nextBadgePoll) return;
             _nextBadgePoll = Time.unscaledTime + 1f;

@@ -419,7 +419,7 @@ public override bool IsPlacementState => true;
             if (hitObj != null)
             {
                 var bd = hitObj.GetComponent<BuildingData>();
-                if (bd != null && bd.Data.ClearsGridAfterPlacement)
+                if (bd != null && bd.Data != null && bd.Data.ClearsGridAfterPlacement)
                 {
                     AudioManager.Play("InvalidPlace");
                     return;
@@ -510,7 +510,7 @@ public override bool IsPlacementState => true;
         if (hitObj != null)
         {
             var bd = hitObj.GetComponent<BuildingData>();
-            if (bd != null && bd.Data.ClearsGridAfterPlacement)
+            if (bd != null && bd.Data != null && bd.Data.ClearsGridAfterPlacement)
                 isValid = false;
         }
 
@@ -587,7 +587,7 @@ public override bool IsPlacementState => true;
                 if (objAtCell != null)
                 {
                     var bd = objAtCell.GetComponent<BuildingData>();
-                    if (bd != null && bd.Data.ClearsGridAfterPlacement)
+                    if (bd != null && bd.Data != null && bd.Data.ClearsGridAfterPlacement)
                         valid = false;
                 }
 
