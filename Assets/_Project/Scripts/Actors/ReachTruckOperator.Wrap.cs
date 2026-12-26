@@ -7,7 +7,7 @@ namespace GameCore.Actors
     // In front of a pick slot, pallet still on the forks: off the truck, one big cut down the film, back on (2026-12-24).
     public partial class ReachTruckOperator
     {
-        private const float CutWalkSpeed = 3f, CutStandOff = 1.15f, CutSeconds = 1.25f;
+        private const float CutPace = 3f, CutStandOff = 1.15f, CutSeconds = 1.25f;
         private EmployeeIdentity _offForCut;   // off the seat, but still this truck's driver
 
         private IEnumerator CutWrap(Transform pallet)
@@ -17,6 +17,7 @@ namespace GameCore.Actors
             var who = _operatorSlot != null ? _operatorSlot.CurrentOperator : null;
             if (who == null) { PalletWrap.Cut(pallet.gameObject, transform.position); yield break; }
 
+            float quick = SkillEffects.Up(who.Record, "reach.snip_snip", 0.25f), CutWalkSpeed = CutPace * quick;
             Transform t = who.transform;
             bool Mine() => who != null && pallet != null && _operatorSlot.CurrentOperator == who;
             float floor = transform.position.y;
@@ -33,7 +34,7 @@ namespace GameCore.Actors
             if (Mine()) yield return WrapActing.Face(t, pallet.position - t.position, Mine);
 
             bool cut = false;
-            for (float s = 0f; s < CutSeconds && Mine(); s += Time.deltaTime)
+            for (float s = 0f; s < CutSeconds && Mine(); s += Time.deltaTime * quick)
             {
                 // up high, one long sweep down to the bottom of the load, then let go
                 float lift = s < 0.35f ? Mathf.Lerp(-30f, 68f, Mathf.SmoothStep(0f, 1f, s / 0.35f)) : Mathf.Lerp(68f, -58f, Mathf.SmoothStep(0f, 1f, (s - 0.35f) / 0.65f));

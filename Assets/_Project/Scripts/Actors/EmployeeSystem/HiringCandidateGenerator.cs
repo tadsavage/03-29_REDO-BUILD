@@ -43,16 +43,12 @@ public static class HiringCandidateGenerator
 
         EmployeeRecord record = EmployeeGenerator.Generate(gender, prefix, role);
 
-        int years = Mathf.Clamp(Random.Range(1, 11) + SurveyRules.ExtraYears(SurveyService.Reputation), 1, 10); // 1..10, better people after a good survey score
-
-        // Starting skill scales with experience, dampened by difficulty.
-        record.skill = ComputeStartingSkill(years);
-        record.skillLevel = Mathf.Clamp(Mathf.CeilToInt(years / 2f), 1, 5);
+        const int years = 1;   // everybody is hired at level 1 and learns the job here (2026-12-25)
 
         var (min, max) = EmployeeGenerator.GetWageRange(role);
 
-        // Fair value for their experience, then a random ambition nudge.
-        float fair = Mathf.Lerp(min, max, years / 10f);
+        // Rookie money, then a random ambition nudge.
+        float fair = Mathf.Lerp(min, max, Random.Range(0f, 0.15f));
         float ambition = Random.Range(0.95f, 1.18f);
         float asking = Mathf.Clamp(fair * ambition, min, max * 1.10f);
 
@@ -72,18 +68,6 @@ public static class HiringCandidateGenerator
             maxWage = max,
             askingSalary = Round2(asking),
         };
-    }
-
-    /// <summary>
-    /// Skill from experience (0–100), reduced on harder difficulties.
-    /// Difficulty: 0 = Clerk (easy), 1 = Supervisor, 2 = Manager (hard).
-    /// </summary>
-    private static float ComputeStartingSkill(int years)
-    {
-        int difficulty = PlayerPrefs.GetInt("Difficulty", 1);
-        float baseSkill = (years / 10f) * 90f;          // 9..90
-        float skill = baseSkill - difficulty * 8f + Random.Range(-5f, 5f);
-        return Mathf.Clamp(skill, 5f, 99f);
     }
 
     private static float Round2(float v) => Mathf.Round(v * 100f) / 100f;

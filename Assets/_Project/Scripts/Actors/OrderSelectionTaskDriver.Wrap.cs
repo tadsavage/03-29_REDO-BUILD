@@ -7,10 +7,11 @@ namespace GameCore.Actors
     // Picking done: twice round the pallets with the film, right where the jack stands (2026-12-24).
     public partial class OrderSelectionTaskDriver
     {
-        private const float WrapWalkSpeed = 3.4f, WrapSideOff = 0.95f, WrapCornerCut = 0.7f;   // two laps: 3 to 4 s a pallet
+        private const float WrapPace = 3.4f, WrapSideOff = 0.95f, WrapCornerCut = 0.7f;   // two laps: 3 to 4 s a pallet
 
         private IEnumerator WrapPallets()
         {
+            float WrapWalkSpeed = WrapPace * SkillEffects.Up((_identity ??= GetComponent<EmployeeIdentity>())?.Record, "sel.wrap_star", 0.25f);
             var todo = _pallets.Where(p => p != null && p.TotalCases > 0 && !p.Wrapped).ToList();
             if (_jack == null || todo.Count == 0) yield break;
             if (_ejectedFromJack || _flatBatteryStop) { foreach (var p in todo) p.Wrapped = true; yield break; }

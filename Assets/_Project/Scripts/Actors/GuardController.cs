@@ -921,6 +921,7 @@ public class GuardController : MonoBehaviour
                 {
                     StopWaveAnim();
                     if (_preCheck) EndPreCheck(cleared: true);
+                    GrowthService.Award(GetComponent<EmployeeIdentity>(), GrowthRules.TruckChecked);
                     _onCleared?.Invoke();
                     _onCleared = null;
                     SetDestination(GuardState.MovingBackToPosted, _hasDoorStep ? _doorStep : _posted.position);

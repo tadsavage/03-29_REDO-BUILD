@@ -795,7 +795,7 @@ namespace GameCore.Actors
                 // Cases in the back half of the slot: lean in to reach them.
                 bool reach = NextPickIsDeep(location, slotFlat, toAisle);
                 if (reach) SetLean(1f);
-                yield return new WaitForSeconds(WorkPace.Scale(GrabSeconds + (reach ? 0.3f : 0f), _identity ??= GetComponent<EmployeeIdentity>()));
+                yield return new WaitForSeconds(WorkPace.ScaleCases(GrabSeconds + (reach ? 0.3f : 0f), _identity ??= GetComponent<EmployeeIdentity>()));
                 // The case leaves the slot (top layer first) the moment it appears in their hands.
                 string facePalletId = location.PalletId;
                 if (!string.IsNullOrEmpty(facePalletId))
@@ -813,7 +813,7 @@ namespace GameCore.Actors
                 Vector3 palletSide = Flat(palletPos - toAisle * (ParkOffset - PalletSideOff), y);
                 yield return WalkRoundJack(palletSide);
                 yield return FaceDir(Flat(palletPos - transform.position, 0f));
-                yield return new WaitForSeconds(WorkPace.Scale(PlaceSeconds, _identity ??= GetComponent<EmployeeIdentity>()));
+                yield return new WaitForSeconds(WorkPace.ScaleCases(PlaceSeconds, _identity ??= GetComponent<EmployeeIdentity>()));
 
                 DestroyHeldCase();
                 SetAnimBool("CarryCase", false);

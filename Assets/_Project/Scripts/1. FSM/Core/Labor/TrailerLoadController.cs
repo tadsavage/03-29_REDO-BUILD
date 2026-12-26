@@ -1181,7 +1181,7 @@ namespace GameCore.Labor
                 Vector3 gd = pallet.position - grab; gd.y = 0f;
                 if (Vector3.Dot(gd, into) <= ForkRaiseStandoff) break;
 
-                ds.position += into * (DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * Time.deltaTime);
+                ds.position += into * (DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * SkillEffects.Load(ds) * Time.deltaTime);
                 if ((ds.position - start).magnitude >= maxTravel)
                 {
                     Debug.LogWarning("[TrailerLoad] DriveInToGrab hit the travel cap on approach — lifting and seating anyway.");
@@ -1204,7 +1204,7 @@ namespace GameCore.Labor
                 Vector3 gd = pallet.position - grab; gd.y = 0f;
                 if (Vector3.Dot(gd, into) <= GrabThreshold) break;
 
-                ds.position += into * (DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * Time.deltaTime);
+                ds.position += into * (DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * SkillEffects.Load(ds) * Time.deltaTime);
                 if ((ds.position - start).magnitude >= maxTravel)
                 {
                     Debug.LogWarning("[TrailerLoad] DriveInToGrab hit the travel cap before reaching the pallet — seating it anyway.");
@@ -1231,8 +1231,8 @@ namespace GameCore.Labor
                 if (to.magnitude <= ArriveThreshold) { t.position = flat; break; }
                 Vector3 travel = Flat(to);
                 Vector3 bodyFwd = forksLead ? BodyForwardForForks(travel) : travel;
-                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(bodyFwd), TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
-                t.position = Vector3.MoveTowards(t.position, flat, DriveSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(bodyFwd), TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Load(t) * Time.deltaTime);
+                t.position = Vector3.MoveTowards(t.position, flat, DriveSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Load(t) * Time.deltaTime);
                 yield return null;
             }
         }
@@ -1243,7 +1243,7 @@ namespace GameCore.Labor
             Quaternion want = Quaternion.LookRotation(Flat(dir));
             while (Quaternion.Angle(t.rotation, want) > FaceThreshold)
             {
-                t.rotation = Quaternion.RotateTowards(t.rotation, want, TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
+                t.rotation = Quaternion.RotateTowards(t.rotation, want, TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Load(t) * Time.deltaTime);
                 yield return null;
                 if (t == null) yield break; // destroyed mid-turn — see DriveInternal
             }
@@ -1281,7 +1281,7 @@ namespace GameCore.Labor
             if (forks == null) yield break;
             Vector3 lp = forks.localPosition;
             var slot = forks.GetComponentInParent<MHEOperatorSlot>();
-            float skill = WorkPace.Skill(slot != null ? slot.CurrentOperator : null);
+            float skill = WorkPace.Skill(slot != null ? slot.CurrentOperator : null) * SkillEffects.Load(slot);
             while (Mathf.Abs(lp.y - targetLocalY) > 0.001f)
             {
                 lp.y = Mathf.MoveTowards(lp.y, targetLocalY, ForkLiftSpeed * skill * Time.deltaTime);

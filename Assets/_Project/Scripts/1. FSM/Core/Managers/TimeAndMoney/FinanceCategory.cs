@@ -12,6 +12,8 @@ public static class FinanceCategory
     public const string MiscIncome     = "Miscellaneous";
     public const string Vending        = "Vending";        // what the crew pays at the vending machines (VendingService)
 
+    public const string VendorClaims   = "Vendor Claims";  // damage a receiver finds and the vendor pays for (skill Damage Detective)
+
     // ── Expenses ─────────────────────────────────────────────────────
     public const string LeaseMortgage  = "Lease / Mortgage";
     public const string Wages          = "Wages";
@@ -28,6 +30,7 @@ public static class FinanceCategory
     public const string Fines          = "Fines";
     public const string Medical        = "Medical";
     public const string CrewTreats     = "Crew Treats";   // donuts, pizza, family day (TreatService)
+    public const string Training       = "Training";       // starting somebody's skills over (GrowthService.Retrain)
     public const string VendingStock   = "Vending Stock";  // goods for the machines + the van
     public const string Shrink         = "Shrink";
     public const string AdminMarketing = "Admin-Marketing";
@@ -53,7 +56,7 @@ public static class FinanceCategory
     public static readonly string[] IncomeOrder =
     {
         Starting, CasePick, Storage, Handling, Offload,
-        AdminIncome, SpaceRental, Recycling, Vending, MiscIncome
+        AdminIncome, SpaceRental, Recycling, Vending, VendorClaims, MiscIncome
     };
 
     public static readonly string[] ExpenseOrder =
@@ -62,7 +65,7 @@ public static class FinanceCategory
         LeaseMortgage, Wages, ContractLabor, LossPrevention, Sanitation, Maintenance,
         MHECosts, PalletLeaseRepair, Transportation,
         Bribes, Insurance, Utilities, Garbage, Groundskeeping,
-        Taxes, Fines, Medical, CrewTreats, VendingStock, Shrink, AdminMarketing, RentalEquip
+        Taxes, Fines, Medical, CrewTreats, Training, VendingStock, Shrink, AdminMarketing, RentalEquip
     };
 
     // Maps an ObjDataSO.category string to the correct finance expense category
@@ -100,6 +103,7 @@ public static class FinanceCategory
         CrewTreats         => CrewTreats,
         Garbage            => Garbage,
         VendingStock       => VendingStock,
+        Training           => Training,
         _                  => Maintenance,
     };
 

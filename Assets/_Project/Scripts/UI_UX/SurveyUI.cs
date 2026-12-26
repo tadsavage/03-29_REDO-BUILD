@@ -163,7 +163,7 @@ public class SurveyUI : MonoBehaviour, IUIPanel
         head.Add(Stars(SurveyRules.Stars(s.score)));
         site.Add(head);
         site.Add(Text(rep > 0 ? "\"Would work here again. Would work here twice.\"" : rep < 0 ? "\"The parking lot was nice. I sat in it a lot.\"" : "\"It is a building with jobs in it.\"", 15, Dim));
-        site.Add(Text(SurveyService.Reputation > 0 ? "25% more applicants, with more experience." : SurveyService.Reputation < 0 ? "25% fewer applicants, with less experience."
+        site.Add(Text(SurveyService.Reputation > 0 ? "25% more applicants." : SurveyService.Reputation < 0 ? "25% fewer applicants."
             : rep == 0 ? "No effect on hiring." : "Old news by now: no effect on hiring.", 15, Ink, true));
         side.Add(site);
 
@@ -186,7 +186,7 @@ public class SurveyUI : MonoBehaviour, IUIPanel
         var r = e.Record;
         _card.Add(TitleRow($"A word with {r.employeeName}", Hide));
         int days = Mathf.Max(0, GameWeek.Today - r.hireGameDay);
-        _card.Add(Text($"Level {Mathf.Clamp(r.skillLevel, 1, 5)} {r.role.DisplayName()}, here for {days} day{(days == 1 ? "" : "s")}. Which form is theirs? Put it on top, then say something.", 15, Dim));
+        _card.Add(Text($"Level {Mathf.Clamp(r.skillLevel, 1, GrowthRules.Top)} {r.role.DisplayName()}, here for {days} day{(days == 1 ? "" : "s")}. Which form is theirs? Put it on top, then say something.", 15, Dim));
         SkipSolved(1);
         var row = Columns();
         row.Add(Stack(false));

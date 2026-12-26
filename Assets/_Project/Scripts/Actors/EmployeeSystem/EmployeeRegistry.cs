@@ -52,6 +52,7 @@ public class EmployeeRegistry : MonoBehaviour
             Debug.LogWarning($"[EmployeeRegistry] {identity.name} has no GUID — skipping registration.");
             return;
         }
+        GrowthService.Of(identity.Record);   // people from old saves keep their level
 
         if (_byGuid.TryGetValue(guid, out var existing) && existing != null && existing != identity)
         {

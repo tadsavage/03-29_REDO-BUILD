@@ -23,6 +23,7 @@ public class TopBarSettingsPanel : MonoBehaviour
     private Button _igBtnHudSounds;
 
     private Button _igBtnLivelyDock;
+    private Button _igBtnLevelShow;
 
     private void RefreshLivelyDockButton()
     {
@@ -118,6 +119,21 @@ public class TopBarSettingsPanel : MonoBehaviour
                 RefreshLivelyDockButton(); GameCore.Hud.HudFx.Sound("UIClick");
             };
             par.Insert(par.IndexOf(_igBtnHudSounds) + 1, _igBtnLivelyDock);
+
+            // The level-up show: every level / every 5th / a card only.
+            _igBtnLevelShow = new Button { name = "ig-btn-level-show" };
+            foreach (var c in _igBtnWarehouseMaterial.GetClasses()) _igBtnLevelShow.AddToClassList(c);
+            _igBtnLevelShow.clicked += () =>
+            {
+                LevelUpShow.Setting = (LevelUpShow.Level)(((int)LevelUpShow.Setting + 1) % 3);
+                _igBtnLevelShow.text = LevelUpShow.SettingText; GameCore.Hud.HudFx.Sound("UIClick");
+            };
+            _igBtnLevelShow.text = LevelUpShow.SettingText;
+            par.Insert(par.IndexOf(_igBtnLivelyDock) + 1, _igBtnLevelShow);
+            // Four buttons do not fit in one line: two by two.
+            par.style.flexWrap = Wrap.Wrap; par.style.height = StyleKeyword.Auto; par.style.justifyContent = Justify.SpaceBetween;
+            foreach (var child in par.Children())
+            { child.style.flexBasis = Length.Percent(48.5f); child.style.flexGrow = 0f; child.style.flexShrink = 0f; child.style.marginLeft = child.style.marginRight = 0f; child.style.marginBottom = 6f; }
         }
         RefreshHudSoundsButton();
         RefreshLivelyDockButton();

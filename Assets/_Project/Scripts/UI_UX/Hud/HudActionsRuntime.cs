@@ -71,6 +71,7 @@ namespace GameCore.Hud
                 case "item_creator": TopBar()?.ItemCreatorPanel?.Toggle(); break;
                 case "aod": TopBar()?.AODPanel?.Toggle(); break;
                 case "objectives": DailyObjectivesHud.Toggle(); break;
+                case "skills": SkillTreeUI.Toggle(); break;
                 case "treats": TreatsUI.Toggle(); break;
                 case "vending": VendingUI.Toggle(); break;
                 case "maintenance": MaintenanceUI.Toggle(); break;
@@ -97,6 +98,7 @@ namespace GameCore.Hud
                 case "item_creator": return TopBar()?.ItemCreatorPanel?.IsOpen ?? false;
                 case "aod": return TopBar()?.AODPanel?.IsOpen ?? false;
                 case "objectives": return DailyObjectivesHud.IsShown;
+                case "skills": return SkillTreeUI.Shown;
                 case "treats": return TreatsUI.Shown;
                 case "vending": return VendingUI.Shown;
                 case "maintenance": return MaintenanceUI.Shown;
@@ -118,6 +120,8 @@ namespace GameCore.Hud
                 case "scheduler":
                     return ServiceLocator.TryGet(out DockScheduleService schedule) && schedule != null
                         ? schedule.UnscheduledGroups().Count : 0;
+                case "skills":
+                    return SkillTreeUI.Waiting();
                 case "survey":
                     return SurveyService.WantsAttention ? 1 : 0;
                 case "work_queue":

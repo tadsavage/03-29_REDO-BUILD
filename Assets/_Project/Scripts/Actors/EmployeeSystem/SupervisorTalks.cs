@@ -431,7 +431,7 @@ public class SupervisorTalks : MonoBehaviour
     {
         var r = t.e.Record; var n = SupervisorCoaching.Of(r);
         if (t.kind == K.Praise) { n.praiseDay = GameWeek.Today; return ""; }
-        float gain = CoachRules.CoachSkill;
+        float gain = GrowthRules.Coached;
         if (t.kind == K.Coach)
         {
             n.coachedUntil = GameWeek.NowMinute + CoachRules.CoachedMinutes;
@@ -442,13 +442,13 @@ public class SupervisorTalks : MonoBehaviour
         {
             float share = t.lessonFrom < 0 ? 0f : Mathf.Clamp01((GameWeek.NowMinute - t.lessonFrom) / (float)CoachRules.LessonMinutes);
             if (share <= 0f || t.boss == null) return ", but there was no time for it";
-            gain = share * CoachRules.LessonGain(r.skill, r.fatigue, SupervisorService.TraitsOf(t.boss.Record), t.boss.Record.skill, t.reaction);
+            gain = share * CoachRules.LessonGain(r.skillLevel, r.fatigue, SupervisorService.TraitsOf(t.boss.Record), t.boss.Record.skillLevel, t.reaction);
             n.lessons++; n.lessonDay = GameWeek.Today;
         }
         if (gain <= 0f) return "";
-        bool up = EmployeeStatSystem.AddSkill(r, gain);
-        EmployeeMorale.Float(t.e, up ? $"Level {r.skillLevel}!" : $"+{gain:0.0} skill", EmployeeMorale.UpColor);
-        return up ? $": skill +{gain:0.0}, now level {r.skillLevel}" : $": skill +{gain:0.0}";
+        bool up = GrowthService.Award(r, gain);
+        EmployeeMorale.Float(t.e, up ? $"Level {r.skillLevel}!" : $"+{gain:0} experience", EmployeeMorale.UpColor);
+        return up ? $": +{gain:0} experience, now level {r.skillLevel}" : $": +{gain:0} experience";
     }
 
     private static bool Respected(Talk t) => t.boss != null && SupervisorService.Opinion(t.e.Record, t.boss.Record).respect >= SupervisorRules.Respected;
@@ -552,6 +552,7 @@ public class SupervisorTalks : MonoBehaviour
     private static void Finish(Talk t)
     {
         Close(t);
+        GrowthService.Award(t.boss, GrowthRules.SupervisorTalk);
         if (t.e != null && t.e.Record != null && t.e.Record.status == EmploymentStatus.Active && !JobTalkService.HasQuit(t.e.Record)) t.done?.Invoke();
     }
 

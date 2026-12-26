@@ -23,26 +23,18 @@ public enum OwnIdea { Nothing, Praise, Lesson }
 public static class CoachRules
 {
     public const int LessonMinutes = 30, OwnPatience = 20, CoachedMinutes = 480, LessonQueueMinutes = 240;
-    public const float CoachSkill = 0.3f, CoachedMistakes = 0.5f, ExpertSkill = 90f;
-    public const float SkillSlow = 0.88f, SkillFast = 1.12f, SkillNormal = 45f;
+    public const float CoachedMistakes = 0.5f;
     public const int PraiseJobs = 4, MostCoffees = 2;
 
     public static readonly LeadFocus[] AllFocus = (LeadFocus[])Enum.GetValues(typeof(LeadFocus));
 
     private static float Side(Leadership l, LeadPair p, float good, float bad) => SupervisorRules.Has(l, p, true) ? good : SupervisorRules.Has(l, p, false) ? bad : 0f;
 
-    // ── skill ─────────────────────────────────────────────────────────────────────────────────────────────
+    // ── lessons ───────────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>How fast somebody's hands are: picking, receiving, working the forks. Not driving, not walking.</summary>
-    public static float SkillPace(float skill)
-    {
-        skill = Mathf.Clamp(skill, 0f, 100f);
-        return skill < SkillNormal ? Mathf.Lerp(SkillSlow, 1f, skill / SkillNormal) : Mathf.Lerp(1f, SkillFast, (skill - SkillNormal) / (100f - SkillNormal));
-    }
-
-    /// <summary>Skill points from a whole lesson. A normal day of work gives 0.5.</summary>
-    public static float LessonGain(float skill, float fatigue, Leadership l, float bossSkill, TalkReaction how) =>
-        1.6f * Mathf.Lerp(1.3f, 0.35f, Mathf.Clamp01(skill / 100f)) * (1f + Side(l, LeadPair.Teaching, 0.5f, -0.4f)) * Mathf.Lerp(0.8f, 1.2f, Mathf.Clamp01(bossSkill / 100f))
+    /// <summary>Experience from a whole lesson. A normal shift gives about 25.</summary>
+    public static float LessonGain(int level, float fatigue, Leadership l, int bossLevel, TalkReaction how) =>
+        GrowthRules.LessonXp(level) * (1f + Side(l, LeadPair.Teaching, 0.5f, -0.4f)) * GrowthRules.Curve(bossLevel, 0.8f, 1f, 1.1f, 1.2f)
         * how switch { TalkReaction.Glad => 1.25f, TalkReaction.Fine => 1f, _ => 0.5f } * (fatigue >= 80f ? 0.6f : 1f);
 
     // ── what they do by themselves ────────────────────────────────────────────────────────────────────────

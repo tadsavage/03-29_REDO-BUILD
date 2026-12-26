@@ -42,9 +42,9 @@ public static class MoraleRules
     public const float OvertimeHitPerHour = 2.5f;
     public const float OutlookShift = 5f, MoodWeight = 0.1f;
 
-    /// <summary>The hourly rate the market pays this skill level (1-5) in a job paying min..max.</summary>
+    /// <summary>The hourly rate the market pays this level (1-20) in a job paying min..max. A veteran is worth more than max.</summary>
     public static float GoingRate(float min, float max, int skillLevel) =>
-        Mathf.Lerp(min, max, 0.2f * Mathf.Clamp(skillLevel, 1, 5) - 0.05f);
+        Mathf.LerpUnclamped(min, max, GrowthRules.WageShare(skillLevel));
 
     public static float Paid(float wage, float goingRate)
     {

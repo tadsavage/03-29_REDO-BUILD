@@ -236,7 +236,7 @@ public class HiringService : MonoBehaviour
                 foreach (var candidate in _roster)
                 {
                     // Prefer to evict OrderSelectors or Sanitation workers (non-critical roles).
-                    if (candidate.record.role == EmployeeRole.OrderSelector || candidate.record.role == EmployeeRole.Sanitation)
+                    if ((candidate.record.role == EmployeeRole.OrderSelector && CountRole(EmployeeRole.OrderSelector) > SelectorsKept) || candidate.record.role == EmployeeRole.Sanitation)
                     {
                         if (toEvict == null || candidate.record.hourlyWage < toEvict.record.hourlyWage)
                             toEvict = candidate;
@@ -248,7 +248,7 @@ public class HiringService : MonoBehaviour
                 {
                     foreach (var candidate in _roster)
                     {
-                        if (candidate.record.role == EmployeeRole.ReachTruckOperator ||
+                        if (candidate.record.role == EmployeeRole.OrderSelector || candidate.record.role == EmployeeRole.ReachTruckOperator ||
                             candidate.record.role == EmployeeRole.DockStockerOperator ||
                             candidate.record.role == EmployeeRole.Exterminator ||
                             candidate.record.role == EmployeeRole.HR ||
@@ -269,6 +269,9 @@ public class HiringService : MonoBehaviour
     }
 
     // ─── Roster building ────────────────────────────────────────────────────────
+    /// <summary>The guaranteed jobs may not push all the selectors off the first board (nine of them once did: nobody to pick orders).</summary>
+    private const int SelectorsKept = 4;
+
     private void BuildInitialRoster()
     {
         if (_rolePoolConfig == null) return;

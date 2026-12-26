@@ -26,10 +26,10 @@ public static class MaintenanceRules
     public static int OutsidePrice(MachineKind k) => Parts(k, FixJob.Repair) * 3;
 
     /// <summary>Game minutes of work. Fixed where it stands takes twice as long as in a bay.</summary>
-    public static int BayMinutes(MachineKind k, FixJob job, float skill, bool onSite)
+    public static int BayMinutes(MachineKind k, FixJob job, int level, bool onSite)
     {
         int work = job == FixJob.Pm ? PmMinutes : k switch { MachineKind.PalletJack => 60, MachineKind.DockStocker => 120, _ => 180 };
-        return Mathf.RoundToInt(work * (onSite ? 2 : 1) / CoachRules.SkillPace(skill));
+        return Mathf.RoundToInt(work * (onSite ? 2 : 1) / GrowthRules.HandPace(level));
     }
 
     public static bool PmDue(int pmDays, long lastPm, long now) => pmDays > 0 && now - lastPm >= pmDays * 1440L;

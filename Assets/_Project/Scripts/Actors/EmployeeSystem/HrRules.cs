@@ -78,7 +78,7 @@ public static class HrRules
 
     /// <summary>A wrong case, a wrong label. Only on paper: stock and orders are not touched.</summary>
     public static float MistakeChance(float morale, float fatigue, int level, bool scared) =>
-        (0.006f + 0.012f * Mathf.InverseLerp(60f, 100f, fatigue) + 0.012f * Mathf.InverseLerp(45f, 10f, morale)) * Mathf.Lerp(1.4f, 0.6f, Mathf.InverseLerp(1f, 5f, level)) * (scared ? ScaredFactor : 1f);
+        (0.006f + 0.012f * Mathf.InverseLerp(60f, 100f, fatigue) + 0.012f * Mathf.InverseLerp(45f, 10f, morale)) * GrowthRules.Mistakes(level) * (scared ? ScaredFactor : 1f);
 
     /// <summary>Wanders off between two jobs for a while.</summary>
     public static float SlackChance(float morale, bool scared) => (0.002f + 0.03f * Mathf.InverseLerp(50f, 15f, morale)) * (scared ? ScaredFactor : 1f);

@@ -106,7 +106,7 @@ public class EquipmentBattery : MonoBehaviour
     public bool IsFull => Charge01 >= 0.9999f;
 
     /// <summary>Speed factor the driving code applies: double while finishing a job driverless.</summary>
-    public float SpeedMultiplier => (DriverlessRun ? DriverlessSpeedMultiplier : 1f) * (Condition != null && Condition.Crawls ? MaintenanceRules.LimpSpeed : 1f);
+    public float SpeedMultiplier => (DriverlessRun ? DriverlessSpeedMultiplier : 1f) * (Condition != null && Condition.Crawls ? MaintenanceRules.LimpSpeed : 1f) * SkillEffects.Drive(Slot);
 
     // ── Wear and breaking (2026-12-24): MachineCondition holds the damage, this class ticks it, saves it and stops the machine ──
     public MachineCondition Condition { get; private set; }
@@ -553,7 +553,7 @@ public class EquipmentBattery : MonoBehaviour
             if (NeedsCharge && !_switchTrip && _trip == null && _vacate == null) { NeedsCharge = false; _wantPark = false; }
         }
         else if (IsMoving)
-            Charge01 = Mathf.Max(0f, Charge01 - minutes / (CapacityHours * 60f));
+            Charge01 = Mathf.Max(0f, Charge01 - minutes * SkillEffects.Drain(Slot) / (CapacityHours * 60f));
         else if (Station != null)
             Charge01 = Mathf.Min(1f, Charge01 + minutes / (HoursToFull * 60f));
 
@@ -576,7 +576,7 @@ public class EquipmentBattery : MonoBehaviour
         // Broken (2026-12-24): it stands where it is until a mechanic comes. Nothing below may send a helper to it or throw the mechanic off.
         if (Condition != null)
         {
-            Condition.Tick(IsMoving, minutes);
+            Condition.Tick(IsMoving, minutes * SkillEffects.Wear(Slot));
             bool finishing = Condition.State == MachineState.Finishing && Condition.OutOfService;
             if (finishing) _wantPark = false;   // no new trips; one under way ends by itself
             if (Condition.Stopped || (finishing && !IsBusy)) { SaveCharge(); HandleClick(); return; }

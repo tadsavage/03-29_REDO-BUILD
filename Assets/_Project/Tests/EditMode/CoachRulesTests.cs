@@ -15,33 +15,23 @@ public class CoachRulesTests
         return n / 1000f;
     }
 
-    [Test] public void SkillIsWorthTwelvePercentEachWay()
-    {
-        Assert.AreEqual(0.88f, CoachRules.SkillPace(0f), 0.0001f);
-        Assert.AreEqual(1f, CoachRules.SkillPace(45f), 0.0001f);
-        Assert.AreEqual(1.12f, CoachRules.SkillPace(100f), 0.0001f);
-        Assert.AreEqual(0.88f, CoachRules.SkillPace(-50f), 0.0001f);
-        for (int s = 1; s <= 100; s++) Assert.Greater(CoachRules.SkillPace(s), CoachRules.SkillPace(s - 1));
-    }
-
-    [Test] public void AMentorTeachesTwiceAsMuchAndNobodyBecomesAnExpertInAWeek()
+    [Test] public void AMentorTeachesTwiceAsMuchAndAWeekOfThemIsNoCareer()
     {
         var mentor = With((LeadPair.Teaching, true)); var knowItAll = With((LeadPair.Teaching, false));
-        Assert.Greater(CoachRules.LessonGain(30f, 0f, mentor, 60f, TalkReaction.Fine), 2f * CoachRules.LessonGain(30f, 0f, knowItAll, 60f, TalkReaction.Fine));
-        float skill = 20f;
-        for (int d = 0; d < 5; d++) skill += CoachRules.LessonGain(skill, 0f, mentor, 100f, TalkReaction.Glad);
-        Assert.Less(skill, 40f);
-        Assert.Greater(skill, 28f);
+        Assert.Greater(CoachRules.LessonGain(3, 0f, mentor, 5, TalkReaction.Fine), 2f * CoachRules.LessonGain(3, 0f, knowItAll, 5, TalkReaction.Fine));
+        var g = new EmployeeGrowth(); int level = 1;
+        for (int d = 0; d < 5; d++) GrowthRules.Add(g, ref level, (int)CoachRules.LessonGain(level, 0f, mentor, 20, TalkReaction.Glad));
+        Assert.That(level, Is.InRange(3, 5));
     }
 
     [Test] public void ALessonIsWorthLessToAnExpertASulkerAndSomebodyWornOut()
     {
         var l = With();
-        float normal = CoachRules.LessonGain(30f, 0f, l, 50f, TalkReaction.Fine);
-        Assert.Less(CoachRules.LessonGain(85f, 0f, l, 50f, TalkReaction.Fine), normal);
-        Assert.Less(CoachRules.LessonGain(30f, 0f, l, 50f, TalkReaction.Sulk), normal);
-        Assert.Less(CoachRules.LessonGain(30f, 90f, l, 50f, TalkReaction.Fine), normal);
-        Assert.Greater(normal, 0.5f);   // better than a day of just working
+        float normal = CoachRules.LessonGain(3, 0f, l, 5, TalkReaction.Fine);
+        Assert.Less(CoachRules.LessonGain(16, 0f, l, 5, TalkReaction.Fine), normal);
+        Assert.Less(CoachRules.LessonGain(3, 0f, l, 5, TalkReaction.Sulk), normal);
+        Assert.Less(CoachRules.LessonGain(3, 90f, l, 5, TalkReaction.Fine), normal);
+        Assert.That(normal, Is.InRange(5f, 25f));   // worth it, but a shift of work (about 25) is worth more
     }
 
     [Test] public void TheFocusDecidesWhatTheyStart()
@@ -115,16 +105,5 @@ public class CoachRulesTests
     {
         foreach (var set in new[] { SupervisorTalkLines.LessonBoss, SupervisorTalkLines.LessonWorker, SupervisorTalkLines.LessonBored, SupervisorTalkLines.LessonEnd, SupervisorTalkLines.LessonEndBad, SupervisorTalkLines.GoRest })
             foreach (var l in set) Assert.DoesNotThrow(() => string.Format(l, "Gary", "Dana"));
-    }
-
-    [Test] public void SkillGoesUpOneLevelAtATime()
-    {
-        var r = new EmployeeRecord { skill = 34.5f, skillLevel = 1 };
-        Assert.IsTrue(EmployeeStatSystem.AddSkill(r, 1f));
-        Assert.AreEqual(2, r.skillLevel);
-        Assert.IsFalse(EmployeeStatSystem.AddSkill(r, 1f));
-        r.skillLevel = 5; r.skill = 99.9f;
-        Assert.IsFalse(EmployeeStatSystem.AddSkill(r, 5f));
-        Assert.AreEqual(100f, r.skill);
     }
 }

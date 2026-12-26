@@ -99,7 +99,7 @@ public class PestService : MonoBehaviour
     {
         int today = (int)(hour / 24);
         int oldRot = SpoilageService.Rotten.Count(r => !s_ruined.Contains(r.PalletId) && today - r.ExpirationDayNumber > SpoilageRules.RatsAfterDays);
-        float chance = PestRules.ArrivalChance(oldRot, MessService.All.Count, (PestContract)s_state.contract);
+        float chance = PestRules.ArrivalChance(oldRot, MessService.All.Count, (PestContract)s_state.contract) * (1f - 0.25f * SkillEffects.Best("recv.nose_for_rats", true));
         if (chance <= 0f || Random.value >= chance) return;
         PestRules.Add(s_state, hour);
         SystemsLogWindow.LogWarning(oldRot > 0 ? "The smell of rot brought a rat in." : "The dirt on the floor brought a rat in.");

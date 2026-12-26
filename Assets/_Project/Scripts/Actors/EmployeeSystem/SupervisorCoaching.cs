@@ -80,7 +80,7 @@ public static class SupervisorCoaching
         float limit = CoachRules.CoffeeAt(l, f), sight = SupervisorService.Sight(boss);
         foreach (var e in SupervisorService.Around(boss, sight))
         {
-            if (e.Record.accidentRisk < limit || e.Record.coffeesThisShift >= CoachRules.MostCoffees || BreakService.IsOnBreak(e) || !HrService.Sees(boss, e, sight)) continue;
+            if (e.Record.accidentRisk < limit || e.Record.coffeesThisShift >= CoachRules.MostCoffees + AccidentService.ExtraCoffees(e.Record) || BreakService.IsOnBreak(e) || !HrService.Sees(boss, e, sight)) continue;
             if (!BreakService.SendOnBreak(e, BreakKind.Coffee, out _)) continue;
             string line = SupervisorTalkLines.GoRest[Random.Range(0, SupervisorTalkLines.GoRest.Length)];
             WorldSpeechBubbles.Show(boss.transform, string.Format(line, First(e.Record)), 4f);
@@ -120,13 +120,14 @@ public static class SupervisorCoaching
     /// <summary>The one who needs it most, if the floor can miss them for half an hour.</summary>
     private static EmployeeIdentity ToTeach(EmployeeIdentity boss, long now)
     {
-        EmployeeIdentity best = null; float least = CoachRules.ExpertSkill;
+        EmployeeIdentity best = null; float least = GrowthRules.Top;
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             if (!Free(e) || Of(e.Record).lessonDay == GameWeek.Today || e.Record.fatigue >= 80f || HrService.OnlyOneFor(e, now)) continue;
             long end = EmployeeOvertimeService.OvertimeStart(e.Record, now);
             if (end > now && end - now < CoachRules.LessonMinutes * 2) continue;
-            float x = e.Record.skill - (SupervisorService.IsFavourite(e.Record, boss.Record) ? 20f : 0f);
+            float x = e.Record.skillLevel - (SupervisorService.IsFavourite(e.Record, boss.Record) ? 2f : 0f);
+            if (e.Record.skillLevel >= GrowthRules.Top) continue;
             if (x < least) { least = x; best = e; }
         }
         return best;

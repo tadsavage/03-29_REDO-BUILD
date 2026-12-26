@@ -23,7 +23,7 @@ public class MoraleRulesTests
         return morale;
     }
 
-    [TestCase(14f, 22f, 1, 15.2f)] [TestCase(14f, 22f, 5, 21.6f)] [TestCase(14f, 22f, 0, 15.2f)] [TestCase(14f, 22f, 9, 21.6f)]
+    [TestCase(14f, 22f, 1, 14f)] [TestCase(14f, 22f, 5, 17f)] [TestCase(14f, 22f, 0, 14f)] [TestCase(14f, 22f, 10, 20f)] [TestCase(14f, 22f, 20, 24f)] [TestCase(14f, 22f, 99, 24f)]
     public void GoingRate(float min, float max, int level, float expected) => Assert.AreEqual(expected, MoraleRules.GoingRate(min, max, level), 0.01f);
 
     [TestCase(20f, 20f, 45f)] [TestCase(22f, 20f, 70f)] [TestCase(18f, 20f, 20f)] [TestCase(10f, 20f, 0f)] [TestCase(40f, 20f, 100f)] [TestCase(0f, 20f, 45f)]

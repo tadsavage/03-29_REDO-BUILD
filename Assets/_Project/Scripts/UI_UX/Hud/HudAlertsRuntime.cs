@@ -178,6 +178,7 @@ namespace GameCore.Hud
             JobTalkService.KeepAlerts();
             SupervisorTrouble.KeepAlerts();
             SurveyService.KeepAlerts();
+            LevelUpShow.KeepAlerts();
 
             // Cash below the floor.
             if (money != null && HudAlerts.CashLow(money.CurrentCapital))

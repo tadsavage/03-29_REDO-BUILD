@@ -283,6 +283,7 @@ namespace GameCore.Labor
                     stoppedAtIndex = i;
                     break;
                 }
+                GrowthService.Award(boardedOperator, GrowthRules.PalletOffTrailer);
             }
 
             if (lapStart >= 0f && ds != null) OpsMetrics.Record(OpsMetrics.Kind.OffloadCycle, OpsMetrics.Now - lapStart);
@@ -310,6 +311,7 @@ namespace GameCore.Labor
                 yield break;
             }
 
+            if (completedAllPallets) SkillActions.TruckFinished();
             if (completedAllPallets)
             {
                 truck.CompleteOffload();
@@ -754,7 +756,7 @@ namespace GameCore.Labor
 
                 // Straight in only — NO steering. The DS was squared up at the pivot before entering
                 // (FaceForks at the call site), and rotating inside the trailer looked wrong.
-                ds.position += into * StepToward(DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * Time.deltaTime, gd, into, ForkRaiseStandoff * 0.9f);
+                ds.position += into * StepToward(DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * SkillEffects.Offload(ds) * Time.deltaTime, gd, into, ForkRaiseStandoff * 0.9f);
 
                 if ((ds.position - start).magnitude >= maxTravel)
                 {
@@ -779,7 +781,7 @@ namespace GameCore.Labor
                 Vector3 gd = pallet.position - grab; gd.y = 0f;
                 if (gd.magnitude <= GrabThreshold) break;
 
-                ds.position += into * StepToward(DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * Time.deltaTime, gd, into, GrabThreshold * 0.5f);
+                ds.position += into * StepToward(DriveSpeed * EquipmentBattery.SpeedMultiplierFor(ds) * SkillEffects.Offload(ds) * Time.deltaTime, gd, into, GrabThreshold * 0.5f);
 
                 if ((ds.position - start).magnitude >= maxTravel)
                 {
@@ -818,8 +820,8 @@ namespace GameCore.Labor
                 if (to.magnitude <= ArriveThreshold) { t.position = flat; break; }
                 Vector3 travel = Flat(to);
                 Vector3 bodyFwd = forksLead ? BodyForwardForForks(travel) : travel;
-                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(bodyFwd), TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
-                t.position = Vector3.MoveTowards(t.position, flat, DriveSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
+                t.rotation = Quaternion.RotateTowards(t.rotation, Quaternion.LookRotation(bodyFwd), TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Offload(t) * Time.deltaTime);
+                t.position = Vector3.MoveTowards(t.position, flat, DriveSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Offload(t) * Time.deltaTime);
                 yield return null;
             }
         }
@@ -830,7 +832,7 @@ namespace GameCore.Labor
             Quaternion want = Quaternion.LookRotation(Flat(dir));
             while (Quaternion.Angle(t.rotation, want) > FaceThreshold)
             {
-                t.rotation = Quaternion.RotateTowards(t.rotation, want, TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * Time.deltaTime);
+                t.rotation = Quaternion.RotateTowards(t.rotation, want, TurnSpeed * EquipmentBattery.SpeedMultiplierFor(t) * SkillEffects.Offload(t) * Time.deltaTime);
                 yield return null;
                 if (t == null) yield break; // destroyed mid-turn — see DriveInternal
             }
@@ -866,7 +868,7 @@ namespace GameCore.Labor
         {
             if (forks == null) yield break;
             var slot = forks.GetComponentInParent<MHEOperatorSlot>();
-            float speed = (speedOverride > 0f ? speedOverride : ForkLiftSpeed) * WorkPace.Skill(slot != null ? slot.CurrentOperator : null);
+            float speed = (speedOverride > 0f ? speedOverride : ForkLiftSpeed * SkillEffects.Offload(slot)) * WorkPace.Skill(slot != null ? slot.CurrentOperator : null);
             Vector3 lp = forks.localPosition;
             while (Mathf.Abs(lp.y - targetLocalY) > 0.001f)
             {

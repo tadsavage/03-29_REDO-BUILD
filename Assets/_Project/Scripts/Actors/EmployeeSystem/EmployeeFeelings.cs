@@ -119,7 +119,7 @@ public static class EmployeeFeelings
                 float rate = GoingRate(r);
                 if (r.hourlyWage <= 0f) return "No hourly wage.";
                 if (r.hourlyWage >= rate) return $"Earns ${r.hourlyWage:0.00} an hour, " + (r.hourlyWage < rate * 1.04f ? "the going rate and not a cent more." : $"above the going rate of ${rate:0.00}.");
-                return $"Earns ${r.hourlyWage:0.00} an hour. The going rate for a level {Mathf.Clamp(r.skillLevel, 1, 5)} {r.role.DisplayName()} is ${rate:0.00}.";
+                return $"Earns ${r.hourlyWage:0.00} an hour. The going rate for a level {Mathf.Clamp(r.skillLevel, 1, GrowthRules.Top)} {r.role.DisplayName()} is ${rate:0.00}.";
             case Feeling.Safe:
                 int days = Of(r).daysSinceAccident;
                 return r.accidentRisk >= MoraleRules.HighRisk ? "Worn out and one slip away from an accident."

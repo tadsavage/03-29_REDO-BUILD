@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Levels, skills and traits</title>
+<meta name="viewport" content="width=device-width">
+<style>
+@font-face{font-family:WS;src:url({{SEMI}});font-weight:600}
+@font-face{font-family:WS;src:url({{BOLD}});font-weight:700}
+@font-face{font-family:Lilita;src:url({{LILITA}})}
+:root{color-scheme:dark;--rim:#5c9bc4;--ink:#eaf4ff;--soft:#b0c6d8;--dim:#8ba3b7;--card:#1c2632;--deep:#101820;--gold:#f4c846;--good:#50c864;--bad:#e8625a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:#14202c;color:var(--ink);font:600 16px/1.5 WS,"Work Sans",sans-serif;overflow-x:clip}
+main,.top>div,nav>div{max-width:1240px;margin:auto;padding:0 20px}
+.top{background:#1d4f7a;padding:36px 0 28px}
+h1{font:400 clamp(34px,5vw,54px)/1.05 Lilita,WS;margin:0 0 12px}
+.top p{max-width:70ch;margin:0;color:#dcebf8}
+nav{position:sticky;top:0;z-index:20;background:#0f1922;border-bottom:1px solid #2c4356}
+nav>div{display:flex;gap:4px;overflow-x:auto}
+nav a{flex:none;color:var(--soft);text-decoration:none;padding:12px 10px;font-size:14px}nav a:hover{color:#fff}
+section{padding:44px 0 10px}
+h2{font:700 30px/1.1 WS;margin:0 0 8px}h3{font-size:18px;margin:0 0 6px}
+.lead{color:var(--soft);max-width:72ch;margin:0 0 20px}
+button{font:700 15px WS;color:var(--ink);background:#24425a;border:2px solid var(--rim);border-radius:9px;padding:9px 16px;min-height:42px;cursor:pointer}
+button:hover{background:#30587a}button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.y{background:var(--gold);border-color:#ffe28a;color:#2b2000}button.y:hover{background:#ffd95e}
+button:disabled{opacity:.45;cursor:default}
+.win{background:#17212c;border:2px solid var(--rim);border-radius:14px;overflow:hidden;box-shadow:0 14px 40px #0008}
+.bar0{display:flex;align-items:center;gap:10px;background:#21466a;padding:9px 14px;font-weight:700;font-size:18px}.bar0 span{margin-left:auto;color:var(--soft);font-size:14px}
+/* icon tile */
+.ic{display:inline-grid;place-items:center;flex:none;width:56px;height:56px;border-radius:11px;border:3px solid var(--c,#5c9bc4);background:radial-gradient(circle at 35% 25%,color-mix(in srgb,var(--c,#5c9bc4) 85%,#fff),color-mix(in srgb,var(--c,#5c9bc4) 62%,#000) 75%);box-shadow:inset 0 2px 0 #fff5,inset 0 -3px 0 #0005,0 3px 6px #0006;position:relative;padding:0}
+.ic svg{width:66%;height:66%;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 2px 1px #0007)}
+.ic svg .f{fill:#fff;stroke-width:1.5}
+.ic.s{width:38px;height:38px;border-width:2px;border-radius:8px}
+.good{--c:#3fa558}.badt{--c:#c44a42}.rare{border-color:var(--gold)!important}
+/* tree */
+.tree{display:grid;grid-template-columns:210px minmax(0,1fr) 270px}
+.who{background:#111a24;padding:16px;border-right:1px solid #2c4356}
+.who img,.pic{width:100%;border-radius:12px;border:3px solid #f07e2d;display:block}
+.xp{height:14px;background:#0008;border-radius:7px;overflow:hidden;margin:5px 0}.xp i{display:block;height:100%;background:linear-gradient(90deg,#f0a62d,#ffe07a)}
+.pill{display:inline-block;font-size:13px;padding:2px 10px;border-radius:11px;border:1px solid var(--c,var(--rim));background:color-mix(in srgb,var(--c,var(--rim)) 25%,transparent);margin:0 4px 4px 0}
+.tabs{display:flex;flex-direction:column;gap:6px;margin-top:12px}.tabs button{text-align:left;font-size:14px;padding:7px 10px}.tabs .on{background:var(--rim);color:#fff}
+.mid{padding:0 18px 20px;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--c) 26%,#17212c),#131c26 75%)}
+.pts{display:flex;align-items:center;justify-content:center;gap:9px;min-height:62px;border-bottom:2px solid #ffffff1c;margin:0 -18px 14px;background:#0005}
+.orb{width:32px;height:32px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff,#a9ecff 22%,#3fb4ee 55%,#1567a8);box-shadow:0 0 14px #5fd0ff,inset 0 -4px 6px #0a406f;border:1px solid #d8f6ff}
+.rows{display:grid;gap:44px;position:relative;padding:6px 0}
+.row{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}
+.path{position:absolute;width:8px;margin-left:-4px;border-radius:4px;background:repeating-linear-gradient(#8d7836 0 7px,#0000 7px 13px)}
+.path::after{content:"";position:absolute;left:-6px;bottom:-1px;border:10px solid #0000;border-top-color:#8d7836;border-bottom:0}
+.path.lit{background:#ffd23c;box-shadow:0 0 12px #ffd23c}.path.lit::after{border-top-color:#ffd23c}
+.node{background:none;border:0;padding:4px 6px;display:flex;align-items:center;gap:15px;font-size:15px;line-height:1.2;text-align:left}.node:hover{background:#fff1}
+.node.sel .ic{outline:3px solid #fff;outline-offset:2px}.node.max .ic{border-color:var(--gold);box-shadow:0 0 14px #f4c84699}
+.node.lock{color:var(--dim)}.node.lock .ic{opacity:.55}.node .ic{width:66px;height:66px;flex:none}.node.zero .ic{filter:saturate(.35) brightness(.75)}
+.rk{position:absolute;right:-9px;bottom:-9px;background:#0c131b;border:2px solid var(--c);border-radius:8px;font-size:13px;padding:0 6px;color:#fff}.max .rk{border-color:var(--gold);color:var(--gold)}
+.det{background:#111a24;padding:18px;border-left:1px solid #2c4356;display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.det p{margin:0;color:var(--soft);font-size:15px}.det em{color:var(--dim)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;background:#0f1922}.foot p{margin:0;flex:1 1 260px;font-size:14px;color:var(--soft)}
+/* show */
+.stage{position:relative;aspect-ratio:16/8.6;overflow:hidden;border-radius:14px;border:2px solid var(--rim);container-type:inline-size;background:#000}
+.stage>*{position:absolute}.bg{inset:0;background:url({{BG}}) center/cover}
+.shade{inset:0;background:radial-gradient(ellipse at 50% 60%,#0000 18%,#060b14d9 62%)}
+.rays{left:50%;top:52%;width:120cqw;height:120cqw;margin:-60cqw;background:repeating-conic-gradient(#ffd84a38 0 9deg,#0000 9deg 20deg);border-radius:50%;mask:radial-gradient(#000 20%,#0000 62%)}
+.hero{left:50%;bottom:0;width:32cqw;margin-left:-16cqw;filter:drop-shadow(0 0 1.4cqw #ffe07a)}
+.fan{bottom:-3cqw;width:16cqw}
+.sign{left:50%;top:4cqw;transform:translateX(-50%);padding:1cqw 3cqw 1.2cqw;border-radius:1.6cqw;background:#c81f35;border:.7cqw dotted #ffe28a;box-shadow:0 0 0 .5cqw #7d0f20,0 0 4cqw #ff5b4d;text-align:center;white-space:nowrap}
+.sign b{display:block;font:400 6.4cqw/1 Lilita;color:#ffe15a;text-shadow:0 .35cqw 0 #7a3a00}.sign span{font-size:2cqw}
+.num{left:62%;top:44%;font:400 11cqw/1 Lilita;color:#ffe15a;text-shadow:0 .5cqw 0 #7a3a00,0 0 3cqw #ffb300}
+.pa{left:0;right:0;bottom:0;background:#0c131bee;border-top:2px solid var(--gold);padding:1.1cqw 2cqw;font-size:max(12px,1.6cqw);z-index:5}.pa b{color:var(--gold)}
+.sp{left:50%;top:50%;width:11cqw;height:11cqw;margin:-5.5cqw;display:grid;place-items:center;font:400 5cqw Lilita;color:#fff;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff,#a9ecffcc 20%,#3fb4eecc 55%,#1567a8cc);box-shadow:0 0 4cqw #5fd0ff;z-index:3}
+.sk{left:50%;top:50%;width:46cqw;height:33cqw;margin:-16.5cqw -23cqw;background:#17212c;border:3px solid var(--rim);border-radius:1.4cqw;z-index:2;overflow:hidden;text-align:center;font-size:max(11px,1.7cqw)}
+.sk header{background:#21466a;padding:.7cqw}.sk .pts{margin:0;min-height:6cqw}.sk .orb{width:4cqw;height:4cqw}.sk .g{display:grid;grid-template-columns:repeat(4,1fr);gap:1.6cqw;padding:1.6cqw 3cqw;justify-items:center}.sk .ic{width:6.6cqw;height:6.6cqw}
+#fx{inset:0;width:100%;height:100%;z-index:4;pointer-events:none}
+.go{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;align-items:center}
+.stage [data-a]{opacity:0}
+/* wheel */
+.reel{height:118px;overflow:hidden;position:relative;background:#0a1017;border:3px solid var(--gold);border-radius:12px;margin:14px 0}
+.reel::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--gold);box-shadow:0 0 14px var(--gold)}
+.strip{display:flex;gap:8px;padding:10px 0;position:absolute;left:50%}.cell{width:120px;flex:none;text-align:center;font-size:13px;line-height:1.15}.cell .ic{margin-bottom:4px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.tr{display:flex;gap:11px;align-items:center;text-align:left;background:var(--card);border:2px solid #34495c;border-radius:11px;padding:9px;width:100%;line-height:1.3}
+.tr small{display:block;color:var(--soft);font-size:13px}.tr.on{border-color:var(--gold);background:#3a3520}
+.pad{padding:18px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}.g3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid #34495c;border-radius:12px;padding:16px}.box p{margin:0 0 8px;color:var(--soft);font-size:15px}.box p:last-child{margin:0}
+.job{display:flex;gap:12px;align-items:center}.job small{display:block;color:var(--soft);font-size:13px}
+.app{border-top:7px solid var(--c)}.app .hd{display:flex;gap:12px;margin-bottom:10px}.app img{width:92px;height:92px;border-radius:10px;border:3px solid var(--c)}
+.pack{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+.sr{display:grid;grid-template-columns:38px 1fr;gap:10px;padding:7px 0;border-top:1px solid #ffffff12;font-size:14px;line-height:1.35}.sr span{color:var(--soft)}.sr i{color:var(--gold);font-style:normal;float:right;font-size:13px}
+.pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border-radius:11px;padding:9px;border:1px solid #34495c}.pair.r{border-color:var(--gold)}
+.pair>div{display:flex;gap:9px;font-size:14px;line-height:1.25}.pair small{display:block;color:var(--soft);font-size:13px}
+.lv{display:grid;grid-template-columns:170px repeat(4,1fr);gap:8px 14px;align-items:center;font-size:15px}.lv b{color:var(--gold)}.lv div{position:relative;background:#0005;border-radius:6px;height:30px;line-height:30px;padding-left:9px;overflow:hidden}.lv div i{position:absolute;inset:0 auto 0 0;opacity:.6;border-radius:6px}.lv div span{position:relative}
+.step{display:grid;grid-template-columns:52px 1fr;gap:14px;padding:13px 0;border-top:1px solid #34495c}.step>b{font:400 38px/1 Lilita;color:var(--gold)}.step p{margin:0;color:var(--soft)}
+@media(max-width:700px){.node{flex-direction:column;text-align:center;font-size:13px;gap:10px;justify-content:start}}
+@media(max-width:900px){.tree{grid-template-columns:1fr}.who,.det{border:0}.who img{width:120px}.tabs{flex-direction:row;flex-wrap:wrap}}
+@media(max-width:600px){.lv{grid-template-columns:repeat(4,1fr);font-size:13px}.lv>span{grid-column:1/-1}.lv>span:first-child{display:none}.node .ic{width:52px;height:52px}.node{font-size:13px}.pair{grid-template-columns:1fr}}
+</style></head><body>
+<div class="top"><div><h1>Levels, skills and traits</h1>
+<p>Traits are who somebody is: rolled when they apply, changed by luck and by what happens to them. Skills are what they earn: a point at every level, and you choose where it goes. The windows below work, so click around. All names, people and numbers are samples to approve or change.</p></div></div>
+<nav><div><a href="#tree">Skill tree</a><a href="#show">Level-up show</a><a href="#wheel">Trait wheel</a><a href="#jobs">New jobs</a><a href="#cards">Cards</a><a href="#exp">Experience</a><a href="#skills">All skills</a><a href="#traits">All traits</a><a href="#union">Union</a><a href="#order">Build order</a></div></nav>
+<main>
+<section id="tree"><h2>The skill tree window</h2><p class="lead">Everybody has two trees at first: Warehouse Basics and their job. A second job adds a third. You go down a yellow line one skill at a time: fill a skill and the line lights up and opens the next one below it. Nobody gets enough points for everything, so two selectors end up different.</p>
+<div class="win"><div class="bar0">Skills <span>Staff &gt; Skills</span></div><div class="tree"><div class="who" id="who"></div><div class="mid" id="mid"></div><div class="det" id="det"></div></div>
+<div class="foot"><p id="hint"></p><button id="again">Start over</button></div></div></section>
+
+<section id="show"><h2>The level-up show</h2><p class="lead">The camera flies in, confetti, the crew runs over, Tug gets on the intercom, and the skill point smashes into the skill window. About 8 seconds, any click skips it.</p>
+<div class="stage" id="stage"><div class="bg"></div><div class="shade"></div><div class="rays" data-a="rays"></div>
+<img class="fan" data-a="fan" style="left:4%" src="{{CUT2}}" alt=""><img class="fan" data-a="fan" style="left:19%" src="{{CUT4}}" alt=""><img class="fan" data-a="fan" style="right:19%" src="{{CUT1}}" alt=""><img class="fan" data-a="fan" style="right:4%" src="{{CUT3}}" alt="">
+<img class="hero" src="{{CUT0}}" alt="Eric Ramirez"><div class="num" data-a="num" id="num">5</div>
+<div class="sign" data-a="sign"><b>LEVEL UP!</b><span>Eric Ramirez, Order Selector</span></div>
+<div class="sk" data-a="sk"><header>Skills</header><div class="pts" id="skp"></div><div class="g" id="skg"></div></div><div class="sp" data-a="sp">1</div>
+<canvas id="fx"></canvas><div class="pa" data-a="pa"><b>Tug Dudley, on the intercom:</b> <span id="tug"></span></div></div>
+<div class="go"><button class="y" id="play">Play the show</button><label><input type="checkbox" id="snd" checked> Sound</label></div>
+<div class="g3"><div class="box"><h3>It never gets in your way</h3><p>It waits while you are placing something or have a window open. Two people at once: one after the other, and if more are waiting they become a card under Alerts that plays the show when you click it.</p></div><div class="box"><h3>A setting for how much</h3><p>Every level (the start setting), only every 5th level, or just the card. With 15 new people the first two days would be a lot of shows.</p></div><div class="box"><h3>Tug's voice</h3><p>Seven lines are written. None says a name, so you can record them once, like the donut and pizza calls. The name is on the sign.</p></div></div></section>
+
+<section id="wheel"><h2>Every 5th level: spin for a trait</h2><p class="lead">You put one of their traits on the table first, then spin. What comes up is what they get. You can walk away before the spin, never after.</p>
+<div class="win"><div class="bar0">Eric Ramirez, level 5 bonus: feeling lucky? <span>Good 55%, bad 35%, rare 10% (half of those are bad)</span></div><div class="pad"><div class="pick" id="pick"></div><div class="reel"><div class="strip" id="strip"></div></div><div class="go"><button class="y" id="spin">Spin</button><button id="walk">Keep what they have</button><span id="won" aria-live="polite"></span></div></div></div></section>
+
+<section id="jobs"><h2>Level 5 and 5 points spent: learn another job</h2><p class="lead">One more job at levels 5, 10 and 15, so four at most. You say which job they do. With Self-Starter they switch by themselves when their own job has nothing waiting: empty the trailer, hop on a reach truck, put the pallets away.</p>
+<div class="win"><div class="bar0">Eric Ramirez can learn a new job <span>Pick one</span></div><div class="pad g3" id="joblist"></div></div></section>
+
+<section id="cards"><h2>What the cards show</h2><p class="lead">The employee card shows it all. Changes happen in the skill tree window.</p>
+<div class="g2" style="align-items:start"><div class="win"><div class="bar0">Employee card <span>new part</span></div><div class="pad" id="emp"></div></div>
+<div class="win"><div class="bar0">Now hiring <span>everybody starts at level 1</span></div><div class="pad" id="hire" style="display:grid;gap:12px"></div></div></div></section>
+
+<section id="exp"><h2>A rookie against a veteran</h2><p class="lead">Every finished job in the Work Queue gives experience. People without queue jobs earn it from their own work: a repair, a cleaned mess, a checked truck, a purchase order. In your save a reach truck driver does about 27 jobs in a shift, so level 5 takes about 6 shifts, level 10 about 22 and level 20 about 84.</p>
+<div class="box"><div class="lv" id="lv"></div></div><br>
+<div class="g3"><div class="box"><h3>They cost more</h3><p>The fair wage climbs with the level, so a veteran you underpay asks for a raise. Say no and the pouting, the job hunting and the union talk start.</p></div><div class="box"><h3>One number, not two</h3><p>The Skill bar from 0 to 100 goes away and the level takes over. Lessons from a supervisor give experience instead.</p></div><div class="box"><h3>Your current crew</h3><p>They keep their level, get their points to spend, and keep the traits they have.</p></div></div></section>
+
+<section id="skills"><h2>All 75 skills</h2><p class="lead">Numbers are for each point put in. Level 20 is the top, so 20 points in a career.</p><div class="pack" id="pack"></div></section>
+<section id="traits"><h2>All 56 traits, in 28 pairs</h2><p class="lead">Nobody can have both sides of a pair. New applicants get 2 or 3: always one good and one bad. Later they can pick up more, up to 5. The gold ones only come from the wheel.</p><div class="pairs" id="pairs"></div><br>
+<div class="box"><h3>Traits people pick up from what happens to them</h3><p>Badly hurt and back at work: Safety First, or Cursed. Ten overtime shifts: Overtime Vampire or Hates Overtime, depending on their mood. A week around rotten food: Iron Stomach. Met a rat up close: Scared of Rats. Broke up a fight: Peacemaker. Lost one: Hothead. Got their raise after a hard talk: Loyal. A broken promise: Loves a Picket Line.</p></div></section>
+
+<section id="union"><h2>The union</h2><p class="lead">My suggestion is to build this last, with its own design. This is the shape of it.</p>
+<div class="g3"><div class="box"><h3>How it starts</h3><p>People at level 5 or higher with low morale talk union at lunch. Every one of them pushes a meter. Raises, good morale, HR and Loyal people push it back. When it is full the crew votes.</p></div><div class="box"><h3>What it takes away</h3><p>Schedule changes need a week's notice. Every HR meeting needs a shop steward. Firing without proof fails: they come back, with back pay and a smile.</p></div><div class="box"><h3>What counts as proof</h3><p>Cameras you place, a witness who will sign, or a confession in the meeting. Two out of three and the write-up holds.</p></div></div></section>
+
+<section id="order" style="padding-bottom:70px"><h2>Build order</h2><p class="lead">Each round can be played before the next one starts.</p><div class="box">
+<div class="step"><b>1</b><div><h3>Levels, skill tree, the show</h3><p>Experience, points, Warehouse Basics and the four floor jobs, the window, the employee card, the level-up show with music.</p></div></div>
+<div class="step"><b>2</b><div><h3>Traits</h3><p>All 56, the wheel, the new Hiring Board, traits from events, rookies who are late, slack off and now and then steal.</p></div></div>
+<div class="step"><b>3</b><div><h3>More than one job</h3><p>Second, third and fourth jobs, switching, and the trees for mechanic, refrigeration, sanitation, security, supervisor, HR and buyer.</p></div></div>
+<div class="step"><b>4</b><div><h3>The union</h3><p>Meter, vote, steward, cameras and proof. Own design first.</p></div></div></div></section>
+</main>
+<script>
+/*DATA*/
+{
+const $=i=>document.getElementById(i),FACE=["{{FACE0}}","{{FACE1}}","{{FACE2}}","{{FACE3}}","{{FACE4}}"];
+const ic=(g,c,k='')=>`<span class="ic ${k}" ${c?`style="--c:${c}"`:''}><svg viewBox="0 0 48 48" aria-hidden="true">${G[g]}</svg></span>`;
+const per=(t,n)=>t.replace(/\{(\d+)\}/g,(_,x)=>x*n);
+// ── tree ──
+const cols=k=>k=='basics'?3:2;
+let own,tab,sel,extra=null;
+const start=()=>{own={basics:[1,0,0,0,0,0,0,0,0],sel:[3,0,0,0,0,0]};tab='sel';sel=2;extra=null;draw()};
+const spent=k=>own[k].reduce((a,b)=>a+b,0),left=()=>6-Object.keys(own).reduce((a,k)=>a+spent(k),0);
+const above=(k,i)=>i-cols(k),open=(k,i)=>above(k,i)<0||own[k][above(k,i)]>=T[k].s[above(k,i)][2];
+function paths(){const w=$('mid').querySelector('.rows'),o=w.getBoundingClientRect(),c=cols(tab);w.querySelectorAll('.path').forEach(x=>x.remove());
+ for(let i=c;i<T[tab].s.length;i++){const a=w.querySelector(`[data-n="${i-c}"]`),b=w.querySelector(`[data-n="${i}"] .ic`).getBoundingClientRect(),side=getComputedStyle(a).flexDirection=='row',from=(side?a.querySelector('.ic'):a).getBoundingClientRect().bottom+(side?6:0),d=document.createElement('i');
+  d.className='path'+(open(tab,i)?' lit':'');d.style.cssText=`left:${b.left+b.width/2-o.left}px;top:${from-o.top}px;height:${b.top-from-4}px`;w.append(d)}}
+addEventListener('resize',paths);
+function draw(){const t=T[tab],c=cols(tab);
+ $('who').innerHTML=`<img src="${FACE[0]}" alt=""><h3 style="margin-top:10px">Eric Ramirez</h3><span class=pill style="--c:#f07e2d">Order Selector</span><span class=pill style="--c:#f4c846">Level 6</span><div class=xp><i style="width:38%"></i></div><small style="color:var(--dim)">27 of 70 to level 7</small><div class=tabs>${Object.keys(own).map(k=>`<button data-t=${k} class="${k==tab?'on':''}">${T[k].n} (${spent(k)})</button>`).join('')}</div>`;
+ $('mid').style.setProperty('--c',t.c);let r='';
+ for(let q=0;q<3;q++){r+=`<div class="row" style="--n:${c}">${t.s.slice(q*c,q*c+c).map((s,j)=>{const i=q*c+j,n=own[tab][i];return`<button class="node ${i==sel?'sel':''} ${n==s[2]?'max':n?'':'zero'} ${open(tab,i)?'':'lock'}" data-n=${i}><span class=ic style="--c:${t.c}"><svg viewBox="0 0 48 48">${G[s[0]]}</svg><span class=rk>${n}/${s[2]}</span></span><span>${s[1]}</span></button>`}).join('')}</div>`}
+ const L=left();$('mid').innerHTML=`<div class=pts>${L?'<span class=orb></span>'.repeat(L)+`<b>${L} skill point${L>1?'s':''} to spend</b>`:'<span style="color:var(--dim)">No skill points left</span>'}</div><div class=rows>${r}</div>`;paths();
+ const s=t.s[sel],n=own[tab][sel],can=L>0&&n<s[2]&&open(tab,sel);
+ $('det').innerHTML=`${ic(s[0],t.c)}<h3>${s[1]}</h3><p style="color:var(--gold)">${n} of ${s[2]} points</p>${n?`<p>Now: ${per(s[3],n)}</p>`:''}${n<s[2]?`<p>${n?'Next':'First point'}: ${per(s[3],n+1)}</p>`:''}${open(tab,sel)?'':`<p style="color:var(--gold)">First fill ${t.s[above(tab,sel)][1]}, the skill above it.</p>`}${s[4]?`<p><em>${s[4]}</em></p>`:''}<button class=y id=put ${can?'':'disabled'}>${n==s[2]?'Full':!open(tab,sel)?'Locked':L?'Spend 1 point':'No points left'}</button>`;
+ const total=6-L;$('hint').textContent=extra?`Learned ${T[extra].n}: a new tree on the left.`:total>=5?'Level 5 reached and 5 points spent: Eric can learn another job (see New jobs below).':'Points can be taken back until you close the window. After that, retraining costs $1,000.';
+}
+$('who').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;sel=0;draw()}};
+$('mid').onclick=e=>{const b=e.target.closest('[data-n]');if(b){sel=+b.dataset.n;draw()}};
+$('det').onclick=e=>{if(e.target.id=='put'){own[tab][sel]++;draw();$('mid').querySelector('.sel .ic').animate([{transform:'scale(1.5)',filter:'brightness(2.2)'},{transform:'scale(1)'}],{duration:380,easing:'cubic-bezier(.2,1.6,.4,1)'})}};
+$('again').onclick=start;start();
+// ── new jobs ──
+const jobs=['reach','dock','recv','mech','fridge','sani','guard','hr','buy','sup'];
+const ico={reach:'reach',dock:'truck',recv:'scan',mech:'wrench',fridge:'snow',sani:'mop',guard:'badge',hr:'card',buy:'tag',sup:'crown'};
+const why={reach:'Puts pallets away, fills pick slots',dock:'Empties and loads trailers',recv:'Checks in what the trucks bring',mech:'Fixes the machines',fridge:'Fixes the cooling units',sani:'Mops, plunges, chases rats',guard:'The gate and the patrol',hr:'Meetings and paper',buy:'Places purchase orders',sup:'Needs Born Leader'};
+$('joblist').innerHTML=jobs.map(k=>`<button class="tr job" data-j=${k} ${k=='sup'?'disabled':''}>${ic(ico[k],T[k].c)}<span>${T[k].n}<small>${why[k]}</small></span></button>`).join('');
+$('joblist').onclick=e=>{const b=e.target.closest('[data-j]');if(!b)return;if(extra)delete own[extra];extra=b.dataset.j;own[extra]=[0,0,0,0,0,0];for(const x of $('joblist').children)x.classList.toggle('on',x==b);tab=extra;sel=0;draw()};
+// ── traits ──
+const tr=(i,g)=>{const p=P[i];return{i,g,ic:p[0],n:g?p[1]:p[3],d:g?p[2]:p[4],r:p[5]=='r'}};
+const tile=(t,s='')=>`<span class="ic ${s} ${t.g?'good':'badt'} ${t.r?'rare':''}"><svg viewBox="0 0 48 48" aria-hidden="true">${G[t.ic]}</svg></span>`;
+let mine=[tr(6,1),tr(17,0),tr(11,0)],bet=1,busy=false;
+const picks=()=>{$('pick').innerHTML=mine.map((t,i)=>`<button class="tr ${i==bet?'on':''}" data-b=${i}>${tile(t)}<span>${t.n}<small>${t.d}</small>${i==bet?'<small style="color:var(--gold)">On the table</small>':''}</span></button>`).join('')};picks();
+$('pick').onclick=e=>{const b=e.target.closest('[data-b]');if(b&&!busy){bet=+b.dataset.b;picks()}};
+const roll=()=>{for(;;){const x=Math.random(),rare=x>.9,g=rare?x>.95:x<.55,q=P.map((p,i)=>i).filter(i=>(P[i][5]=='r')==rare&&!mine.some((m,j)=>j!=bet&&m.i==i)&&mine[bet].i!=i);return tr(q[Math.random()*q.length|0],g?1:0)}};
+const strip=a=>{$('strip').innerHTML=a.map(t=>`<div class=cell>${tile(t)}<br>${t.n}</div>`).join('')};strip(Array.from({length:14},roll));$('strip').style.transform='translateX(-764px)';
+$('spin').onclick=()=>{if(busy)return;busy=true;$('won').textContent='';const a=Array.from({length:44},roll),w=a[38];strip(a);const to=-(38*128+60);
+ const an=$('strip').animate([{transform:'translateX(-60px)'},{transform:`translateX(${to}px)`}],{duration:matchMedia('(prefers-reduced-motion:reduce)').matches?10:4200,easing:'cubic-bezier(.12,.7,.1,1)',fill:'forwards'});
+ an.onfinish=()=>{const old=mine[bet];mine[bet]=w;picks();busy=false;$('won').innerHTML=`${old.n} is gone. Eric is now <b style="color:${w.g?'var(--good)':'var(--bad)'}">${w.n}</b>.`;if(w.g)tune()}};
+$('walk').onclick=()=>{if(!busy)$('won').textContent='Nothing changes. The next spin comes at level 10.'};
+$('pairs').innerHTML=P.map((p,i)=>`<div class="pair ${p[5]=='r'?'r':''}">${[1,0].map(g=>{const t=tr(i,g);return`<div>${tile(t,'s')}<span>${t.n}<small>${t.d}</small></span></div>`}).join('')}</div>`).join('');
+// ── lists and cards ──
+$('pack').innerHTML=Object.values(T).map(t=>`<div class=box style="border-top:6px solid ${t.c}"><h3>${t.n}</h3>${t.s.map(s=>`<div class=sr>${ic(s[0],t.c,'s')}<div><i>${s[2]} point${s[2]>1?'s':''}</i>${s[1]}<br><span>${per(s[3],1)}</span></div></div>`).join('')}</div>`).join('');
+const mini=t=>`<div class=tr style="border:0;padding:5px 0;background:none">${tile(t,'s')}<span>${t.n}<small>${t.d}</small></span></div>`;
+$('emp').innerHTML=`<div class=job><img class=pic style="width:110px" src="${FACE[0]}" alt=""><div style="flex:1"><h3>Eric Ramirez</h3><span class=pill style="--c:#f07e2d">Order Selector</span><span class=pill style="--c:#4c96d6">Reach Truck Operator</span><div class=xp><i style="width:38%"></i></div><small>Level 6, 27 of 70 to level 7</small></div></div><h3 style="margin-top:16px">Skills</h3><div style="display:flex;gap:16px;flex-wrap:wrap;padding-bottom:8px">${[['sel',0,2],['sel',1,1],['sel',2,1],['basics',0,1]].map(([k,i,n])=>`<span class=ic style="--c:${T[k].c}" title="${T[k].s[i][1]}"><svg viewBox="0 0 48 48">${G[T[k].s[i][0]]}</svg><span class=rk>${n}/${T[k].s[i][2]}</span></span>`).join('')}<button class=y style="margin-left:auto">1 point: open skills</button></div><h3 style="margin-top:12px">Traits</h3>${[tr(6,1),tr(17,0),tr(11,0)].map(mini).join('')}`;
+$('hire').innerHTML=[[1,'Gloria Finch','Reach Truck Operator','#4c96d6','$14.50',tr(7,1),tr(19,0)],[3,'Megan Stout','Mechanic','#8296aa','$22.75',tr(16,1),tr(21,0)],[4,'Gary Beard','Dock Stocker Operator','#966edc','$14.25',tr(23,1),tr(15,0)]].map(([f,n,j,c,w,a,b])=>`<div class="box app" style="--c:${c}"><div class=hd><img src="${FACE[f]}" alt=""><div><h3>${n}</h3><span class=pill>${j}</span><span class=pill style="--c:#f4c846">Level 1</span><br>Asks ${w} an hour</div></div>${mini(a)}${mini(b)}</div>`).join('');
+const LV=[['Work speed',['85%','100%','108%','115%'],[74,87,94,100],'#50c864'],['Mistakes',['160%','100%','70%','40%'],[100,62,44,25],'#e8625a'],['Accident risk',['130%','100%','85%','70%'],[100,77,65,54],'#e8625a'],['Late or missing',['250%','100%','60%','30%'],[100,40,24,12],'#e8625a'],['Standing around',['200%','100%','60%','30%'],[100,50,30,15],'#e8625a'],['Fair wage, selector',['$14','$17','$20','$24'],[58,71,83,100],'#f4c846']];
+$('lv').innerHTML='<span></span><b>Level 1</b><b>Level 5</b><b>Level 10</b><b>Level 20</b>'+LV.map(r=>`<span>${r[0]}</span>`+r[1].map((v,i)=>`<div><i style="width:${r[2][i]}%;background:${r[3]}"></i><span>${v}</span></div>`).join('')).join('');
+// ── the show ──
+$('skg').innerHTML=T.sel.s.concat(T.basics.s.slice(0,2)).map((s,i)=>ic(s[0],i<6?T.sel.c:T.basics.c)).join('');
+const st=$('stage'),cv=$('fx'),g=cv.getContext('2d');let bits=[],raf=0,last=0,timers=[],anims=[],actx;
+const A=(k,f,o)=>{for(const el of st.querySelectorAll(`[data-a=${k}]`)){anims.push(el.animate(f,{fill:'forwards',easing:'cubic-bezier(.2,1.4,.4,1)',...o,delay:(o.delay||0)+(k=='fan'?[...st.querySelectorAll('.fan')].indexOf(el)*110:0)}))}};
+function size(){cv.width=st.clientWidth;cv.height=st.clientHeight}
+function burst(x,y,n,glass){const W=cv.width;for(let i=0;i<n;i++){const a=Math.random()*6.28,v=(glass?.25+Math.random()*.7:.15+Math.random()*.75)*W;bits.push({x:x*W,y:y*cv.height,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(glass?0:.35*W),r:a,w:Math.random()*14-7,s:W*(glass?.008+Math.random()*.022:.005+Math.random()*.006),c:glass?['#e8fbff','#8fdcff','#4fb8f0'][i%3]:['#ff4d5e','#ffd84a','#4fd07a','#4fb8f0','#ff8ad0','#fff'][i%6],t:glass?1.3:3.4,glass,k:[Math.random(),Math.random(),Math.random()]})}if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}}
+function tick(n){const d=Math.min(.04,(n-last)/1000);last=n;g.clearRect(0,0,cv.width,cv.height);bits=bits.filter(b=>(b.t-=d)>0);
+ for(const b of bits){b.vy+=cv.width*(b.glass?1.1:.55)*d;if(!b.glass){b.vx*=.985;b.vy=Math.min(b.vy,cv.width*.2)}b.x+=b.vx*d;b.y+=b.vy*d;b.r+=b.w*d;g.save();g.translate(b.x,b.y);g.rotate(b.r);g.globalAlpha=Math.min(1,b.t*2);g.fillStyle=b.c;if(b.glass){g.beginPath();g.moveTo(-b.s,b.s*b.k[0]);g.lineTo(b.s*b.k[1],-b.s);g.lineTo(b.s,b.s*b.k[2]);g.fill();g.strokeStyle='#fff';g.stroke()}else g.fillRect(-b.s,-b.s/2,b.s*2,b.s*Math.abs(Math.cos(b.r*2))+1);g.restore()}
+ raf=bits.length?requestAnimationFrame(tick):0}
+function note(f,at,len,type='square',v=.05){const o=actx.createOscillator(),a=actx.createGain();o.type=type;o.frequency.value=f;o.connect(a).connect(actx.destination);const t=actx.currentTime+at;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.0004,t+len);o.start(t);o.stop(t+len)}
+function tune(){if(!$('snd').checked)return;actx??=new AudioContext();[523,523,523,659,784,659,784,1047].forEach((f,i)=>{note(f,[0,.13,.26,.4,.56,.72,.86,1][i],i==7?.9:.2);note(f/2,[0,.13,.26,.4,.56,.72,.86,1][i],.25,'triangle',.09)})}
+function smash(){if(!$('snd').checked||!actx)return;const n=actx.sampleRate*.6|0,b=actx.createBuffer(1,n,actx.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/n*9);const s=actx.createBufferSource(),h=actx.createBiquadFilter(),v=actx.createGain();h.type='highpass';h.frequency.value=2600;v.gain.value=.35;s.buffer=b;s.connect(h).connect(v).connect(actx.destination);s.start();[2100,2900,3700].forEach((f,i)=>note(f,.05+i*.07,.4,'sine',.05))}
+const orbs=n=>{$('skp').innerHTML=n?'<span class=orb></span><b>1 skill point</b>':'<span style="color:var(--dim)">No skill points</span>'};
+function rest(){for(const k of ['rays','fan','sign','num','pa'])A(k,[{opacity:1},{opacity:1}],{duration:1});$('num').textContent=5;$('tug').textContent=TUG[0]}
+function play(){timers.forEach(clearTimeout);timers=[];anims.forEach(a=>a.cancel());anims=[];bits=[];size();orbs(0);$('num').textContent=4;$('tug').textContent=TUG[Math.random()*TUG.length|0];$('play').textContent='Play it again';
+ const at=(ms,f)=>timers.push(setTimeout(f,ms));
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){rest();return}
+ anims.push(st.querySelector('.bg').animate([{transform:'scale(1)'},{transform:'scale(1.55) translateY(-4%)'}],{duration:1100,easing:'ease-in-out',fill:'forwards'}));
+ anims.push(st.querySelector('.hero').animate([{transform:'translateY(18%) scale(.45)'},{transform:'none'}],{duration:1100,easing:'ease-in-out',fill:'both'}));
+ at(1000,()=>{tune();burst(.2,.55,110);burst(.8,.55,110);A('rays',[{opacity:0,transform:'rotate(0)'},{opacity:1,transform:'rotate(12deg)',offset:.1},{opacity:1,transform:'rotate(110deg)'}],{duration:8000,easing:'linear'});A('sign',[{opacity:0,transform:'translateX(-50%) scale(3)'},{opacity:1,transform:'translateX(-50%) scale(1)'}],{duration:480});A('num',[{opacity:0,transform:'scale(.2)'},{opacity:1,transform:'scale(1)'}],{duration:400,delay:300})});
+ at(1500,()=>A('fan',[{opacity:1,transform:'translateY(110%)'},{opacity:1,transform:'translateY(0)'}],{duration:420}));
+ at(2100,()=>{$('num').textContent=5;A('num',[{opacity:1,transform:'scale(2.4) rotate(-14deg)'},{opacity:1,transform:'scale(1)'}],{duration:500});burst(.5,.4,90)});
+ at(2300,()=>{A('pa',[{opacity:1,transform:'translateY(100%)'},{opacity:1,transform:'none'}],{duration:350,easing:'ease-out'});st.querySelectorAll('.fan').forEach((f,i)=>anims.push(f.animate([{translate:'0 0'},{translate:'0 -9%'}],{duration:210+i*22,iterations:22,direction:'alternate',easing:'ease-out'})))});
+ at(4600,()=>{A('sp',[{opacity:1,transform:'translateX(-700%) rotate(-500deg)'},{opacity:1,transform:'translateX(-150%) rotate(0)'}],{duration:620,easing:'cubic-bezier(.6,0,.9,.6)'});A('sk',[{opacity:1,transform:'translateX(240%)'},{opacity:1,transform:'translateX(0)'}],{duration:620,easing:'cubic-bezier(.6,0,.9,.6)'})});
+ at(5220,()=>{A('sp',[{opacity:0},{opacity:0}],{duration:1});burst(.31,.5,70,true);smash();anims.push(st.animate([{transform:'none'},{transform:'translate(9px,-6px)'},{transform:'translate(-8px,5px)'},{transform:'translate(5px,3px)'},{transform:'none'}],{duration:330}))});
+ at(5900,()=>{orbs(1);const o=$('skp').querySelector('.orb');anims.push(o.animate([{transform:'translateY(-300%) scale(2.5)',filter:'brightness(3)'},{transform:'none'}],{duration:460,easing:'cubic-bezier(.3,1.5,.5,1)'}));if($('snd').checked&&actx)note(1568,0,.6,'sine',.12);burst(.5,.25,40)});
+}
+$('play').onclick=play;rest();
+}
+</script></body></html>

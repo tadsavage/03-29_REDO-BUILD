@@ -18,7 +18,7 @@ namespace GameCore.Hud
     {
         static readonly Color Navy = new Color(0.08f, 0.11f, 0.16f, 0.92f), Rim = new Color(0.36f, 0.61f, 0.77f, 0.9f),
                               Ink = new Color(0.93f, 0.96f, 1f), Dim = new Color(0.62f, 0.72f, 0.82f),
-                              Red = new Color(0.86f, 0.20f, 0.18f), Amber = new Color(1f, 0.67f, 0.18f);
+                              Red = new Color(0.86f, 0.20f, 0.18f), Amber = new Color(1f, 0.67f, 0.18f), Good = new Color(0.42f, 0.86f, 0.52f);
         const float StackWidth = 360f;
         const int MaxCards = 5;
 
@@ -177,9 +177,9 @@ namespace GameCore.Hud
             Card(card);
             card.style.marginBottom = 6; card.style.flexDirection = FlexDirection.Row;
             card.style.borderLeftWidth = 6;
-            card.style.borderLeftColor = a.Level == HudAlertLevel.Danger ? Red : Amber;
+            card.style.borderLeftColor = a.Level == HudAlertLevel.Danger ? Red : a.Level == HudAlertLevel.Good ? Good : Amber;
             var body = new VisualElement { pickingMode = PickingMode.Ignore }; body.style.flexGrow = 1; body.style.flexShrink = 1;
-            body.Add(Text(a.Title, 16, a.Level == HudAlertLevel.Danger ? new Color(1f, 0.62f, 0.58f) : Amber, true));
+            body.Add(Text(a.Title, 16, a.Level == HudAlertLevel.Danger ? new Color(1f, 0.62f, 0.58f) : a.Level == HudAlertLevel.Good ? Good : Amber, true));
             if (!string.IsNullOrEmpty(a.Detail)) { var d = Text(a.Detail, 13, Ink); d.style.marginTop = 2; body.Add(d); }
             if (a.Where.HasValue || a.Click != null) { var go = Text(a.Click != null ? a.ClickHint ?? "Click to open" : "Click to go there", 11, Dim); go.style.marginTop = 3; body.Add(go); }
             card.Add(body);

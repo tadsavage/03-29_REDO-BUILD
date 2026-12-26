@@ -66,6 +66,7 @@ namespace GameCore.Hud
                 A("hiring", "Hiring", "applicants", "Hud", "bar_hiring_board"),
                 A("staff_files", "Staff files", "everyone ever hired", "Hud", "bar_employees"),
                 A("shifts", "Shifts", "schedules", "Hud", "bar_shifts"),
+                A("skills", "Skills", "levels and skill points", "Hud", "bar_skills"),
                 A("treats", "Treats", "donuts, pizza, family day", "Hud", "bar_treats"),
                 A("vending", "Vending", "snacks: order, profit, mood", "Hud", "bar_vending"),
                 A("maintenance", "Maintenance", "machines, PMs and repairs", "Hud", "bar_maintenance"),

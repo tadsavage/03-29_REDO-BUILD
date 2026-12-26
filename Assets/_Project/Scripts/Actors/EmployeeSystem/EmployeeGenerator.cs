@@ -55,8 +55,9 @@ public static class EmployeeGenerator
             fatigue = UnityEngine.Random.Range(10f, 95f),
             safety = UnityEngine.Random.Range(20f, 95f),
             morale = UnityEngine.Random.Range(30f, 100f),
-            skill = UnityEngine.Random.Range(15f, 90f),
-            skillLevel = UnityEngine.Random.Range(1, 6),
+            skill = 0f,
+            skillLevel = 1,   // everybody starts at the bottom (2026-12-25)
+            growth = new EmployeeGrowth { started = true },
 
             // Avatar — assign from gender-specific pool
             avatarResourceKey = EmployeeRegistry.Instance?.AvatarRegistry.AssignAvatar(gender, guid)

@@ -37,6 +37,9 @@ namespace GameCore.Inventory
         /// since moved — see PurchasingPanel.CommitDispatchVendorOrder / PartnershipTierProfile.
         /// DeliveryFeePercent.</summary>
         public int DeliveryFee { get; set; }
+        /// <summary>Taken off the goods when it was ordered (skill Golden Stamp). Refunds give back only what was paid.</summary>
+        public int Discount { get; set; }
+        public int Paid(int listPrice) => TotalCost <= 0 ? listPrice : listPrice - (int)((long)Discount * listPrice / TotalCost);
 
         /// <summary>
         /// True for a trailer bought sight-unseen from the broker.
@@ -256,6 +259,7 @@ namespace GameCore.Inventory
         /// <summary>0 in a save written before delivery fees existed — correct, since no such PO was
         /// ever charged one.</summary>
         public int deliveryFee;
+        public int discount;
         /// <summary>False in a save written before automatic backfill existed — correct, since no such
         /// PO could have had a redelivery queued yet.</summary>
         public bool isBackfillPending;

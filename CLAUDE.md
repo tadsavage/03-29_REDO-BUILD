@@ -7,6 +7,18 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-25: LEVELS, EXPERIENCE, SKILL TREES, LEVEL-UP SHOW (round 1) - compiled 0 errors, EditMode 696/697 (the old `WallHeights`), seen in Play, NOT committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-25-employee-skills*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Round 2 = traits every 5th level, second jobs, Self-Starter ("Not available yet" now); the union comes LAST. Both only after he has played round 1.
+- Everybody is hired at level 1, top 20, 1 point a level. A skill opens when the one above it is full (yellow line). People in old saves keep their level.
+- Code `Scripts/Actors/EmployeeSystem/Growth/`: `GrowthRules` (numbers, tested), `SkillBook` (trees and texts, tested), `GrowthService` (`Award` = the only place people level up), `SkillEffects` (factors, asked by the driving / picking code), `SkillActions` (skills that do something). `UI_UX/SkillTreeUI.cs` = Staff > Skills, `LevelUpShow.cs` + `GlassShards.cs` = the show (Menu > Settings: every level / every 5th / card only; test: `LevelUpShow.Test(record)`). Icons, sounds: `python Art/Tools/skill_icons.py`, `levelup_fx.py`.
+- A new skill = one line in `SkillBook` + where it works. `EmployeeRecord.skill` is only worked out from the level now: never add to it.
+- FIXED on the way: the first Hiring Board had NO order selectors (nine guaranteed jobs threw all eight out); at least 4 stay (`HiringService.SelectorsKept`).
+- 3 days with 10 rookies at 5x (new two-door company, HAL's buying and booking, people systems on): 4 orders / 48 pallets shipped, 6 fined, levels 2 to 4, 16 shows by themselves, 2 accidents. Picking paid too little experience (22 a selector against 32 to 103 for the rest), now 8 a trip instead of 3: NOT run again since.
+- Seen in Play: window and show at 16:9 and 4:3, cards, on foot, on a moving reach truck, skipped, Esc, two at once, fired or loaded in the middle, a tool in hand, all three settings, save + load. Speed factors: walking +15% measured, drive / dock +15% and forks +24% read from the machine, not timed. No cost in frame time (one 0.1 s hitch when it starts).
+- NOT seen: a real mouse on the tree, a level above 5, most of the "does something" skills firing (Hype Man, Janitor, Plumber, Driver Likes Them), a show upstairs or under the always-on roof, a standalone build; sounds not heard by ear. `Resources/Audio/TugLevelUp1..7` do not exist yet: Tug's line is only text until Mr Savage records them.
+- New hires can arrive up to 95% tired (old rule): with a rookie's higher risk that means accidents on day one.
+
 ## 2026-12-25: ROOF BUTTON HAS THREE MODES - compiled 0 errors, seen in Play, committed
 
 - Each press: regular (green, fades zoomed in, as before) -> always on (light blue) -> always off (red). `RoofService.Mode` / `Next`, saved in the old `Roof.Show` pref (0 off, 1 regular, 2 always on). Tints: `.roof-mode--*` in `HudDock.uss` and `BuildCatalog.uss`.

@@ -60,7 +60,7 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
     private const string SortMoraleLo = "Morale (Low first)";
     private const string SortMoraleHi = "Morale (High first)";
     private const string SortFatigue  = "Fatigue (High first)";
-    private const string SortSkill    = "Skill (High first)";
+    private const string SortSkill    = "Level (High first)";
     private const string SortId       = "Employee ID";
     private const string RolePrefix   = "Role: ";
 
@@ -424,7 +424,9 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         live.Risk = risk;
         RefreshRisk(live);
         stats.Add(StatRow("Morale",  r.morale,  "er-morale",  "er-morale-fill"));
-        stats.Add(StatRow("Skill",   r.skill,   "er-skill",   "er-skill-fill"));
+        var exp = StatRow("Exp", GrowthService.Progress(r) * 100f, "er-skill", "er-skill-fill");
+        exp.Q<Label>(className: "er-stat-val").text = GrowthService.XpShort(r);
+        stats.Add(exp);
         card.Add(stats);
 
         // ── Chips: level, mood, pace ──────────────────────────────────────────
@@ -433,8 +435,11 @@ public class EmployeeRosterUI : MonoBehaviour, IUIPanel
         var lvl = new Label($"LVL {Mathf.Max(1, r.skillLevel)}");
         lvl.AddToClassList("er-chip");
         lvl.AddToClassList("er-chip-level");
-        RuntimeTooltip.Attach(lvl, $"Hand work at {Mathf.RoundToInt(WorkPace.Skill(r) * 100f)}% (skill {r.skill:0}). Skill makes picking, receiving and fork work faster.");
+        RuntimeTooltip.Attach(lvl, $"Hand work at {Mathf.RoundToInt(WorkPace.Skill(r) * 100f)}%. Every level makes picking, receiving and fork work a little faster, with fewer mistakes and accidents.");
         chips.Add(lvl);
+        var skills = SkillTreeUI.OpenButton(r);
+        skills.style.height = 24f; skills.style.marginTop = 0f; skills.style.marginRight = 6f; ReadableFont.Apply(skills, true, 13);
+        chips.Add(skills);
 
         string mood; string moodClass;
         if (r.morale >= 75f)      { mood = "Happy";     moodClass = "er-chip-good"; }

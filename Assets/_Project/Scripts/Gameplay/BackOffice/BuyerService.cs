@@ -67,6 +67,7 @@ public class BuyerService : MonoBehaviour
         if (r == null || r.role != EmployeeRole.Buyer) return;
         int before = Level(r);
         r.buyerXp += points;
+        GrowthService.Award(r, points * GrowthRules.PurchaseOrder);
         if (before < 2 && Level(r) >= 2)
             SystemsLogWindow.Log($"{r.employeeName} has earned her promotion to Buyer II: better deals, far fewer mistakes.", new Color(1f, 0.45f, 0.78f));
     }

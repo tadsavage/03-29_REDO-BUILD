@@ -69,6 +69,15 @@ public class CleanupService : MonoBehaviour
         return true;
     }
 
+    /// <summary>Somebody from another job who does it on their own (skills Janitor's Best Friend and Plumber's Buddy).</summary>
+    public static bool Volunteer(Mess m, EmployeeIdentity e)
+    {
+        if (s_instance == null || m == null || m.Order != MessOrder.None || s_jobs.Exists(j => j.m == m) || !s_instance.Start(m, e)) return false;
+        m.Order = MessOrder.Sanitation; s_asked[m.id] = GameWeek.NowMinute;
+        SystemsLogWindow.Log($"{e.Record.employeeName} saw the mess and grabbed a mop.");
+        return true;
+    }
+
     public static string WhyNoPlumber() => ServiceLocator.TryGet(out MoneyService money) && money != null && money.CanAfford(BathroomRules.PlumberPrice) ? null : "You can't afford the plumber.";
 
     public static bool CallPlumber(Mess m)
@@ -155,6 +164,7 @@ public class CleanupService : MonoBehaviour
         }
         BathroomService.Say(j.e, SanitationLines.CleanerStart);
         yield return Work(j.m, j.e.transform, j.tools, Go, SanitationLines.CleanerDone);
+        if (MessService.Get(j.m.id) == null) GrowthService.Award(j.e, GrowthRules.MessCleaned);
         End(j);
     }
 
