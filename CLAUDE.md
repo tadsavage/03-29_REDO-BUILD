@@ -7,6 +7,12 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: JUMP IN (V): THE BOSS PUTS ON A VEST - compiled 0 errors, EditMode 734/735 (the old `WallHeights`), seen in Play, committed
+
+- First V after the Main scene loads: camera sweeps to the boss, they put on a hi-vis vest, say one of three lines, camera swings behind (3.5 m), player takes over. Any key / click skips. Later V: straight in, vest on. An F9 in the same session does not play it again.
+- Spec / plan `docs/superpowers/{specs,plans}/2026-12-26-boss-vest-intro*`. `Actors/BossIntroRules` (timing, lines, orbit; tested; a new line = one case + `Lines`), `JumpInPlayer.Intro.cs` (camera, arms by code), `BossVest` (cut out of the boss's own torso mesh in two halves; works on any humanoid with Read/Write on, so `_MainRig.fbx` has it on now).
+- Seen in Play (started by command, game paused): the whole scene, leaving in the middle, second V. NOT seen: the skip by a real key or click, the other two lines on screen, a wall close to the boss, a standalone build.
+
 ## 2026-12-26: JUMP IN (V): SOLID WAREHOUSE, STAIRS, REAL JUMP - compiled 0 errors, EditMode 730/731 (the old `WallHeights`), seen in Play, committed
 
 - The warehouse's own colliders are click areas (triggers) and stop nobody. `Actors/JumpInSolids` keeps solid copies of everything DRAWN within 8 m in a physics scene of its own; the walker (`JumpInWalker`, CharacterController) lives there, the visible body follows it and only carries a trigger for doors. Clicks, placement, trucks, staff never see the copies. Never add solid colliders to prefabs for the player.

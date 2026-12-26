@@ -7,7 +7,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 /// <summary>Optional on-foot view of the existing warehouse, using the normal game camera.</summary>
-public sealed class JumpInPlayer : MonoBehaviour
+public sealed partial class JumpInPlayer : MonoBehaviour
 {
     private const float Height = 1.8f;
     private const float Radius = 0.3f;
@@ -64,6 +64,8 @@ public sealed class JumpInPlayer : MonoBehaviour
     private static void RegisterSceneHandler()
     {
         IsActive = false;
+        IntroPlaying = false;
+        s_introPlayed = false;
         s_playerCollider = null;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
@@ -72,7 +74,11 @@ public sealed class JumpInPlayer : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void InstallCurrentScene() => Install(SceneManager.GetActiveScene());
 
-    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => Install(scene);
+    private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Single) s_introPlayed = false;
+        Install(scene);
+    }
 
     private static void Install(Scene scene)
     {
@@ -95,6 +101,7 @@ public sealed class JumpInPlayer : MonoBehaviour
         if (!_active) return;
         if (_controller == null || _body == null) { Leave(); return; }   // the scene went away under us
         _solids.Tick(_body.transform.position);
+        if (_intro) { IntroUpdate(keyboard, mouse); return; }
 
         bool blocked = !Application.isFocused || UIInputGuard.IsTextFieldFocused || UIModalGuard.IsCapturing;
         UpdateLooking(keyboard, mouse, blocked);
@@ -211,6 +218,9 @@ public sealed class JumpInPlayer : MonoBehaviour
         var tag = _body.AddComponent<AgentTypeTag>();
         tag.agentType = AgentType.Human;
         BuildVisual();
+        if (_visual != null) _vest = BossVest.Make(_visual, _animator);
+        Vector3 cameraAt = _camera.transform.position;
+        Quaternion cameraTurn = _camera.transform.rotation;
         var clip = yard.GuardTemplate != null ? yard.GuardTemplate.FootstepClip : null;
         if (clip != null)
         {
@@ -240,8 +250,9 @@ public sealed class JumpInPlayer : MonoBehaviour
         _active = true;
         IsActive = true;
         EnableFocusOverride();
+        if (!s_introPlayed && _visual != null) { StartIntro(cameraAt, cameraTurn); return; }
         PositionCamera();
-        UIToast.Show("Mouse = look around, wheel = zoom, hold Shift = run, Space = jump, Alt = free the mouse, V = back.", 6f);
+        ShowControlsToast();
     }
 
     private void EnableFocusOverride()
@@ -269,6 +280,7 @@ public sealed class JumpInPlayer : MonoBehaviour
         // Applying a graphics preset disables other scene DoF volumes.
         if (_active && _focusOverride != null && !_focusOverride.enabled) _focusOverride.enabled = true;
         if (_active) KeepClipDown();
+        if (_active && _intro) IntroArms();
     }
 
     /// <summary>The jump clips lift the hips by themselves, and the real jump lifts the whole body: take the clip's own lift out again.</summary>
@@ -500,6 +512,9 @@ public sealed class JumpInPlayer : MonoBehaviour
 
     private void Leave()
     {
+        ClearIntro();
+        _vest?.Destroy();
+        _vest = null;
         _active = false;
         IsActive = false;
         s_playerCollider = null;
@@ -545,7 +560,7 @@ public sealed class JumpInPlayer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!_active) return;
+        if (!_active || _intro) return;
         var old = GUI.color;
         GUI.color = Color.white;
         GUI.DrawTexture(new Rect(Screen.width * 0.5f - 6f, Screen.height * 0.5f - 1f, 12f, 2f), Texture2D.whiteTexture);
