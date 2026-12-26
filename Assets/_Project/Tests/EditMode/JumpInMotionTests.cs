@@ -13,11 +13,15 @@ public class JumpInMotionTests
         Assert.AreEqual(1f, JumpInMotion.Phase(-40f), 0.001f, "a long fall holds the last pose");
     }
 
-    [Test]
-    public void StaysOnAStairGoingDownAtAnySpeed()
+    [TestCase(0f, 7f, 0f, false)]
+    [TestCase(7f, 0f, 90f, false)]
+    [TestCase(-5f, 5f, -45f, false)]
+    [TestCase(0f, -3.5f, 0f, true)]
+    [TestCase(2.5f, -2.5f, -45f, true)]
+    public void BodyTurnsIntoTheStep(float x, float z, float turn, bool back)
     {
-        foreach (var speed in new[] { 0f, 2.88f, 5.4f }) Assert.That(-JumpInMotion.Stick(speed), Is.GreaterThanOrEqualTo(speed));
-        Assert.That(JumpInMotion.Stick(0f), Is.LessThan(0f));
+        Assert.AreEqual(turn, JumpInMotion.BodyTurn(x, z, out bool backwards), 0.01f);
+        Assert.AreEqual(back, backwards);
     }
 
     [Test]

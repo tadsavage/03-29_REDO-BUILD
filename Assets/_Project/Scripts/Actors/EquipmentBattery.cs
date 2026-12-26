@@ -1518,7 +1518,7 @@ public class EquipmentBattery : MonoBehaviour
     /// <summary>Plain left-click on the machine toggles its battery panel (shift-click is the follow camera's).</summary>
     private void HandleClick()
     {
-        if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
+        if (!WorldClickPick.LeftClick) return;
         if (EmployeeHighlighter.ShiftHeld) return;
         if ((EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) || UIInputGuard.IsPointerOverUIToolkit()) return;
         if (_cam == null) _cam = Camera.main;

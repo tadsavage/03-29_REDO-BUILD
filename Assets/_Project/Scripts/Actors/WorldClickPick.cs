@@ -13,6 +13,17 @@ public static class WorldClickPick
     private static int _groundLayer = -2;
     private static int _syncedFrame = -1;
 
+    /// <summary>The player clicked this frame. On foot a held left button turns the camera, so there a click counts when it is let go.</summary>
+    public static bool LeftClick
+    {
+        get
+        {
+            if (JumpInPlayer.IsActive) return JumpInPlayer.Clicked;
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            return mouse != null && mouse.leftButton.wasPressedThisFrame;
+        }
+    }
+
     /// <summary>Physics.autoSyncTransforms is OFF project-wide (perf), so collider positions only update when a physics step runs. A PAUSED
     /// game (timeScale 0) runs none: anything that moved since (a pallet put on a jack, a rider, a jack itself) kept its old collider
     /// position and every click / hover ray flew past it (Tad, 2026-11-07: with the game paused nothing on a jack could be clicked or

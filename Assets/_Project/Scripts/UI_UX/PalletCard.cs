@@ -94,8 +94,7 @@ public class PalletCard : MonoBehaviour
         if (_tools == null) _tools = FindAnyObjectByType<PlacementStateMachine>();
         if (_tools != null && !(_tools.CurrentState is IdleState)) { Hide(); return; }   // building / moving: the clicks belong to that
 
-        var mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && _clickFrame != Time.frameCount && !UIInputGuard.IsPointerOverUIToolkit()) { Close(); return; }
+        if (WorldClickPick.LeftClick && _clickFrame != Time.frameCount && !UIInputGuard.IsPointerOverUIToolkit()) { Close(); return; }
 
         // It became order freight while the card was open: that pallet's own card is the order card.
         var outbound = _pallet.GetComponent<OutboundPalletBuilder>();

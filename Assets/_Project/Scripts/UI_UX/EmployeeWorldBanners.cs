@@ -173,7 +173,7 @@ public class EmployeeWorldBanners : MonoBehaviour
     /// <summary>Clicking empty world ends the outline + camera follow, but never touches a banner (Tad's rule).</summary>
     private void HandleWorldClick()
     {
-        if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame) return;
+        if (!WorldClickPick.LeftClick) return;
         if (!EmployeeHighlighter.HasInstance || !EmployeeHighlighter.Instance.HasHighlight) return;
         // This very click may be the shift-click that JUST made the highlight (the camera is recentred in that same frame, so a ray fired
         // from it now would miss the player and wrongly clear the outline). Only clicks on LATER frames can mean "empty ground".

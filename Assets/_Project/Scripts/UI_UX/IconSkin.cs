@@ -63,6 +63,11 @@ public static class IconSkin
             var icon = NewIcon("Tools", file);
             icon.style.position = Position.Absolute;
             icon.style.left = 3; icon.style.right = 3; icon.style.top = 3; icon.style.bottom = 3;
+            if (name == "Speed1x")      // the regular speed stands out (Mr Savage, 2026-12-26)
+            {
+                b.style.minWidth = 60; b.style.height = 40;
+                icon.style.left = 1; icon.style.right = 1; icon.style.top = 0; icon.style.bottom = 0;
+            }
             b.Add(icon);
         }
     }

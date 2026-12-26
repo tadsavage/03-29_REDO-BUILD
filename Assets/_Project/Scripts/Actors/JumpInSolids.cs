@@ -27,6 +27,9 @@ public sealed class JumpInSolids
     private MeshRenderer[] _drawn = System.Array.Empty<MeshRenderer>();
     private int _next;
     private float _listAt;
+    private Ray _sight;
+    private float _sightLength;
+    private BoxCollider _ceiling;
 
     public Scene Scene => _scene;
     public int Count => _copies.Count;
@@ -55,6 +58,35 @@ public sealed class JumpInSolids
         Physics.SyncTransforms();
     }
 
+    /// <summary>The line from the player to where the camera wants to be: what crosses it is copied too, however far from the player.</summary>
+    public void Sight(Vector3 from, Vector3 to)
+    {
+        _sight = new Ray(from, to - from);
+        _sightLength = Vector3.Distance(from, to);
+    }
+
+    private bool Crosses(Bounds b, float margin)
+    {
+        if (_sightLength < Near) return false;
+        b.Expand(margin * 2f);
+        return b.IntersectRay(_sight, out float at) && at <= _sightLength;
+    }
+
+    /// <summary>The roof is no object with a mesh of its own here: a flat lid keeps the camera under it. Null = open sky.</summary>
+    public void Ceiling(Vector3 centre, float? height)
+    {
+        if (height == null) { if (_ceiling != null) _ceiling.enabled = false; return; }
+        if (_ceiling == null)
+        {
+            var go = new GameObject("Ceiling");
+            SceneManager.MoveGameObjectToScene(go, _scene);
+            _ceiling = go.AddComponent<BoxCollider>();
+            _ceiling.size = new Vector3(120f, 1f, 120f);
+        }
+        _ceiling.enabled = true;
+        _ceiling.transform.position = new Vector3(centre.x, height.Value + 0.5f, centre.z);
+    }
+
     public bool SphereCast(Vector3 from, float radius, Vector3 direction, float length, out RaycastHit hit)
         => _physics.SphereCast(from, radius, direction, out hit, length, Physics.AllLayers, QueryTriggerInteraction.Ignore);
 
@@ -79,7 +111,7 @@ public sealed class JumpInSolids
         for (int i = 0; i < howMany && _next < _drawn.Length; i++)
         {
             var r = _drawn[_next];
-            if (r != null && !_copies.ContainsKey(r) && !_soft.Contains(r) && r.enabled && r.gameObject.activeInHierarchy && near.Intersects(r.bounds))
+            if (r != null && !_copies.ContainsKey(r) && !_soft.Contains(r) && r.enabled && r.gameObject.activeInHierarchy && (near.Intersects(r.bounds) || Crosses(r.bounds, 1.5f)))
             {
                 if (IsSolid(r)) Add(r); else _soft.Add(r);
                 if (Time.realtimeSinceStartupAsDouble > end) { _next++; return; }
@@ -97,7 +129,7 @@ public sealed class JumpInSolids
         foreach (var pair in _copies)
         {
             var r = pair.Key;
-            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !far.Intersects(r.bounds) ||
+            if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || !(far.Intersects(r.bounds) || Crosses(r.bounds, 3f)) ||
                 !r.TryGetComponent(out MeshFilter filter) || filter.sharedMesh != pair.Value.Mesh) { _gone.Add(r); continue; }
             var at = r.localToWorldMatrix;
             if (at != pair.Value.At) Put(pair.Value, r.transform, at);

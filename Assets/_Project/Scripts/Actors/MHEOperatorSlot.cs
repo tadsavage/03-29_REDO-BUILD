@@ -83,7 +83,7 @@ public class MHEOperatorSlot : MonoBehaviour
     private void Update()
     {
         if (CurrentOperator == null) return;
-        if (!Mouse.current.leftButton.wasPressedThisFrame) return;
+        if (!WorldClickPick.LeftClick) return;
 
         if ((UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
             || UIInputGuard.IsPointerOverUIToolkit())

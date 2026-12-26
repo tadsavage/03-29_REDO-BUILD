@@ -43,7 +43,7 @@ public class EmployeeClickHandler : MonoBehaviour
 
     private void Update()
     {
-        if (!Mouse.current.leftButton.wasPressedThisFrame) return;
+        if (!WorldClickPick.LeftClick) return;
 
         // Prevent clicking through UI
         if ((UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())

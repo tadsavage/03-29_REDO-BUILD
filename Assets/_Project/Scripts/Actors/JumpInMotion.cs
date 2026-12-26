@@ -6,15 +6,18 @@ public static class JumpInMotion
     public const float Gravity = 20f;
     /// <summary>Feet reach 1.6 m: enough for a dock edge, a pallet of product or a barrier.</summary>
     public const float JumpSpeed = 8f;
-    /// <summary>A jump pressed this long after walking off an edge still counts.</summary>
-    public const float LateJump = 0.12f;
     /// <summary>Off the ground longer than this without a jump = falling (steps down a stair are shorter).</summary>
     public const float FallAfter = 0.18f;
 
     public static float JumpHeight => JumpSpeed * JumpSpeed / (2f * Gravity);
 
-    /// <summary>Pressed to the ground hard enough to stay on a stair going down at this speed.</summary>
-    public static float Stick(float speed) => -Mathf.Max(2f, speed * 1.2f);
+    /// <summary>How the drawn body is turned from the way the character faces, for a speed of its own (x = right, z = ahead): sideways steps are
+    /// taken turned to the side, backward ones (backwards = true, the clip runs the other way) facing ahead.</summary>
+    public static float BodyTurn(float x, float z, out bool backwards)
+    {
+        backwards = z < -0.01f;
+        return Mathf.Atan2(backwards ? -x : x, Mathf.Abs(z)) * Mathf.Rad2Deg;
+    }
 
     /// <summary>Where in the jump clip the body is: 0 leaving the ground, 0.5 at the top, 1 about to land. A longer fall holds the last pose.</summary>
     public static float Phase(float vertical) => Mathf.Clamp01((JumpSpeed - vertical) / (2f * JumpSpeed));

@@ -31,7 +31,7 @@ public sealed partial class JumpInPlayer
         _fromPosition = fromPosition;
         _fromRotation = fromRotation;
         _bossYaw = ClearFacing(fromPosition);
-        _body.transform.rotation = Quaternion.Euler(0f, _bossYaw, 0f);
+        _body.transform.rotation = _controller.transform.rotation = Quaternion.Euler(0f, _bossYaw, 0f);
         _vest?.Show(false, false);
         if (_vest != null) _held = MakeHeld();
         if (_held != null) _held.SetActive(false);
@@ -72,7 +72,7 @@ public sealed partial class JumpInPlayer
              mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame);
         _introT += Mathf.Min(Time.unscaledDeltaTime, 0.05f);   // a hitch never jumps over a part of it
         var part = BossIntroRules.At(_introT, out float into);
-        Move(null);
+        FollowWalker();
         UpdateDoors();
         if (skip || part == BossIntroRules.Part.Done) { EndIntro(); return; }
         Cursor.visible = false;
@@ -106,23 +106,20 @@ public sealed partial class JumpInPlayer
     private void EndIntro()
     {
         ClearIntro();
-        _yaw = _bossYaw;
-        _pitch = BossIntroRules.BackPitch;
-        _zoom = _distance = BossIntroRules.Distance;
         _animSpeed = 0f;
-        PositionCamera();
-        ShowControlsToast();
+        HandOver(_bossYaw);
     }
 
     private void ClearIntro()
     {
+        if (_intro) Cursor.visible = _previousVisible;
         _intro = IntroPlaying = false;
         if (_held != null) Destroy(_held);
         _held = null;
         _vest?.Show(true, true);
     }
 
-    private void ShowControlsToast() => UIToast.Show("Mouse = look around, wheel = zoom, hold Shift = run, Space = jump, Alt = free the mouse, V = back.", 6f);
+    private void ShowControlsToast() => UIToast.Show("Hold right mouse = steer, left = look, both = run.  WASD, Q, E = move, F = use, V = back.", 8f);
 
     // ---- the arms, after the Animator ----
 

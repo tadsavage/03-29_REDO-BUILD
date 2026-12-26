@@ -5,24 +5,27 @@ using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using WoWControls;
 
-/// <summary>Optional on-foot view of the existing warehouse, using the normal game camera.</summary>
+/// <summary>Optional on-foot view of the existing warehouse, using the normal game camera. Keys, camera and walking are <see cref="WoWControls"/>;
+/// this is the body, its animation, doors, floors and using things. Runs after the walker has moved.</summary>
+[DefaultExecutionOrder(10)]
 public sealed partial class JumpInPlayer : MonoBehaviour
 {
     private const float Height = 1.8f;
     private const float Radius = 0.3f;
     private const float EyeHeight = 1.6f;
-    private const float WalkSpeed = 2.88f;   // also the walk / run steps of Resources/JumpIn/JumpInPlayer.controller
-    private const float RunSpeed = 5.4f;
     private const float InteractDistance = 3f;
-    private const float MaxZoom = 5f;
-    private const float ZoomPerClick = 0.6f;   // metres for one click of the wheel
+    private const float FirstPerson = 0.6f;    // camera closer than this: the body is not drawn, there is a crosshair
     private const float DockDoorReach = 2.2f;
     private const int JumpInVolumeLayer = 28;
 
     private Camera _camera;
     private FreeLookCamera _freeLook;
     private CharacterController _controller;   // walks among the solid copies (JumpInSolids); the body in the warehouse follows it
+    private WoWCharacterMovement _motor;
+    private WoWPlayerInput _input;
+    private WoWCameraController _view;
     private JumpInSolids _solids;
     private CapsuleCollider _presence;        // what doors feel
     private GameObject _body;
@@ -33,8 +36,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private Volume _focusOverride;
     private VolumeProfile _focusProfile;
     private bool _addedVolumeLayer;
-    private float _vertical, _yaw, _pitch, _distance, _zoom, _bob;
-    private bool _active, _looking, _cursorFree, _turnHeld, _jumped, _inAir, _runJump;
+    private float _yaw, _bodyTurn;
+    private bool _active, _inAir, _runJump;
     private float _airTime;
     private int _floorBefore;
     private Vector3 _lastGround;
@@ -46,14 +49,19 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private float _dockListAt;
     private float _animSpeed;
     private static readonly int SpeedParam = Animator.StringToHash("Speed");
-    private CursorLockMode _previousLock;
     private bool _previousVisible;
+    private static readonly int StepParam = Animator.StringToHash("StepDirection");
     private static readonly int JumpParam = Animator.StringToHash("JumpPhase");
     private static readonly int MoveState = Animator.StringToHash("Idle Walk Run");
     private static readonly int StandJumpState = Animator.StringToHash("Jump Standing");
     private static readonly int RunJumpState = Animator.StringToHash("Jump Running");
     private static Collider s_playerCollider;
+    private static JumpInPlayer s_active;
     public static bool IsActive { get; private set; }
+    /// <summary>The left button was clicked, not held to turn the camera (WorldClickPick.LeftClick).</summary>
+    public static bool Clicked => s_active != null && s_active._input != null && s_active._input.Clicked;
+    /// <summary>The mouse is turning the camera.</summary>
+    public static bool IsTurning => s_active != null && s_active._view != null && s_active._view.IsTurning;
     /// <summary>Where the player stands, while on foot.</summary>
     public static Vector3 Feet => s_playerCollider != null ? s_playerCollider.transform.position : Vector3.zero;
     /// <summary>Seconds for a moving door: the player walks while the game is paused, so doors open for them then too.</summary>
@@ -67,6 +75,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         IntroPlaying = false;
         s_introPlayed = false;
         s_playerCollider = null;
+        s_active = null;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -103,50 +112,23 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _solids.Tick(_body.transform.position);
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
 
-        bool blocked = !Application.isFocused || UIInputGuard.IsTextFieldFocused || UIModalGuard.IsCapturing;
-        UpdateLooking(keyboard, mouse, blocked);
-
-        if (!blocked)
-        {
-            if (_looking)
-            {
-                var delta = mouse.delta.ReadValue();
-                _yaw += delta.x * 0.12f;
-                _pitch = Mathf.Clamp(_pitch - delta.y * 0.12f, -80f, 80f);
-            }
-            if (!UIInputGuard.IsPointerOverUIToolkit() || _looking)
-                _zoom = Mathf.Clamp(_zoom - WheelClicks(mouse.scroll.ReadValue().y) * ZoomPerClick, 0f, MaxZoom);
-            _distance = Mathf.Lerp(_distance, _zoom, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-            if (Mathf.Abs(_distance - _zoom) < 0.01f) _distance = _zoom;
-            Move(keyboard);
-            if (keyboard.eKey.wasPressedThisFrame && (_looking || !UIInputGuard.IsPointerOverUIToolkit())) Interact();
-        }
-        else
-        {
-            if (_steps != null && _steps.isPlaying) _steps.Stop();
-            Move(null);   // no keys, but a jump still comes down
-        }
+        FollowWalker();
+        if (keyboard.fKey.wasPressedThisFrame && !Blocked()) Interact();
         UpdateDoors();
-        PositionCamera();
     }
 
-    /// <summary>The mouse turns the view by itself, no button needed (Mr Savage, 2026-12-26). It is an ordinary pointer again while a window is
-    /// open, after E opened a card and after Alt; a click on the world (or Alt) takes it back. The right button always turns.</summary>
-    private void UpdateLooking(Keyboard keyboard, Mouse mouse, bool blocked)
+    /// <summary>No keys and no mouse for the walker: the scene is running, a menu is open or the player is typing.</summary>
+    private bool Blocked() => _intro || !Application.isFocused || UIInputGuard.IsTextFieldFocused || UIModalGuard.IsCapturing;
+
+    /// <summary>The camera and the mouse are the player's from here.</summary>
+    private void HandOver(float yaw)
     {
-        if (blocked) { _turnHeld = false; SetLooking(false); return; }
-        if (keyboard.leftAltKey.wasPressedThisFrame) _cursorFree = !_cursorFree;
-        if (!mouse.rightButton.isPressed) _turnHeld = false;
-        else if (mouse.rightButton.wasPressedThisFrame && !UIInputGuard.IsPointerOverUIToolkit()) _turnHeld = true;
-
-        var panels = UIKeyBindingManager.Instance;
-        bool window = panels != null && (panels.AnyPanelOpen || panels.AnyAuxiliaryOpen);
-        if (!window && _cursorFree && mouse.leftButton.wasPressedThisFrame && !UIInputGuard.IsPointerOverUIToolkit()) _cursorFree = false;
-        SetLooking(_turnHeld || !(_cursorFree || window));
+        _controller.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        _view.enabled = true;
+        _view.SetTarget(_controller.transform, _visual);
+        _view.Place(yaw, BossIntroRules.BackPitch, BossIntroRules.Distance);
+        ShowControlsToast();
     }
-
-    /// <summary>One click of the wheel is 1 here (Input System, uniform scroll); with the platform's own numbers it is 120 on Windows.</summary>
-    private static float WheelClicks(float scroll) => Mathf.Abs(scroll) >= 30f ? scroll / 120f : scroll;
 
     private void Enter()
     {
@@ -212,6 +194,16 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _controller.minMoveDistance = 0f;
         _controller.stepOffset = 0.35f;
         _controller.slopeLimit = 50f;
+        walker.transform.rotation = Quaternion.Euler(0f, _camera.transform.eulerAngles.y, 0f);
+        _input = walker.AddComponent<WoWPlayerInput>();
+        _input.ClickPixels = 4f;
+        _input.KeyboardBlocked = Blocked;
+        _input.PointerBlocked = () => UIInputGuard.IsPointerOverUIToolkit();
+        _motor = walker.AddComponent<WoWCharacterMovement>();
+        _motor.UseUnscaledTime = true;
+        _view = _camera.gameObject.AddComponent<WoWCameraController>();
+        _view.enabled = false;
+        _input.CameraController = _view;
         _solids.FillNow(_body.transform.position);
         _lastGround = _body.transform.position;
         _floorBefore = FloorView.Level;
@@ -232,27 +224,22 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         }
         _yaw = _camera.transform.eulerAngles.y;
         _body.transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
-        _pitch = 0f;
-        _distance = _zoom = 0f;
-        _vertical = 0f;
-        _bob = 0f;
+        _bodyTurn = 0f;
         _animSpeed = 0f;
         _airTime = 0f;
-        _jumped = _inAir = false;
+        _inAir = false;
         _wasPaused = false;
         _doorsNear.Clear();
         _dockOpen.Clear();
         _dockListAt = 0f;
-        _cursorFree = _turnHeld = false;
-        _previousLock = Cursor.lockState;
         _previousVisible = Cursor.visible;
         _freeLook.enabled = false;
         _active = true;
         IsActive = true;
+        s_active = this;
         EnableFocusOverride();
         if (!s_introPlayed && _visual != null) { StartIntro(cameraAt, cameraTurn); return; }
-        PositionCamera();
-        ShowControlsToast();
+        HandOver(_yaw);
     }
 
     private void EnableFocusOverride()
@@ -339,73 +326,72 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         if (_animator.runtimeAnimatorController != null) { _animator.Rebind(); _animator.Update(0.4f); }
     }
 
-    private void Move(Keyboard keyboard)
+    /// <summary>The body in the warehouse goes where the walker went, with legs, steps and the right floor in view.</summary>
+    private void FollowWalker()
     {
-        float dt = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-        var input = keyboard == null ? Vector2.zero : new Vector2((keyboard.dKey.isPressed ? 1f : 0f) - (keyboard.aKey.isPressed ? 1f : 0f),
-            (keyboard.wKey.isPressed ? 1f : 0f) - (keyboard.sKey.isPressed ? 1f : 0f));
-        input = Vector2.ClampMagnitude(input, 1f);
-        bool running = keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
-        float speed = input.magnitude * (running ? RunSpeed : WalkSpeed);
-        var direction = Quaternion.Euler(0f, _yaw, 0f) * new Vector3(input.x, 0f, input.y);
-        bool stood = _controller.isGrounded;
-        if (stood && _vertical <= 0f) { _vertical = JumpInMotion.Stick(speed); _jumped = false; }
-        if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame && !_jumped && (stood || _airTime < JumpInMotion.LateJump))
-        {
-            _vertical = JumpInMotion.JumpSpeed;
-            _jumped = true;
-        }
-        else if (!stood) _vertical -= JumpInMotion.Gravity * dt;
-        var hit = _controller.Move((direction * (running ? RunSpeed : WalkSpeed) + Vector3.up * _vertical) * dt);
-        bool grounded = _controller.isGrounded;
-        if (stood && !grounded && !_jumped) _vertical = 0f;                       // walked off an edge: start falling from rest
-        if ((hit & CollisionFlags.Above) != 0 && _vertical > 0f) _vertical = 0f;   // bumped the head
-        _airTime = grounded ? 0f : _airTime + dt;
-        if (grounded) _lastGround = _controller.transform.position;
-        else if (_controller.transform.position.y < _lastGround.y - 25f)
-        {
-            _controller.enabled = false;                                          // fell out of the world: back to the last floor
-            _controller.transform.position = _lastGround + Vector3.up * 0.5f;
-            _controller.enabled = true;
-            _vertical = 0f;
-        }
-        _body.transform.position = _controller.transform.position;
+        var walker = _controller.transform;
+        bool grounded = _motor.IsGrounded;
+        _airTime = grounded ? 0f : _airTime + Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+        if (grounded) _lastGround = walker.position;
+        else if (walker.position.y < _lastGround.y - 25f) _motor.Teleport(_lastGround + Vector3.up * 0.5f, _motor.Yaw);   // fell out of the world
+        _body.transform.SetPositionAndRotation(walker.position, walker.rotation);
+
         // Up a stair onto the second floor and down again: the view shows the floor the player is on.
-        float feet = _body.transform.position.y;
+        float feet = walker.position.y;
         if (grounded && SecondFloor.Exists)
         {
             if (FloorView.Level == 0 && feet > SecondFloor.Top - 0.3f) FloorView.Set(1);
             else if (FloorView.Level == 1 && feet < SecondFloor.Top - 1f) FloorView.Set(0);
         }
-        if (direction.sqrMagnitude > 0.01f)
-            _body.transform.rotation = Quaternion.Slerp(_body.transform.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
-        bool walking = direction.sqrMagnitude > 0.01f && _airTime < JumpInMotion.FallAfter && !_jumped;
-        Animate(speed);
-        if (walking) _bob += Time.unscaledDeltaTime * (running ? 12f : 8f);
-        if (_steps != null)
+
+        // The camera is stopped by whatever lies between, as far back as it is zoomed, and by the roof overhead.
+        Vector3 pivot = walker.position + Vector3.up * _view.PivotHeight;
+        _solids.Sight(pivot, pivot + Quaternion.Euler(_view.Pitch, _view.Yaw, 0f) * Vector3.back * _view.WantedDistance);
+        _solids.Ceiling(walker.position, RoofAbove(walker.position));
+
+        Vector3 velocity = _motor.Velocity;
+        velocity.y = 0f;
+        float speed = velocity.magnitude;
+        if (grounded && _visual != null)
         {
-            _steps.pitch = running ? 1.3f : 1f;
-            if (walking && !_steps.isPlaying) _steps.Play();
-            else if (!walking && _steps.isPlaying) _steps.Stop();
+            Vector3 own = Quaternion.Inverse(walker.rotation) * velocity;
+            bool backwards = false;
+            float turn = speed > 0.1f ? JumpInMotion.BodyTurn(own.x, own.z, out backwards) : 0f;
+            _bodyTurn = Mathf.LerpAngle(_bodyTurn, turn, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            _visual.transform.localRotation = Quaternion.Euler(0f, _bodyTurn, 0f);
+            if (speed > 0.1f && _animator != null && _animator.runtimeAnimatorController != null) _animator.SetFloat(StepParam, backwards ? -1f : 1f);
         }
+        Animate(speed);
+
+        if (_steps == null) return;
+        bool walking = speed > 0.1f && !_inAir;
+        _steps.pitch = speed > 4.5f ? 1.3f : 1f;
+        if (walking && !_steps.isPlaying) _steps.Play();
+        else if (!walking && _steps.isPlaying) _steps.Stop();
+    }
+
+    /// <summary>Underside of the roof over this spot, or null: none there, or it is switched off.</summary>
+    private static float? RoofAbove(Vector3 at)
+    {
+        var roof = GameCore.Building.Roof.RoofService.Instance;
+        if (roof == null || !roof.Built || !roof.Visible || roof.Grid == null) return null;
+        var local = (at - roof.Grid.Origin) / roof.Grid.CellSize;
+        float under = roof.DeckWorldY - 0.5f;
+        return at.y + Height < under && roof.HasRoofAt(new Vector2Int(Mathf.FloorToInt(local.x), Mathf.FloorToInt(local.z))) ? under : null;
     }
 
     /// <summary>Idle, walk and run blend into each other by speed in metres a second.</summary>
     private void Animate(float speed)
     {
-        _animSpeed = Mathf.MoveTowards(_animSpeed, speed, 18f * Time.unscaledDeltaTime);
-        if (_animator != null && _animator.runtimeAnimatorController != null && _animator.isActiveAndEnabled) _animator.SetFloat(SpeedParam, _animSpeed);
-        AnimateJump();
-    }
+        _animSpeed = Mathf.MoveTowards(_animSpeed, speed, 24f * Time.unscaledDeltaTime);
+        if (_animator == null || _animator.runtimeAnimatorController == null || !_animator.isActiveAndEnabled) return;
+        _animator.SetFloat(SpeedParam, _animSpeed);
 
-    /// <summary>The jump clips have no clock of their own: the pose follows how fast the body goes up or down, so it always fits the jump.</summary>
-    private void AnimateJump()
-    {
-        bool air = _jumped || _airTime > JumpInMotion.FallAfter;
-        if (_animator == null || _animator.runtimeAnimatorController == null || !_animator.isActiveAndEnabled) return;   // first person: caught up when shown again
-        bool begins = air && !_inAir;
-        if (begins) _runJump = _animSpeed > 1f;
-        if (air) _animator.SetFloat(JumpParam, JumpInMotion.ClipTime(JumpInMotion.Phase(_vertical), _runJump));
+        // The jump clips have no clock of their own: the pose follows how fast the body goes up or down, so it always fits the jump.
+        float vertical = _motor.Velocity.y;
+        bool air = !_motor.IsGrounded && (_inAir || vertical > 0.5f || _airTime > JumpInMotion.FallAfter);
+        if (air && !_inAir) _runJump = _animSpeed > 1f;
+        if (air) _animator.SetFloat(JumpParam, JumpInMotion.ClipTime(JumpInMotion.Phase(vertical), _runJump));
         if (air == _inAir) return;
         _inAir = air;
         _animator.CrossFadeInFixedTime(!air ? MoveState : _runJump ? RunJumpState : StandJumpState, air ? 0.08f : 0.15f);
@@ -456,58 +442,62 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         }
     }
 
-    private void PositionCamera()
-    {
-        var rotation = Quaternion.Euler(_pitch, _yaw, 0f);
-        Vector3 eye = _body.transform.position + Vector3.up * (EyeHeight + (_controller.isGrounded ? Mathf.Sin(_bob) * 0.025f : 0f));
-        float distance = _distance;
-        if (distance > 0.05f)
-        {
-            if (_solids.SphereCast(eye, 0.15f, -(rotation * Vector3.forward), distance, out var hit)) distance = Mathf.Max(0f, hit.distance - 0.05f);
-        }
-        _camera.transform.SetPositionAndRotation(eye - rotation * Vector3.forward * distance, rotation);
-        if (_visual != null) _visual.SetActive(distance > 0.5f);
-    }
-
+    /// <summary>F: in first person what the crosshair is on, otherwise the nearest thing in front of the character.</summary>
     private void Interact()
     {
-        var hits = Physics.RaycastAll(new Ray(_camera.transform.position, _camera.transform.forward), InteractDistance + _distance,
-            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
-        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-        foreach (var hit in hits)
+        WorldClickPick.SyncPhysicsIfPaused();
+        Vector3 eye = _body.transform.position + Vector3.up * EyeHeight;
+        if (_view.Distance < FirstPerson)
         {
-            var target = hit.collider;
-            if (IsOwnCollider(target)) continue;
-            if (Vector3.Distance(hit.point, _body.transform.position + Vector3.up * EyeHeight) > InteractDistance)
+            var hits = Physics.RaycastAll(new Ray(_camera.transform.position, _camera.transform.forward), InteractDistance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var hit in hits)
             {
-                if (!target.isTrigger) break;
-                continue;
+                if (IsOwnCollider(hit.collider)) continue;
+                if (UseOf(hit.collider) is { } use) { use(); return; }
+                if (!hit.collider.isTrigger) return;
             }
-            var person = target.GetComponentInParent<EmployeeIdentity>();
-            if (person != null && person.Record != null)
-            {
-                var ui = FindFirstObjectByType<EmployeeInfoUI>();
-                if (ui != null) { ui.Show(person.Record); _cursorFree = true; }
-                else Debug.LogWarning("[JumpInPlayer] Employee info panel is unavailable.");
-                return;
-            }
-            var vending = target.GetComponentInParent<VendingMachine>();
-            if (vending != null) { VendingUI.Open(vending); _cursorFree = true; return; }
-            var outbound = target.GetComponentInParent<OutboundPalletBuilder>();
-            if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) { OrderPalletCard.Toggle(outbound); _cursorFree = true; return; }
-            var pallet = target.GetComponentInParent<GameCore.Inventory.PalletData>();
-            if (pallet != null) { PalletCard.Click(pallet.gameObject); _cursorFree = true; return; }
-            if (!target.isTrigger) break;
+            return;
         }
+
+        Action best = null;
+        float bestScore = float.MaxValue;
+        foreach (var near in Physics.OverlapSphere(eye + Vector3.down * 0.5f, InteractDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
+        {
+            if (IsOwnCollider(near)) continue;
+            var box = near.bounds;
+            Vector3 towards = Vector3.ProjectOnPlane(box.center - eye, Vector3.up);
+            float angle = Vector3.Angle(_body.transform.forward, towards);
+            if (angle > 60f) continue;
+            Vector3 line = box.ClosestPoint(eye) - eye;
+            float score = line.magnitude + angle / 30f;
+            if (score >= bestScore || UseOf(near) is not { } use) continue;
+            if (line.magnitude > 0.3f && _solids.SphereCast(eye, 0.05f, line.normalized, line.magnitude - 0.25f, out _)) continue;   // behind a wall
+            best = use;
+            bestScore = score;
+        }
+        best?.Invoke();
     }
 
-    private void SetLooking(bool looking)
+    /// <summary>What F does with this, or null.</summary>
+    private static Action UseOf(Collider target)
     {
-        if (_looking == looking) return;
-        _looking = looking;
-        if (looking) Mouse.current?.WarpCursorPosition(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));   // never left resting on a HUD button
-        Cursor.lockState = looking ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !looking;
+        var person = target.GetComponentInParent<EmployeeIdentity>();
+        if (person != null && person.Record != null)
+            return () =>
+            {
+                var ui = FindFirstObjectByType<EmployeeInfoUI>();
+                if (ui != null) ui.Show(person.Record);
+                else Debug.LogWarning("[JumpInPlayer] Employee info panel is unavailable.");
+            };
+        var vending = target.GetComponentInParent<VendingMachine>();
+        if (vending != null) return () => VendingUI.Open(vending);
+        var outbound = target.GetComponentInParent<OutboundPalletBuilder>();
+        if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) return () => OrderPalletCard.Toggle(outbound);
+        var pallet = target.GetComponentInParent<GameCore.Inventory.PalletData>();
+        if (pallet != null) return () => PalletCard.Click(pallet.gameObject);
+        return null;
     }
 
     private void Leave()
@@ -518,9 +508,15 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _active = false;
         IsActive = false;
         s_playerCollider = null;
-        _looking = false;
-        Cursor.lockState = _previousLock;
-        Cursor.visible = _previousVisible;
+        if (s_active == this) s_active = null;
+        if (_view != null)
+        {
+            _view.enabled = false;      // gives the mouse pointer back
+            Destroy(_view);
+        }
+        _view = null;
+        _input = null;
+        _motor = null;
         if (_presence != null)
             foreach (var d in _doorsNear) if (d != null && Time.timeScale == 0f) d.SendMessage("OnTriggerExit", _presence, SendMessageOptions.DontRequireReceiver);
         _doorsNear.Clear();
@@ -560,7 +556,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (!_active || _intro) return;
+        if (!_active || _intro || _view == null || _view.Distance >= FirstPerson) return;
         var old = GUI.color;
         GUI.color = Color.white;
         GUI.DrawTexture(new Rect(Screen.width * 0.5f - 6f, Screen.height * 0.5f - 1f, 12f, 2f), Texture2D.whiteTexture);

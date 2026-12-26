@@ -262,7 +262,7 @@ public class PlacementStateMachine : MonoBehaviour
                 // disagreed about which modifier opened the panel. This IS the actual reason
                 // Shift+Click kept opening Pallet Builder even after OnMouseDown was fixed.
                 bool _ctrlHeld = Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed;
-                if (Mouse.current.leftButton.wasPressedThisFrame && _ctrlHeld && !_raycast.IsPointerOverUI)
+                if (WorldClickPick.LeftClick && _ctrlHeld && !_raycast.IsPointerOverUI)
                 {
                     if (_raycast.HitObject != null)
                     {
@@ -277,7 +277,7 @@ public class PlacementStateMachine : MonoBehaviour
 
                 // Shift + Left Click: toggle lights OR open Rack Setup on racks
                 bool _shiftHeld = Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed;
-                if (Mouse.current.leftButton.wasPressedThisFrame && _shiftHeld && !_raycast.IsPointerOverUI)
+                if (WorldClickPick.LeftClick && _shiftHeld && !_raycast.IsPointerOverUI)
                 {
                     if (_raycast.HitObject != null)
                     {
@@ -444,6 +444,13 @@ private void HandleIdleHover(bool tickRaycast = true)
             return;
         }
 
+        // On foot, while the mouse turns the camera it points at nothing.
+        if (JumpInPlayer.IsTurning)
+        {
+            _hoverUI.HideImmediate();
+            return;
+        }
+
         if (tickRaycast) _raycast.Tick();
 
         if (_raycast.HitObject != null)
@@ -466,7 +473,7 @@ private void HandleIdleHover(bool tickRaycast = true)
             // pallets sit in front of the body collider from most angles, so a click on a loaded truck showed a pallet card
             // and never reached the pin. Resolve the truck first: walk the hits nearest-first and, if the first thing that is
             // not part of one truck is farther than that truck's first hit, the click was on the truck.
-            if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame)
+            if (!_raycast.IsPointerOverUI && WorldClickPick.LeftClick)
             {
                 TruckController clickedTruck = null;
                 for (int i = 0; i < count; i++)
@@ -491,7 +498,7 @@ private void HandleIdleHover(bool tickRaycast = true)
             }
 
             // A click on a vending machine or the maintenance shop's workbench opens its window (nobody standing in front of it).
-            if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame)
+            if (!_raycast.IsPointerOverUI && WorldClickPick.LeftClick)
                 for (int i = 0; i < count; i++)
                 {
                     var hc = _hoverHitsBuffer[i].collider;
@@ -503,7 +510,7 @@ private void HandleIdleHover(bool tickRaycast = true)
                 }
 
             // A click on a puddle, or on the toilet it comes from, opens its card.
-            if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame && MessService.Under(_raycast.CurrentRay, _hoverHitsBuffer, count) is { } mess)
+            if (!_raycast.IsPointerOverUI && WorldClickPick.LeftClick && MessService.Under(_raycast.CurrentRay, _hoverHitsBuffer, count) is { } mess)
             {
                 _hoverUI.HideImmediate();
                 MessUI.Open(mess.id);
@@ -531,7 +538,7 @@ private void HandleIdleHover(bool tickRaycast = true)
                 if (outboundPallet != null && outboundPallet != handledOutboundPallet && !string.IsNullOrEmpty(outboundPallet.OrderId) && !_raycast.IsPointerOverUI && !personInFront)
                 {
                     handledOutboundPallet = outboundPallet;
-                    if (Mouse.current.leftButton.wasPressedThisFrame) OrderPalletCard.Toggle(outboundPallet);   // pin
+                    if (WorldClickPick.LeftClick) OrderPalletCard.Toggle(outboundPallet);   // pin
                     else if (TooltipSettings.Enabled && _hoverUI.IsEnabled) OrderPalletCard.Hover(outboundPallet);   // F1 tooltips
                 }
 
@@ -569,7 +576,7 @@ private void HandleIdleHover(bool tickRaycast = true)
                     // tooltip that survives the cursor moving away, closed by left-clicking it
                     // again. Per Tad's ask, mousing over a truck shows only the regular Name/Cost
                     // hover card (TickHoverTruckSummary) — the detailed card is click-only.
-                    if (!_raycast.IsPointerOverUI && Mouse.current.leftButton.wasPressedThisFrame)
+                    if (!_raycast.IsPointerOverUI && WorldClickPick.LeftClick)
                     {
                         _hoverUI.ToggleTruckPin(truckHit);
                     }
@@ -629,7 +636,7 @@ private void HandleIdleHover(bool tickRaycast = true)
     /// and no other machine in front of it.</summary>
     private bool StockPalletClicked(GameObject pallet, OutboundPalletBuilder outbound, bool personInFront, int hitIndex)
     {
-        if (!Mouse.current.leftButton.wasPressedThisFrame || _raycast.IsPointerOverUI || personInFront) return false;
+        if (!WorldClickPick.LeftClick || _raycast.IsPointerOverUI || personInFront) return false;
         if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) return false;
         var kb = Keyboard.current;
         if (kb != null && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed || kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) return false;

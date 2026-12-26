@@ -7,6 +7,16 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: WOW-STYLE CONTROLS, NOW THE JUMP IN (V) CONTROLS - compiled 0 errors, EditMode 764/765 (the old `WallHeights`), seen in Play, committed
+
+- `Scripts/Actors/WoWControls/` (namespace `WoWControls`, usable on its own): `WoWPlayerInput` (keys, in the Inspector) -> `WoWCameraController` (orbit, zoom, collision, cursor) -> `WoWCharacterMovement` (motor). Contracts in `CharacterCommand.cs`; an AI implements `ICharacterInput`. Arithmetic in `WoWMoveRules` (tested).
+- V: hold right mouse = steer, left = look, both = run; W / S, A / D turn, Q / E sidestep, Space, F = use (was E), wheel 0 to 25 m, Num Lock auto-run, numpad / walk. Run 7 m/s, no Shift. The pointer is free unless a button is held; every V starts 3.5 m behind the boss.
+- `JumpInPlayer` puts motor + input on the walker (own physics scene) and the camera controller on the game camera; it runs after them (order 10) and only follows: body, legs (`JumpInMotion.BodyTurn`, animator `StepDirection` -1 = backwards), doors, floors, using things.
+- **World clicks: ask `WorldClickPick.LeftClick`, never `leftButton.wasPressedThisFrame`:** on foot a click counts when the button is let go without a drag.
+- `JumpInSolids.Sight` copies what lies between the player and a far camera, `Ceiling` = a lid under the roof (only while the roof is shown).
+- Testing gotcha: with Unity not in front, `JumpInPlayer.Blocked` stops all keys. Call `Enter` / `Leave` by reflection and replace `_input.KeyboardBlocked`.
+- Seen in Play (simulated keys and mouse, game paused): the scene and its skip by click, all movement, jump 1.6 m, zoom, 24 far views under a roof, click / drag on a pallet, F on a pallet, V in and out. NOT seen: a real mouse, the game running, F on people / vending machines, doors and stairs since this change, second floor, 4:3, a standalone build.
+
 ## 2026-12-26: TRAITS, BONUS WHEEL, ROOKIE HABITS, THEFT (skills round 2A) - compiled 0 errors, EditMode 760/761 (the old `WallHeights`), seen in Play, committed
 
 - Design `docs/superpowers/specs/2026-12-26-employee-skills-round2-design.md` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. 2B (second jobs) and 2C (skill trees for the other jobs) only after he has played 2A; the union comes LAST, with its own design.
