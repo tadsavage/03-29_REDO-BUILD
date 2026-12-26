@@ -1,134 +1,165 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
-/// <summary>A hi-vis vest cut by code out of the boss's own torso, so it fits and follows them. Two halves (the arms go in one at a time),
-/// orange with two silver bands, open down the front with a V neck.</summary>
+/// <summary>The crew's own safety vest on the boss (Mr Savage, 2026-12-26: "the same safety vest as everyone else"). The rigs have the same bones, so the vest from the
+/// AOD is only carried over into the boss's rest pose. It comes in two halves, because in the scene the arms go in one at a time. What the suit has under it
+/// (tie, collar) is pressed in just below the cloth while the vest is on.</summary>
 public sealed class BossVest
 {
+    public const string Part = "Male_Vest_Safety-Orange";
+    private const float Under = 0.018f, Reach = 0.09f;      // metres: how far below the cloth the suit is kept, and how far off a suit corner may be to count as covered
+
     public GameObject Left { get; private set; }
     public GameObject Right { get; private set; }
     public Mesh LeftMesh { get; private set; }
     public Mesh RightMesh { get; private set; }
     public Material[] Materials { get; private set; }
-    /// <summary>The middle of the vest in mesh space, and the mesh's own up / right / ahead: what a held copy needs.</summary>
-    public Vector3 Centre, Up, Side, Ahead;
+    /// <summary>The middle of the vest in mesh space, and the mesh's own up / ahead: what a held copy needs.</summary>
+    public Vector3 Centre, Up, Ahead;
     public float Scale;     // metres for one mesh unit
 
-    private struct V { public Vector3 p, n, o; public Dictionary<int, float> w; }
+    private SkinnedMeshRenderer _body;
+    private Mesh _suit, _tucked;
 
     public void Show(bool left, bool right)
     {
         if (Left != null) Left.SetActive(left);
         if (Right != null) Right.SetActive(right);
+        if (_body != null) _body.sharedMesh = left && right ? _tucked : _suit;
     }
 
     public void Destroy()
     {
-        foreach (var o in new Object[] { Left, Right, LeftMesh, RightMesh }) if (o != null) Object.Destroy(o);
+        if (_body != null) _body.sharedMesh = _suit;
+        foreach (var o in new Object[] { Left, Right, LeftMesh, RightMesh, _tucked }) if (o != null) Object.Destroy(o);
         if (Materials != null) foreach (var m in Materials) if (m != null) Object.Destroy(m);
     }
 
-    public static BossVest Make(GameObject boss, Animator animator)
+    public static BossVest Make(GameObject boss, Animator animator, GameObject model)
     {
         SkinnedMeshRenderer body = null;
         foreach (var r in boss.GetComponentsInChildren<SkinnedMeshRenderer>())
             if (r.enabled && r.sharedMesh != null && (body == null || r.sharedMesh.vertexCount > body.sharedMesh.vertexCount)) body = r;
         if (body == null || animator == null || !animator.isHuman || !body.sharedMesh.isReadable) return Fail("no readable humanoid body");
 
-        var mesh = body.sharedMesh;
-        var bones = body.bones;
-        var binds = mesh.bindposes;
+        var lib = ModularAvatarAssembler.LoadLibrary();
+        var part = lib != null ? lib.VariantsFor("male", "vest").FirstOrDefault(p => p.ObjectName == Part) : null;
+        if (part == null) return Fail(Part + " is not in the avatar library");
+        var names = new Dictionary<string, Transform>();
+        foreach (var t in boss.GetComponentsInChildren<Transform>(true)) names.TryAdd(t.name, t);
+        var worn = ModularAvatarAssembler.PutOn(lib, "male", part, boss.transform, names, model);
+        if (worn == null) return Fail(Part + " does not fit this skeleton");
+        var cloth = worn.sharedMesh; var clothBones = worn.bones; var paint = worn.sharedMaterials;
+        Object.Destroy(worn.gameObject);
+        if (!cloth.isReadable) return Fail(Part + " is not readable");
+
+        var binds = body.sharedMesh.bindposes; var bones = body.bones;
         int Index(HumanBodyBones b) { var t = animator.GetBoneTransform(b); return t == null ? -1 : System.Array.IndexOf(bones, t); }
         Vector3 At(int i) => binds[i].inverse.MultiplyPoint3x4(Vector3.zero);
-
-        int hips = Index(HumanBodyBones.Hips), neck = Index(HumanBodyBones.Neck), head = Index(HumanBodyBones.Head);
-        int armL = Index(HumanBodyBones.LeftUpperArm), armR = Index(HumanBodyBones.RightUpperArm);
-        if (neck < 0) neck = head;
+        int hips = Index(HumanBodyBones.Hips), neck = Index(HumanBodyBones.Neck), armL = Index(HumanBodyBones.LeftUpperArm), armR = Index(HumanBodyBones.RightUpperArm);
+        if (neck < 0) neck = Index(HumanBodyBones.Head);
         if (hips < 0 || neck < 0 || armL < 0 || armR < 0) return Fail("the body has no hips, neck or arms");
+        Vector3 up = (At(neck) - At(hips)).normalized, side = Vector3.ProjectOnPlane(At(armR) - At(armL), up).normalized;
 
-        var torso = new HashSet<int>();
-        foreach (var b in new[] { HumanBodyBones.Hips, HumanBodyBones.Spine, HumanBodyBones.Chest, HumanBodyBones.UpperChest,
-                     HumanBodyBones.LeftShoulder, HumanBodyBones.RightShoulder })
-        { int i = Index(b); if (i >= 0) torso.Add(i); }
-
-        var vest = new BossVest();
-        Vector3 origin = At(hips), up = (At(neck) - origin).normalized;
-        Vector3 side = Vector3.ProjectOnPlane(At(armR) - At(armL), up).normalized;
-        Vector3 ahead = Vector3.Cross(side, up).normalized;
-        float length = Vector3.Distance(At(neck), origin);                      // hips to neck
-        float bottom = length * 0.02f, top = length * 0.99f, out_ = length * 0.042f;
-        vest.Up = up; vest.Side = side; vest.Ahead = ahead;
-        vest.Centre = origin + up * (length * 0.55f);
-        vest.Scale = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.Hips).position,
-            animator.GetBoneTransform(neck == head ? HumanBodyBones.Head : HumanBodyBones.Neck).position) / length;
-
-        var verts = mesh.vertices; var normals = mesh.normals; var weights = mesh.boneWeights; var tris = mesh.triangles;
-        if (normals.Length != verts.Length || weights.Length != verts.Length) return Fail("the body mesh has no normals or weights");
-
-        // pushed out along the normal shared by every vertex in one spot, or the flat shading would tear the vest apart
-        var smooth = new Dictionary<Vector3Int, Vector3>();
-        Vector3Int Key(Vector3 p) => Vector3Int.RoundToInt(p / (length * 0.001f));
-        for (int i = 0; i < verts.Length; i++) { smooth.TryGetValue(Key(verts[i]), out var n); smooth[Key(verts[i])] = n + normals[i]; }
-
-        V Vertex(int i)
+        // from the vest's own rest pose into the suit's: bone by bone
+        var to = new int[clothBones.Length]; var move = new Matrix4x4[clothBones.Length]; var clothBinds = cloth.bindposes;
+        for (int i = 0; i < to.Length; i++)
+        {
+            to[i] = System.Array.IndexOf(bones, clothBones[i]);
+            move[i] = to[i] >= 0 ? binds[to[i]].inverse * clothBinds[i] : Matrix4x4.zero;
+        }
+        var points = cloth.vertices; var normals = cloth.normals; var weights = cloth.boneWeights;
+        for (int i = 0; i < points.Length; i++)
         {
             var w = weights[i];
-            var d = new Dictionary<int, float>();
-            void Add(int b, float x) { if (x > 0f) d[b] = (d.TryGetValue(b, out var had) ? had : 0f) + x; }
-            Add(w.boneIndex0, w.weight0); Add(w.boneIndex1, w.weight1); Add(w.boneIndex2, w.weight2); Add(w.boneIndex3, w.weight3);
-            return new V { p = verts[i], n = normals[i], o = smooth[Key(verts[i])].normalized, w = d };
-        }
-        float Torso(int i)
-        {
-            var w = weights[i];
-            return (torso.Contains(w.boneIndex0) ? w.weight0 : 0f) + (torso.Contains(w.boneIndex1) ? w.weight1 : 0f) +
-                   (torso.Contains(w.boneIndex2) ? w.weight2 : 0f) + (torso.Contains(w.boneIndex3) ? w.weight3 : 0f);
-        }
-
-        float H(Vector3 p) => Vector3.Dot(p - origin, up);
-        float X(Vector3 p) => Vector3.Dot(p - origin, side);
-
-        float widthL = -X(At(armL)), widthR = X(At(armR));     // the vest ends at the shoulder joint
-        var halves = new[] { new Half(), new Half() };
-        for (int t = 0; t < tris.Length; t += 3)
-        {
-            int a = tris[t], b = tris[t + 1], c = tris[t + 2];
-            if (Torso(a) + Torso(b) + Torso(c) < 1.5f) continue;
-            bool front = Vector3.Dot(normals[a] + normals[b] + normals[c], ahead) > 0.3f;
-            for (int h = 0; h < 2; h++)
+            Vector3 p = Vector3.zero, n = Vector3.zero; float sum = 0f;
+            void Add(int b, float x)
             {
-                float s = h == 0 ? -1f : 1f;
-                var poly = new List<V> { Vertex(a), Vertex(b), Vertex(c) };
-                poly = Clip(poly, p => H(p) - bottom);
-                poly = Clip(poly, p => top - H(p));
-                float width = h == 0 ? widthL : widthR;
-                poly = Clip(poly, p => width - s * X(p));
-                if (front)
-                {
-                    poly = Clip(poly, p => s * X(p) - length * 0.025f);                                      // the opening
-                    poly = Clip(poly, p => s * X(p) - length * 0.025f - (H(p) - length * 0.55f) * 0.42f);    // the V neck
-                }
-                else poly = Clip(poly, p => s * X(p));
-                if (poly.Count < 3) continue;
-                // two silver bands: cut the polygon at their edges, so they are crisp on big low-poly faces
-                float[] edges = { bottom, length * 0.16f, length * 0.27f, length * 0.42f, length * 0.53f, top };
-                for (int k = 0; k + 1 < edges.Length; k++)
-                {
-                    float lo = edges[k], hi = edges[k + 1];
-                    var band = Clip(Clip(poly, p => H(p) - lo), p => hi - H(p));
-                    halves[h].Add(band, k == 1 || k == 3 ? 1 : 0, out_);
-                }
+                if (x <= 0f || to[b] < 0) return;
+                p += move[b].MultiplyPoint3x4(points[i]) * x; n += move[b].MultiplyVector(normals[i]) * x; sum += x;
             }
+            Add(w.boneIndex0, w.weight0); Add(w.boneIndex1, w.weight1); Add(w.boneIndex2, w.weight2); Add(w.boneIndex3, w.weight3);
+            if (sum <= 0f) return Fail("a corner of the vest hangs on no bone of the boss");
+            points[i] = p / sum; normals[i] = n.normalized;
+            float Keep(int b, float x) => to[b] < 0 ? 0f : x / sum;
+            weights[i] = new BoneWeight
+            {
+                weight0 = Keep(w.boneIndex0, w.weight0), weight1 = Keep(w.boneIndex1, w.weight1), weight2 = Keep(w.boneIndex2, w.weight2), weight3 = Keep(w.boneIndex3, w.weight3),
+                boneIndex0 = Mathf.Max(0, to[w.boneIndex0]), boneIndex1 = Mathf.Max(0, to[w.boneIndex1]), boneIndex2 = Mathf.Max(0, to[w.boneIndex2]), boneIndex3 = Mathf.Max(0, to[w.boneIndex3]),
+            };
         }
-        if (halves[0].Positions.Count == 0 || halves[1].Positions.Count == 0) return Fail("no torso triangles found");
 
-        var shader = Shader.Find("Universal Render Pipeline/Lit");
-        vest.Materials = new[] { Paint(shader, new Color(1f, 0.42f, 0.02f), 0.15f, 0.25f), Paint(shader, new Color(0.82f, 0.85f, 0.88f), 0.7f, 0.18f) };
-        vest.LeftMesh = halves[0].Build("BossVest_L", binds);
-        vest.RightMesh = halves[1].Build("BossVest_R", binds);
-        vest.Left = Skinned("BossVest_L", vest.LeftMesh, body, vest.Materials);
-        vest.Right = Skinned("BossVest_R", vest.RightMesh, body, vest.Materials);
+        var bounds = new Bounds(points[0], Vector3.zero);
+        foreach (var p in points) bounds.Encapsulate(p);
+        var vest = new BossVest
+        {
+            _body = body, _suit = body.sharedMesh, Up = up, Ahead = Vector3.Cross(side, up).normalized, Centre = bounds.center,
+            Scale = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.Hips).position, bones[neck].position) / Vector3.Distance(At(hips), At(neck)),
+        };
+        vest.Materials = paint.Select(m => { var copy = new Material(m); if (copy.HasProperty("_Cull")) copy.SetFloat("_Cull", 0f); return copy; }).ToArray();   // the inside shows while it is held
+
+        Mesh Half(string name, float s)
+        {
+            var m = new Mesh { name = name, vertices = points, normals = normals, uv = cloth.uv, boneWeights = weights, bindposes = binds, subMeshCount = cloth.subMeshCount };
+            if (cloth.colors32.Length == points.Length) m.colors32 = cloth.colors32;
+            for (int k = 0; k < cloth.subMeshCount; k++)
+            {
+                var all = cloth.GetTriangles(k); var keep = new List<int>();
+                for (int t = 0; t < all.Length; t += 3)
+                    if (Vector3.Dot((points[all[t]] + points[all[t + 1]] + points[all[t + 2]]) / 3f - At(hips), side) >= 0f == s > 0f) { keep.Add(all[t]); keep.Add(all[t + 1]); keep.Add(all[t + 2]); }
+                m.SetTriangles(keep, k);
+            }
+            m.RecalculateBounds();
+            return m;
+        }
+        vest.LeftMesh = Half("BossVest_L", -1f);
+        vest.RightMesh = Half("BossVest_R", 1f);
+        vest._tucked = Tuck(body.sharedMesh, points, cloth.triangles, Under / vest.Scale, Reach / vest.Scale, new HashSet<int>(ArmBones(animator, bones)));
+        vest.Left = Skinned(vest.LeftMesh, body, vest.Materials);
+        vest.Right = Skinned(vest.RightMesh, body, vest.Materials);
+        vest.Show(true, true);   // tucks the suit in; the scene takes it off again
         return vest;
+    }
+
+    private static IEnumerable<int> ArmBones(Animator animator, Transform[] bones)
+    {
+        foreach (var b in new[] { HumanBodyBones.LeftUpperArm, HumanBodyBones.RightUpperArm })
+        {
+            var arm = animator.GetBoneTransform(b);
+            for (int i = 0; i < bones.Length; i++) if (bones[i] != null && bones[i].IsChildOf(arm)) yield return i;
+        }
+    }
+
+    /// <summary>The suit with every corner that lies under the cloth, or sticks out of it, brought down below it. Sleeves and everything past the vest's edges stay.</summary>
+    private static Mesh Tuck(Mesh suit, Vector3[] cloth, int[] tris, float under, float reach, HashSet<int> arms)
+    {
+        var points = suit.vertices; var weights = suit.boneWeights;
+        for (int i = 0; i < points.Length; i++)
+        {
+            var w = weights[i];
+            float arm = (arms.Contains(w.boneIndex0) ? w.weight0 : 0f) + (arms.Contains(w.boneIndex1) ? w.weight1 : 0f) + (arms.Contains(w.boneIndex2) ? w.weight2 : 0f) + (arms.Contains(w.boneIndex3) ? w.weight3 : 0f);
+            if (arm > 0.5f) continue;
+            float best = reach; Vector3 p = points[i], at = p;
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                Vector3 a = cloth[tris[t]], ab = cloth[tris[t + 1]] - a, ac = cloth[tris[t + 2]] - a, n = Vector3.Cross(ab, ac);
+                float area = n.sqrMagnitude;
+                if (area < 1e-20f) continue;
+                // straight below (or above) this piece of cloth?
+                float u = Vector3.Dot(Vector3.Cross(p - a, ac), n) / area, v = Vector3.Dot(Vector3.Cross(ab, p - a), n) / area;
+                if (u < 0f || v < 0f || u + v > 1f) continue;
+                n /= Mathf.Sqrt(area);
+                float high = Vector3.Dot(p - a, n);
+                if (high < -under || high >= best) continue;
+                best = high; at = p - n * (high + under);
+            }
+            points[i] = at;
+        }
+        var m = Object.Instantiate(suit);
+        m.name = suit.name + "_UnderVest";
+        m.vertices = points;
+        return m;
     }
 
     private static BossVest Fail(string why)
@@ -137,20 +168,9 @@ public sealed class BossVest
         return null;
     }
 
-    private static Material Paint(Shader shader, Color colour, float smoothness, float glow)
+    private static GameObject Skinned(Mesh mesh, SkinnedMeshRenderer body, Material[] materials)
     {
-        var m = new Material(shader);
-        m.SetColor("_BaseColor", colour);
-        m.SetFloat("_Smoothness", smoothness);
-        m.EnableKeyword("_EMISSION");
-        m.SetColor("_EmissionColor", colour * glow);
-        m.SetFloat("_Cull", 0f);      // the inside shows at the neck and while it is held
-        return m;
-    }
-
-    private static GameObject Skinned(string name, Mesh mesh, SkinnedMeshRenderer body, Material[] materials)
-    {
-        var go = new GameObject(name) { layer = body.gameObject.layer };
+        var go = new GameObject(mesh.name) { layer = body.gameObject.layer };
         go.transform.SetParent(body.transform.parent, false);
         go.transform.SetLocalPositionAndRotation(body.transform.localPosition, body.transform.localRotation);
         go.transform.localScale = body.transform.localScale;
@@ -162,73 +182,5 @@ public sealed class BossVest
         r.sharedMaterials = materials;
         r.updateWhenOffscreen = true;
         return go;
-    }
-
-    /// <summary>The part of a polygon on the side where <paramref name="inside"/> is not negative.</summary>
-    private static List<V> Clip(List<V> poly, System.Func<Vector3, float> inside)
-    {
-        var kept = new List<V>(poly.Count + 1);
-        for (int i = 0; i < poly.Count; i++)
-        {
-            V a = poly[i], b = poly[(i + 1) % poly.Count];
-            float da = inside(a.p), db = inside(b.p);
-            if (da >= 0f) kept.Add(a);
-            if (da >= 0f == db >= 0f) continue;
-            float k = da / (da - db);
-            var w = new Dictionary<int, float>();
-            foreach (var p in a.w) w[p.Key] = p.Value * (1f - k);
-            foreach (var p in b.w) w[p.Key] = (w.TryGetValue(p.Key, out var had) ? had : 0f) + p.Value * k;
-            kept.Add(new V { p = Vector3.Lerp(a.p, b.p, k), n = Vector3.Lerp(a.n, b.n, k).normalized, o = Vector3.Lerp(a.o, b.o, k).normalized, w = w });
-        }
-        return kept;
-    }
-
-    private sealed class Half
-    {
-        public readonly List<Vector3> Positions = new();
-        private readonly List<Vector3> _normals = new();
-        private readonly List<BoneWeight> _weights = new();
-        private readonly List<int>[] _tris = { new(), new() };
-
-        public void Add(List<V> poly, int colour, float lift)
-        {
-            if (poly.Count < 3) return;
-            int first = Positions.Count;
-            foreach (var v in poly)
-            {
-                Positions.Add(v.p + v.o * (colour == 1 ? lift * 1.15f : lift));
-                _normals.Add(v.n);
-                _weights.Add(Weight(v.w));
-            }
-            for (int i = 1; i + 1 < poly.Count; i++) { _tris[colour].Add(first); _tris[colour].Add(first + i); _tris[colour].Add(first + i + 1); }
-        }
-
-        private static BoneWeight Weight(Dictionary<int, float> w)
-        {
-            var list = new List<KeyValuePair<int, float>>(w);
-            list.Sort((a, b) => b.Value.CompareTo(a.Value));
-            while (list.Count < 4) list.Add(new KeyValuePair<int, float>(0, 0f));
-            float sum = list[0].Value + list[1].Value + list[2].Value + list[3].Value;
-            if (sum <= 0f) sum = 1f;
-            return new BoneWeight
-            {
-                boneIndex0 = list[0].Key, weight0 = list[0].Value / sum, boneIndex1 = list[1].Key, weight1 = list[1].Value / sum,
-                boneIndex2 = list[2].Key, weight2 = list[2].Value / sum, boneIndex3 = list[3].Key, weight3 = list[3].Value / sum,
-            };
-        }
-
-        public Mesh Build(string name, Matrix4x4[] binds)
-        {
-            var m = new Mesh { name = name };
-            m.SetVertices(Positions);
-            m.SetNormals(_normals);
-            m.boneWeights = _weights.ToArray();
-            m.bindposes = binds;
-            m.subMeshCount = 2;
-            m.SetTriangles(_tris[0], 0);
-            m.SetTriangles(_tris[1], 1);
-            m.RecalculateBounds();
-            return m;
-        }
     }
 }

@@ -39,11 +39,4 @@ public class AccidentRulesTests
 
     [TestCase(0f, "Careless")] [TestCase(39.9f, "Careless")] [TestCase(40f, null)] [TestCase(74.9f, null)] [TestCase(75f, "Careful")] [TestCase(100f, "Careful")]
     public void CareTag(float safety, string expected) => Assert.AreEqual(expected, AccidentRules.CareTag(safety));
-
-    [TestCase(20f)] [TestCase(57f)] [TestCase(95f)]
-    public void SafetyFirst_IsAlwaysCareful(float rolled)
-    {
-        Assert.AreEqual("Careful", AccidentRules.CareTag(AccidentRules.SafetyFor("Safety First", rolled)));
-        Assert.AreEqual(rolled, AccidentRules.SafetyFor("Punctual", rolled));
-    }
 }

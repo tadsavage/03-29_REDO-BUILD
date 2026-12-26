@@ -168,12 +168,11 @@ public static partial class SupervisorTrouble
         var r = e.Record; var hr = HrService.Of(r);
         if (!TroubleRules.Turn(o, TroubleRules.IsTroubled(r.morale, hr.step, JobTalkService.Of(r).stage), o.hours >= 3, TroubleRules.TurnDay(l, l.focus))) return;
         l.turnedDay = day;
-        var outer = new List<TraitSlot>();
-        if (r.traits != null) for (int i = 0; i < r.traits.Count; i++) if (i != EmployeeTraits.WaveringSlot && !r.traits[i].good) outer.Add(r.traits[i]);
+        var bad = r.traits != null ? r.traits.FindAll(x => !x.good) : new List<TraitSlot>();
         string how = "is a different person at work";
-        if (outer.Count >= 2)       // one of the two always stays bad
+        if (bad.Count > 0)
         {
-            var t = outer[Random.Range(0, outer.Count)];
+            var t = bad[Random.Range(0, bad.Count)];
             how = $"is no longer {EmployeeTraits.Name(t.pair, false)}, but {EmployeeTraits.Name(t.pair, true)}";
             t.good = true;
         }

@@ -84,7 +84,7 @@ public class EmployeeStatSystem : MonoBehaviour
         if (worked)
         {
             float shifts = scheduled ? (workedMinutes - overtimeMinutes) / Block + overtimeMinutes / Block * otMult : 1f;
-            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record) * SkillEffects.Fatigue(record) - (scheduled ? NightRest : 0f), 0f, 100f);
+            record.fatigue = Mathf.Clamp(record.fatigue + perDay * shifts * EmployeeTraits.FatigueFactor(record) * SkillEffects.Fatigue(record) * TraitEffects.Cold(record, workedMinutes) - (scheduled ? NightRest : 0f), 0f, 100f);
         }
         else
             record.fatigue = Mathf.Clamp(record.fatigue - rest, 0f, 100f);

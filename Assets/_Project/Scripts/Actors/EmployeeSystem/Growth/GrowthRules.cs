@@ -15,6 +15,11 @@ public class EmployeeGrowth
     public float rest;         // the part of a point not counted yet
     public List<SkillRank> skills = new();
     public int favorDay;       // the last day a driver did them a favour ("The Driver Likes Them")
+    public int spins;          // on the bonus wheel, not used yet (TraitWheel)
+    public int lifeDay;        // the last day life gave them a trait (TraitLife)
+    public int overtimeShifts, rotDays, rotDay;   // on the way to one
+    public int donutDay, lunchDay;                // Snack Smuggler, Snack Thief
+    public float coldMinutes;  // today in rooms below 36 F
 }
 
 /// <summary>Every number of levels and experience, without any scene.</summary>

@@ -1,4 +1,4 @@
-"""Makes the sounds of the level-up show. Run from the project root: python Art/Tools/levelup_fx.py"""
+"""Makes the sounds of the level-up show and the trait wheel. Run from the project root: python Art/Tools/levelup_fx.py"""
 import os
 import numpy as np
 from scipy.io import wavfile
@@ -50,3 +50,14 @@ for k in range(70):
     at = rng.exponential(.22)
     if at < 1.4: g.add(at + .01, rng.uniform(.06, .34) * np.exp(-at), bell(rng.uniform(2400, 8200), .28, rng.uniform(16, 40)))
 save("GlassBreak", g.x, .75)
+# the trait wheel: a tick per tile, a happy end, a sad one
+t = T(.05); save("WheelTick", band(rng.standard_normal(len(t)), 1500, 6000) * np.exp(-t * 160) + .8 * np.sin(2*np.pi*1150*t) * np.exp(-t * 110), .5)
+w = Track(1.6)
+for k, n in enumerate((72, 76, 79, 84)): w.add(k * .085, .5, bell(N(n), 1.1, 4))
+for n in (60, 64, 67, 72): w.add(.34, .10, brass(N(n), .7))
+save("WheelGood", w.x, .7)
+w = Track(1.7)
+for k, n in enumerate((58, 57, 56)): w.add(k * .27, .3, brass(N(n), .24))
+t = T(.75); ph = 2*np.pi*np.cumsum(N(55) * 2 ** (-(t / .75) * 2 / 12) * (1 + .02*np.sin(2*np.pi*6*t))) / SR
+w.add(.81, .3, sum(np.sin(k*ph) / k for k in range(1, 9)) * np.minimum(1, t / .03) * np.minimum(1, (.75 - t) / .15))
+save("WheelBad", w.x, .6)

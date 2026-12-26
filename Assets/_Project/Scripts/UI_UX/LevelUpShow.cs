@@ -99,6 +99,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
         for (int i = _glass.Count - 1; i >= 0; i--) if (!_glass[i].Tick(Mathf.Min(Time.unscaledDeltaTime, 0.05f))) { _glass[i].RemoveFromHierarchy(); _glass.RemoveAt(i); }
         if (_on) { Run(); return; }
         if (_cameraOut && !SkillTreeUI.Shown) CameraBack();
+        if (_wheelFor != null && !SkillTreeUI.Shown) { var r = _wheelFor; _wheelFor = null; TraitWheelUI.Open(r); }   // the points first, then the wheel
         if (s_waiting.Count == 0) return;
         if (!GrowthService.Active || EmployeeRegistry.Instance == null) { s_waiting.Clear(); return; }
         var w = s_waiting[0];
@@ -109,6 +110,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
         else if (Time.unscaledTime - w.since > WaitSeconds || !OnSite(e)) { s_waiting.RemoveAt(0); s_cards[w.guid] = w.level; }
     }
 
+    private EmployeeRecord _wheelFor;
     private static bool OnSite(EmployeeIdentity e) => e != null && e.isActiveAndEnabled && !ShiftDutyService.IsHome(e);
     private static bool Watchable(EmployeeIdentity e) => OnSite(e) && Fine(e) && e.transform.position.y < 3f   // upstairs people are not drawn from the ground view
         && (RoofService.Instance == null || RoofService.Instance.Mode != RoofService.RoofMode.AlwaysOn);          // under a solid roof there is nothing to see
@@ -313,6 +315,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
         if (_orb != null) { _orb.RemoveFromHierarchy(); _orb = null; }
         if (_t < EndAt) _fade = 0.5f;
         if (window && !_opened) SkillTreeUI.Open(_star.Record);
+        _wheelFor = window && _t >= EndAt && TraitWheel.Waiting(_star.Record) > 0 ? _star.Record : null;   // a skipped show leaves the spin to the alert card
         if (SkillTreeUI.PointsBar != null) SkillTreeUI.PointsBar.style.opacity = 1f;
         if (!window)
         {

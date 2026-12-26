@@ -28,6 +28,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
     private string _filling, _sure;                          // the skill whose line lights up now; the button that asks "sure?"
     private float _tick;
     private int _shownXp = -1, _shownLevel;
+    private string _shownWho;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_instance = null; s_icons.Clear(); }
@@ -162,7 +163,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         _tick = 0.5f;
         var e = EmployeeRegistry.Instance != null && _r != null ? EmployeeRegistry.Instance.GetByGuid(_r.employeeGuid) : null;
         if (e == null || e.Record != _r) { Hide(); return; }   // let go, or another game was loaded
-        if (_shownXp != _r.growth.xp || _shownLevel != _r.skillLevel) Draw();
+        if (_shownXp != _r.growth.xp || _shownLevel != _r.skillLevel || _shownWho != TraitUI.Key(_r)) Draw();
     }
 
     private void Person(EmployeeRecord r)
@@ -211,7 +212,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
     private void Draw()
     {
         if (_card == null) return;
-        _shownXp = _r.growth.xp; _shownLevel = _r.skillLevel;
+        _shownXp = _r.growth.xp; _shownLevel = _r.skillLevel; _shownWho = TraitUI.Key(_r);
         _body.Clear();
         _body.Add(Left());
         _body.Add(Middle());
@@ -249,6 +250,14 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
             tab.style.unityTextAlign = TextAnchor.MiddleLeft; tab.style.height = 38f; ReadableFont.Apply(tab, true, 14); tab.style.paddingLeft = 10f; tab.style.paddingRight = 4f;
             e.Add(tab);
         }
+        var who = TraitUI.Row(_r, 34f); who.style.marginTop = 8f; e.Add(who);
+        if (TraitWheel.Waiting(_r) > 0)
+        {
+            var r = _r;
+            var spin = Btn("Spin the wheel!", Gold, () => { Click(); TraitWheelUI.Open(r); });
+            spin.style.color = new Color(0.17f, 0.13f, 0f); spin.style.height = 38f; ReadableFont.Apply(spin, true, 15);
+            e.Add(spin);
+        }
         e.Add(new VisualElement { style = { flexGrow = 1f, minHeight = 10f } });
         var row = new VisualElement { style = { flexDirection = FlexDirection.Row, flexShrink = 0f } };
         foreach (var (word, by) in new[] { ("Previous", -1), ("Next", 1) })
@@ -279,7 +288,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         _points = new VisualElement { name = "points", style = { height = 60f, flexShrink = 0f, flexDirection = FlexDirection.Row, alignItems = Align.Center, justifyContent = Justify.Center, backgroundColor = new Color(0f, 0f, 0f, 0.28f), marginBottom = 14f } };
         int left = GrowthService.PointsLeft(_r);
         for (int i = 0; i < Mathf.Min(left, 8); i++) _points.Add(new SkillOrb { style = { width = 34f, height = 34f, marginRight = 6f } });
-        var words = Text(left == 0 ? "No skill points left" : left == 1 ? "1 skill point to spend" : $"{left} skill points to spend", 18, left == 0 ? Dim : Ink, true);
+        var words = Text(left == 0 ? _r.skillLevel <= 1 ? "The first skill point comes at level 2" : "No skill points left" : left == 1 ? "1 skill point to spend" : $"{left} skill points to spend", 18, left == 0 ? Dim : Ink, true);
         words.style.marginLeft = 6f;
         _points.Add(words);
         e.Add(_points);

@@ -90,7 +90,7 @@ public partial class AccidentService : MonoBehaviour
             float gain = 0f;
             if (minutes > 0) gain += minutes / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, false);
             if (overtime > 0) gain += overtime / 60f * AccidentRules.HourGain(r.fatigue, r.morale, r.safety, machine, true);
-            if (gain > 0f) AddRisk(r, gain * SupervisorService.RiskFactor(r) * GrowthRules.Risk(r.skillLevel) * SkillEffects.Down(r, "basics.safety_nerd", 0.10f));
+            if (gain > 0f) AddRisk(r, gain * SupervisorService.RiskFactor(r) * GrowthRules.Risk(r.skillLevel) * SkillEffects.Down(r, "basics.safety_nerd", 0.10f) * TraitEffects.Risk(r));
             if (minutes + overtime > 0) RollFor(e, minutes + overtime, now - from);
         }
     }
@@ -112,7 +112,8 @@ public partial class AccidentService : MonoBehaviour
         var r = e != null ? e.Record : null;
         if (r == null || !Active) return;
         SkillActions.EndStreak(r);
-        float relief = kind == BreakKind.Coffee ? AccidentRules.CoffeeRelief(r.coffeesThisShift++, ExtraCoffees(r))
+        TraitLife.Rested(e);
+        float relief = kind == BreakKind.Coffee ? TraitEffects.Coffee(r, AccidentRules.CoffeeRelief(r.coffeesThisShift++, ExtraCoffees(r)))
                      : kind == BreakKind.LieDown ? AccidentRules.LieDown : AccidentRules.Break;
         if (kind == BreakKind.Coffee && r.coffeesThisShift == 1) EmployeeFeelings.Add(r, Feeling.Appreciated, 4f);   // the boss got them a coffee
         if (kind == BreakKind.Party) EmployeeFeelings.Add(r, Feeling.Fun, 6f);
@@ -133,7 +134,7 @@ public partial class AccidentService : MonoBehaviour
         string name = e != null && e.Record != null ? e.Record.employeeName : "They";
         if (!BreakService.SendOnBreak(e, kind, out string why)) { UIToast.Show($"{name} {why}", 3f); return true; }
         if (kind == BreakKind.LieDown) UIToast.Show($"{name} will lie down for an hour after this job.", 2.5f);
-        else if (AccidentRules.CoffeeRelief(e.Record.coffeesThisShift, ExtraCoffees(e.Record)) <= 0f) UIToast.Show($"{name} gets another coffee, but more caffeine won't lower their risk this shift.", 3f);
+        else if (!TraitEffects.On(e.Record, TraitPair.Coffee, true) && AccidentRules.CoffeeRelief(e.Record.coffeesThisShift, ExtraCoffees(e.Record)) <= 0f) UIToast.Show($"{name} gets another coffee, but more caffeine won't lower their risk this shift.", 3f);
         else UIToast.Show($"{name} gets a coffee after this job.", 2.5f);
         return true;
     }

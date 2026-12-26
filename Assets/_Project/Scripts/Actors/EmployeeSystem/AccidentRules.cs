@@ -24,17 +24,12 @@ public static class AccidentRules
 
     /// <summary>The safety stat (0-100, high = careful) is shown as a tag, not a bar (Mr Savage, 2026-12-22): it hardly ever moves.</summary>
     public const float CarelessBelow = 40f, CarefulFrom = 75f;
-    public const string SafetyFirst = "Safety First", CutsCorners = "Cuts Corners";
 
     /// <summary>"Careless", "Careful" or null for the people in between.</summary>
     public static string CareTag(float safety) => safety < CarelessBelow ? "Careless" : safety >= CarefulFrom ? "Careful" : null;
 
     public const string CarelessTip = "Careless: their risk of an accident fills faster while they work.";
     public const string CarefulTip = "Careful: their risk of an accident fills slower while they work.";
-
-    /// <summary>The safety an applicant really has: a "Safety First" person is always a careful one.</summary>
-    public static float SafetyFor(string strength, float rolled) =>
-        strength == SafetyFirst ? Mathf.Lerp(80f, 95f, Mathf.InverseLerp(20f, 95f, rolled)) : rolled;
 
     /// <summary>Chance of an accident in one hour of work at this risk.</summary>
     public static float ChancePerHour(float risk) =>

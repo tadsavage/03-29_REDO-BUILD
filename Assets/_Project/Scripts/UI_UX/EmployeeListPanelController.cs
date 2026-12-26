@@ -1045,18 +1045,8 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         for (int i = 0; i < (r.traits?.Count ?? 0); i++)
         {
             var t = r.traits[i];
-            var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.FlexStart, marginTop = 7f } };
-            var chip = Pill((t.good ? "+ " : "- ") + EmployeeTraits.Name(t), t.good ? GoodC : BadC);
-            chip.style.minWidth = 130f;
-            chip.style.flexShrink = 0f;
-            row.Add(chip);
-            string desc = EmployeeTraits.Description(t.pair, t.good);
-            if (i == EmployeeTraits.WaveringSlot) desc += " (Changes with morale.)";
-            var d = Txt(desc, 12, Soft);
-            d.style.whiteSpace = WhiteSpace.Normal;
-            d.style.flexShrink = 1f;
-            d.style.marginLeft = 8f;
-            row.Add(d);
+            var row = TraitUI.Line(t, 32f, 14, 13);
+            row.style.marginTop = 7f;
             s.Add(row);
         }
         return s;

@@ -794,7 +794,7 @@ public class EmployeeInfoUI : MonoBehaviour
     {
         var r = _currentIdentity != null ? _currentIdentity.Record : null;
         if (r == null || _panel == null || _skillLevelLabel == null) return;
-        string now = $"{r.employeeGuid} {r.skillLevel} {GrowthService.XpShort(r)} {SkillBook.Spent(r.growth)} {r.growth.skills.Count}";
+        string now = $"{r.employeeGuid} {r.skillLevel} {GrowthService.XpShort(r)} {SkillBook.Spent(r.growth)} {r.growth.skills.Count} {TraitUI.Key(r)}";
         if (now == _shownGrowth) return;
         _shownGrowth = now;
         SetBar(_skillBar, _skillValue, GrowthService.Progress(r) * 100f, "{0:F0}%");
@@ -803,6 +803,7 @@ public class EmployeeInfoUI : MonoBehaviour
         _growthBox?.RemoveFromHierarchy();
         _growthBox = new VisualElement { style = { flexShrink = 0f, paddingLeft = 6f, paddingRight = 6f } };
         if (r.growth.skills.Count > 0) { var l = SkillTreeUI.Learned(r, 26f); l.style.justifyContent = Justify.Center; _growthBox.Add(l); }
+        var who = TraitUI.Row(r, 26f); who.style.justifyContent = Justify.Center; _growthBox.Add(who);
         _growthBox.Add(SkillTreeUI.OpenButton(r));
         _skillLevelLabel.parent.Insert(_skillLevelLabel.parent.IndexOf(_skillLevelLabel) + 1, _growthBox);
     }

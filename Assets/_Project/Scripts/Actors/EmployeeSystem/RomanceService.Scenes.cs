@@ -80,6 +80,7 @@ public partial class RomanceService
                     if (how == Showdown.Shooting && Time.time - _time > 5f) { Bang(now); _act = Act.Done; return true; }
                     if (how == Showdown.FistFight && now - _since >= 5)
                     {
+                        if (Calmed()) { Over(null); return false; }
                         _act = Act.Fists; _since = now;
                         Vector3 mid = (one.e.transform.position + two.e.transform.position) * 0.5f, dir = one.e.transform.position - mid; dir.y = 0f; dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.right;
                         CrewStage.MoveTo(one, mid + dir * 0.55f); CrewStage.MoveTo(two, mid - dir * 0.55f);
@@ -97,6 +98,20 @@ public partial class RomanceService
 
                 default: return now - _since < 4;
             }
+        }
+
+        /// <summary>A Peacemaker close by (or one of the two) talks them out of it, half the time.</summary>
+        private bool Calmed()
+        {
+            foreach (var o in EmployeeRegistry.Instance.All)
+            {
+                if (o == null || !TraitEffects.On(o.Record, TraitPair.Fists, true) || !HrService.OnTheClock(o) || SameFloor.Distance(o.transform.position, at) > 15f) continue;
+                if (Random.value >= 0.5f) return false;
+                WorldSpeechBubbles.Show(o.transform, "Hey. HEY. Nobody is worth a dental bill. Shake hands.", 4.5f);
+                SystemsLogWindow.Log($"{o.Record.employeeName} talked them out of a fist fight.");
+                return true;
+            }
+            return false;
         }
 
         private bool Coming => _boss != null && !_boss.Over && !_tried;
@@ -144,6 +159,7 @@ public partial class RomanceService
             SystemsLogWindow.LogWarning($"{na} and {nb} got into a fist fight. {hurt.e.Record.employeeName} lost.");
             bool bad = Random.value < 0.3f;
             AccidentService.Force(hurt.e, bad ? AccidentSeverity.Moderate : AccidentSeverity.Minor, bad ? "Broken nose" : "Black eye", $"Lost a fist fight with {other.Record.employeeName}");
+            TraitLife.LostFight(hurt.e.Record);
         }
 
         private void Bang(long now)

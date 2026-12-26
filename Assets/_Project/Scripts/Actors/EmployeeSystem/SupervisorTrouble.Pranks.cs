@@ -256,6 +256,7 @@ public static partial class SupervisorTrouble
                 HrService.File(two, Infraction.Fighting, $"Fist fight with {a}. {n} pulled them apart.", n);
             }
             SystemsLogWindow.Log($"{n} pulled {a} and {c} apart. Nobody got hurt.");
+            TraitLife.BrokeUpFight(b.Record);
             return true;
         }
         SystemsLogWindow.LogWarning($"{n} tried to stop {a} and {c}. They did not even look up.");

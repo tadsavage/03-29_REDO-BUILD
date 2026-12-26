@@ -109,19 +109,40 @@ Simulated (200 crews of 16, weekly survey, 60 days; middle score, average morale
 
 **Flirting (2026-12-23, talk only):** 33% of people are flirts. When one of them speaks there is a 40% chance they try it on with the nearest coworker within 12 m; 40% of pairs click. No effect on any number yet.
 
-## Traits (3 per person, rolled at hire or the first time an old save sees them)
-| Good | Bad | Effect |
-|---|---|---|
-| Loves Overtime | Hates Overtime | OT ask: happy (+) / big hit and may refuse |
-| Flexible | Creature of Habit | off-preference shift & start-time variance: no hit / double hit |
-| Upbeat | Grumpy | daily mood gains x1.5 & losses x0.5 / the reverse |
-| Tireless | Tires Easily | fatigue x0.75 / x1.25 |
-| Thick Skinned | Sensitive | morale losses x0.6 / x1.4 |
-| Homebody | Needs the Hours | sent home early: +3 / -4 |
-- Roll: 65% one good + two bad, 20% two good + one bad, 15% three bad. Three different pairs.
-- The MIDDLE trait wavers with morale: good side at morale >= 60, bad side below 40, unchanged between.
-- Growth: each day with mood >= +30 and 10+ days of tenure, 5% chance one bad outer trait turns good, but at least one
-  outer trait always stays bad. Mood <= -30: 5% chance a good outer trait turns bad.
+## Traits (2026-12-26: 27 pairs, 2 or 3 per person at hire, at most 5)
+| Good | | Bad | |
+|---|---|---|---|
+| Overtime Vampire | Happy to stay late: overtime lifts morale. | Hates Overtime | Overtime hurts twice as much. May refuse and go home. |
+| Shift Anchor | Any hours, any day, no complaints. | Creature of Habit | Odd shifts and moving start times hurt twice as much. |
+| Upbeat | Good days count more, bad days less. | Grumpy | Bad days count more, good days less. |
+| Tireless | Gets tired 25% slower. | Tires Easily | Gets tired 25% faster. |
+| Thick Skinned | Morale knocks hurt 40% less. | Sensitive | Morale knocks hurt 40% more. |
+| Homebody | Glad to be sent home early. | Needs the Hours | Hates being sent home early: rent is due. |
+| Fast Learner | Gains 50% more experience. | Thick as a Pallet | Gains 25% less experience. |
+| Human Timeclock | Never late, never a no-show. | Always Late | Late three times as often. The bus, the dog, the moon. |
+| Safety First | Accident risk fills 25% slower. | Cuts Corners | Risk fills 25% faster, but works 4% faster. |
+| Detail Oriented | Half the mistakes. | Butterfingers | Twice the mistakes. |
+| Company Man | Praise counts double. Asks for raises half as often. | Always Broke | Asks for a raise twice as often. |
+| Human Thermometer | The freezer does not tire them. | Always Cold | Cold rooms tire them 50% more. Has opinions about the thermostat. |
+| Iron Stomach | Rot and floods? Keeps eating the sandwich. | Weak Stomach | Turns green twice as fast. |
+| Peacemaker | Fights near them fizzle out half the time. | Hothead | Twice as likely to swing first. |
+| Smooth Talker | Better luck in HR and in love. | No Filter | Says it out loud. Morale around them drops a little. |
+| Snack Smuggler | Brings donuts once a week: +2 morale for everybody. | Snack Thief | Somebody's lunch is gone. Again. -1 morale for one person a day. |
+| Breakroom Comedian | Breaks with them lift Fun. Terrible jokes. | Drama Queen | Breaks with them lower Appreciated. Heard something about you. |
+| Neat Freak | Never clogs a toilet. Wipes the seat, too. | Slob | Clogs toilets twice as often. Leaves it for you. |
+| Honest | Never steals, and tells you who does. | Sticky Fingers | A case goes missing now and then. |
+| Rat Whisperer | Not scared, and catches one now and then. | Scared of Rats | Sees a rat, screams, gone for ten minutes. |
+| Iron Bladder | Half as many restroom trips. | Tiny Bladder | Twice as many restroom trips. |
+| Head Down | Slacks off half as often. | Phone Zombie | Slacks off twice as often. It was one video. |
+| Lucky | Accidents come out one size smaller. | Cursed | The vending machine jams on them every other time. |
+| Forklift Whisperer (rare) | Machines take almost no damage under them. | Poltergeist | Machines wear out 50% faster under them. |
+| Local Legend (rare) | Everybody near them gains 20% more experience. | Main Character | Stops twice a shift to tell the story. All of it. |
+| Golden Thermos (rare) | Coffee always works at full strength. | Decaf | Coffee does nothing. Nobody has told them. |
+| Unbreakable (rare) | Cannot be badly hurt. | Walking OSHA Violation | Risk fills 50% faster. The hat is on backwards. |
+- Roll: one good, one bad, and half the applicants a third. The third is good 30% / 50% / 70% of the time with a survey score under 40 / in between / from 70. Never the same pair twice. Rare ones only come from the wheel.
+- People in old saves keep their three. Traits no longer change by themselves with morale or tenure.
+- Human Thermometer: hours in rooms under 36 F do not tire them at all. Cursed: a vending machine jams on them half the time.
+
 - Shift preference (separate from traits): 55% days, 30% nights, 15% either.
 
 ## Ask to Work Overtime (modal, 2 / 4 / 6 h)
@@ -315,8 +336,8 @@ Every number is in `Resources/GuardBehaviorData` (open it in the Inspector, chan
 
 Numbers in `GrowthRules`, skills and texts in `SkillBook`, both tested. Off in HAL blocks (no experience, every skill counts as nothing). This replaces "every day of work adds 0.5 skill".
 
-- Everybody is hired at level 1, top is 20. From level L to the next: 10 + 10 x L experience (20, 30, 40 ...). 1 point per level.
-- People in an old save keep their level and start at the bottom of it, with one free point per level.
+- Everybody is hired at level 1, top is 20. From level L to the next: 10 + 10 x L experience (20, 30, 40 ...). 1 point for each level gained: none at level 1, the first at level 2 (changed 2026-12-26).
+- People in an old save keep their level and start at the bottom of it, with one point for each level above 1.
 
 | Work done | Experience |
 |---|---|
@@ -344,3 +365,21 @@ Numbers in `GrowthRules`, skills and texts in `SkillBook`, both tested. Off in H
 - Trees: Warehouse Basics for everybody, plus Order Selector, Reach Truck, Dock Stocker and Receiver. Other jobs only have Basics until round 2. A skill opens when the one above it is FULL.
 - Points spent can be taken back until the window closes. Starting over costs $1,000 (money line "Training").
 - Golden Stamp: 1% off purchase orders, and every refund gives back only what was paid. Damage Detective pays into the income line "Vendor Claims".
+
+## Traits, the wheel, rookie habits, theft: round 2A (built 2026-12-26)
+
+Numbers in `TraitRules`, effects in `TraitEffects`, what happens by itself in `TraitLife`, the wheel in `TraitWheel` / `TraitWheelUI`. Off in HAL blocks.
+
+- Wheel: one spin at level 5, 10, 15 and 20. One trait goes on the table: 55% good, 35% bad, 10% rare (half of the rare ones are bad). Walking away uses up the spin.
+- Life: at most one change a week per person, and half the time it does not stick. Back from an injury: Safety First or Cursed. Broken promise: Grumpy. 10 shifts with overtime: Overtime Vampire (morale 50+) or Hates Overtime. Broke up a fight: Peacemaker. Lost a fight: Hothead. 5 days beside rot: Iron Stomach. Met a rat up close: Scared of Rats. It turns the other side of the pair round, or adds one while there are fewer than five.
+- Level: late and not there x2.5 at level 1, x1 at 5, x0.6 at 10, x0.3 at 20. Standing around x2, x1, x0.6, x0.3. With traits and moods together never over 35% per shift.
+- Theft: 5% per shift for Sticky Fingers, 1% for anybody under level 5, never for Honest. One real case off a stocked pick face (never the last one), at most one a day in the building. Seen by a supervisor or a patrolling guard within 15 m: 50%. An Honest person at work: another 50%. Alert at 07:00 the next day. Named = HR, straight to a final warning.
+
+Simulated, a crew of ten with a supervisor, per week (`TraitRulesTests.TwoWeeksOfRookiesAndVeterans`, the rules only, not the game):
+
+| Crew | Write-ups | Late | Not there | Standing around | Stolen (thief named) | Fired |
+|---|---|---|---|---|---|---|
+| Rookies, before 2A | 1.15 | 0.43 | 0.07 | 1.04 | 0 | 0.00 |
+| Rookies now | 1.45 | 0.63 | 0.11 | 1.32 | 0.34 (0.10) | 0.01 |
+| Level 10 | 0.80 | 0.28 | 0.05 | 0.62 | 0.15 (0.04) | 0.01 |
+| Unhappy, tired rookies | 4.72 | 3.13 | 0.77 | 9.20 | 0.33 (0.11) | 0.04 |

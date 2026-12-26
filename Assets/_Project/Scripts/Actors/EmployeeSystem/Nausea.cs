@@ -57,7 +57,10 @@ public class Nausea : MonoBehaviour
                 int n = 0;
                 Vector3 p = e.transform.position;
                 foreach (var s in smells) { float dx = s.x - p.x, dz = s.z - p.z; if (dx * dx + dz * dz < reach) n++; }
-                if (n > 0 && ShiftDutyService.IsOnProperty(e)) Smells(e, Mathf.Min(3, n), minutes);
+                if (n == 0 || !ShiftDutyService.IsOnProperty(e)) continue;
+                if (HrService.OnTheClock(e)) TraitLife.NearRot(e.Record);
+                float weak = TraitEffects.Stomach(e.Record);
+                if (weak > 0f) Smells(e, Mathf.Min(3, n) * weak, minutes);
             }
 
         List<EmployeeIdentity> well = null;
@@ -74,7 +77,7 @@ public class Nausea : MonoBehaviour
         return s;
     }
 
-    private static void Smells(EmployeeIdentity e, int strength, float minutes)
+    private static void Smells(EmployeeIdentity e, float strength, float minutes)
     {
         var s = Of(e);
         s.Owed += strength * minutes * SpoilageRules.MoralePerMinute;
@@ -98,7 +101,7 @@ public class Nausea : MonoBehaviour
     /// <summary>The driver who threw one out: the worst job in the building.</summary>
     public static void Hauled(EmployeeIdentity e)
     {
-        if (e == null || e.Record == null) return;
+        if (e == null || e.Record == null || TraitEffects.Stomach(e.Record) <= 0f) return;
         Of(e).NextWords = Time.time + 20f;
         Lose(e, SpoilageRules.HaulerMorale);
         WorldSpeechBubbles.Show(e.transform, HaulLines[Random.Range(0, HaulLines.Length)], 4f);

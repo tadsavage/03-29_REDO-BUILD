@@ -19,7 +19,7 @@ Works while the game is paused. V pressed during the scene leaves Jump In.
 - Vest modelled in Blender: nicer, waits on Mr Savage.
 - Swap the boss to a crew body with the crew's vest: changes how the boss looks.
 
-Crew vests are not reused: the boss is a different model and rig (polyperfect man_business).
+Changed later the same day (Mr Savage): the boss wears the crew's own vest, fitted to the suit by `BossVest`.
 
 ## Left to the builder
 Vest colour, stripe layout, timing, arm poses, sounds (reuse existing only).

@@ -97,9 +97,9 @@ public class BathroomService : MonoBehaviour
         {
             if (e == null || e.Record == null || !BreakService.IsFloorRole(e.Record.role)) continue;
             if (!HrService.OnTheClock(e)) { s_next.Remove(e); continue; }
-            if (!s_next.TryGetValue(e, out long at)) { s_next[e] = now + Random.Range(BathroomRules.FirstMin, BathroomRules.FirstMax); continue; }
+            if (!s_next.TryGetValue(e, out long at)) { s_next[e] = now + (long)(Random.Range(BathroomRules.FirstMin, BathroomRules.FirstMax) * TraitEffects.RestroomGap(e.Record)); continue; }
             if (now < at || !CrewStage.Available(e) || !BreakService.IsBetweenJobs(e)) continue;
-            s_next[e] = now + (Send(e) ? Random.Range(BathroomRules.AgainMin, BathroomRules.AgainMax) : 10);
+            s_next[e] = now + (Send(e) ? (long)(Random.Range(BathroomRules.AgainMin, BathroomRules.AgainMax) * TraitEffects.RestroomGap(e.Record)) : 10);
         }
     }
 
@@ -187,7 +187,7 @@ public class BathroomService : MonoBehaviour
         yield return new WaitForSeconds(1.2f);
         stall.Shut = true;
         yield return new WaitForSeconds(Random.Range(BathroomRules.SitMin, BathroomRules.SitMax));
-        bool clogs = Random.value < BathroomRules.ClogChance(b.Tier);
+        bool clogs = Random.value < BathroomRules.ClogChance(b.Tier) * TraitEffects.Clogs(e.Record);
         MessService.Sound("Flush", stall.Bowl);
         stall.Shut = false;
         yield return new WaitForSeconds(0.7f);

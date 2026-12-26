@@ -89,6 +89,7 @@ public partial class AccidentService
     public static bool Force(EmployeeIdentity e, AccidentSeverity sev, string what, string how, bool food = false)
     {
         if (!Active || !BreakService.IsFloorCrew(e) || ShiftDutyService.IsOffDuty(e) || IsHeld(e)) return false;
+        sev = TraitEffects.Size(e.Record, sev);
         s_scenes.Add(new Scene { e = e, sev = sev, food = food, what = what, how = how, since = GameWeek.NowMinute });
         return true;
     }
@@ -455,6 +456,7 @@ public partial class AccidentService
         if (free.Count == 0 && now - s_greetSince < 60) return;
         s_greet = null;
         back.Record.welcomeBack = false;
+        TraitLife.BackFromInjury(back.Record);
         EmployeeMorale.Change(back, ReturnMorale, "back at work after an injury");
         EmployeeFeelings.Add(back, Feeling.Appreciated, 12f);
         int party = 0;

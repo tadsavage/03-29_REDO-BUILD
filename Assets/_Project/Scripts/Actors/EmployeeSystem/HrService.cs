@@ -13,6 +13,8 @@ public class HrState
     public List<BreakUp> breakUps = new();
     public List<Drama> dramas = new();
     public int lastShooting = -1000;
+    public List<Theft> thefts = new();   // not come to light yet
+    public int theftDay;             // the day of the last one: never two a day
     public int smallDay;             // the day of the last small write-up: HR takes one of those a day, the rest gets away with it
 }
 
@@ -62,9 +64,10 @@ public partial class HrService : MonoBehaviour
     public static void Restore(HrState saved)
     {
         s_state = saved ?? new HrState();
-        s_state.romances ??= new List<Romance>(); s_state.breakUps ??= new List<BreakUp>(); s_state.dramas ??= new List<Drama>();
+        s_state.romances ??= new List<Romance>(); s_state.breakUps ??= new List<BreakUp>(); s_state.dramas ??= new List<Drama>(); s_state.thefts ??= new List<Theft>();
         RomanceService.Clear();
         SkillActions.Clear();
+        TraitLife.Clear();
         Clear(); if (s_instance != null) s_instance._lastHour = -1;
     }
 
@@ -167,7 +170,7 @@ public partial class HrService : MonoBehaviour
         if (f.rolledShift == from || now >= from) return false;   // rolled already, or a start that was not a normal one
         f.rolledShift = from;
         if (JobTalkService.HasQuit(r) || r.isInjured) return false;
-        int late = HrRules.RollShift(r.morale, r.fatigue, HrRules.Scared(f, GameWeek.Today), OnlyOneFor(e, from), RomanceService.ExtraNoShow(r, from), Random.value, Random.value);
+        int late = HrRules.RollShift(r.morale, r.fatigue, HrRules.Scared(f, GameWeek.Today), OnlyOneFor(e, from), RomanceService.ExtraNoShow(r, from), Random.value, Random.value, TraitEffects.Late(r));
         if (late == 0) return false;
         MakeLate(r, from, to, late);
         return true;
@@ -233,9 +236,9 @@ public partial class HrService : MonoBehaviour
             if (!BreakService.IsFloorCrew(e) || !OnTheClock(e) || BreakService.IsOnBreak(e)) continue;
             var r = e.Record;
             bool scared = HrRules.Scared(Of(r), day);
-            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared) * SupervisorService.MistakeFactor(r) * SupervisorCoaching.MistakeFactor(r) * SkillEffects.Down(r, "sel.eagle_eye", 0.20f)) { SkillActions.EndStreak(r); Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90); }
+            if (Random.value < HrRules.MistakeChance(r.morale, r.fatigue, r.skillLevel, scared) * SupervisorService.MistakeFactor(r) * SupervisorCoaching.MistakeFactor(r) * SkillEffects.Down(r, "sel.eagle_eye", 0.20f) * TraitEffects.Mistakes(r)) { SkillActions.EndStreak(r); Notice(e, Infraction.Inaccurate, Mistakes[Random.Range(0, Mistakes.Length)], now + 90); }
             if (Random.value < HrRules.RecklessChance(r.accidentRisk, scared)) Notice(e, Infraction.Reckless, Unsafe[Random.Range(0, Unsafe.Length)], now + 45);
-            if (Random.value < HrRules.SlackChance(r.morale, scared) * SupervisorService.SlackFactor(r)) Slack(e);
+            if (Random.value < TraitEffects.SlackPerHour(r, HrRules.SlackChance(r.morale, scared) * SupervisorService.SlackFactor(r))) Slack(e);
         }
     }
 
@@ -380,7 +383,7 @@ public partial class HrService : MonoBehaviour
             if (s_state.smallDay == GameWeek.Today) return;
             s_state.smallDay = GameWeek.Today;
         }
-        if (w == null) f.sheets.Add(w = new WriteUp());
+        if (w == null) f.sheets.Add(w = new WriteUp { soft = TraitEffects.TalksItDown(r) });
         long now = GameWeek.NowMinute;
         w.day = GameWeek.Today; w.minute = (int)(now % 1440); w.what = what; w.detail = detail; w.by = by;
         SystemsLogWindow.LogWarning($"{r.employeeName} is getting written up: {HrRules.Name(what).ToLowerInvariant()}. {detail}");

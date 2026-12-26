@@ -41,6 +41,9 @@ public static class SurveyService
     /// <summary>+1 people want to work here, -1 word got around. 0 without a recent survey.</summary>
     public static int Reputation => Active && HasResults && GameWeek.NowMinute < s_state.resultsAt + SurveyRules.ScoreLastsDays * 1440 ? SurveyRules.Reputation(s_state.score) : 0;
 
+    /// <summary>The score applicants have heard about, -1 without a recent survey.</summary>
+    public static int HiringScore => Active && HasResults && GameWeek.NowMinute < s_state.resultsAt + SurveyRules.ScoreLastsDays * 1440 ? s_state.score : -1;
+
     /// <summary>One line for the Hiring Board, null when nobody is talking about the company.</summary>
     public static string HiringNote => Reputation > 0 ? $"InDread {SurveyRules.Stars(s_state.score):0.0} of 5: more and better applicants"
                                      : Reputation < 0 ? $"InDread {SurveyRules.Stars(s_state.score):0.0} of 5: fewer and weaker applicants" : null;
@@ -112,6 +115,7 @@ public static class SurveyService
         EmployeeFeelings.Add(r, Feeling.Appreciated, SurveyRules.PromiseBroken);
         EmployeeCareer.Note(r, $"You broke a promise: {EmployeeFeelings.Name(f)}", 2);
         SystemsLogWindow.LogWarning($"You promised {r.employeeName} to fix something and nothing got better. They noticed.");
+        TraitLife.PromiseBroken(r);
     }
 
     private static void Collect()

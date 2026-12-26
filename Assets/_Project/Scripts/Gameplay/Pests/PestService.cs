@@ -207,6 +207,15 @@ public class PestService : MonoBehaviour
 
     // ── being caught ──────────────────────────────────────────────────────────────────────────────────────
 
+    public static IEnumerable<RatBehavior> Seen => s_bodies.Values;
+
+    /// <summary>Somebody picked this one up and put it outside.</summary>
+    public static void Catch(int id)
+    {
+        if (s_bodies.TryGetValue(id, out var body) && body != null) { Destroy(body.gameObject); s_bodies.Remove(id); }
+        Killed(id);
+    }
+
     public static void Killed(int id)
     {
         if (!PestRules.Remove(s_state, id)) return;

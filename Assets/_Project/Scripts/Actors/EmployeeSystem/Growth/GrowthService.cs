@@ -54,13 +54,14 @@ public static class GrowthService
     {
         if (r == null || xp <= 0f || !Active) return false;
         var g = Of(r);
-        g.rest += xp;
+        g.rest += xp * TraitEffects.Learn(r);
         int whole = Mathf.FloorToInt(g.rest + 0.0001f);
         g.rest = Mathf.Max(0f, g.rest - whole);
         int level = r.skillLevel, up = GrowthRules.Add(g, ref level, whole);
         r.skillLevel = level;
         r.skill = GrowthRules.SkillNumber(level, g.xp);
         if (up == 0) return false;
+        TraitWheel.LeveledUp(r, level - up, level);
         EmployeeCareer.Note(r, $"Reached level {level}", 1);
         SystemsLogWindow.Log($"{r.employeeName} reached level {level}.");
         OnLevelUp?.Invoke(r, level);

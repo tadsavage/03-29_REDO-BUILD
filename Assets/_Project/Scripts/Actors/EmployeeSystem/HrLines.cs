@@ -64,6 +64,11 @@ public static class HrLines
             "Words were said. Then other things were said, with hands.", "They started it. I just finished the paperwork.", "I don't remember swinging. My knuckles do.", "It wasn't a fight. It was a disagreement with footwork.",
             "I lost my temper. I also lost a button.", "You should see the other guy. Oh. You're seeing them next. Okay.",
         },
+        [Infraction.Theft] = new[]
+        {
+            "It fell off the shelf. Into my jacket. Into my car.", "I was going to bring it back. As a container.", "I thought it was a sample. A twelve-pack sample.", "The case and I left at the same time. That's all I know.",
+            "I borrowed it. With my mouth.", "Look, it was right there, and so was I.",
+        },
     };
 
     // ── why, per mood ─────────────────────────────────────────────────────────────────────────────────────

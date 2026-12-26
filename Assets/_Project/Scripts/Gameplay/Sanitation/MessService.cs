@@ -177,7 +177,7 @@ public class MessService : MonoBehaviour
         var had = s_today.TryGetValue(id, out var t) && t.day == GameWeek.Today ? t.had : 0f;
         float share = BathroomRules.StepShare(had);
         s_today[id] = (GameWeek.Today, had - (BathroomRules.StepFun + BathroomRules.StepAppreciated) * share);
-        if (share > 0f) BathroomService.Feel(e, (BathroomRules.StepFun * share, BathroomRules.StepAppreciated * share));
+        if (share > 0f && TraitEffects.Stomach(e.Record) > 0f) BathroomService.Feel(e, (BathroomRules.StepFun * share, BathroomRules.StepAppreciated * share));
         BathroomService.Say(e, SanitationLines.Stepped, BathroomService.FirstName(m.by));
         Sound("Squelch", e.transform.position);
         if (Random.value < BathroomRules.SlipChance) AccidentService.Force(e, AccidentSeverity.Minor, "Sore tailbone", "Slipped in toilet water");

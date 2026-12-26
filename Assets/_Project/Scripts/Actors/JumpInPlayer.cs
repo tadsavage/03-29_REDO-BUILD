@@ -218,7 +218,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         var tag = _body.AddComponent<AgentTypeTag>();
         tag.agentType = AgentType.Human;
         BuildVisual();
-        if (_visual != null) _vest = BossVest.Make(_visual, _animator);
+        if (_visual != null) _vest = BossVest.Make(_visual, _animator, FindFirstObjectByType<EmployeeSpawner>().BossAvatarModel);
         Vector3 cameraAt = _camera.transform.position;
         Quaternion cameraTurn = _camera.transform.rotation;
         var clip = yard.GuardTemplate != null ? yard.GuardTemplate.FootstepClip : null;

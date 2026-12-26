@@ -8,8 +8,7 @@ using System;
 /// is committed via <see cref="EmployeeLifecycleService.HireRecord"/> with the
 /// agreed wage written onto it.
 ///
-/// Strengths/weaknesses are flavor for now — randomly assigned, no gameplay
-/// effect yet. They become meaningful once the core loop and traits land.
+/// Who they are (traits) is on the record itself and stays with them when hired (2026-12-26).
 /// </summary>
 [Serializable]
 public class HiringCandidate : UnityEngine.ISerializationCallbackReceiver
@@ -26,12 +25,6 @@ public class HiringCandidate : UnityEngine.ISerializationCallbackReceiver
 
     /// <summary>Years of experience in the applied-for role (1–10). Drives starting skill + salary.</summary>
     public int yearsExperience;
-
-    /// <summary>Single-word strength (flavor only for now).</summary>
-    public string strength;
-
-    /// <summary>Single-word weakness (flavor only for now).</summary>
-    public string weakness;
 
     /// <summary>Role wage floor (entry-level, 0 years).</summary>
     public float minWage;

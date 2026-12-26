@@ -319,7 +319,7 @@ public class ShiftDutyService : MonoBehaviour
 
         // Every record gets traits / a preference the first time it is seen (old saves, new hires).
         foreach (var e in EmployeeRegistry.Instance.All)
-            if (e != null && e.Record != null && !e.Record.traitsRolled) EmployeeTraits.EnsureRolled(e.Record);
+            if (e != null && e.Record != null && (!e.Record.traitsRolled || e.Record.hireGameDay < 0)) EmployeeTraits.EnsureRolled(e.Record);
 
         // ...and a default shift if they have none (new hires, old saves), so nobody works around the clock.
         // Not during HAL blocks: HAL's crews stay on the old around-the-clock rule.
@@ -354,7 +354,7 @@ public class ShiftDutyService : MonoBehaviour
             _lastDay = day;
         }
 
-        // ── hour change: drift + wavering trait ──
+        // ── hour change: drift ──
         if (_lastHour < 0) _lastHour = hour;
         if (hour != _lastHour)
         {
@@ -364,7 +364,6 @@ public class ShiftDutyService : MonoBehaviour
                 var r = e != null ? e.Record : null;
                 if (r == null || r.status != EmploymentStatus.Active || e.SystemManaged) continue;
                 EmployeeMorale.HourlyDrift(r);
-                EmployeeTraits.UpdateWaver(r, e);
             }
         }
 
@@ -796,7 +795,7 @@ public class ShiftDutyService : MonoBehaviour
         s_states.Clear(); s_cameIn.Clear();
     }
 
-    /// <summary>A shift outside the person's preferred day/night costs -2 morale (Flexible 0, Creature of Habit -4), once, as it starts.</summary>
+    /// <summary>A shift outside the person's preferred day/night costs -2 morale (Shift Anchor 0, Creature of Habit -4), once, as it starts.</summary>
     private static void ChargeOffPreference(EmployeeIdentity e, long now)
     {
         var r = e.Record;
@@ -827,7 +826,7 @@ public class ShiftDutyService : MonoBehaviour
             {
                 bool scheduled = ShiftClock.IsScheduled(r);
                 EmployeeStatSystem.DailyTick(r, r.minutesWorkedToday, r.overtimeMinutesToday, scheduled);
-                EmployeeTraits.DailyGrowth(r, e);
+                TraitLife.DayEnded(r);
                 EmployeeFeelings.EndOfDay(r);   // before DayEnded: a day off clears the risk it reads
                 AccidentService.DayEnded(r, scheduled);
             }

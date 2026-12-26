@@ -531,6 +531,7 @@ public class SupervisorTalks : MonoBehaviour
     private static void Apply(Talk t, TalkEffect f)
     {
         var r = t.e.Record;
+        if (t.kind == K.Praise && TraitEffects.Praise(r) is var twice && twice != 1f) { f.appreciated *= twice; f.morale *= twice; }
         if (t.boss != null) SupervisorRules.Change(SupervisorService.Opinion(r, t.boss.Record), f.respect, f.fear);
         if (f.appreciated != 0f) EmployeeFeelings.Add(r, Feeling.Appreciated, f.appreciated);
         if (f.fun != 0f) EmployeeFeelings.Add(r, Feeling.Fun, f.fun);

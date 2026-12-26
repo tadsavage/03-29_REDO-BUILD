@@ -32,7 +32,7 @@ public static class SkillEffects
 
     public static float Fatigue(EmployeeRecord r) => Down(r, "basics.coffee_powered", 0.10f) * (r != null && r.role == EmployeeRole.OrderSelector ? Down(r, "sel.strong_back", 0.10f) : 1f);
 
-    public static float Wear(MHEOperatorSlot s) => s == null || s.IsPalletJack ? 1f : Down(On(s), "reach.slick_willy", 0.15f) * Down(On(s), "dock.easy_on_the_machine", 0.15f);
+    public static float Wear(MHEOperatorSlot s) => s == null ? 1f : TraitEffects.Wear(On(s)) * (s.IsPalletJack ? 1f : Down(On(s), "reach.slick_willy", 0.15f) * Down(On(s), "dock.easy_on_the_machine", 0.15f));
     /// <summary>The two "Light on the Pedal" are the same trick on two machines: the better one counts.</summary>
     public static float Drain(MHEOperatorSlot s) { var r = On(s); return 1f / Mathf.Max(Up(r, "reach.light_on_the_pedal", 0.10f), Up(r, "dock.light_on_the_pedal", 0.10f)); }
 

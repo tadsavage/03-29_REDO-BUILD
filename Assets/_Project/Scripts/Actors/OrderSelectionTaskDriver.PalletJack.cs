@@ -1737,7 +1737,10 @@ namespace GameCore.Actors
         /// released it) for ReplenishmentService to file a reach-truck replenishment through the Work Queue.
         /// An empty pallet left in the rack would sit where the replenishment drops, and on reload the tracker
         /// would rebuild it from its PalletData as full phantom stock.</summary>
-        private void RemoveCaseFromPickFace(LocationData location, string palletId)
+        private void RemoveCaseFromPickFace(LocationData location, string palletId) => TrimPickFace(location, palletId, _inventoryService, transform.position);
+
+        /// <summary>One case less to see on this pick face, after its record has lost it (also for a thief: TraitLife).</summary>
+        public static void TrimPickFace(LocationData location, string palletId, InventoryService stock, Vector3 from)
         {
             GameObject palletGo = FindPickFacePallet(location, palletId);
             if (palletGo == null) return;
@@ -1745,7 +1748,7 @@ namespace GameCore.Actors
             // Remaining cases: the pallet's record when it has one (gone = empty); without a record, the slot's own count.
             int remaining = string.IsNullOrEmpty(palletId)
                 ? location.Quantity
-                : (_inventoryService.GetPallet(palletId)?.Quantity ?? 0);
+                : (stock.GetPallet(palletId)?.Quantity ?? 0);
             palletGo.GetComponent<PalletData>()?.ReduceQuantity(1);
 
             if (remaining <= 0)
@@ -1754,19 +1757,18 @@ namespace GameCore.Actors
                 return;
             }
 
-            var visible = PickOrder(palletGo);
+            var visible = PickOrder(palletGo, from);
             for (int i = 0; i < visible.Count - remaining; i++) visible[i].gameObject.SetActive(false);
         }
 
         /// <summary>The visible cases on a pick-face pallet in the order a selector takes them: top layer first, and
         /// within a layer the ones nearest the selector first (front half, then reaching for the back half).</summary>
-        private List<Transform> PickOrder(GameObject palletGo)
+        private static List<Transform> PickOrder(GameObject palletGo, Vector3 me)
         {
             var visible = new List<Transform>();
             Transform load = palletGo != null ? palletGo.transform.Find("PalletLoad") : null;
             if (load == null) return visible;
             foreach (Transform c in load) if (c.gameObject.activeSelf) visible.Add(c);
-            Vector3 me = transform.position;
             visible.Sort((a, b) =>
             {
                 int layer = Mathf.RoundToInt(b.localPosition.y * 100f).CompareTo(Mathf.RoundToInt(a.localPosition.y * 100f));
@@ -1779,7 +1781,7 @@ namespace GameCore.Actors
         /// away from the selector) — they lean in to reach it.</summary>
         private bool NextPickIsDeep(LocationData location, Vector3 slotFlat, Vector3 toAisle)
         {
-            var order = PickOrder(FindPickFacePallet(location, location.PalletId));
+            var order = PickOrder(FindPickFacePallet(location, location.PalletId), transform.position);
             if (order.Count == 0) return false;
             return Vector3.Dot(Flat(order[0].position - slotFlat, 0f), toAisle) < 0f;
         }

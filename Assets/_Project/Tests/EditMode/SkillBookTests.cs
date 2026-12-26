@@ -17,10 +17,11 @@ public class SkillBookTests
         var g = new EmployeeGrowth(); Assert.AreEqual("First fill Pedal Down.", SkillBook.WhyNot(g, 6, eye));
         for (int i = 0; i < 2; i++) Assert.IsTrue(SkillBook.Spend(g, 6, "sel.pedal_down"));
         Assert.IsFalse(SkillBook.Spend(g, 6, "sel.eagle_eye"));
-        Assert.IsTrue(SkillBook.Spend(g, 6, "sel.pedal_down")); Assert.IsTrue(SkillBook.Spend(g, 6, "sel.eagle_eye")); Assert.AreEqual(2, SkillBook.Left(g, 6));
+        Assert.IsTrue(SkillBook.Spend(g, 6, "sel.pedal_down")); Assert.IsTrue(SkillBook.Spend(g, 6, "sel.eagle_eye")); Assert.AreEqual(1, SkillBook.Left(g, 6));
         Assert.AreEqual("Full.", SkillBook.WhyNot(g, 6, SkillBook.Get("sel.pedal_down")));
         Assert.AreEqual("No points left.", SkillBook.WhyNot(g, 4, eye));
-        SkillBook.Retrain(g); Assert.AreEqual(6, SkillBook.Left(g, 6));
+        SkillBook.Retrain(g); Assert.AreEqual(5, SkillBook.Left(g, 6)); Assert.AreEqual(0, SkillBook.Left(g, 1)); Assert.AreEqual(1, SkillBook.Left(g, 2)); Assert.AreEqual(19, SkillBook.Left(g, 20));
+        Assert.IsFalse(SkillBook.Spend(g, 1, "sel.pedal_down"));
     }
 
     [Test] public void APointComesBackOnlyFromTheEndOfALine()

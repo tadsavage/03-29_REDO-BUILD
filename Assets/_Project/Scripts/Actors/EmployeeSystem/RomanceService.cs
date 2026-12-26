@@ -158,7 +158,7 @@ public partial class RomanceService : MonoBehaviour
             var a = Find(x.a); var b = Find(x.b);
             if (a == null || b == null) { s.romances.RemoveAt(i); continue; }
             bool taken = (x.stage < RomanceStage.Couple && (TakenAtHome(x.a) || TakenAtHome(x.b))) || Going(x.a) > 1 || Going(x.b) > 1;
-            switch (RomanceRules.Day(x, day, taken, Random.value))
+            switch (RomanceRules.Day(x, day, taken, Random.value, Mathf.Max(TraitEffects.Love(a.Record), TraitEffects.Love(b.Record))))
             {
                 case RomanceTurn.Begins: x.stage = RomanceStage.Affair; x.since = day; break;
                 case RomanceTurn.Fizzles: s.romances.RemoveAt(i); break;
@@ -223,6 +223,7 @@ public partial class RomanceService : MonoBehaviour
                 if (RomanceRules.Has(o, cheater) && RomanceRules.Other(o, cheater) != lover) { jealous = RomanceRules.Other(o, cheater); break; }
                 if (RomanceRules.Has(o, lover) && RomanceRules.Other(o, lover) != cheater) { jealous = RomanceRules.Other(o, lover); (cheater, lover) = (lover, cheater); break; }
             }
+        if (how == Showdown.Yelling && TraitEffects.SwingsFirst(Find(cheater), Find(jealous ?? lover))) how = Showdown.FistFight;
         if (jealous == null && how == Showdown.Shooting) how = Showdown.FistFight;
         State.dramas.Add(new Drama { cheater = cheater, lover = lover, jealous = jealous, how = (int)how, day = day });
     }

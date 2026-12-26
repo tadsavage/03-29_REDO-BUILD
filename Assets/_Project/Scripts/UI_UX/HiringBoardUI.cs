@@ -633,15 +633,18 @@ public class HiringBoardUI : MonoBehaviour, IUIPanel
                 info.Add(chip);
             }
 
-        var strChip = new Label("+  " + c.strength);
-        strChip.AddToClassList("hb-chip");
-        AttachTooltip(strChip, HiringTraitLoader.GetDescription(c.strength));
-        if (lead == null) info.Add(strChip);
-        var weakChip = new Label("−  " + c.weakness);
-        weakChip.AddToClassList("hb-chip");
-        weakChip.AddToClassList("hb-chip-weak");
-        AttachTooltip(weakChip, HiringTraitLoader.GetDescription(c.weakness));
-        if (lead == null) info.Add(weakChip);
+        // Who they are (2026-12-26). A supervisor's card is full of leadership already: only the tiles there.
+        EmployeeTraits.EnsureTraits(c.record);
+        VisualElement small = null;
+        if (lead != null) info.Add(small = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 5f } });
+        foreach (var t in c.record.traits)
+        {
+            var line = lead != null ? TraitUI.Tile(t, 28f) : TraitUI.Line(t, 28f, 14, 0);
+            line.pickingMode = PickingMode.Position;
+            if (lead != null) line.style.marginRight = 5f; else line.style.marginBottom = 5f;
+            AttachTooltip(line, (lead != null ? EmployeeTraits.Name(t) + ": " : "") + EmployeeTraits.Description(t.pair, t.good));
+            (small ?? info).Add(line);
+        }
         if (c.record.role.Normalize() == EmployeeRole.Security)
         {
             var style = GuardPatrolRules.Style(c.record);

@@ -7,10 +7,21 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: TRAITS, BONUS WHEEL, ROOKIE HABITS, THEFT (skills round 2A) - compiled 0 errors, EditMode 760/761 (the old `WallHeights`), seen in Play, committed
+
+- Design `docs/superpowers/specs/2026-12-26-employee-skills-round2-design.md` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. 2B (second jobs) and 2C (skill trees for the other jobs) only after he has played 2A; the union comes LAST, with its own design.
+- **First skill point at level 2, none at level 1** (his rule). Whoever already spent the old first point keeps the skill and gets the next point one level later (`SkillBook.Left`).
+- 27 trait pairs. Every 5th level = one spin of the wheel (swap a trait). Traits also come from life (`TraitLife`), rookies have bad habits, some people steal a case (never the last one of a slot); the alert comes the next morning, a named thief gets a write-up that ends in a final warning.
+- Code `Scripts/Actors/EmployeeSystem/`: `EmployeeTraits` (the pairs), `Growth/TraitRules` (numbers, tested), `TraitEffects` (what they do, asked by the other systems), `TraitWheel`, `TraitLife`; `UI_UX/TraitUI`, `TraitWheelUI`. Icons, sounds: `python Art/Tools/skill_icons.py`, `levelup_fx.py` (rerunning rewrites old icons slightly: restore those). `HiringTraitLoader`, `strengths.json`, `weaknesses.json` are gone.
+- 3 days with 10 rookies at 5x: 8 orders / 59 pallets shipped, 10 late or fined ($22,260), cash 159k to 17k, levels 2 to 5, 19 shows and 1 spin by themselves, 5 accidents (round 1: 4 / 48 shipped, 6 fined, 16 shows, 2 accidents). One theft by itself. One run each: too few to call either better.
+- Seen in Play: old save, wheel, Hiring Board, Staff Files, info card, skill window; theft takes exactly 1 case from slot and pallet; save + load with thefts and a waiting spin; morning alerts, write-up, HR meeting (thefts set by hand, the decision called by command).
+- NOT seen: a real mouse, sounds by ear, a named theft by itself, each trait's effect on screen, a HAL block, 4:3, a standalone build.
+- Testing: an accident window pauses the game until OK is pressed, so an unattended run stops there.
+
 ## 2026-12-26: JUMP IN (V): THE BOSS PUTS ON A VEST - compiled 0 errors, EditMode 734/735 (the old `WallHeights`), seen in Play, committed
 
 - First V after the Main scene loads: camera sweeps to the boss, they put on a hi-vis vest, say one of three lines, camera swings behind (3.5 m), player takes over. Any key / click skips. Later V: straight in, vest on. An F9 in the same session does not play it again.
-- Spec / plan `docs/superpowers/{specs,plans}/2026-12-26-boss-vest-intro*`. `Actors/BossIntroRules` (timing, lines, orbit; tested; a new line = one case + `Lines`), `JumpInPlayer.Intro.cs` (camera, arms by code), `BossVest` (cut out of the boss's own torso mesh in two halves; works on any humanoid with Read/Write on, so `_MainRig.fbx` has it on now).
+- Spec / plan `docs/superpowers/{specs,plans}/2026-12-26-boss-vest-intro*`. `Actors/BossIntroRules` (timing, lines, orbit; tested; a new line = one case + `Lines`), `JumpInPlayer.Intro.cs` (camera, arms by code), `BossVest` (since later that day the CREW'S vest `Male_Vest_Safety-Orange`, fitted to the suit and split in two halves; tie and collar are tucked under it while both halves are on).
 - Seen in Play (started by command, game paused): the whole scene, leaving in the middle, second V. NOT seen: the skip by a real key or click, the other two lines on screen, a wall close to the boss, a standalone build.
 
 ## 2026-12-26: JUMP IN (V): SOLID WAREHOUSE, STAIRS, REAL JUMP - compiled 0 errors, EditMode 730/731 (the old `WallHeights`), seen in Play, committed
@@ -46,7 +57,7 @@
 ## 2026-12-25: LEVELS, EXPERIENCE, SKILL TREES, LEVEL-UP SHOW (round 1) - compiled 0 errors, EditMode 696/697 (the old `WallHeights`), seen in Play, NOT committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-25-employee-skills*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Round 2 = traits every 5th level, second jobs, Self-Starter ("Not available yet" now); the union comes LAST. Both only after he has played round 1.
-- Everybody is hired at level 1, top 20, 1 point a level. A skill opens when the one above it is full (yellow line). People in old saves keep their level.
+- Everybody is hired at level 1, top 20, 1 point a level from level 2 on. A skill opens when the one above it is full (yellow line). People in old saves keep their level.
 - Code `Scripts/Actors/EmployeeSystem/Growth/`: `GrowthRules` (numbers, tested), `SkillBook` (trees and texts, tested), `GrowthService` (`Award` = the only place people level up), `SkillEffects` (factors, asked by the driving / picking code), `SkillActions` (skills that do something). `UI_UX/SkillTreeUI.cs` = Staff > Skills, `LevelUpShow.cs` + `GlassShards.cs` = the show (Menu > Settings: every level / every 5th / card only; test: `LevelUpShow.Test(record)`). Icons, sounds: `python Art/Tools/skill_icons.py`, `levelup_fx.py`.
 - A new skill = one line in `SkillBook` + where it works. `EmployeeRecord.skill` is only worked out from the level now: never add to it.
 - FIXED on the way: the first Hiring Board had NO order selectors (nine guaranteed jobs threw all eight out); at least 4 stay (`HiringService.SelectorsKept`).
@@ -496,7 +507,7 @@
 - Data vs look: `HudCatalog` (departments + actions, tested by `HudCatalogTests`), `HudActionsRuntime` (opens / is-open / badge per action id), `DepartmentDockLayout` (draws, `Resources/UI/HudDock.uss`). Layout B or C = a new presenter over the same catalog.
 - Keys: `KeyBindings` gained Dept* / BuildMode / DevOverlay; the old per-window actions default to None and `MigrateToHudV2` deletes their saved rebinds once (PlayerPrefs `Keys.HudV2`). Tested.
 - Build mode: the build bar lives in the dock's build slot (a strip above the dock), item lists open above it (`PositionSubmenuNow`). The old Tool Bars rail, its six spare bars and the mode tabs were DELETED 2026-12-20 after Mr Savage tried the dock (BuildMenu.uxml now holds only the build bar + mini dock schedule; `HudMode` is Build / Play only).
-- Top bar: "Your score: N (left of the capital, `PlayerScoreHud`, gold while beating HAL; ONE click opens the HAL summary window, whose header now lists time left, HAL's best and your best) | $capital | Today: +/-$profit | time | Rep: New (instead of red Unknown(0)) | Pause 1x 2x 3x | MENU". The 1/4, 1/2, 5x, 8x speeds, the FPS card (DevHud) and the OPEN ORDERS card show only with the dev overlay. A speed with no visible button lights nothing.
+- Top bar: "Your score: N (left of the capital, `PlayerScoreHud`, gold while beating HAL; ONE click opens the HAL summary window, whose header now lists time left, HAL's best and your best) | $capital | Today: +/-$profit | time | Rep: New (instead of red Unknown(0)) | speeds | MENU". Speeds (2026-12-26, Mr Savage): Pause, 1/4, 1/2, 1x, 2x, 5x, 10x, always shown; 3x and 8x are gone. The DevHud FPS card and the OPEN ORDERS card show only with the dev overlay. A speed with no button (HAL at 3x) lights nothing.
 - Tray cards dock LEFT or RIGHT only now (the centre is the dock); a card saved in the centre moves right.
 - Known: with the dev overlay on, the dock is ~150 px wider and pushes the dock schedule partly off the right edge; on 4:3 screens the tray is too narrow (panel is 1920 wide at 16:9 only). Not tested by hand: real key presses and mouse hover/press animations.
 

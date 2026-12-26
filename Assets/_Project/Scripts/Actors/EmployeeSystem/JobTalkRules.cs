@@ -37,9 +37,9 @@ public static class JobTalkRules
     public const float SulkPace = 0.9f;
     public const float YesLift = 15f, HalfLift = 5f, NoHit = 15f, BrokenPromiseHit = 25f, QuitFunHit = 3f;
 
-    public static bool WantsRaise(JobTalk t, float paid, int daysHere, int skillLevel, int day) =>
+    public static bool WantsRaise(JobTalk t, float paid, int daysHere, int skillLevel, int day, float gap = 1f) =>
         !t.asking && t.promiseDay == 0 && t.stage < 3 && t.quitAtMinute == 0 && daysHere >= AskAfterDays && paid < AskUnderPaid
-        && (t.lastAskDay == 0 || skillLevel > t.lastAskLevel || day - t.lastAskDay >= AskAgainDays);
+        && (t.lastAskDay == 0 || skillLevel > t.lastAskLevel || day - t.lastAskDay >= AskAgainDays * gap);
 
     /// <summary>A little over the going rate, and never less than 5% more, in quarters.</summary>
     public static float RaiseTo(float wage, float goingRate) => Mathf.Ceil(Mathf.Max(goingRate * 1.02f, wage * 1.05f) * 4f - 0.001f) / 4f;

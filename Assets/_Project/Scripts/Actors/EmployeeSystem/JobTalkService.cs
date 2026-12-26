@@ -96,7 +96,7 @@ public static class JobTalkService
         bool promised = next != null;
         if (!promised)
             foreach (var e in crew)
-                if (JobTalkRules.WantsRaise(Of(e.Record), EmployeeFeelings.Paid(e.Record), day - e.Record.hireGameDay, e.Record.skillLevel, day)
+                if (JobTalkRules.WantsRaise(Of(e.Record), EmployeeFeelings.Paid(e.Record), day - e.Record.hireGameDay, e.Record.skillLevel, day, TraitEffects.RaiseGap(e.Record))
                     && (!RomanceService.IsMarried(e.Record) || Random.value < RomanceRules.MarriedRaise)
                     && (next == null || EmployeeFeelings.Paid(e.Record) < EmployeeFeelings.Paid(next.Record))) next = e;
         if (next == null) return;
@@ -151,6 +151,7 @@ public static class JobTalkService
                 break;
             default:
                 EmployeeCareer.Note(r, promised ? "Was promised a raise and did not get it" : a == RaiseAnswer.Ignored ? "Asked for a raise and got no answer" : "Was turned down for a raise", 2);
+                if (promised) TraitLife.PromiseBroken(r);
                 string first = a == RaiseAnswer.Ignored ? $"{name} got no answer about the raise" : $"{name} did not get the raise";
                 SystemsLogWindow.LogWarning(first + how switch
                 {

@@ -88,7 +88,8 @@ public static class SkillBook
     private static SkillRank Entry(EmployeeGrowth g, string id) { if (g?.skills != null) foreach (var x in g.skills) if (x.id == id) return x; return null; }
     public static int Rank(EmployeeGrowth g, string id) => Entry(g, id)?.n ?? 0;
     public static int Spent(EmployeeGrowth g) { int n = 0; if (g?.skills != null) foreach (var x in g.skills) n += x.n; return n; }
-    public static int Left(EmployeeGrowth g, int level) => Mathf.Max(0, Mathf.Clamp(level, 1, GrowthRules.Top) - Spent(g));
+    /// <summary>One point for each level gained: a new hire at level 1 has none, the first comes at level 2 (Mr Savage, 2026-12-26). What somebody has learned already stays.</summary>
+    public static int Left(EmployeeGrowth g, int level) => Mathf.Max(0, Mathf.Clamp(level, 1, GrowthRules.Top) - 1 - Spent(g));
 
     public static bool IsOpen(EmployeeGrowth g, Skill s) { var a = Above(s); return a == null || Rank(g, a.id) >= a.max; }
 

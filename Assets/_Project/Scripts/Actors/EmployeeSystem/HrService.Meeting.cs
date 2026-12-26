@@ -36,7 +36,7 @@ public partial class HrService
     public static bool InMeeting => s_meeting != null;
 
     /// <summary>The step this sheet leads to if the boss just signs.</summary>
-    public static HrStep NextStep(EmployeeRecord r, WriteUp w) => HrRules.Next(Of(r).step, w.what);
+    public static HrStep NextStep(EmployeeRecord r, WriteUp w) => HrRules.Next(Of(r).step, w.what, w.soft);
 
     private static EmployeeIdentity HrAtDesk()
     {

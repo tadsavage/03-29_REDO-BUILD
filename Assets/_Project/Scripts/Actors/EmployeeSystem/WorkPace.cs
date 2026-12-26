@@ -29,7 +29,7 @@ public static class WorkPace
         float mt = m < 50f ? Mathf.Lerp(MoraleFloor, 1f, m / 50f) : Mathf.Lerp(1f, MoraleTop, (m - 50f) / 50f);
         float f = Mathf.Clamp(r.fatigue, 0f, 100f);
         float ft = f <= FatigueStart ? 1f : Mathf.Lerp(1f, FatigueFloor, (f - FatigueStart) / (100f - FatigueStart));
-        float p = mt * ft * (JobTalkService.IsSulking(r) ? JobTalkRules.SulkPace : 1f) * SurveyService.PaceFactor(r) * RomanceService.PaceFactor(r) * SupervisorService.PaceFactor(r) * SupervisorTalks.PaceFactor(r);
+        float p = mt * ft * (JobTalkService.IsSulking(r) ? JobTalkRules.SulkPace : 1f) * SurveyService.PaceFactor(r) * RomanceService.PaceFactor(r) * SupervisorService.PaceFactor(r) * SupervisorTalks.PaceFactor(r) * TraitEffects.Pace(r);
         return float.IsNaN(p) ? 1f : Mathf.Clamp(p, Min, Max) * SkillActions.CrewPace(r);   // a good leader or a Hype Man gets more than the usual top out of people
     }
 

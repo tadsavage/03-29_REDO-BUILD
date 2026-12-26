@@ -90,7 +90,7 @@ public partial class BreakActivity
                 _pressAt = _vm.ButtonPoint(_sale.slot);
                 _vm.Press(_sale.slot, true);
                 FloatingMoneyText.ShowText(_vm.Face + Vector3.up * 0.9f, $"+${_sale.product.Price}", new Color(0.35f, 1f, 0.45f));
-                _vendStuck = Random.value < VendingRules.StuckChance;
+                _vendStuck = Random.value < TraitEffects.VendingSticks(_e.Record, VendingRules.StuckChance);
                 _vm.Drop(_sale.slot, _sale.product, _vendStuck);
                 _vend = Vend.Wait; _vendLeft = _vendStuck ? 1.6f : 4f;
                 break;

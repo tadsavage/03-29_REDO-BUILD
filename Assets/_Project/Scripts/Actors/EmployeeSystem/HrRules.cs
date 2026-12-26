@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>What somebody can be written up for. Saved as numbers: append only.</summary>
-public enum Infraction { Late, NoShow, Reckless, HurtCoworker, Inaccurate, Slacking, Harassment, Fighting }
+public enum Infraction { Late, NoShow, Reckless, HurtCoworker, Inaccurate, Slacking, Harassment, Fighting, Theft }
 
 /// <summary>The steps of the ladder. Saved as numbers: append only.</summary>
 public enum HrStep { None, Verbal, Written, WrittenTwo, Final, Termination }
@@ -24,6 +24,7 @@ public class WriteUp
     public bool open = true;           // still has to see HR
     public bool letOff;                // the boss tore it up
     public bool sentHome;              // HR was not there: went home over it once
+    public bool soft;                  // a Smooth Talker: ends a step lower
 }
 
 /// <summary>Saved on <see cref="EmployeeRecord.hr"/>.</summary>
@@ -66,12 +67,14 @@ public static class HrRules
     /// <summary>12 to 90 minutes; at most 30 when nobody else can do their job.</summary>
     public static int LateMinutes(float roll, bool alone) => Mathf.RoundToInt(Mathf.Lerp(12f, alone ? 30f : 90f, roll * roll));
 
+    /// <param name="factor">Level and traits (TraitEffects.Late); 0 = always there. However bad it gets, both together stay under <see cref="TraitRules.MostPerShift"/>.</param>
     /// <summary>0 = on time, -1 = not coming, else minutes late. Nobody stays away who is the only one for the job.</summary>
-    public static int RollShift(float morale, float fatigue, bool scared, bool alone, float extraNoShow, float roll, float size)
+    public static int RollShift(float morale, float fatigue, bool scared, bool alone, float extraNoShow, float roll, float size, float factor = 1f)
     {
-        float gone = alone ? 0f : NoShowChance(morale, fatigue, scared) + extraNoShow;
+        if (factor <= 0f) return 0;
+        float gone = alone ? 0f : Mathf.Min(TraitRules.MostPerShift, NoShowChance(morale, fatigue, scared) * factor + extraNoShow);
         if (roll < gone) return -1;
-        return roll < gone + LateChance(morale, fatigue, scared) ? LateMinutes(size, alone) : 0;
+        return roll < Mathf.Min(Mathf.Max(gone, TraitRules.MostPerShift), gone + LateChance(morale, fatigue, scared) * factor) ? LateMinutes(size, alone) : 0;
     }
 
     // ── on the floor, per hour worked ─────────────────────────────────────────────────────────────────────
@@ -95,12 +98,15 @@ public static class HrRules
     public static HrStep StartsAt(Infraction i) => i switch
     {
         Infraction.NoShow or Infraction.HurtCoworker or Infraction.Harassment => HrStep.Written,
-        Infraction.Fighting => HrStep.Final,
+        Infraction.Fighting or Infraction.Theft => HrStep.Final,
         _ => HrStep.Verbal,
     };
 
     /// <summary>One step up from where they stand, but never softer than this infraction deserves.</summary>
     public static HrStep Next(HrStep now, Infraction i) => (HrStep)Mathf.Min((int)HrStep.Termination, Mathf.Max((int)StartsAt(i), (int)now + 1));
+
+    /// <summary>The step a sheet leads to; a soft one a step less, but never less than a verbal warning.</summary>
+    public static HrStep Next(HrStep now, Infraction i, bool soft) => soft ? (HrStep)Mathf.Max((int)HrStep.Verbal, (int)Next(now, i) - 1) : Next(now, i);
 
     public static HrStep Harder(HrStep s) => (HrStep)Mathf.Min((int)HrStep.Termination, (int)s + 1);
 
@@ -129,7 +135,7 @@ public static class HrRules
     public static string Name(Infraction i) => i switch
     {
         Infraction.Late => "Late for work", Infraction.NoShow => "No call, no show", Infraction.Reckless => "Unsafe work", Infraction.HurtCoworker => "Hurt a coworker",
-        Infraction.Inaccurate => "Careless mistake", Infraction.Slacking => "Slacking off", Infraction.Harassment => "Sexual harassment", _ => "Fighting",
+        Infraction.Inaccurate => "Careless mistake", Infraction.Slacking => "Slacking off", Infraction.Harassment => "Sexual harassment", Infraction.Theft => "Stealing", _ => "Fighting",
     };
 
     // ── in the meeting ────────────────────────────────────────────────────────────────────────────────────
@@ -165,7 +171,7 @@ public static class HrRules
 
     public static float LikedChange(Infraction i) => i switch
     {
-        Infraction.NoShow => -4f, Infraction.HurtCoworker => -12f, Infraction.Harassment => -14f, Infraction.Fighting => -6f, Infraction.Slacking => -3f, Infraction.Late => -1f, _ => 0f,
+        Infraction.NoShow => -4f, Infraction.HurtCoworker => -12f, Infraction.Harassment => -14f, Infraction.Fighting => -6f, Infraction.Theft => -10f, Infraction.Slacking => -3f, Infraction.Late => -1f, _ => 0f,
     };
 
     /// <summary>Per day: cheerful people are easier to like, sour ones wear everybody out.</summary>

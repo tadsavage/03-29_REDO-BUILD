@@ -36,14 +36,15 @@ public static class RomanceRules
     public const float MarriedRaise = 0.5f, MarriedQuit = 0.08f, SpouseWalks = 0.3f;
     public const float FistChance = 0.18f, GunChance = 0.02f;
 
-    public static RomanceTurn Day(Romance r, int day, bool taken, float roll)
+    /// <param name="luck">A Smooth Talker makes it likelier that a crush goes somewhere.</param>
+    public static RomanceTurn Day(Romance r, int day, bool taken, float roll, float luck = 1f)
     {
         int days = day - r.since;
         switch (r.stage)
         {
             case RomanceStage.Crush:
                 if (days < CrushDays) return RomanceTurn.Nothing;
-                return roll < CrushOn ? RomanceTurn.Begins : roll < CrushOn + CrushOff ? RomanceTurn.Fizzles : RomanceTurn.Nothing;
+                return roll < CrushOn * luck ? RomanceTurn.Begins : roll < CrushOn * luck + CrushOff ? RomanceTurn.Fizzles : RomanceTurn.Nothing;
             case RomanceStage.Affair:
                 if (days < AffairDays) return RomanceTurn.Nothing;
                 float found = taken ? FoundOutTaken : FoundOut;
