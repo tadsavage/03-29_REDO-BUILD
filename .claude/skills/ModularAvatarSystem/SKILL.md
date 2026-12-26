@@ -350,3 +350,11 @@ The preset file must be UTF-8 without a BOM (PowerShell 5.1 `Set-Content -Encodi
 - Eyelids: the new head's eyes are big, so `FaceExpressionController` multiplies its lid angles, and its lids hinge eye to eye (with the head). About the body's axis one eye popped open in a blink whenever the head was turned. A new big-eyed head needs its own gain.
 - Test a face with `UseUnscaledTime = true` on a paused game; sunglasses hide the eyes (override `glasses` = "").
 - Seen in Play: all 13 bare, hard hat, cap; on a crew from a save (looks chosen by themselves), a hair swap on a live worker, blinks with the head turned. NOT seen: the Pimp My Employee window itself, every hat model, hair against the shoulders in every work pose, a standalone build.
+
+## Addendum 2026-12-25 - cold gear (freezer / cooler clothes)
+- Own FBX per body, NOT in the master: `2. FBX/Female_ColdGear.fbx` / `Male_ColdGear.fbx` (67 meshes + the rig). Rebuild: `save.py` on a base .blend (body + rig, no other clothes) -> `Art/ColdGear/<Gender>_ColdGear.blend`, then `export.py`, then Scan and Update of the gear parts only (Finalize All also rewrites every other part).
+- `AvatarPartAsset.wornIn` (`GearClimate` flags): None = everyday. `Build` ignores parts with a climate in its random picks (`SlotsFor(gender, everydayOnly: true)`), so new gear never changes anybody's everyday look; an override by name still works. A new mesh gets its climate from its name (`ColdGearRules.FromName`: Freezer*, Cooler*, Beanie*, Balaclava*, Scarf*), only the first time it is scanned.
+- `ColdWardrobe` sits on the "ModularAvatar" object: adds gear renderers on the live skeleton (`ModularAvatarAssembler.PutOn`, fitted once on a body at REST, then bones by name), switches the everyday part objects off, and gives them back. Outfit = seed from guid + climate, weights from the AOD.
+- `HairUnderKnit` presses any hair in under a stocking cap; a mask hides hair, glasses, face.
+- Headgear must be fitted over ALL women's heads (`gearlib.Body.hbvh`): fitted to one, skin showed at the back of another.
+- What one garment covers of another inside the same mesh (hoodie under a vest) has to be left out, or it comes through in a pose.

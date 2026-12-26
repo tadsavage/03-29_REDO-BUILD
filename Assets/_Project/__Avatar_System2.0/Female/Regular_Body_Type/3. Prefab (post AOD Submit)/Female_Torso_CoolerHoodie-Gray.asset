@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e9e232887a9b4645b1f651208bf32a4, type: 3}
+  m_Name: Female_Torso_CoolerHoodie-Gray
+  m_EditorClassIdentifier: GameCore.Simulation::AvatarPartAsset
+  objectName: Female_Torso_CoolerHoodie-Gray
+  gender: female
+  slot: torso
+  variant: CoolerHoodie-Gray
+  finalizedPrefab: {fileID: 4818665033673427268, guid: 6d0408c9c6339984b98d491511f01c4c, type: 3}
+  allowedRoles: 
+  colorVariants: []
+  defaultWeight: 50
+  verifiedInGame: 1
+  hiddenBodySlots: []
+  wornIn: 1

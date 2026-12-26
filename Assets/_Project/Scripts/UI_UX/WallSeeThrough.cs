@@ -138,6 +138,7 @@ public class WallSeeThrough : MonoBehaviour
         if (seeThrough) CollectOccluders(_shouldGhost);
         CollectRoof(_shouldGhost, seeThrough);
         CoolingService.SeeThroughWithRoof(_shouldGhost);
+        GameCore.Building.Roof.RoofService.Instance?.GetComponent<GameCore.Building.Roof.RoofDecor>()?.SeeThroughWithRoof(_shouldGhost);
 
         if (_shouldGhost.Count == 0) RestoreAll();
         else Apply(_shouldGhost);

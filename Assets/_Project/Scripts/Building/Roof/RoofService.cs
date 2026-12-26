@@ -279,6 +279,7 @@ namespace GameCore.Building.Roof
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
+            gameObject.AddComponent<RoofDecor>();
             _mats = new[]
             {
                 Resources.Load<Material>("Materials/Roof/RoofMembrane"),

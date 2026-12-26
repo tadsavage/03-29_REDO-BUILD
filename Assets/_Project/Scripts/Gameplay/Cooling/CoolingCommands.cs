@@ -46,6 +46,7 @@ public class SellCoolingCommand : CoolingCommand
         _sold = CoolingService.Get(_id);
         if (_sold == null) return;
         _paid = CoolingService.SellValue(_sold, Money);
+        CoolingRules.Cancel(_sold);
         CoolingService.Remove(_sold);
         if (_paid > 0) Money.Refund(_paid, MoneyLine);
     }

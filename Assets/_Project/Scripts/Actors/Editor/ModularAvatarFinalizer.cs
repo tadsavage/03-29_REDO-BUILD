@@ -77,6 +77,7 @@ public static class ModularAvatarFinalizer
         asset.defaultWeight = rawPart.defaultWeight;
         asset.verifiedInGame = rawPart.verifiedInGame;
         asset.hiddenBodySlots = new System.Collections.Generic.List<string>(rawPart.hiddenBodySlots);
+        asset.wornIn = rawPart.wornIn;
 
         if (isNew) AssetDatabase.CreateAsset(asset, assetPath);
         EditorUtility.SetDirty(asset);
@@ -126,6 +127,7 @@ public static bool TryUpdateFromRawSource(AvatarPartLibrary lib, AvatarPartAsset
             defaultWeight  = asset.defaultWeight,
             verifiedInGame = asset.verifiedInGame,
             hiddenBodySlots = asset.hiddenBodySlots,
+            wornIn         = asset.wornIn,
         };
 
         return TryFinalize(lib, rawMatch, out error, out _);

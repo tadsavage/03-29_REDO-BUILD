@@ -219,6 +219,12 @@ public class MoveState : PlacementStateBase
             _fsm.EnterCooling(cooler);
             return;
         }
+        if (Mouse.current.leftButton.wasPressedThisFrame && !_raycast.IsPointerOverUI && RoofLadder.UnderMouse() is { } ladder)
+        {
+            ClearHoverHighlight();
+            _fsm.EnterLadder(ladder);
+            return;
+        }
 
         // Must hit an object and not be over UI
         if (_raycast.HitObject == null || _raycast.IsPointerOverUI)

@@ -17,7 +17,7 @@ public class RolePoolConfig : ScriptableObject
     {
         EmployeeRole.InventoryControl, EmployeeRole.Receiver,
         EmployeeRole.Admin, EmployeeRole.Security, EmployeeRole.Supervisor,
-        EmployeeRole.Exterminator, EmployeeRole.HR, EmployeeRole.Mechanic,
+        EmployeeRole.Exterminator, EmployeeRole.HR, EmployeeRole.Mechanic, EmployeeRole.RefrigerationTech,
     };
 
     [Header("Starting Roster (non-OrderSelector)")]

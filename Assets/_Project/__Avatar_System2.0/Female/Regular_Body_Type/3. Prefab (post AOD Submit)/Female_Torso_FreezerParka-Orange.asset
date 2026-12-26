@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e9e232887a9b4645b1f651208bf32a4, type: 3}
+  m_Name: Female_Torso_FreezerParka-Orange
+  m_EditorClassIdentifier: GameCore.Simulation::AvatarPartAsset
+  objectName: Female_Torso_FreezerParka-Orange
+  gender: female
+  slot: torso
+  variant: FreezerParka-Orange
+  finalizedPrefab: {fileID: 563996325054990136, guid: 6ff5f867d2a699c42ba2671a7f152134, type: 3}
+  allowedRoles: 
+  colorVariants: []
+  defaultWeight: 50
+  verifiedInGame: 1
+  hiddenBodySlots: []
+  wornIn: 2

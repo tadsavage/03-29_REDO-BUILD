@@ -121,6 +121,7 @@ public static class FinanceCategory
         EmployeeRole.Security            => (LossPrevention, role.ToString()),
         EmployeeRole.Sanitation          => (Sanitation, role.ToString()),
         EmployeeRole.Mechanic            => (Maintenance, role.ToString()),
+        EmployeeRole.RefrigerationTech   => (Maintenance, role.ToString()),
         EmployeeRole.TruckDriver          => (Transportation, role.ToString()),
 
         EmployeeRole.OrderSelector        => (Wages, FloorWages),

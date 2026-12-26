@@ -19,6 +19,27 @@
 - NOT seen: a real mouse on the tree, a level above 5, most of the "does something" skills firing (Hype Man, Janitor, Plumber, Driver Likes Them), a show upstairs or under the always-on roof, a standalone build; sounds not heard by ear. `Resources/Audio/TugLevelUp1..7` do not exist yet: Tug's line is only text until Mr Savage records them.
 - New hires can arrive up to 95% tired (old rule): with a rookie's higher risk that means accidents on day one.
 
+## 2026-12-25: FREEZER AND COOLER CLOTHES - compiled 0 errors, EditMode 696/697 (the old `WallHeights`), seen in Play, NOT committed
+
+- 134 garments (67 each for men and women, made by code in `Art/ColdGear/source`) in the AOD. Below 36 F everybody in the room wears coat, bib, boots, gloves and cap or ski mask; 36 to 55 F lighter tops, long pants, sometimes boots / gloves / cap. On at once, off after 20 game minutes in the warm. Off in HAL blocks.
+- Code `Scripts/Actors/ModularAvatar/`: `ColdGearRules` (every number, tested), `ColdWardrobe` + `ColdWardrobeService` (over the running avatar, never a rebuild). AOD: "WORN IN" chips per part, badges, Cooler / Freezer filter, "Stocking Cap / Ski Mask" row in Pimp My Employee. Details, rebuild steps: skill `ModularAvatarSystem`, last addendum.
+- Only the four floor jobs with a modular avatar change (selector, receiver, reach truck, dock stocker). Fixed models (supervisor, guard, cleaner, mechanic, techs, office) cannot.
+- Seen in Play (autosave_a, crew hired and room temperature set by command): both sets front and back, walking, jumping, on two machines, change at 20 min, save + load (same outfits), everyday clothes back exactly, AOD window. 12 people in view: no difference in frame time.
+- NOT seen: a HAL block, a gear piece picked by hand for one person, somebody walking through a door between rooms by themselves, breaks / accidents / scenes in the gear, a standalone build. A cap or scarf can clip in a wild pose.
+
+## 2026-12-25: COOLING THAT WORKS, TECHS, ROOF LADDER, ICE - compiled 0 errors, EditMode 660/661, seen in Play, NOT committed
+
+- Spec `docs/superpowers/specs/2026-12-25-cooling-techs-ladder-ice-design.md`. Fans turn, hum close by, ON / OFF per room, outside temperature, setpoint -25 to 60 F, icy panel. 220 kW a unit; stock up to 4x as long at -10 F.
+- **HIDDEN, never put it in any game text (Mr Savage):** a unit with overdue maintenance has half the strength (`CoolingRules.NeglectedStrength`).
+- 32 F and below (`ColdFx`, strongest at -10): frost, icicles, corner ice, sparkles, breath, frosted screen edges (camera inside). Art and sounds: `python Art/Tools/cold_art.py`; model pieces and ladder: `Tools > Cooling > Build Cooling Unit`.
+- Roof Ladder (item 1016, $4,500): `RoofLadders` (his `Models/Ladder_To_Roof.fbx` is untouched), way over the roof = `RoofPath`. Not a grid object: Delete and Move ask it themselves, like the units.
+- `CoolingTechs` = the service company's van (service $3,000, repair $20,000) and our own Refrigeration Tech (`EmployeeRole`, always one on the Hiring Board, parts $500 / $6,000). Poses by code = `TechPoses`, words = `CoolingLines`. No ladder: window + camera, 60 real seconds, then he leaves and keeps $3,000.
+- Gotchas: the NavMesh is baked from every drawn mesh, also on Ignore Raycast: anything effects lay on the floor needs `CoolingUnit.NotFloor(go)` (the frost once cut the break room off). `CrewStage` drops people for whom `BreakService.IsFree` is false. Right after a load the staff list is empty for a moment: never read that as "let go" (`CoolingTechs.Long`).
+- FIXED: a unit was sold by itself when a room was built under it (its wall counted as "no roof").
+- Seen in Play (his autosave, units and most orders by command; the ladder he put up himself with the mouse): everything above, both visits (ladder in time / he gives up), ladder sold and tech fired while on the roof, undo, save + load in a repair, a room without a unit stays 75 F. Frame time 31.9 ms with the ice, 30.7 without.
+- NOT seen: a breakdown or maintenance by itself over days, moving a ladder by mouse, several units broken at once, a HAL block, 4:3, a standalone build; sounds not heard by ear.
+- `RoomLevelTests.WallHeights` fails (expects 4.3, gets 9.0): not from this work, the committed second floor rule changed and the test did not.
+
 ## 2026-12-25: ROOF BUTTON HAS THREE MODES - compiled 0 errors, seen in Play, committed
 
 - Each press: regular (green, fades zoomed in, as before) -> always on (light blue) -> always off (red). `RoofService.Mode` / `Next`, saved in the old `Roof.Show` pref (0 off, 1 regular, 2 always on). Tints: `.roof-mode--*` in `HudDock.uss` and `BuildCatalog.uss`.

@@ -19,7 +19,8 @@ public static class EmployeeGenerator
         {"ADMIN", (20f, 40f) },   // Admin staff
         {"BUYER", (35f, 40f) },   // Back-office buyer (Tad, 2026-12-12: around $35-40 an hour)
         {"SAN",   (13f, 20f) },   // Sanitation worker
-        {"MECH",  (22f, 34f) }    // Mechanic
+        {"MECH",  (22f, 34f) },   // Mechanic
+        {"REFR",  (50f, 55f) }    // Refrigeration tech: ammonia certified, and they know it
     };
 
     // Mon–Fri mask  = bits 1+2+3+4+5 = 0b0111110 = 62
@@ -122,6 +123,7 @@ public static class EmployeeGenerator
         EmployeeRole.Buyer            => "BUYER",
         EmployeeRole.Sanitation       => "SAN",
         EmployeeRole.Mechanic         => "MECH",
+        EmployeeRole.RefrigerationTech => "REFR",
         // OrderSelector, ReachTruckOperator, DockStockerOperator, Receiver, Supervisor
         _                             => "WHSE"
     };

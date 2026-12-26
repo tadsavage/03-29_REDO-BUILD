@@ -27,6 +27,9 @@ public interface IAvatarPart
     /// ModularAvatarAssembler.Build's masking pass.</summary>
     List<string> HiddenBodySlots { get; }
 
+    /// <summary>None = everyday clothes. Cooler / Freezer = only worn there (see <see cref="ColdWardrobe"/>), never picked at random otherwise.</summary>
+    GearClimate WornIn { get; set; }
+
     /// <summary>True once this part has actually been reviewed/submitted through the AOD. For a raw
     /// <see cref="AvatarPartLibrary.Part"/> this is always false (submitting one REMOVES it from the
     /// raw list and produces an <see cref="AvatarPartAsset"/> instead — see AODPanel.Submit); for an

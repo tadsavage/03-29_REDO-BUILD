@@ -185,6 +185,15 @@ public class EmployeeHighlighter : MonoBehaviour
         if (_camera != null) _camera.SetFollowTarget(null);
     }
 
+    /// <summary>This person put other clothes on: draw the outline again, the camera keeps following.</summary>
+    public void LookChanged(EmployeeIdentity identity)
+    {
+        if (identity == null || _current != identity || _root == null) return;
+        foreach (var go in _clones) if (go != null) { go.SetActive(false); Destroy(go); }
+        _clones.Clear();
+        BuildOutline(_root);
+    }
+
     public bool IsHighlighted(EmployeeIdentity identity) => identity != null && _current == identity;
 
     /// <summary>True while someone (or a machine) is currently outlined / followed.</summary>

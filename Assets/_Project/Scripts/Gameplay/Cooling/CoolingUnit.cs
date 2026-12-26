@@ -23,9 +23,14 @@ public class CoolingUnit : MonoBehaviour
     int _hotFrame = -10;
     bool _hot, _shown = true;
     ParticleSystem _smoke;
+    AudioSource _hum;
+    static AudioClip s_humClip;
     MaterialPropertyBlock _tint;
 
     public static GameObject Prefab => s_prefab != null ? s_prefab : s_prefab = Resources.Load<GameObject>("Prefabs/CoolingUnit");
+
+    /// <summary>Left out of the walkable floor. The NavMesh is made from everything drawn: ice and tools on the floor once cut the break room off (2026-12-25).</summary>
+    public static void NotFloor(GameObject go) { var m = go.AddComponent<Unity.AI.Navigation.NavMeshModifier>(); m.ignoreFromBuild = true; m.applyToChildren = true; }
 
     public static CoolingUnit Create(CoolingUnitRecord record)
     {
@@ -36,6 +41,7 @@ public class CoolingUnit : MonoBehaviour
         u.Record = record;
         u.Renderers = go.GetComponentsInChildren<Renderer>(true);
         u._own = u.Renderers[0].sharedMaterial;
+        NotFloor(go);
         foreach (var t in go.GetComponentsInChildren<Transform>(true)) { t.gameObject.layer = 2; if (t.name.StartsWith("Fan")) u._fans.Add(t); }
         u._box = go.GetComponentInChildren<MeshFilter>().sharedMesh.bounds;
         u.Seat();
@@ -59,7 +65,8 @@ public class CoolingUnit : MonoBehaviour
         var roof = RoofService.Instance;
         Show(roof != null && roof.Visible && Roofed && !Carried);
 
-        _speed = Mathf.MoveTowards(_speed, CoolingService.Runs(Record) ? FullSpeed : 0f, FullSpeed * 0.4f * Time.deltaTime);
+        _speed = Mathf.MoveTowards(_speed, Carried ? 0f : CoolingService.FanSpeed(Record) * FullSpeed, FullSpeed * 0.25f * Time.deltaTime);
+        Hum();
         if (!_shown) return;
         if (_speed > 0f) for (int i = 0; i < _fans.Count; i++) _fans[i].Rotate(0f, (i % 2 == 0 ? _speed : -_speed) * Time.deltaTime, 0f, Space.Self);
 
@@ -74,6 +81,25 @@ public class CoolingUnit : MonoBehaviour
         _puff = 0.12f;
         if (_smoke == null) _smoke = MakeSmoke();
         if (_smoke != null) _smoke.Emit(1);
+    }
+
+    /// <summary>An old refrigerator with a big fan on it: only heard from close by, winds up and down with the fans.</summary>
+    void Hum()
+    {
+        bool on = _speed > 1f && Time.timeScale > 0f;
+        if (_hum == null)
+        {
+            if (!on) return;
+            if (s_humClip == null) s_humClip = Resources.Load<AudioClip>("Cold/CoolingHum");
+            if (s_humClip == null) return;
+            _hum = gameObject.AddComponent<AudioSource>();
+            _hum.clip = s_humClip; _hum.loop = true; _hum.playOnAwake = false; _hum.spatialBlend = 1f; _hum.dopplerLevel = 0f;
+            _hum.rolloffMode = AudioRolloffMode.Linear; _hum.minDistance = 5f; _hum.maxDistance = 26f;
+        }
+        if (!on) { if (_hum.isPlaying) _hum.Pause(); return; }
+        float k = _speed / FullSpeed;
+        _hum.volume = 0.55f * Mathf.Sqrt(k); _hum.pitch = Mathf.Lerp(0.55f, 1f, k);
+        if (!_hum.isPlaying) { _hum.time = Record.id * 1.37f % s_humClip.length; _hum.Play(); }
     }
 
     ParticleSystem MakeSmoke()

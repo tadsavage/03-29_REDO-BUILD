@@ -60,6 +60,11 @@ public class PickSlotCameraFocus : MonoBehaviour
 
     public static void EnterFocusView(Vector3 pickSlotWorldPos, Vector3 aisleForward)
     {
+        if (JumpInPlayer.IsActive)
+        {
+            UIToast.Show("Leave jump-in view to focus on a pick slot.", 3f);
+            return;
+        }
         if (_instance == null)
         {
             // HideInHierarchy (Awake adds DontDestroyOnLoad), NOT HideAndDontSave — that survived exiting
@@ -76,6 +81,8 @@ public class PickSlotCameraFocus : MonoBehaviour
         if (_instance != null && _instance._isActive)
             _instance.DoExitFocusView();
     }
+
+    public static bool IsActive => _instance != null && _instance._isActive;
 
     private void DoEnterFocusView(Vector3 pickSlotWorldPos, Vector3 aisleForward)
     {

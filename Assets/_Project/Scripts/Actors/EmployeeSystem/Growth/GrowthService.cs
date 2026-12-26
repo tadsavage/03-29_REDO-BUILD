@@ -69,7 +69,7 @@ public static class GrowthService
 
     /// <summary>Jobs that have no finished work of their own to count: paid by the hour.</summary>
     public static bool ByTheHour(EmployeeRole role) => role is not (EmployeeRole.OrderSelector or EmployeeRole.ReachTruckOperator or EmployeeRole.DockStockerOperator or EmployeeRole.Receiver
-        or EmployeeRole.Mechanic or EmployeeRole.Sanitation or EmployeeRole.Security or EmployeeRole.Buyer or EmployeeRole.HR or EmployeeRole.Supervisor);
+        or EmployeeRole.Mechanic or EmployeeRole.RefrigerationTech or EmployeeRole.Sanitation or EmployeeRole.Security or EmployeeRole.Buyer or EmployeeRole.HR or EmployeeRole.Supervisor);
 
     /// <summary>All points back for $1,000. False = nothing spent, or no money.</summary>
     public static bool Retrain(EmployeeRecord r)

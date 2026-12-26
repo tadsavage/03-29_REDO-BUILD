@@ -151,6 +151,18 @@ public class RaycastController : MonoBehaviour
         // We use QueryTriggerInteraction.Collide so we can hit pallet box colliders (which are triggers)
         // even when they are inside rack shelves or other obstacles.
         bool objectHit; RaycastHit objHit; using (_mRcObj.Auto()) objectHit = Physics.Raycast(ray, out objHit, 500f, dynamicObjectMask, QueryTriggerInteraction.Collide);
+        if (objectHit && JumpInPlayer.IsOwnCollider(objHit.collider))
+        {
+            objectHit = false;
+            float nearest = float.MaxValue;
+            foreach (var candidate in Physics.RaycastAll(ray, 500f, dynamicObjectMask, QueryTriggerInteraction.Collide))
+            {
+                if (JumpInPlayer.IsOwnCollider(candidate.collider) || candidate.distance >= nearest) continue;
+                objHit = candidate;
+                nearest = candidate.distance;
+                objectHit = true;
+            }
+        }
         bool groundHit; RaycastHit hit; using (_mRcGround.Auto()) groundHit = Physics.Raycast(ray, out hit, 999f, dynamicGroundMask, QueryTriggerInteraction.Ignore);
 
         HasHit = objectHit || groundHit;

@@ -36,7 +36,7 @@ public class ShiftManagerPanel : IUIPanel
     private static readonly EmployeeRole[] RoleOrder =
     {
         EmployeeRole.OrderSelector, EmployeeRole.Receiver, EmployeeRole.ReachTruckOperator, EmployeeRole.DockStockerOperator,
-        EmployeeRole.Buyer, EmployeeRole.HR, EmployeeRole.Supervisor, EmployeeRole.Sanitation, EmployeeRole.Mechanic,
+        EmployeeRole.Buyer, EmployeeRole.HR, EmployeeRole.Supervisor, EmployeeRole.Sanitation, EmployeeRole.Mechanic, EmployeeRole.RefrigerationTech,
     };
 
     private static readonly Color[] RoleColors =
@@ -213,6 +213,7 @@ public class ShiftManagerPanel : IUIPanel
         EmployeeRole.HR => "HUMAN RESOURCES",
         EmployeeRole.Supervisor => "SUPERVISORS",
         EmployeeRole.Mechanic => "MECHANICS",
+        EmployeeRole.RefrigerationTech => "REFRIGERATION",
         _ => role.DisplayName().ToUpperInvariant(),
     };
 

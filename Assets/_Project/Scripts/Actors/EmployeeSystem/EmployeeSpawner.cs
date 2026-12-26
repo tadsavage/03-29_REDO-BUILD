@@ -40,6 +40,9 @@ public class EmployeeSpawner : MonoBehaviour
              "random assembly. IC and TruckDriver now have a Female counterpart too (2026-09-21) — " +
              "IC used to be hardcoded female-only and TruckDriver used a single unisex model.")]
     [SerializeField] private GameObject _bossAvatarModel;
+    public GameObject BossAvatarModel => _bossAvatarModel;
+    public RuntimeAnimatorController WorkerAnimatorController =>
+        _workerMalePrefab != null ? _workerMalePrefab.GetComponentInChildren<Animator>(true)?.runtimeAnimatorController : null;
     [SerializeField] private GameObject _exterminatorAvatarModel;
     [SerializeField] private GameObject _icAvatarModel;
     [SerializeField] private GameObject _icAvatarModelFemale;
@@ -672,6 +675,9 @@ public class EmployeeSpawner : MonoBehaviour
     /// <summary>True if this employee's live look is (or would be) the random modular-part
     /// avatar rather than a fixed pre-rigged FBX — the "Pimp My Employee" editor (AODPanel) only
     /// supports the modular path today, since a fixed FBX has no per-slot parts to swap.</summary>
+    /// <summary>The one-piece model this person has (guards, supervisors, office ...), or null for the crew's modular avatar.</summary>
+    public GameObject FixedModelFor(EmployeeRecord rec) => rec == null ? null : FixedAvatarFor(rec.role, rec.gender, rec.employeeGuid);
+
     public bool UsesModularAvatar(EmployeeRecord rec) =>
         rec != null && _useModularAvatars && FixedAvatarFor(rec.role, rec.gender, rec.employeeGuid) == null;
 
@@ -932,7 +938,7 @@ private static Transform FindDeepByName(Transform parent, string boneName)
 
     /// <summary>Skinned mesh of a worker avatar: a fixed box 4 m across round the body (standing, bending, sitting on a
     /// machine all fit), so frustum culling never hides a visible worker and an off-screen one is not skinned.</summary>
-    private static void UseFixedBounds(SkinnedMeshRenderer smr)
+    public static void UseFixedBounds(SkinnedMeshRenderer smr)
     {
         const float size = 4f;     // metres: covers a 2 m figure even if the root bone sits at the feet
         Transform space = smr.rootBone != null ? smr.rootBone : smr.transform;

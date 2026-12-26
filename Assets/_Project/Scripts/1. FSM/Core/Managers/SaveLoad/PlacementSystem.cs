@@ -659,9 +659,10 @@ public class PlacementSystem : MonoBehaviour
 
                 var rec = ident.Record.Clone();
                 var t = ident.transform;
-                rec.posX = t.position.x;
-                rec.posY = t.position.y;
-                rec.posZ = t.position.z;
+                var stands = CoolingTechs.SavedAt(ident, t.position);   // on the roof: the foot of the ladder
+                rec.posX = stands.x;
+                rec.posY = stands.y;
+                rec.posZ = stands.z;
                 rec.rotY = t.eulerAngles.y;
                 rec.hasSavedPosition = true;
 

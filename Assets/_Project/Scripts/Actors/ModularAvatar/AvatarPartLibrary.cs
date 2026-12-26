@@ -79,6 +79,8 @@ public class AvatarPartLibrary : ScriptableObject
         // is not itself a body slot. See ModularAvatarAssembler.BodySlots / Build's masking pass.
         public List<string> hiddenBodySlots = new();
 
+        public GearClimate wornIn;   // cold gear, see IAvatarPart.WornIn
+
         // Vestigial as of the 2026-09-27 pipeline redesign — a raw Part is ALWAYS unreviewed now
         // (submitting one removes it from AvatarPartLibrary.parts and produces an AvatarPartAsset
         // instead, rather than flipping this bool in place). Kept only so old serialized data
@@ -103,6 +105,7 @@ public class AvatarPartLibrary : ScriptableObject
         List<ColorVariant> IAvatarPart.ColorVariants => colorVariants;
         float IAvatarPart.DefaultWeight { get => defaultWeight; set => defaultWeight = value; }
         List<string> IAvatarPart.HiddenBodySlots => hiddenBodySlots;
+        GearClimate IAvatarPart.WornIn { get => wornIn; set => wornIn = value; }
         bool IAvatarPart.MetadataReviewed => false; // see the field's own comment above
         bool IAvatarPart.VerifiedInGame { get => verifiedInGame; set => verifiedInGame = value; }
         bool IAvatarPart.Nsfw => DirtyDev.IsNsfwName(objectName);   // from the mesh name, see DirtyDev.IsNsfwName
@@ -130,12 +133,12 @@ public class AvatarPartLibrary : ScriptableObject
 
     /// <summary>Distinct slot names available for a gender, in first-seen order. "neutral" parts
     /// (not gender-specific — e.g. hardhat/headphones) count for every gender query.</summary>
-    public List<string> SlotsFor(string gender)
+    public List<string> SlotsFor(string gender, bool everydayOnly = false)
     {
         gender = gender?.ToLower();
         var seen = new List<string>();
         foreach (var p in AllParts)
-            if ((p.Gender == gender || p.Gender == "neutral") && DirtyDev.IsVisible(p.Nsfw) && !seen.Contains(p.Slot))
+            if ((p.Gender == gender || p.Gender == "neutral") && !(everydayOnly && p.WornIn != GearClimate.None) && DirtyDev.IsVisible(p.Nsfw) && !seen.Contains(p.Slot))
                 seen.Add(p.Slot);
         return seen;
     }

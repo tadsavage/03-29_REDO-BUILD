@@ -149,14 +149,14 @@ public class FloorView : MonoBehaviour
         foreach (var shell in RoomService.DrawnUpstairs()) Draw(shell, up);
         foreach (var puddle in MessService.DrawnUpstairs()) Draw(puddle, up);
         s_visitors.RemoveAll(v => v == null);
-        foreach (var v in s_visitors) Draw(v, up || !IsUpstairs(v.transform.position));
+        foreach (var v in s_visitors) Draw(v, up || !IsUpstairs(v.transform.position) || CoolingTechs.IsOnRoof(v.transform));
 
         var staff = EmployeeRegistry.Instance;
         if (staff == null) return;
         foreach (var e in staff.All)
         {
             if (e == null) continue;
-            bool hide = !up && IsUpstairs(e.transform.position);
+            bool hide = !up && IsUpstairs(e.transform.position) && !CoolingTechs.IsOnRoof(e.transform);
             if (hide) { _hidden.Add(e); Draw(e.gameObject, false); }
             else if (_hidden.Remove(e)) Draw(e.gameObject, true);
         }
