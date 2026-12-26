@@ -11,8 +11,8 @@ public sealed class JumpInPlayer : MonoBehaviour
     private const float Height = 1.8f;
     private const float Radius = 0.3f;
     private const float EyeHeight = 1.6f;
-    private const float WalkSpeed = 2.4f;
-    private const float RunSpeed = 4.5f;
+    private const float WalkSpeed = 2.88f;   // also the walk / run steps of Resources/JumpIn/JumpInPlayer.controller
+    private const float RunSpeed = 5.4f;
     private const float Gravity = 20f;
     private const float JumpSpeed = 6f;
     private const float InteractDistance = 3f;
@@ -32,7 +32,9 @@ public sealed class JumpInPlayer : MonoBehaviour
     private VolumeProfile _focusProfile;
     private bool _addedVolumeLayer;
     private float _vertical, _yaw, _pitch, _distance, _zoom, _bob;
-    private bool _active, _looking;
+    private bool _active, _looking, _cursorFree, _turnHeld;
+    private float _animSpeed;
+    private static readonly int SpeedParam = Animator.StringToHash("Speed");
     private CursorLockMode _previousLock;
     private bool _previousVisible;
     private static CharacterController s_playerCollider;
@@ -74,8 +76,7 @@ public sealed class JumpInPlayer : MonoBehaviour
         if (!_active) return;
 
         bool blocked = !Application.isFocused || UIInputGuard.IsTextFieldFocused || UIModalGuard.IsCapturing;
-        if (blocked || mouse.rightButton.wasReleasedThisFrame) SetLooking(false);
-        else if (mouse.rightButton.wasPressedThisFrame && !UIInputGuard.IsPointerOverUIToolkit()) SetLooking(true);
+        UpdateLooking(keyboard, mouse, blocked);
 
         if (!blocked)
         {
@@ -95,9 +96,24 @@ public sealed class JumpInPlayer : MonoBehaviour
         else
         {
             if (_steps != null && _steps.isPlaying) _steps.Stop();
-            SetWalking(false);
+            Animate(0f);
         }
         PositionCamera();
+    }
+
+    /// <summary>The mouse turns the view by itself, no button needed (Mr Savage, 2026-12-26). It is an ordinary pointer again while a window is
+    /// open, after E opened a card and after Alt; a click on the world (or Alt) takes it back. The right button always turns.</summary>
+    private void UpdateLooking(Keyboard keyboard, Mouse mouse, bool blocked)
+    {
+        if (blocked) { _turnHeld = false; SetLooking(false); return; }
+        if (keyboard.leftAltKey.wasPressedThisFrame) _cursorFree = !_cursorFree;
+        if (!mouse.rightButton.isPressed) _turnHeld = false;
+        else if (mouse.rightButton.wasPressedThisFrame && !UIInputGuard.IsPointerOverUIToolkit()) _turnHeld = true;
+
+        var panels = UIKeyBindingManager.Instance;
+        bool window = panels != null && (panels.AnyPanelOpen || panels.AnyAuxiliaryOpen);
+        if (!window && _cursorFree && mouse.leftButton.wasPressedThisFrame && !UIInputGuard.IsPointerOverUIToolkit()) _cursorFree = false;
+        SetLooking(_turnHeld || !(_cursorFree || window));
     }
 
     /// <summary>One click of the wheel is 1 here (Input System, uniform scroll); with the platform's own numbers it is 120 on Windows.</summary>
@@ -168,6 +184,8 @@ public sealed class JumpInPlayer : MonoBehaviour
         _distance = _zoom = 0f;
         _vertical = 0f;
         _bob = 0f;
+        _animSpeed = 0f;
+        _cursorFree = _turnHeld = false;
         _previousLock = Cursor.lockState;
         _previousVisible = Cursor.visible;
         _freeLook.enabled = false;
@@ -175,6 +193,7 @@ public sealed class JumpInPlayer : MonoBehaviour
         IsActive = true;
         EnableFocusOverride();
         PositionCamera();
+        UIToast.Show("Mouse = look around, wheel = zoom, hold Shift = run, Alt = free the mouse, V = back.", 6f);
     }
 
     private void EnableFocusOverride()
@@ -239,8 +258,13 @@ public sealed class JumpInPlayer : MonoBehaviour
         foreach (var collider in _visual.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
         _animator = _visual.GetComponent<Animator>();
         if (_animator == null) _animator = _visual.AddComponent<Animator>();
-        _animator.runtimeAnimatorController = spawner.WorkerAnimatorController;
+        var moves = Resources.Load<RuntimeAnimatorController>("JumpIn/JumpInPlayer");
+        if (moves == null) Debug.LogWarning("[JumpInPlayer] Resources/JumpIn/JumpInPlayer.controller is missing; the character will not move their legs.");
+        _animator.runtimeAnimatorController = moves;
         _animator.applyRootMotion = false;
+        _animator.updateMode = AnimatorUpdateMode.UnscaledTime;   // walking works while the game is paused, so the legs have to as well
+        _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        _animator.keepAnimatorStateOnDisable = true;              // the body is switched off in first person
         if (_animator.runtimeAnimatorController != null) { _animator.Rebind(); _animator.Update(0.4f); }
     }
 
@@ -256,9 +280,9 @@ public sealed class JumpInPlayer : MonoBehaviour
         _vertical -= Gravity * Time.unscaledDeltaTime;
         _controller.Move((direction * (running ? RunSpeed : WalkSpeed) + Vector3.up * _vertical) * Time.unscaledDeltaTime);
         if (direction.sqrMagnitude > 0.01f)
-            _body.transform.rotation = Quaternion.LookRotation(direction);
+            _body.transform.rotation = Quaternion.Slerp(_body.transform.rotation, Quaternion.LookRotation(direction), 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
         bool walking = direction.sqrMagnitude > 0.01f && _controller.isGrounded;
-        SetWalking(walking);
+        Animate(walking ? input.magnitude * (running ? RunSpeed : WalkSpeed) : 0f);
         if (walking) _bob += Time.unscaledDeltaTime * (running ? 12f : 8f);
         if (_steps != null)
         {
@@ -268,11 +292,11 @@ public sealed class JumpInPlayer : MonoBehaviour
         }
     }
 
-    private void SetWalking(bool walking)
+    /// <summary>Idle, walk and run blend into each other by speed in metres a second.</summary>
+    private void Animate(float speed)
     {
-        if (_animator == null || _animator.runtimeAnimatorController == null) return;
-        foreach (var p in _animator.parameters)
-            if (p.name == "IsWalking" && p.type == AnimatorControllerParameterType.Bool) { _animator.SetBool(p.nameHash, walking); break; }
+        _animSpeed = Mathf.MoveTowards(_animSpeed, speed, 18f * Time.unscaledDeltaTime);
+        if (_animator != null && _animator.runtimeAnimatorController != null && _animator.isActiveAndEnabled) _animator.SetFloat(SpeedParam, _animSpeed);
     }
 
     private void PositionCamera()
@@ -309,16 +333,16 @@ public sealed class JumpInPlayer : MonoBehaviour
             if (person != null && person.Record != null)
             {
                 var ui = FindFirstObjectByType<EmployeeInfoUI>();
-                if (ui != null) ui.Show(person.Record);
+                if (ui != null) { ui.Show(person.Record); _cursorFree = true; }
                 else Debug.LogWarning("[JumpInPlayer] Employee info panel is unavailable.");
                 return;
             }
             var vending = target.GetComponentInParent<VendingMachine>();
-            if (vending != null) { VendingUI.Open(vending); return; }
+            if (vending != null) { VendingUI.Open(vending); _cursorFree = true; return; }
             var outbound = target.GetComponentInParent<OutboundPalletBuilder>();
-            if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) { OrderPalletCard.Toggle(outbound); return; }
+            if (outbound != null && !string.IsNullOrEmpty(outbound.OrderId)) { OrderPalletCard.Toggle(outbound); _cursorFree = true; return; }
             var pallet = target.GetComponentInParent<GameCore.Inventory.PalletData>();
-            if (pallet != null) { PalletCard.Click(pallet.gameObject); return; }
+            if (pallet != null) { PalletCard.Click(pallet.gameObject); _cursorFree = true; return; }
             if (!target.isTrigger) break;
         }
     }
@@ -327,6 +351,7 @@ public sealed class JumpInPlayer : MonoBehaviour
     {
         if (_looking == looking) return;
         _looking = looking;
+        if (looking) Mouse.current?.WarpCursorPosition(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));   // never left resting on a HUD button
         Cursor.lockState = looking ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !looking;
     }
