@@ -16,8 +16,9 @@ namespace GameCore.Building.Roof
     /// (same vertices, so nothing visibly changes). Removed roof lifts away and shrinks.
     ///
     /// Three modes on the ROOF button (<see cref="RoofMode"/>). Regular: visible while the walls are fully raised, and
-    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. Renderers cast no shadows, have no colliders and
-    /// sit on Ignore Raycast, so the roof never takes a click.
+    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. Built roof
+    /// chunks cast two-sided shadows so they block sunlight (with openings cut under skylights); previews and removals
+    /// cast no shadows. Renderers have no colliders and sit on Ignore Raycast, so the roof never takes a click.
     /// </summary>
     public class RoofService : MonoBehaviour
     {
@@ -68,6 +69,7 @@ namespace GameCore.Building.Roof
         private readonly HashSet<Vector2Int> _animCopingIn = new HashSet<Vector2Int>();  // coping still rising
         private readonly List<Panel> _panels = new List<Panel>();
         private readonly Dictionary<Vector2Int, Panel> _preview = new Dictionary<Vector2Int, Panel>();
+        private readonly List<Rect> _skylightOpenings = new List<Rect>();
 
         private bool _dirty, _built;
         private int _previewHash;
@@ -160,6 +162,64 @@ namespace GameCore.Building.Roof
             _previewHash = 0;
         }
 
+        /// <summary>Updates rectangular skylight openings (grid-local XZ metres) cut out of the roof deck so real
+        /// sunlight passes through. Rebuilds only chunks overlapping old or new openings.</summary>
+        public void SetSkylightOpenings(IReadOnlyList<Rect> gridRects)
+        {
+            if (RectListsEqual(_skylightOpenings, gridRects)) return;
+            var touched = new HashSet<Vector2Int>();
+            if (_built && _cs > 0f)
+            {
+                MarkRectChunks(touched, _skylightOpenings);
+                MarkRectChunks(touched, gridRects);
+            }
+            _skylightOpenings.Clear();
+            if (gridRects != null)
+            {
+                for (int i = 0; i < gridRects.Count; i++)
+                {
+                    var r = gridRects[i];
+                    if (r.width > 1e-4f && r.height > 1e-4f) _skylightOpenings.Add(r);
+                }
+            }
+            if (_built && touched.Count > 0)
+            {
+                RebuildChunks(touched);
+                ApplyVisibility();
+            }
+        }
+
+        private static bool RectListsEqual(List<Rect> a, IReadOnlyList<Rect> b)
+        {
+            int countB = b == null ? 0 : b.Count;
+            if (a.Count != countB) return false;
+            for (int i = 0; i < countB; i++)
+            {
+                var ra = a[i]; var rb = b[i];
+                if (Mathf.Abs(ra.xMin - rb.xMin) > 1e-3f || Mathf.Abs(ra.yMin - rb.yMin) > 1e-3f ||
+                    Mathf.Abs(ra.xMax - rb.xMax) > 1e-3f || Mathf.Abs(ra.yMax - rb.yMax) > 1e-3f)
+                    return false;
+            }
+            return true;
+        }
+
+        private void MarkRectChunks(HashSet<Vector2Int> chunks, IReadOnlyList<Rect> rects)
+        {
+            if (rects == null || _cs <= 0f) return;
+            float chunkWorld = ChunkCells * _cs;
+            for (int i = 0; i < rects.Count; i++)
+            {
+                var r = rects[i];
+                int cx0 = Mathf.Max(0, Mathf.FloorToInt((r.xMin - RoofMeshBuilder.SeamWidth) / chunkWorld));
+                int cx1 = Mathf.Min((_w - 1) / ChunkCells, Mathf.FloorToInt((r.xMax + RoofMeshBuilder.SeamWidth) / chunkWorld));
+                int cy0 = Mathf.Max(0, Mathf.FloorToInt((r.yMin - RoofMeshBuilder.SeamWidth) / chunkWorld));
+                int cy1 = Mathf.Min((_h - 1) / ChunkCells, Mathf.FloorToInt((r.yMax + RoofMeshBuilder.SeamWidth) / chunkWorld));
+                for (int cx = cx0; cx <= cx1; cx++)
+                    for (int cy = cy0; cy <= cy1; cy++)
+                        chunks.Add(new Vector2Int(cx, cy));
+            }
+        }
+
         /// <summary>After a save loads: rebuild everything at once, no animation.</summary>
         public void RebuildInstant()
         {
@@ -168,6 +228,7 @@ namespace GameCore.Building.Roof
             foreach (var p in _panels) DestroyPanel(p);
             _panels.Clear();
             _animIn.Clear(); _animCopingIn.Clear();
+            _skylightOpenings.Clear();
             var tops = new List<float>();
             Snapshot(out _walls, out _found, tops);
             ApplyHeights(tops);
@@ -474,16 +535,29 @@ namespace GameCore.Building.Roof
             else keys.AddRange(which);
 
             var parts = new RoofMeshBuilder.MeshParts();
+            var chunkOpenings = new List<Rect>();
             foreach (var key in keys)
             {
                 parts.Clear();
+                chunkOpenings.Clear();
                 var origin = new Vector3(key.x * ChunkCells * _cs, 0f, key.y * ChunkCells * _cs);
+                int xEnd = Mathf.Min(_w, (key.x + 1) * ChunkCells);
+                int yEnd = Mathf.Min(_h, (key.y + 1) * ChunkCells);
+                var chunkRect = Rect.MinMaxRect(
+                    key.x * ChunkCells * _cs - RoofMeshBuilder.SeamWidth,
+                    key.y * ChunkCells * _cs - RoofMeshBuilder.SeamWidth,
+                    xEnd * _cs + RoofMeshBuilder.SeamWidth,
+                    yEnd * _cs + RoofMeshBuilder.SeamWidth);
+                for (int i = 0; i < _skylightOpenings.Count; i++)
+                    if (_skylightOpenings[i].Overlaps(chunkRect)) chunkOpenings.Add(_skylightOpenings[i]);
+
                 var b = new RoofMeshBuilder(_cs, origin, _deckY, _wallTopY);
-                for (int x = key.x * ChunkCells; x < Mathf.Min(_w, (key.x + 1) * ChunkCells); x++)
-                    for (int y = key.y * ChunkCells; y < Mathf.Min(_h, (key.y + 1) * ChunkCells); y++)
+                var openingsArg = chunkOpenings.Count > 0 ? chunkOpenings : null;
+                for (int x = key.x * ChunkCells; x < xEnd; x++)
+                    for (int y = key.y * ChunkCells; y < yEnd; y++)
                     {
                         var c = new Vector2Int(x, y);
-                        if (_roof[x, y] && !_animIn.Contains(c)) b.AddCell(c, _roof, _walls, parts);
+                        if (_roof[x, y] && !_animIn.Contains(c)) b.AddCell(c, _roof, _walls, parts, openingsArg);
                         if (NeedsCoping(_walls, _roof, x, y) && !_animCopingIn.Contains(c)) b.AddCoping(c, _roof, _walls, parts);
                     }
 
@@ -502,7 +576,8 @@ namespace GameCore.Building.Roof
                     ch.mf = ch.go.AddComponent<MeshFilter>();
                     ch.mr = ch.go.AddComponent<MeshRenderer>();
                     ch.mr.sharedMaterials = _mats;
-                    ch.mr.shadowCastingMode = ShadowCastingMode.Off;
+                    // Single-sided membrane quads need two-sided shadow casting to block sunlight reliably.
+                    ch.mr.shadowCastingMode = ShadowCastingMode.TwoSided;
                     ch.mr.receiveShadows = true;
                     ch.mesh = new Mesh();
                     ch.mesh.MarkDynamic();
@@ -521,7 +596,7 @@ namespace GameCore.Building.Roof
             var origin = new Vector3(c.x * _cs, 0f, c.y * _cs);
             var b = new RoofMeshBuilder(_cs, origin, _deckY, _wallTopY);
             var parts = new RoofMeshBuilder.MeshParts();
-            b.AddCell(c, roof, walls, parts);
+            b.AddCell(c, roof, walls, parts, preview ? null : _skylightOpenings);
             return MakePanel(parts, origin, c, false, preview);
         }
 

@@ -40,22 +40,20 @@ namespace GameCore.Building.Roof
 
         // ---------------------------------------------------------------- deck
 
-        public void AddCell(Vector2Int cell, bool[,] roof, bool[,] walls, MeshParts into)
+        public void AddCell(Vector2Int cell, bool[,] roof, bool[,] walls, MeshParts into, IReadOnlyList<Rect> openings = null)
         {
-            float x0 = cell.x * _cs - _origin.x, x1 = x0 + _cs;
-            float z0 = cell.y * _cs - _origin.z, z1 = z0 + _cs;
+            float gx0 = cell.x * _cs, gx1 = gx0 + _cs;
+            float gz0 = cell.y * _cs, gz1 = gz0 + _cs;
             float top = _deckY;
 
-            // Membrane top.
-            into.Quad(SubMembrane, new Vector3(x0, top, z0), new Vector3(x0, top, z1), new Vector3(x1, top, z1), new Vector3(x1, top, z0));
+            // Membrane top (cut around any skylight openings overlapping this cell).
+            AddHorizontalRect(SubMembrane, new Rect(gx0, gz0, _cs, _cs), top, openings, into);
 
             // Seam lines on shared edges: every cell boundary along Z, every second along X (2 x 1 panels).
             if (cell.x % 2 == 0 && Get(roof, cell.x - 1, cell.y))
-                into.Quad(SubSeam, new Vector3(x0 - SeamWidth * 0.5f, top + SeamLift, z0), new Vector3(x0 - SeamWidth * 0.5f, top + SeamLift, z1),
-                                   new Vector3(x0 + SeamWidth * 0.5f, top + SeamLift, z1), new Vector3(x0 + SeamWidth * 0.5f, top + SeamLift, z0));
+                AddHorizontalRect(SubSeam, new Rect(gx0 - SeamWidth * 0.5f, gz0, SeamWidth, _cs), top + SeamLift, openings, into);
             if (Get(roof, cell.x, cell.y - 1))
-                into.Quad(SubSeam, new Vector3(x0, top + SeamLift, z0 - SeamWidth * 0.5f), new Vector3(x0, top + SeamLift, z0 + SeamWidth * 0.5f),
-                                   new Vector3(x1, top + SeamLift, z0 + SeamWidth * 0.5f), new Vector3(x1, top + SeamLift, z0 - SeamWidth * 0.5f));
+                AddHorizontalRect(SubSeam, new Rect(gx0, gz0 - SeamWidth * 0.5f, _cs, SeamWidth), top + SeamLift, openings, into);
 
             // Wall edges close the inside of the parapet; open edges show the roof's cut.
             for (int side = 0; side < 4; side++)
@@ -65,6 +63,83 @@ namespace GameCore.Building.Roof
                 if (Get(walls, n.x, n.y)) AddParapetFace(cell, side, into);
                 else AddSection(cell, side, into);
             }
+        }
+
+        private void AddHorizontalRect(int sub, Rect area, float y, IReadOnlyList<Rect> openings, MeshParts into)
+        {
+            if (openings == null || openings.Count == 0 || !OverlapsAny(area, openings))
+            {
+                EmitHorizontalQuad(sub, area, y, into);
+                return;
+            }
+
+            var pieces = SubtractOpenings(area, openings);
+            for (int i = 0; i < pieces.Count; i++)
+                EmitHorizontalQuad(sub, pieces[i], y, into);
+        }
+
+        private void EmitHorizontalQuad(int sub, Rect r, float y, MeshParts into)
+        {
+            float x0 = r.xMin - _origin.x, x1 = r.xMax - _origin.x;
+            float z0 = r.yMin - _origin.z, z1 = r.yMax - _origin.z;
+            into.Quad(sub, new Vector3(x0, y, z0), new Vector3(x0, y, z1), new Vector3(x1, y, z1), new Vector3(x1, y, z0));
+        }
+
+        private static bool OverlapsAny(Rect area, IReadOnlyList<Rect> openings)
+        {
+            for (int i = 0; i < openings.Count; i++)
+            {
+                var o = openings[i];
+                if (o.width > 1e-4f && o.height > 1e-4f && area.Overlaps(o)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>Subtracts one or more axis-aligned opening rectangles (grid-local XZ) from <paramref name="area"/>,
+        /// returning the surviving non-overlapping strip rectangles.</summary>
+        public static List<Rect> SubtractOpenings(Rect area, IReadOnlyList<Rect> openings)
+        {
+            const float Eps = 1e-4f;
+            var current = new List<Rect> { area };
+            if (openings == null || openings.Count == 0) return current;
+
+            var next = new List<Rect>();
+            for (int i = 0; i < openings.Count; i++)
+            {
+                var hole = openings[i];
+                if (hole.width <= Eps || hole.height <= Eps) continue;
+
+                next.Clear();
+                for (int j = 0; j < current.Count; j++)
+                {
+                    var r = current[j];
+                    if (!r.Overlaps(hole))
+                    {
+                        next.Add(r);
+                        continue;
+                    }
+
+                    // Bottom and top strips span full width of r.
+                    if (hole.yMin > r.yMin + Eps)
+                        next.Add(Rect.MinMaxRect(r.xMin, r.yMin, r.xMax, hole.yMin));
+                    if (r.yMax > hole.yMax + Eps)
+                        next.Add(Rect.MinMaxRect(r.xMin, hole.yMax, r.xMax, r.yMax));
+
+                    // Left and right strips span the clipped vertical band.
+                    float midY0 = Mathf.Max(r.yMin, hole.yMin);
+                    float midY1 = Mathf.Min(r.yMax, hole.yMax);
+                    if (midY1 > midY0 + Eps)
+                    {
+                        if (hole.xMin > r.xMin + Eps)
+                            next.Add(Rect.MinMaxRect(r.xMin, midY0, hole.xMin, midY1));
+                        if (r.xMax > hole.xMax + Eps)
+                            next.Add(Rect.MinMaxRect(hole.xMax, midY0, r.xMax, midY1));
+                    }
+                }
+                (current, next) = (next, current);
+                if (current.Count == 0) break;
+            }
+            return current;
         }
 
         private static readonly Vector2Int[] Dirs = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
