@@ -96,6 +96,7 @@ namespace GameCore.TitleMenu
         private MenuScreen Current => _screens.Count > 0 ? _screens[_screens.Count - 1] : null;
         private MenuScreen _main;
         private Item _continueItem;
+        private ManagerProfile _manager;     // null = the player has not made one yet
 
         // ── Saves ─────────────────────────────────────────────────────────────────────────
         private List<TitleSaveEntry> _saves = new List<TitleSaveEntry>();
@@ -236,18 +237,41 @@ namespace GameCore.TitleMenu
         private void BuildMainScreen()
         {
             _main = new MenuScreen { id = "main", focal = "home", back = OpenQuit };
-            _continueItem = WireStaticItem(_main, "btn-continue", ContinueShift, () => _newest != null);
-            WireStaticItem(_main, "btn-new", OpenCareer);
-            WireStaticItem(_main, "btn-load", OpenLoad);
-            WireStaticItem(_main, "btn-sandbox", OpenSandbox);
-            WireStaticItem(_main, "btn-settings", OpenSettings);
-            WireStaticItem(_main, "btn-quit", OpenQuit);
-
-            if (_continueItem != null)
+            _manager = ManagerProfileStore.Load();
+            var actions = new Dictionary<string, Action>
             {
-                _continueItem.el.EnableInClassList("is-disabled", _newest == null);
-                RefreshContinueText();
+                [MainMenuFlowController.Continue] = ContinueShift, [MainMenuFlowController.New] = OpenCareer, [MainMenuFlowController.Load] = OpenLoad,
+                [MainMenuFlowController.Sandbox] = OpenSandbox, [MainMenuFlowController.Tutorial] = OpenTutorial, [MainMenuFlowController.Avatar] = OpenAvatarCreator,
+                [MainMenuFlowController.Settings] = OpenSettings, [MainMenuFlowController.Quit] = OpenQuit,
+            };
+            bool hasManager = _manager != null;
+            foreach (string id in MainMenuFlowController.Rows(hasManager))
+            {
+                string row = id;
+                var item = WireStaticItem(_main, row, actions[row], () => MainMenuFlowController.IsOpen(row, hasManager, _newest != null));
+                if (item == null) continue;
+                item.el.BringToFront();      // the rows stand in this order
+                item.el.EnableInClassList("is-disabled", !item.IsEnabled);
+                if (row == MainMenuFlowController.Continue) _continueItem = item;
             }
+            var avatarLabel = _root.Q<Label>("avatar-label");
+            if (avatarLabel != null) avatarLabel.text = hasManager ? "EDIT MANAGER AVATAR" : "CREATE MANAGER AVATAR";
+            RefreshContinueText();
+        }
+
+        private void OpenAvatarCreator()
+        {
+            if (_busy) return;
+            _busy = true;
+            SaveSettingsJson();
+            Animate(_fade, Prop.Opacity, 1f, 0.35f, TitleEase.InOutSine, null, AvatarCreatorStage.OpenFromMenu);
+        }
+
+        private void OpenTutorial()
+        {
+            var s = OpenPanel("tutorial", "TUTORIAL", "ORIENTATION", "The orientation video is still being filmed. Until then: watch your toes, and never stand under a pallet.", "SOON", "dock");
+            AddBack(s);
+            ShowPanel(s);
         }
 
         private Item WireStaticItem(MenuScreen screen, string name, Action activate, Func<bool> enabled = null)
@@ -269,6 +293,7 @@ namespace GameCore.TitleMenu
         private void RefreshContinueText()
         {
             if (_continueSub == null) return;
+            if (_manager == null) { _continueSub.text = "Make your manager first"; return; }
             if (_newest == null) { _continueSub.text = "No shift on file  ·  start a New Career"; return; }
             string clock = _newest.HasClock ? _newest.ClockText : _newest.SavedAt.ToString("MMM dd  h:mm tt").ToUpper();
             _continueSub.text = $"{clock}  —  {_newest.Name}";
@@ -383,6 +408,7 @@ namespace GameCore.TitleMenu
             if (string.IsNullOrEmpty(name)) name = "Tug Dudley";
             _playerName = name;
             PlayerPrefs.SetString("PlayerName", name);
+            if (_manager != null && _manager.name != name) { _manager.name = name; ManagerProfileStore.Save(_manager); }   // one person, one name
             PlayerPrefs.SetInt("Difficulty", difficulty);
             PlayerPrefs.SetInt("IsNewGame", 1);
             PlayerPrefs.SetInt("FromMainMenu", 1);
@@ -1270,7 +1296,11 @@ namespace GameCore.TitleMenu
                 Animate(_radio, Prop.Y, 0f, 0.6f, TitleEase.OutCubic, 30f, null, 1.4f + shift);
             }
             // Disabled items rest at their USS opacity after the fade-in.
-            if (_continueItem != null && !_continueItem.IsEnabled) _continueItem.el.schedule.Execute(() => _continueItem.el.style.opacity = StyleKeyword.Null).StartingIn(1600);
+            foreach (var it in _main.items)
+            {
+                var off = it;
+                if (!off.IsEnabled) off.el.schedule.Execute(() => off.el.style.opacity = StyleKeyword.Null).StartingIn(1600 + n * 70);
+            }
         }
 
         private void BuildShading()

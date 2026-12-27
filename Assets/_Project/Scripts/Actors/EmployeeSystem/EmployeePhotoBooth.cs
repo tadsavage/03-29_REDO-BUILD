@@ -157,7 +157,7 @@ public class EmployeePhotoBooth : MonoBehaviour
 
     private static System.Reflection.FieldInfo s_rendererList;
     /// <summary>Index of Portrait_Renderer in the ACTIVE pipeline asset's renderer list (-1 = the default renderer).</summary>
-    private static int PortraitRendererIndex()
+    public static int PortraitRendererIndex()
     {
         if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return -1;
         if (s_rendererList == null)

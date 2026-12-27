@@ -1,0 +1,98 @@
+/* General Manager avatar creator: dark slate panels, thin borders, Work Sans. */
+.ac-root { position: absolute; left: 0; top: 0; right: 0; bottom: 0; color: #E2E8F0; font-size: 15px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Medium.ttf?fileID=12800000&guid=7a1a61ff8a5da564bba8778e2e0462f0&type=3#WorkSans-Medium"); }
+.unity-label { margin: 0; padding: 0; }
+.ac-view { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+
+.ac-header { position: absolute; left: 0; top: 0; right: 0; height: 84px; flex-direction: row; align-items: center; padding: 0 24px;
+    background-color: #1E293B; border-bottom-width: 1px; border-color: #475569; }
+.ac-titles { flex-grow: 1; margin-left: 24px; }
+.ac-title { font-size: 28px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-ExtraBold.ttf?fileID=12800000&guid=d2e5acd8398402c4ab61589640793b2f&type=3#WorkSans-ExtraBold"); color: #F8FAFC; letter-spacing: 1px; }
+.ac-subtitle { font-size: 14px; color: #94A3B8; letter-spacing: 2px; }
+.ac-music { flex-direction: row; align-items: center; width: 250px; margin-right: 20px; }
+.ac-music .ac-slider { flex-grow: 1; margin-left: 12px; }
+
+.ac-button { margin: 0; padding: 0 14px; height: 40px; background-color: #334155; border-width: 1px; border-color: #475569; border-radius: 3px;
+    color: #E2E8F0; font-size: 15px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); -unity-text-align: middle-center; transition-property: background-color, border-color; transition-duration: 0.1s; }
+.ac-button:hover { background-color: #475569; border-color: #94A3B8; }
+.ac-button:active { background-color: #1E293B; }
+.ac-button:focus { border-color: #FBBF24; }
+.ac-nsfw { width: 128px; background-color: #166534; border-color: #22C55E; color: #FFFFFF; }
+.ac-nsfw:hover { background-color: #15803D; }
+
+.ac-left { position: absolute; left: 24px; top: 104px; bottom: 24px; width: 404px; }
+.ac-right { position: absolute; right: 24px; top: 104px; bottom: 24px; width: 456px; justify-content: space-between; }
+.ac-panel { background-color: #263345; border-width: 1px; border-color: #475569; border-radius: 4px; padding: 14px 16px; margin-bottom: 12px; }
+.ac-panel__title { font-size: 17px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-ExtraBold.ttf?fileID=12800000&guid=d2e5acd8398402c4ab61589640793b2f&type=3#WorkSans-ExtraBold"); color: #F8FAFC; letter-spacing: 1px; margin-bottom: 10px; }
+.ac-caption { font-size: 13px; color: #94A3B8; letter-spacing: 1px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-value { font-size: 16px; color: #F8FAFC; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-line { flex-direction: row; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+.ac-text { margin: 4px 0 0 0; height: 40px; }
+.ac-text > .unity-base-text-field__input { background-color: #0F172A; border-width: 1px; border-color: #475569; border-radius: 3px; color: #F8FAFC; font-size: 18px; padding: 0 10px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); -unity-text-align: middle-left; }
+.ac-text:focus > .unity-base-text-field__input { border-color: #FBBF24; }
+
+.ac-segments { flex-direction: row; margin-bottom: 8px; }
+.ac-segments > .ac-button { flex-grow: 1; flex-basis: 0; padding: 0 2px; height: 36px; font-size: 14px; border-radius: 0; margin-left: -1px; }
+.ac-button.is-on { background-color: #FBBF24; border-color: #FBBF24; color: #1E293B; }
+.ac-nsfw.is-on { background-color: #991B1B; border-color: #EF4444; color: #FFFFFF; }
+
+.ac-slider { margin: 6px 0; }
+.ac-slider .unity-base-slider__tracker { background-color: #0F172A; border-width: 1px; border-color: #475569; }
+.ac-slider .unity-base-slider__dragger { background-color: #FBBF24; border-width: 0; border-radius: 2px; }
+
+.ac-swatches { flex-direction: row; flex-wrap: wrap; margin: 5px 0 8px 0; }
+.ac-swatch { width: 26px; height: 26px; margin: 0 4px 5px 0; padding: 0; border-width: 1px; border-color: #0F172A; border-radius: 3px; font-size: 15px; -unity-text-align: middle-center; color: #E2E8F0; background-color: #334155; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-wardrobe .ac-swatch { width: 24px; height: 24px; }
+.ac-swatch:hover { border-color: #E2E8F0; }
+.ac-swatch.is-on { border-width: 3px; border-color: #FBBF24; }
+
+.ac-stepper { flex-direction: row; align-items: center; margin-bottom: 8px; }
+.ac-stepper__caption { width: 78px; }
+.ac-stepper__name { flex-grow: 1; flex-basis: 0; height: 36px; overflow: hidden; -unity-text-align: middle-center; background-color: #0F172A; border-width: 1px; border-color: #475569; color: #F8FAFC; font-size: 14px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-small { width: 36px; height: 36px; padding: 0; font-size: 18px; }
+
+/* the badge: a light plastic card */
+.ac-badge { background-color: #F1F5F9; border-width: 1px; border-color: #94A3B8; border-radius: 10px; padding: 10px 14px 14px 14px; margin-bottom: 12px; color: #1E293B; }
+.ac-badge__slot { width: 64px; height: 10px; border-radius: 5px; background-color: #64748B; align-self: center; margin-bottom: 8px; }
+.ac-badge__head { background-color: #1E293B; color: #FBBF24; font-size: 17px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-ExtraBold.ttf?fileID=12800000&guid=d2e5acd8398402c4ab61589640793b2f&type=3#WorkSans-ExtraBold"); letter-spacing: 2px; -unity-text-align: middle-center; height: 32px; margin-bottom: 10px; }
+.ac-badge__body { flex-direction: row; }
+.ac-badge__photo { width: 176px; height: 220px; flex-shrink: 0; border-width: 2px; border-color: #1E293B; background-color: #D5DAE0; }
+.ac-badge__text { flex-grow: 1; flex-basis: 0; margin-left: 14px; }
+.ac-badge__caption { font-size: 12px; color: #64748B; letter-spacing: 1px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-badge__name { font-size: 23px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Black.ttf?fileID=12800000&guid=aeddff87631aa734484bd3c881d85f7a&type=3#WorkSans-Black"); white-space: normal; min-height: 58px; }
+.ac-badge__line { font-size: 14px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); margin-top: 5px; }
+.ac-badge__id { font-size: 24px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Black.ttf?fileID=12800000&guid=aeddff87631aa734484bd3c881d85f7a&type=3#WorkSans-Black"); color: #B45309; margin-top: 10px; }
+
+.ac-wardrobe { flex-grow: 1; }
+.ac-tabs > .ac-button { font-size: 12px; }
+.ac-items { flex-grow: 1; flex-shrink: 1; flex-basis: 200px; min-height: 150px; max-height: 330px; }
+.ac-items .unity-scroller--horizontal { height: 18px; background-color: #0F172A; border-width: 1px; border-color: #475569; }
+.ac-items .unity-scroller--horizontal .unity-base-slider__dragger { background-color: #94A3B8; border-width: 0; border-radius: 2px; }
+.ac-items .unity-repeat-button { background-color: #475569; border-width: 0; -unity-background-image-tint-color: #E2E8F0; }
+.ac-items .unity-scroller--horizontal .unity-base-slider__tracker { background-color: #0F172A; border-width: 0; }
+.ac-item { width: 172px; height: auto; align-self: stretch; margin: 0 8px 0 0; padding: 0; background-color: #334155; border-width: 1px; border-color: #475569; border-radius: 3px; color: #CBD5E1; font-size: 16px; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+.ac-item:hover { border-color: #E2E8F0; }
+.ac-item.is-on { border-width: 3px; border-color: #FBBF24; }
+.ac-item__picture { background-size: cover; background-position: center; background-repeat: no-repeat; position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.ac-item.is-locked .ac-item__picture { opacity: 0.35; }
+.ac-item__lock { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background-color: #0F172A; color: #FBBF24; font-size: 13px; -unity-text-align: middle-center; }
+.ac-item-name { height: 24px; margin: 12px 0 8px 0; font-size: 15px; color: #F8FAFC; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Bold.ttf?fileID=12800000&guid=a3debaccb941b104690d5fe22f0528d9&type=3#WorkSans-Bold"); }
+
+.ac-actions { flex-direction: row; }
+.ac-actions > .ac-button { height: 56px; font-size: 17px; }
+.ac-random { flex-grow: 1; flex-basis: 0; margin-right: 10px; }
+.ac-create { flex-grow: 1.6; flex-basis: 0; background-color: #FBBF24; border-color: #FBBF24; color: #1E293B; -unity-font-definition: url("project://database/Assets/_Project/Fonts/Plugins_Fonts/Fredoka,Grandstander,Winky_Rough,Work_Sans/Work_Sans/static/WorkSans-Black.ttf?fileID=12800000&guid=aeddff87631aa734484bd3c881d85f7a&type=3#WorkSans-Black"); }
+.ac-create:hover { background-color: #FCD34D; border-color: #FFFFFF; }
+
+.ac-bar-holder { position: absolute; left: 428px; right: 480px; bottom: 24px; align-items: center; }
+.ac-bar { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; background-color: #1E293B; border-width: 1px; border-color: #475569; border-radius: 4px; padding: 8px 12px; }
+.ac-bar .ac-caption { margin: 0 8px; }
+.ac-bar__gap { width: 1px; height: 28px; background-color: #475569; margin: 0 12px; }
+.ac-bar .ac-zoom { width: 150px; margin: 0 8px; align-self: center; height: 20px; }
+.ac-toggle { height: 36px; font-size: 14px; margin-right: 4px; }
+
+.ac-modal { position: absolute; left: 0; top: 0; right: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(8, 13, 23, 0.72); display: none; }
+.ac-modal__card { width: 560px; background-color: #263345; border-width: 1px; border-color: #94A3B8; border-radius: 4px; padding: 24px; }
+.ac-modal__text { white-space: normal; font-size: 16px; color: #CBD5E1; margin-bottom: 16px; }
+.ac-modal .ac-actions { margin-top: 18px; }
+.ac-error { color: #F87171; font-size: 14px; margin-top: 6px; visibility: hidden; }

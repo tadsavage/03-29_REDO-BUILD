@@ -18,7 +18,7 @@ using UnityEngine.UIElements;
 ///
 /// Menu: Tools > Title Menu > Build Title Menu Scene.
 /// </summary>
-public static class TitleMenuSceneBuilder
+public static partial class TitleMenuSceneBuilder
 {
     private const string Root = "Assets/_Project/TitleMenu";
     private const string Gen = Root + "/Generated";
@@ -32,6 +32,7 @@ public static class TitleMenuSceneBuilder
 
     private static readonly Dictionary<string, Material> Mats = new Dictionary<string, Material>();
     private static System.Random _rng;
+    private static string _matDir = MatDir, _texDir = Gen;   // the avatar creator builds with the same blocks but its own copies
 
     [MenuItem("Tools/Title Menu/Build Title Menu Scene")]
     public static void BuildFromMenu()
@@ -883,7 +884,7 @@ public static class TitleMenuSceneBuilder
 
     private static Texture2D SaveTexture(string name, int w, int h, System.Func<float, float, Color> f)
     {
-        string path = $"{Gen}/{name}.png";
+        string path = $"{_texDir}/{name}.png";
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -1161,7 +1162,7 @@ public static class TitleMenuSceneBuilder
     private static Material Mat(string name, Color c, float smooth, Color? emission = null, float metallic = 0f, string shader = "Universal Render Pipeline/Lit")
     {
         if (Mats.TryGetValue(name, out var cached)) return cached;
-        string path = $"{MatDir}/{name}.mat";
+        string path = $"{_matDir}/{name}.mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         var sh = Shader.Find(shader);
         if (m == null)

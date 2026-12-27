@@ -105,19 +105,30 @@ public class CrewRemarks : MonoBehaviour
         if (s_instance != null) s_instance._next = Mathf.Max(s_instance._next, MinGap);
     }
 
+    /// <summary>At work, on screen, not busy with a scene. It does not matter when they last said something.</summary>
+    public static bool CanSpeakUp(EmployeeIdentity e) => CanSpeak(e, Camera.main, true) && !UIModalGuard.IsBlockingWorld;
+
+    /// <summary>One of these lines, not one heard lately. {0} = the boss's name.</summary>
+    public static void SayOneOf(EmployeeIdentity e, string[] lines, string bossName)
+    {
+        string line = FlirtLines.Pick(lines, s_recent, Random.value);
+        Say(e, line, line.Replace("{0}", string.IsNullOrWhiteSpace(bossName) ? "boss" : bossName));
+        if (s_instance != null) s_instance._next = Mathf.Max(s_instance._next, 8f);
+    }
+
     private static void Say(EmployeeIdentity e, RemarkTone tone, Feeling about)
     {
         string line = RemarkLines.Pick(tone, about, e.Record.role.Normalize(), s_recent, Random.value);
         if (line != null) Say(e, line);
     }
 
-    private static void Say(EmployeeIdentity e, string line)
+    private static void Say(EmployeeIdentity e, string line, string shown = null)
     {
         s_recent.Remove(line);
         s_recent.Add(line);
         if (s_recent.Count > Remember) s_recent.RemoveAt(0);
         s_spokeAt[e.Record.employeeGuid ?? ""] = Time.unscaledTime;
-        WorldSpeechBubbles.Show(e.transform, line, Mathf.Clamp(3f + line.Length * 0.05f, 4f, 8f));
+        WorldSpeechBubbles.Show(e.transform, shown ?? line, Mathf.Clamp(3f + line.Length * 0.05f, 4f, 8f));
     }
 
     private static bool CanSpeak(EmployeeIdentity e, Camera cam, bool spokeLately = false)

@@ -1,0 +1,118 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="AvatarCreator.uss" />
+    <ui:VisualElement name="ac-root" class="ac-root">
+        <!-- the open middle of the screen: drag turns, wheel zooms -->
+        <ui:VisualElement name="view" class="ac-view" />
+
+        <ui:VisualElement class="ac-header">
+            <ui:Button name="back" text="&lt; BACK" class="ac-button ac-back" />
+            <ui:VisualElement class="ac-titles">
+                <ui:Label name="title" text="GENERAL MANAGER // AVATAR CREATION" class="ac-title" />
+                <ui:Label text="FACILITY ENROLLMENT // NEW MANAGER DOSSIER" name="subtitle" class="ac-subtitle" />
+            </ui:VisualElement>
+            <ui:VisualElement class="ac-music">
+                <ui:Label text="MUSIC" class="ac-caption" />
+                <ui:Slider name="music" low-value="0" high-value="1" class="ac-slider" />
+            </ui:VisualElement>
+            <ui:Button name="nsfw" text="NSFW: OFF" class="ac-button ac-nsfw" />
+        </ui:VisualElement>
+
+        <ui:ScrollView name="left" class="ac-left" horizontal-scroller-visibility="Hidden">
+            <ui:VisualElement class="ac-panel">
+                <ui:Label text="IDENTITY" class="ac-panel__title" />
+                <ui:Label text="NAME" class="ac-caption" />
+                <ui:TextField name="name" max-length="28" class="ac-text" />
+                <ui:VisualElement class="ac-line">
+                    <ui:Label text="EMPLOYEE ID" class="ac-caption" />
+                    <ui:Label name="id" class="ac-value" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement class="ac-panel">
+                <ui:Label text="BODY" class="ac-panel__title" />
+                <ui:VisualElement name="gender" class="ac-segments" />
+                <ui:VisualElement name="body" class="ac-segments" />
+                <ui:VisualElement class="ac-line">
+                    <ui:Label text="HEIGHT" class="ac-caption" />
+                    <ui:Label name="height-text" class="ac-value" />
+                </ui:VisualElement>
+                <ui:Slider name="height" low-value="152" high-value="213" class="ac-slider" />
+            </ui:VisualElement>
+            <ui:VisualElement class="ac-panel">
+                <ui:Label text="FACE" class="ac-panel__title" />
+                <ui:Label text="SKIN TONE" class="ac-caption" />
+                <ui:VisualElement name="skin" class="ac-swatches" />
+                <ui:VisualElement name="head" class="ac-stepper" />
+                <ui:VisualElement name="glasses" class="ac-stepper" />
+            </ui:VisualElement>
+            <ui:VisualElement class="ac-panel">
+                <ui:Label text="HAIR" class="ac-panel__title" />
+                <ui:VisualElement name="hair" class="ac-stepper" />
+                <ui:Label text="HAIR COLOR" class="ac-caption" />
+                <ui:VisualElement name="hair-color" class="ac-swatches" />
+                <ui:VisualElement name="beard" class="ac-stepper" />
+                <ui:Label text="BROW COLOR" class="ac-caption" />
+                <ui:VisualElement name="brow-color" class="ac-swatches" />
+            </ui:VisualElement>
+        </ui:ScrollView>
+
+        <ui:VisualElement class="ac-right">
+            <ui:VisualElement class="ac-badge">
+                <ui:VisualElement class="ac-badge__slot" />
+                <ui:Label text="MANAGER ID BADGE" class="ac-badge__head" />
+                <ui:VisualElement class="ac-badge__body">
+                    <ui:VisualElement name="portrait" class="ac-badge__photo" />
+                    <ui:VisualElement class="ac-badge__text">
+                        <ui:Label text="NAME" class="ac-badge__caption" />
+                        <ui:Label name="badge-name" class="ac-badge__name" />
+                        <ui:Label text="TITLE: GENERAL MANAGER" class="ac-badge__line" />
+                        <ui:Label text="DEPT: WAREHOUSE" class="ac-badge__line" />
+                        <ui:Label name="badge-id" class="ac-badge__id" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="ac-panel ac-wardrobe">
+                <ui:VisualElement name="tabs" class="ac-segments ac-tabs" />
+                <ui:ScrollView name="items" mode="Horizontal" horizontal-scroller-visibility="AlwaysVisible" vertical-scroller-visibility="Hidden" class="ac-items" />
+                <ui:Label name="item-name" class="ac-item-name" />
+                <ui:Label text="COLOR" class="ac-caption" />
+                <ui:VisualElement name="cloth-color" class="ac-swatches" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="ac-actions">
+                <ui:Button name="random" text="RANDOMIZE" class="ac-button ac-random" />
+                <ui:Button name="create" text="CREATE CHARACTER" class="ac-button ac-create" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement class="ac-bar-holder" picking-mode="Ignore">
+            <ui:VisualElement class="ac-bar">
+                <ui:Button name="turn-left" text="&lt;" class="ac-button ac-small" />
+                <ui:Label text="ROTATE  [A] [D]" class="ac-caption" />
+                <ui:Button name="turn-right" text="&gt;" class="ac-button ac-small" />
+                <ui:VisualElement class="ac-bar__gap" />
+                <ui:Button name="zoom-out" text="-" class="ac-button ac-small" />
+                <ui:Slider name="zoom" low-value="0" high-value="1" class="ac-slider ac-zoom" />
+                <ui:Button name="zoom-in" text="+" class="ac-button ac-small" />
+                <ui:VisualElement class="ac-bar__gap" />
+                <ui:Button name="view-body" text="FULL BODY" class="ac-button ac-toggle" />
+                <ui:Button name="view-face" text="FACE" class="ac-button ac-toggle" />
+                <ui:Label text="[F]" class="ac-caption" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="confirm" class="ac-modal">
+            <ui:VisualElement class="ac-modal__card">
+                <ui:Label name="confirm-title" text="CONFIRM ENROLLMENT" class="ac-panel__title" />
+                <ui:Label name="confirm-text" class="ac-modal__text" />
+                <ui:Label text="NAME" class="ac-caption" />
+                <ui:TextField name="confirm-name" max-length="28" class="ac-text" />
+                <ui:Label name="confirm-error" text="Your badge needs a name." class="ac-error" />
+                <ui:VisualElement class="ac-actions">
+                    <ui:Button name="confirm-back" text="GO BACK" class="ac-button ac-random" />
+                    <ui:Button name="confirm-go" text="CONTINUE" class="ac-button ac-create" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

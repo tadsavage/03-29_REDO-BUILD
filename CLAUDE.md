@@ -7,6 +7,13 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: MANAGER AVATAR CREATOR - compiled 0 errors, EditMode 811/812 (the old `WallHeights`), seen in Play, committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-26-manager-avatar-creator*`. How it is built and its rules: "Manager avatar creator" under Hard rules.
+- Checked again in the evening on his quicksave (started by command): the creator over the running game and everything put back after closing, the vest scene with his own manager, a new look while on foot, one employee noticing it, the 24-Hour Vet Helmet at 08:00 on day 2. Same run for the fires: break room and roof fire from alarm to bill ($1,200 once each), sweeping, buying back. No errors in the log.
+- Testing gotcha: right after it opens in the Editor the stage can be flat cyan for a few seconds. That is Unity compiling shaders, not a fault.
+- NOT seen: a standalone build, a real mouse in this check.
+
 ## 2026-12-26: FIRES, FIRE DEPARTMENT, OFFICE SMOKERS, NO SMOKING SIGNS - compiled 0 errors, EditMode 777/778 (the old `WallHeights`), seen in Play, committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-26-fires*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Sprinklers = a later round. The podium show comes next (its spec is ready).
@@ -1522,6 +1529,14 @@ by clicking a rack (`PlacementStateMachine` → `ShowForAisle`).
 **Avatars** (full detail: skill `ModularAvatarSystem`)
 - Blender `Female_Body_Reg-White.blend` is the single source. Export ONLY with the `Unity_Avatar` preset, armature + every mesh, to `2. FBX/female_regular_body.fbx` (male: `Male/2. FBX/Male_Regular_Body.fbx`). Never leave a second FBX with the same mesh names in the folder. Stop Play → Scan & Rebuild Library → Finalize All Pending after every re-export. Empty material slots arrive as grey `Lit`.
 - Never move humanoid-mapped bones (Eye_L/R, EyeEnd) in Blender. NSFW parts: weight 0, female, Dirty Dev gate.
+
+**Manager avatar creator (2026-12-26;** spec `docs/superpowers/specs/2026-12-26-manager-avatar-creator-design.md`**)**
+- Scene `AvatarCreator` from the title menu; mid-game (Settings > EDIT MANAGER APPEARANCE) the PREFAB `Resources/AvatarCreator/AvatarCreatorStage` opens 2000 m below the game. Never load a scene for it: about 15 services wipe their state on every `sceneLoaded`. Never swap the URP asset in a running game either (it has crashed); the in-game cameras use `Portrait_Renderer` instead.
+- Scene and prefab are GENERATED: change `AvatarCreatorSceneBuilder`, then Tools > Avatar Creator > Build Scene. Glasses and horned hard hat: `ManagerPartsBuilder` (weight 0, so the crew never gets them).
+- The profile (`manager_profile.json`, `avatar_unlocks.json`) is GLOBAL, next to the saves, not inside one. In tests set `ManagerProfileStore.FolderOverride` (every recompile clears it) or you overwrite Tad's own manager.
+- Jump In (V) shows the profile's manager; without a profile it is still the suited boss. `BossLookReactions`: each employee remembers the look they last saw (`EmployeeRecord.seenBossLook`) and comments once on a new one; lines are in `BossLookRules`.
+- New unlockable: an `AvatarItemData` asset in `Resources/AvatarItems` + `AvatarUnlockManager.UnlockAchievementItem(id)`.
+- Hand-made mesh normals: scale tiny vectors up before `Normalize()` (under 0.00001 it returns zero). A zero normal + bloom = the whole screen goes white.
 
 **No interruptions (Tad, 2026-11-12):** bugs go to the LOG only. `BugFocus.Show` pauses nothing, moves no camera, writes no quicksave and shows no toast (it used to replace `quicksave.json`); HAL's purple pop (`PlaytestBot.HalPop`) writes to the Systems Log. The offload's "no room in any staging lane" and "using Door X instead" modals are log lines (`TrailerOffloadController`). Do not add new modal notices for things the sim can handle by itself.
 

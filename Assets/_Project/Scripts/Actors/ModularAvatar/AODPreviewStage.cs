@@ -422,6 +422,7 @@ public class AODPreviewStage : MonoBehaviour
         _thumbCamera.clearFlags = CameraClearFlags.SolidColor;
         _thumbCamera.backgroundColor = new Color(0.08f, 0.10f, 0.14f, 1f);
         _thumbCamera.targetTexture = _thumbRenderTexture;
+        _thumbCamera.enabled = false;   // pictures are taken with Render(); left on it drew every frame for the rest of the game
         _thumbCamera.fieldOfView = 30f;
         _thumbCamera.nearClipPlane = 0.05f;
         _thumbCamera.farClipPlane = 20f;
@@ -435,6 +436,8 @@ public class AODPreviewStage : MonoBehaviour
     // these cameras in this URP setup). Unlit so the stage lights can't shift the color; falls back to the
     // default lit material + emission if the Unlit shader isn't found.
     private static readonly Color ThumbBackdropColor = new Color(0.82f, 0.87f, 0.69f, 1f);
+
+    private Material _thumbWall;   // unlit: _BaseColor is its main colour
 
     private void BuildThumbBackdrop()
     {
@@ -453,6 +456,7 @@ public class AODPreviewStage : MonoBehaviour
             mat = new Material(unlit);
             // .gamma: same RT read-back issue as the preview wall (see BuildBackdrop) - without it this green
             // displayed noticeably darker/more saturated than the value written below.
+            _thumbWall = mat;
             var shown = ThumbBackdropColor.gamma;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", shown);
             mat.color = shown;
@@ -477,10 +481,11 @@ public class AODPreviewStage : MonoBehaviour
     /// synchronous instantiate→render→readback→destroy cycle on the separate thumb stage — cheap
     /// enough per-call, and cached forever (per objectName) until <see cref="ClearThumbnailCache"/>
     /// is called (e.g. after a folder rescan changes what a part looks like).</summary>
-    public static Texture2D GetOrCaptureThumbnail(AvatarPartLibrary lib, IAvatarPart part)
+    public static Texture2D GetOrCaptureThumbnail(AvatarPartLibrary lib, IAvatarPart part, Color? backdrop = null)
     {
         if (lib == null || part == null) return null;
-        if (_thumbCache.TryGetValue(part.ObjectName, out var cached) && cached != null) return cached;
+        string cacheKey = backdrop == null ? part.ObjectName : part.ObjectName + "|" + ColorUtility.ToHtmlStringRGB(backdrop.Value);
+        if (_thumbCache.TryGetValue(cacheKey, out var cached) && cached != null) return cached;
 
         var stage = Instance;
         if (stage._thumbCamera == null)
@@ -535,6 +540,7 @@ public class AODPreviewStage : MonoBehaviour
             stage.FrameCameraLoose(stage._thumbCamera, bounds);
         }
 
+        if (stage._thumbWall != null) stage._thumbWall.color = backdrop ?? ThumbBackdropColor.gamma;
         SetLights(stage._thumbLights, true);
         stage._thumbCamera.Render();
         SetLights(stage._thumbLights, false);
@@ -552,7 +558,7 @@ public class AODPreviewStage : MonoBehaviour
         Object.DestroyImmediate(instance);
         if (single != null) Object.DestroyImmediate(single);
         if (singleGloveMesh != null) Object.DestroyImmediate(singleGloveMesh);
-        _thumbCache[part.ObjectName] = tex;
+        _thumbCache[cacheKey] = tex;
         return tex;
     }
 

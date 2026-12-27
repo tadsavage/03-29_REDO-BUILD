@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 397921a93cf4c1b40bc5aa58140a91fd, type: 3}
+  m_Name: 24HourVetHelmet
+  m_EditorClassIdentifier: GameCore.Simulation::AvatarItemData
+  itemID: 24_hour_vet_helmet
+  displayName: 24-Hour Vet Helmet
+  partObjectName: Neutral_Hat_HardhatViking
+  icon: {fileID: 0}
+  isUnlockedByDefault: 0
+  unlockHint: survive your first 24 hours on the job

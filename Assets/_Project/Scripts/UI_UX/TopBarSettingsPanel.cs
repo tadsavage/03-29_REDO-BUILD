@@ -130,7 +130,12 @@ public class TopBarSettingsPanel : MonoBehaviour
             };
             _igBtnLevelShow.text = LevelUpShow.SettingText;
             par.Insert(par.IndexOf(_igBtnLivelyDock) + 1, _igBtnLevelShow);
-            // Four buttons do not fit in one line: two by two.
+
+            // The manager's looks: same screen as in the title menu, over the paused game.
+            var manager = new Button(AvatarCreatorStage.OpenInGame) { name = "ig-btn-manager-look", text = "EDIT MANAGER APPEARANCE" };
+            foreach (var c in _igBtnWarehouseMaterial.GetClasses()) manager.AddToClassList(c);
+            par.Insert(par.IndexOf(_igBtnLevelShow) + 1, manager);
+            // They do not fit in one line: two by two.
             par.style.flexWrap = Wrap.Wrap; par.style.height = StyleKeyword.Auto; par.style.justifyContent = Justify.SpaceBetween;
             foreach (var child in par.Children())
             { child.style.flexBasis = Length.Percent(48.5f); child.style.flexGrow = 0f; child.style.flexShrink = 0f; child.style.marginLeft = child.style.marginRight = 0f; child.style.marginBottom = 6f; }

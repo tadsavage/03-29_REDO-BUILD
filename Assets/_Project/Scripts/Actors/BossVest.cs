@@ -21,6 +21,8 @@ public sealed class BossVest
 
     private SkinnedMeshRenderer _body;
     private Mesh _suit, _tucked;
+    private GameObject _bare;       // a manager without the vest: only its shirt is used
+    private bool _keepMeshes;       // the shirts belong to the avatar, not to this
 
     public void Show(bool left, bool right)
     {
@@ -32,8 +34,60 @@ public sealed class BossVest
     public void Destroy()
     {
         if (_body != null) _body.sharedMesh = _suit;
-        foreach (var o in new Object[] { Left, Right, LeftMesh, RightMesh, _tucked }) if (o != null) Object.Destroy(o);
+        foreach (var o in new Object[] { Left, Right, LeftMesh, RightMesh, _keepMeshes ? null : _tucked, _bare }) if (o != null) Object.Destroy(o);
         if (Materials != null) foreach (var m in Materials) if (m != null) Object.Destroy(m);
+    }
+
+    /// <summary>For the player's own manager, who was built wearing a vest that already fits. It is cut into the same two halves; <paramref name="bare"/> is the same
+    /// person built without it, whose whole shirt shows until the vest is on. Takes over <paramref name="bare"/>.</summary>
+    public static BossVest FromAvatar(GameObject boss, GameObject bare)
+    {
+        SkinnedMeshRenderer Find(GameObject who, string slot) => who == null ? null
+            : who.GetComponentsInChildren<SkinnedMeshRenderer>(true).FirstOrDefault(r => r.sharedMesh != null && r.gameObject.activeSelf && ModularAvatarAssembler.SlotOf(r.name) == slot);
+        var worn = Find(boss, "vest");
+        BossVest No(string why) { if (bare != null) Object.Destroy(bare); return Fail(why); }
+        if (worn == null) return No("the manager wears none");
+        var cloth = worn.sharedMesh;
+        if (!cloth.isReadable) return No(worn.name + " is not readable");
+        var bones = worn.bones; var binds = cloth.bindposes;
+        int Index(string b) => System.Array.FindIndex(bones, t => t != null && t.name == b);
+        Vector3 At(int i) => binds[i].inverse.MultiplyPoint3x4(Vector3.zero);
+        int hips = Index("Root_M"), neck = Index("Neck_M"), armL = Index("Shoulder_L"), armR = Index("Shoulder_R");
+        if (hips < 0 || neck < 0 || armL < 0 || armR < 0) return No("the vest has no hips, neck or arms");
+        Vector3 up = (At(neck) - At(hips)).normalized, side = Vector3.ProjectOnPlane(At(armR) - At(armL), up).normalized;
+        var shirt = Find(boss, "torso"); var whole = Find(bare, "torso");
+        var vest = new BossVest
+        {
+            _body = shirt, _tucked = shirt != null ? shirt.sharedMesh : null, _suit = whole != null ? whole.sharedMesh : shirt != null ? shirt.sharedMesh : null, _bare = bare, _keepMeshes = true,
+            Up = up, Ahead = Vector3.Cross(side, up).normalized, Centre = cloth.bounds.center,
+            Scale = Vector3.Distance(bones[hips].position, bones[neck].position) / Vector3.Distance(At(hips), At(neck)),
+            Materials = worn.sharedMaterials.Select(TwoSided).ToArray(),
+        };
+        Mesh Half(string name, float s)
+        {
+            var m = Object.Instantiate(cloth);
+            m.name = name;
+            var points = cloth.vertices;
+            for (int k = 0; k < cloth.subMeshCount; k++) m.SetTriangles(OneSide(points, cloth.GetTriangles(k), At(hips), side, s), k);
+            return m;
+        }
+        vest.LeftMesh = Half("BossVest_L", -1f);
+        vest.RightMesh = Half("BossVest_R", 1f);
+        vest.Left = Skinned(vest.LeftMesh, worn, vest.Materials);
+        vest.Right = Skinned(vest.RightMesh, worn, vest.Materials);
+        worn.gameObject.SetActive(false);       // the halves are the vest from here on
+        vest.Show(true, true);
+        return vest;
+    }
+
+    private static Material TwoSided(Material m) { var copy = new Material(m); if (copy.HasProperty("_Cull")) copy.SetFloat("_Cull", 0f); return copy; }   // the inside shows while it is held
+
+    private static List<int> OneSide(Vector3[] points, int[] all, Vector3 middle, Vector3 side, float s)
+    {
+        var keep = new List<int>();
+        for (int t = 0; t < all.Length; t += 3)
+            if (Vector3.Dot((points[all[t]] + points[all[t + 1]] + points[all[t + 2]]) / 3f - middle, side) >= 0f == s > 0f) { keep.Add(all[t]); keep.Add(all[t + 1]); keep.Add(all[t + 2]); }
+        return keep;
     }
 
     public static BossVest Make(GameObject boss, Animator animator, GameObject model)
@@ -97,19 +151,14 @@ public sealed class BossVest
             _body = body, _suit = body.sharedMesh, Up = up, Ahead = Vector3.Cross(side, up).normalized, Centre = bounds.center,
             Scale = Vector3.Distance(animator.GetBoneTransform(HumanBodyBones.Hips).position, bones[neck].position) / Vector3.Distance(At(hips), At(neck)),
         };
-        vest.Materials = paint.Select(m => { var copy = new Material(m); if (copy.HasProperty("_Cull")) copy.SetFloat("_Cull", 0f); return copy; }).ToArray();   // the inside shows while it is held
+        vest.Materials = paint.Select(TwoSided).ToArray();
 
         Mesh Half(string name, float s)
         {
             var m = new Mesh { name = name, vertices = points, normals = normals, uv = cloth.uv, boneWeights = weights, bindposes = binds, subMeshCount = cloth.subMeshCount };
             if (cloth.colors32.Length == points.Length) m.colors32 = cloth.colors32;
             for (int k = 0; k < cloth.subMeshCount; k++)
-            {
-                var all = cloth.GetTriangles(k); var keep = new List<int>();
-                for (int t = 0; t < all.Length; t += 3)
-                    if (Vector3.Dot((points[all[t]] + points[all[t + 1]] + points[all[t + 2]]) / 3f - At(hips), side) >= 0f == s > 0f) { keep.Add(all[t]); keep.Add(all[t + 1]); keep.Add(all[t + 2]); }
-                m.SetTriangles(keep, k);
-            }
+                m.SetTriangles(OneSide(points, cloth.GetTriangles(k), At(hips), side, s), k);
             m.RecalculateBounds();
             return m;
         }

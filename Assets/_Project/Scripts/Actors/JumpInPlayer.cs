@@ -48,6 +48,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private readonly HashSet<Collider> _dockOpen = new();
     private float _dockListAt;
     private float _animSpeed;
+    private float _tall = 1f;                 // the boss against the 1.78 m of the rig
     private static readonly int SpeedParam = Animator.StringToHash("Speed");
     private bool _previousVisible;
     private static readonly int StepParam = Animator.StringToHash("StepDirection");
@@ -210,7 +211,6 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         var tag = _body.AddComponent<AgentTypeTag>();
         tag.agentType = AgentType.Human;
         BuildVisual();
-        if (_visual != null) _vest = BossVest.Make(_visual, _animator, FindFirstObjectByType<EmployeeSpawner>().BossAvatarModel);
         Vector3 cameraAt = _camera.transform.position;
         Quaternion cameraTurn = _camera.transform.rotation;
         var clip = yard.GuardTemplate != null ? yard.GuardTemplate.FootstepClip : null;
@@ -237,6 +237,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _active = true;
         IsActive = true;
         s_active = this;
+        ManagerProfileStore.Saved += OnNewLook;
         EnableFocusOverride();
         if (!s_introPlayed && _visual != null) { StartIntro(cameraAt, cameraTurn); return; }
         HandOver(_yaw);
@@ -276,7 +277,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         if (_visual == null || !_visual.activeInHierarchy || _animator == null || !_animator.isHuman) return;
         var hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
         if (hips == null) return;
-        float lift = _inAir ? Mathf.Max(0f, hips.position.y - _visual.transform.position.y - JumpInMotion.HipHeight) : 0f;
+        float lift = _inAir ? Mathf.Max(0f, hips.position.y - _visual.transform.position.y - JumpInMotion.HipHeight * _tall) : 0f;
         _visual.transform.localPosition = Vector3.down * lift;
     }
 
@@ -299,6 +300,47 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     }
 
     private void BuildVisual()
+    {
+        _tall = 1f;
+        var me = ManagerProfileStore.Load();
+        if (me != null && BuildManager(me)) return;
+        BuildSuitedBoss();
+        if (_visual != null) _vest = BossVest.Make(_visual, _animator, FindFirstObjectByType<EmployeeSpawner>().BossAvatarModel);
+    }
+
+    /// <summary>The player's own manager (2026-12-26), always in a hi-vis vest on the floor: the one they chose, or the crew's orange one.</summary>
+    private bool BuildManager(ManagerProfile me)
+    {
+        var bareLook = me.Copy();
+        bareLook.Set("vest", "", -1);
+        if (string.IsNullOrEmpty(me.Get("vest")?.part)) me.Set("vest", me.gender == "female" ? "Female_Vest_Safety-Orange" : BossVest.Part, -1);
+        _visual = AvatarAppearanceController.BuildAvatar(me);
+        if (_visual == null) { Debug.LogWarning("[JumpInPlayer] The manager could not be built; the suited boss walks instead."); return false; }
+        _visual.transform.SetParent(_body.transform, false);
+        _animator = _visual.GetComponent<Animator>();
+        if (_animator == null || !_animator.isHuman) { Destroy(_visual); _visual = null; _animator = null; return false; }
+        _tall = me.heightCm / 100f / AvatarAppearanceController.RestHeight;
+        var bare = AvatarAppearanceController.BuildAvatar(bareLook);
+        if (bare != null) { bare.name = "ManagerWithoutVest"; bare.SetActive(false); bare.transform.position = Vector3.down * 500f; }
+        _vest = BossVest.FromAvatar(_visual, bare);
+        AvatarAppearanceController.Animate(_visual, Resources.Load<RuntimeAnimatorController>("JumpIn/JumpInPlayer"));
+        _animator.keepAnimatorStateOnDisable = true;              // the body is switched off in first person
+        return true;
+    }
+
+    /// <summary>The look was changed while on foot.</summary>
+    private void OnNewLook(ManagerProfile me)
+    {
+        if (!_active || _body == null || _intro) return;
+        _vest?.Destroy();
+        _vest = null;
+        if (_visual != null) { _visual.SetActive(false); Destroy(_visual); }
+        _visual = null; _animator = null;
+        BuildVisual();
+        if (_view != null) _view.SetTarget(_controller.transform, _visual);
+    }
+
+    private void BuildSuitedBoss()
     {
         var spawner = FindFirstObjectByType<EmployeeSpawner>();
         if (spawner == null || spawner.BossAvatarModel == null)
@@ -502,6 +544,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
 
     private void Leave()
     {
+        ManagerProfileStore.Saved -= OnNewLook;
         ClearIntro();
         _vest?.Destroy();
         _vest = null;

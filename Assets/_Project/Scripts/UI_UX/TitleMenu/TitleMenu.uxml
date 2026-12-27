@@ -63,6 +63,18 @@
                             <ui:Label text="SANDBOX MODE" class="tm-item__label" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:VisualElement name="btn-tutorial" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="TUTORIAL" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="btn-avatar" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label name="avatar-label" text="CREATE MANAGER AVATAR" class="tm-item__label tm-item__label--long" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:VisualElement name="btn-settings" class="tm-item">
                         <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
                         <ui:VisualElement class="tm-item__content" picking-mode="Ignore">

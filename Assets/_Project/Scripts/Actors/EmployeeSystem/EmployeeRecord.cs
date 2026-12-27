@@ -122,6 +122,8 @@ public class EmployeeRecord : ISerializationCallbackReceiver
     public bool traitsRolled;
     /// <summary>Game day this person started (set the first time traits are rolled). Seniority and trait growth read it.</summary>
     public int hireGameDay = -1;
+    /// <summary>The boss as they last saw them (BossLookRules.Memory). Empty = never took notice yet.</summary>
+    public string seenBossLook = "";
     public List<TraitSlot> traits = new();
     /// <summary>The slow background mood, -100..+100. Shifts where morale settles by a tenth of this.</summary>
     public float moodBalance;

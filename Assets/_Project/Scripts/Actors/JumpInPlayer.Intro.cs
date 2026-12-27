@@ -51,7 +51,7 @@ public sealed partial class JumpInPlayer
         for (int i = 0; i < 12; i++)
         {
             float yaw = first + (i % 2 == 0 ? 1f : -1f) * ((i + 1) / 2) * 30f;
-            float room = Mathf.Min(Room(yaw + 180f, BossIntroRules.FrontPitch, BossIntroRules.FrontPivot), Room(yaw, BossIntroRules.BackPitch, BossIntroRules.BackPivot));
+            float room = Mathf.Min(Room(yaw + 180f, BossIntroRules.FrontPitch, BossIntroRules.FrontPivot * _tall), Room(yaw, BossIntroRules.BackPitch, BossIntroRules.BackPivot));
             if (room > bestRoom) { best = yaw; bestRoom = room; }
             if (room >= BossIntroRules.Distance - 0.01f) break;
         }
@@ -80,6 +80,7 @@ public sealed partial class JumpInPlayer
 
         float swing = part == BossIntroRules.Part.Swing ? into / BossIntroRules.SwingSeconds : 0f;
         BossIntroRules.Orbit(swing, _bossYaw, out float yaw, out float pitch, out float pivot);
+        pivot *= Mathf.Lerp(_tall, 1f, BossIntroRules.Ease(swing));     // looks at this boss's chest, and ends where the player's camera takes over
         var rotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 at = _body.transform.position + Vector3.up * pivot;
         Vector3 position = at - rotation * Vector3.forward * Room(yaw, pitch, pivot);

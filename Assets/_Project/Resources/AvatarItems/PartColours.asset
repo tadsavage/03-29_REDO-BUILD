@@ -1,0 +1,555 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 618d0c0c8d130e240a896f688f2efe3b, type: 3}
+  m_Name: PartColours
+  m_EditorClassIdentifier: GameCore.Simulation::PartColours
+  parts:
+  - part: Male_Feet_Body
+    cloth: 
+  - part: Male_Feet_Boots_Black
+    cloth: 28000000i
+  - part: Male_Feet_Boots_Brn
+    cloth: 30000000i
+  - part: Male_Feet_Boots_Tan
+    cloth: 33000000i
+  - part: Male_Feet_CoolerBoots-Brown
+    cloth: 3000000031000000i
+  - part: Male_Feet_CoolerBoots-Tan
+    cloth: 330000003200000031000000i
+  - part: Male_Feet_FreezerBoots-Black
+    cloth: 2800000029000000i
+  - part: Male_Feet_FreezerBoots-Brown
+    cloth: 3100000030000000i
+  - part: Male_Hair_Reg_Black
+    cloth: 28000000i
+  - part: Male_Hair_Reg_Blonde
+    cloth: 26000000i
+  - part: Male_Hair_Reg_Brown
+    cloth: 33000000i
+  - part: Male_Hair_Reg_White
+    cloth: 36000000i
+  - part: Male_Hands_Body
+    cloth: 
+  - part: Male_Hands_CoolerFingerless-Black
+    cloth: 28000000i
+  - part: Male_Hands_CoolerFingerless-Gray
+    cloth: 2a000000i
+  - part: Male_Hands_CoolerGloves-Black
+    cloth: 2800000029000000i
+  - part: Male_Hands_CoolerGloves-Tan
+    cloth: 34000000i
+  - part: Male_Hands_FreezerGloves-Black
+    cloth: 2800000029000000i
+  - part: Male_Hands_FreezerGloves-Orange
+    cloth: 23000000i
+  - part: Male_Hands_FreezerGloves-Yellow
+    cloth: 25000000i
+  - part: Male_Hands_FreezerMittens-Black
+    cloth: 2800000029000000i
+  - part: Male_Hands_FreezerMittens-Blue
+    cloth: 1100000010000000i
+  - part: Male_Hands_FreezerMittens-Brown
+    cloth: 3100000030000000i
+  - part: Male_Hands_FreezerMittens-Rust
+    cloth: 22000000i
+  - part: Male_Hat_Balaclava-Black
+    cloth: 07000000i
+  - part: Male_Hat_Balaclava-Navy
+    cloth: 10000000i
+  - part: Male_Hat_BalaclavaThreeHole-Black
+    cloth: 07000000i
+  - part: Male_Hat_BalaclavaThreeHole-Navy
+    cloth: 10000000i
+  - part: Male_Hat_Beanie-Black
+    cloth: 28000000i
+  - part: Male_Hat_Beanie-Gray
+    cloth: 2a000000i
+  - part: Male_Hat_Beanie-Navy
+    cloth: 10000000i
+  - part: Male_Hat_Beanie-Orange
+    cloth: 23000000i
+  - part: Male_Head_Body
+    cloth: 30000000i
+  - part: Male_Legs_Body
+    cloth: 36000000i
+  - part: Male_Legs_CoolerCargo-Charcoal
+    cloth: 29000000i
+  - part: Male_Legs_CoolerCargo-Khaki
+    cloth: 34000000i
+  - part: Male_Legs_CoolerCargo-Navy
+    cloth: 10000000i
+  - part: Male_Legs_CoolerJeans-Blue
+    cloth: 12000000i
+  - part: Male_Legs_CoolerJeans-Charcoal
+    cloth: 29000000i
+  - part: Male_Legs_CoolerJeans-DkBlue
+    cloth: 11000000i
+  - part: Male_Legs_FreezerBib-Navy
+    cloth: 10000000i
+  - part: Male_Legs_FreezerBib-Orange
+    cloth: 23000000i
+  - part: Male_Legs_FreezerBib-Yellow
+    cloth: 1e000000i
+  - part: Male_Legs_FreezerBibStriped-Navy
+    cloth: 10000000i
+  - part: Male_Legs_FreezerBibStriped-Orange
+    cloth: 23000000i
+  - part: Male_Legs_FreezerBibStriped-Yellow
+    cloth: 1e000000i
+  - part: Male_Neck_Scarf-Black
+    cloth: 07000000i
+  - part: Male_Neck_Scarf-Gray
+    cloth: 2a000000i
+  - part: Male_Neck_Scarf-Navy
+    cloth: 10000000i
+  - part: Male_Torso_Body
+    cloth: 
+  - part: Male_Torso_CoolerHoodie-Gray
+    cloth: 2a00000029000000i
+  - part: Male_Torso_CoolerHoodie-Navy
+    cloth: 10000000i
+  - part: Male_Torso_CoolerHoodie-Orange
+    cloth: 23000000i
+  - part: Male_Torso_CoolerHoodieVest-GrayOrange
+    cloth: 2a000000290000002c000000i
+  - part: Male_Torso_CoolerHoodieVest-GrayYellow
+    cloth: 2a000000290000002c000000i
+  - part: Male_Torso_CoolerHoodieVest-NavyOrange
+    cloth: 10000000i
+  - part: Male_Torso_CoolerHoodieVest-NavyYellow
+    cloth: 10000000i
+  - part: Male_Torso_CoolerHoodieZip-Orange
+    cloth: 23000000i
+  - part: Male_Torso_CoolerHoodieZip-Yellow
+    cloth: 1e000000i
+  - part: Male_Torso_CoolerJacket-Guard
+    cloth: 07000000i
+  - part: Male_Torso_CoolerJacketHiVis-Orange
+    cloth: 23000000i
+  - part: Male_Torso_CoolerJacketHiVis-Yellow
+    cloth: 1e000000i
+  - part: Male_Torso_CoolerJacketOpen-Navy
+    cloth: 10000000i
+  - part: Male_Torso_CoolerJacketOpen-Orange
+    cloth: 23000000i
+  - part: Male_Torso_CoolerQuarterZip-Gray
+    cloth: 2a00000029000000i
+  - part: Male_Torso_CoolerQuarterZip-Navy
+    cloth: 10000000i
+  - part: Male_Torso_Coveralls_Blue
+    cloth: 1100000010000000i
+  - part: Male_Torso_Coveralls_Brn
+    cloth: 320000003500000031000000i
+  - part: Male_Torso_Coveralls_Gray
+    cloth: 2900000028000000i
+  - part: Male_Torso_Coveralls_Orange
+    cloth: 23000000i
+  - part: Male_Torso_FreezerBibOver-Navy
+    cloth: 10000000i
+  - part: Male_Torso_FreezerBibOver-Orange
+    cloth: 23000000i
+  - part: Male_Torso_FreezerBibOver-Yellow
+    cloth: 1e000000i
+  - part: Male_Torso_FreezerBomber-Navy
+    cloth: 290000002c000000i
+  - part: Male_Torso_FreezerBomber-Orange
+    cloth: 290000002c000000i
+  - part: Male_Torso_FreezerBomber-Yellow
+    cloth: 290000002c000000i
+  - part: Male_Torso_FreezerParka-Guard
+    cloth: 07000000i
+  - part: Male_Torso_FreezerParka-Navy
+    cloth: 10000000i
+  - part: Male_Torso_FreezerParka-Orange
+    cloth: 23000000i
+  - part: Male_Torso_FreezerParka-Yellow
+    cloth: 1e000000i
+  - part: Male_Torso_FreezerParkaOpen-Navy
+    cloth: 10000000i
+  - part: Male_Torso_FreezerParkaOpen-Orange
+    cloth: 23000000i
+  - part: Male_Torso_FreezerParkaOpen-Yellow
+    cloth: 1e000000i
+  - part: Male_Torso_FreezerParkaTwoTone-OrangeNavy
+    cloth: 23000000i
+  - part: Male_Torso_FreezerParkaTwoTone-YellowNavy
+    cloth: 1e000000i
+  - part: Male_Torso_Tshirt-Black
+    cloth: 280000002c000000i
+  - part: Male_Torso_Tshirt-Blue
+    cloth: 1200000010000000i
+  - part: Male_Torso_Tshirt-Red
+    cloth: 2100000020000000i
+  - part: Male_Torso_Tshirt-White
+    cloth: 2e0000002c000000i
+  - part: Male_Vest_Safety-Blue
+    cloth: 11000000i
+  - part: Male_Vest_Safety-Orange
+    cloth: 23000000i
+  - part: Male_Vest_Safety-Yellow
+    cloth: 1e000000i
+  - part: Female_Face_BallgagBlack_Latex_NSFW
+    cloth: 2b00000028000000i
+  - part: Female_Face_BallgagRed_NSFW
+    cloth: 2b00000028000000i
+  - part: Female_Face_BallgagWhite_NSFW
+    cloth: 2b00000028000000i
+  - part: Female_Face_Gag_NSFW
+    cloth: 2b00000028000000i
+  - part: Female_Feet_Body
+    cloth: 
+  - part: Female_Feet_BootsBlack
+    cloth: 08000000i
+  - part: Female_Feet_BootsBrown
+    cloth: 
+  - part: Female_Feet_BootsGray
+    cloth: 08000000i
+  - part: Female_Feet_CoolerBoots-Brown
+    cloth: 3000000031000000i
+  - part: Female_Feet_CoolerBoots-Tan
+    cloth: 330000003200000031000000i
+  - part: Female_Feet_FreezerBoots-Black
+    cloth: 2800000029000000i
+  - part: Female_Feet_FreezerBoots-Brown
+    cloth: 3100000030000000i
+  - part: Female_Feet_StockingsBlack_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Feet_StockingsGray_NSFW
+    cloth: 2a0000002900000028000000i
+  - part: Female_Feet_StockingsRed_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Feet_StockingsWhite_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Hair_AsymBob-Brown
+    cloth: 31000000i
+  - part: Female_Hair_BettieWaves-Black
+    cloth: 28000000i
+  - part: Female_Hair_BluntBangsLong-Black
+    cloth: 28000000i
+  - part: Female_Hair_Bob-Blk-2.0
+    cloth: 28000000i
+  - part: Female_Hair_Bob-Blonde-2.0
+    cloth: 26000000i
+  - part: Female_Hair_Bob-Red-2.0
+    cloth: 22000000i
+  - part: Female_Hair_BobBangsBlack
+    cloth: 07000000i
+  - part: Female_Hair_BobBlack
+    cloth: 07000000i
+  - part: Female_Hair_BobBlonde
+    cloth: 26000000i
+  - part: Female_Hair_BobPink
+    cloth: 0b000000i
+  - part: Female_Hair_BobRed
+    cloth: 21000000i
+  - part: Female_Hair_CenterPart-Blonde
+    cloth: 34000000i
+  - part: Female_Hair_FlipLob-DkBrown
+    cloth: 30000000i
+  - part: Female_Hair_Harley
+    cloth: 0300000002000000i
+  - part: Female_Hair_HighPonytail-Chestnut
+    cloth: 32000000i
+  - part: Female_Hair_LongSwept-Black
+    cloth: 28000000i
+  - part: Female_Hair_Mem_Black
+    cloth: 2900000028000000i
+  - part: Female_Hair_Mem_Blonde
+    cloth: 26000000i
+  - part: Female_Hair_Mem_Blonds
+    cloth: 26000000i
+  - part: Female_Hair_Mem_Pink
+    cloth: 0c000000i
+  - part: Female_Hair_Mem_Red
+    cloth: 2200000020000000i
+  - part: Female_Hair_Mem_White
+    cloth: 34000000i
+  - part: Female_Hair_Pageboy-Chestnut
+    cloth: 32000000i
+  - part: Female_Hair_Pigtails-DkBrown
+    cloth: 30000000i
+  - part: Female_Hair_PoodleCurls-Gold
+    cloth: 34000000i
+  - part: Female_Hair_Shag-Black
+    cloth: 28000000i
+  - part: Female_Hair_ShortBobFringe-Brown
+    cloth: 31000000i
+  - part: Female_Hair_StackedBob-DkBrown
+    cloth: 30000000i
+  - part: Female_Hands_Body
+    cloth: 
+  - part: Female_Hands_CoolerFingerless-Black
+    cloth: 28000000i
+  - part: Female_Hands_CoolerFingerless-Gray
+    cloth: 2a000000i
+  - part: Female_Hands_CoolerGloves-Black
+    cloth: 2800000029000000i
+  - part: Female_Hands_CoolerGloves-Tan
+    cloth: 34000000i
+  - part: Female_Hands_FreezerGloves-Black
+    cloth: 2800000029000000i
+  - part: Female_Hands_FreezerGloves-Orange
+    cloth: 23000000i
+  - part: Female_Hands_FreezerGloves-Yellow
+    cloth: 25000000i
+  - part: Female_Hands_FreezerMittens-Black
+    cloth: 2800000029000000i
+  - part: Female_Hands_FreezerMittens-Blue
+    cloth: 1100000010000000i
+  - part: Female_Hands_FreezerMittens-Brown
+    cloth: 3100000030000000i
+  - part: Female_Hands_FreezerMittens-Rust
+    cloth: 22000000i
+  - part: Female_Hands_Gloves-Black-Ring_NSFW
+    cloth: 28000000i
+  - part: Female_Hands_GlovesBlack
+    cloth: 00000000i
+  - part: Female_Hands_GlovesBlue
+    cloth: 12000000i
+  - part: Female_Hands_GlovesTan
+    cloth: 
+  - part: Female_Hat_Balaclava-Black
+    cloth: 07000000i
+  - part: Female_Hat_Balaclava-Navy
+    cloth: 10000000i
+  - part: Female_Hat_BalaclavaThreeHole-Black
+    cloth: 07000000i
+  - part: Female_Hat_BalaclavaThreeHole-Navy
+    cloth: 10000000i
+  - part: Female_Hat_Beanie-Black
+    cloth: 28000000i
+  - part: Female_Hat_Beanie-Gray
+    cloth: 2a000000i
+  - part: Female_Hat_Beanie-Navy
+    cloth: 10000000i
+  - part: Female_Hat_Beanie-Orange
+    cloth: 23000000i
+  - part: Female_Head_2.0-LowPoly
+    cloth: 28000000i
+  - part: Female_Head_2.0
+    cloth: 31000000i
+  - part: Female_Head_Body
+    cloth: 0100000000000000i
+  - part: Female_Head_Gwendoline_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Head_GwendolineRed_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Head_GwendolineWhite_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Head_Hot
+    cloth: 280000002e000000i
+  - part: Female_Head_HOT_OLD
+    cloth: 0100000000000000i
+  - part: Female_Head_Vanilla
+    cloth: 30000000i
+  - part: Female_Legs_BlackLatexPants_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Legs_CoolerCargo-Charcoal
+    cloth: 29000000i
+  - part: Female_Legs_CoolerCargo-Khaki
+    cloth: 34000000i
+  - part: Female_Legs_CoolerCargo-Navy
+    cloth: 10000000i
+  - part: Female_Legs_CoolerJeans-Blue
+    cloth: 12000000i
+  - part: Female_Legs_CoolerJeans-Charcoal
+    cloth: 29000000i
+  - part: Female_Legs_CoolerJeans-DkBlue
+    cloth: 11000000i
+  - part: Female_Legs_FreezerBib-Navy
+    cloth: 10000000i
+  - part: Female_Legs_FreezerBib-Orange
+    cloth: 23000000i
+  - part: Female_Legs_FreezerBib-Yellow
+    cloth: 1e000000i
+  - part: Female_Legs_FreezerBibStriped-Navy
+    cloth: 10000000i
+  - part: Female_Legs_FreezerBibStriped-Orange
+    cloth: 23000000i
+  - part: Female_Legs_FreezerBibStriped-Yellow
+    cloth: 1e000000i
+  - part: Female_Legs_RedLatexPants_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Legs_Reg
+    cloth: 36000000i
+  - part: Female_Legs_Shorts-Bellt-Gray
+    cloth: 2f000000i
+  - part: Female_Legs_Shorts-Bellt-Red
+    cloth: 3600000030000000i
+  - part: Female_Legs_Shorts-Bellt-Rlue
+    cloth: 11000000i
+  - part: Female_Legs_Shorts-DaisyDukes-Black
+    cloth: 28000000i
+  - part: Female_Legs_Shorts-DaisyDukes-Blue
+    cloth: 12000000i
+  - part: Female_Legs_Shorts-DaisyDukes-Red
+    cloth: 0300000000000000i
+  - part: Female_Legs_StockingsBlack_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Legs_StockingsGray_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Legs_StockingsRed_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Legs_StockingsWhite_Latex_NSFW
+    cloth: 00000000i
+  - part: Female_Legs_WhiteLatexPants_Latex_NSFW
+    cloth: 2a00000029000000i
+  - part: Female_Neck_Collar_NSFW
+    cloth: 2f00000028000000i
+  - part: Female_Neck_CollarBlack_Latex_NSFW
+    cloth: 2f00000028000000i
+  - part: Female_Neck_CollarRed_Latex_NSFW
+    cloth: 2f00000028000000i
+  - part: Female_Neck_CollarWhite_Latex_NSFW
+    cloth: 2f00000028000000i
+  - part: Female_Neck_Scarf-Black
+    cloth: 07000000i
+  - part: Female_Neck_Scarf-Gray
+    cloth: 2a000000i
+  - part: Female_Neck_Scarf-Navy
+    cloth: 10000000i
+  - part: Female_Torso_BlackLatexShirt_Latex_NSFW
+    cloth: 28000000i
+  - part: Female_Torso_Body
+    cloth: 36000000i
+  - part: Female_Torso_CoolerHoodie-Gray
+    cloth: 2a00000029000000i
+  - part: Female_Torso_CoolerHoodie-Navy
+    cloth: 10000000i
+  - part: Female_Torso_CoolerHoodie-Orange
+    cloth: 23000000i
+  - part: Female_Torso_CoolerHoodieVest-GrayOrange
+    cloth: 2a000000290000002c000000i
+  - part: Female_Torso_CoolerHoodieVest-GrayYellow
+    cloth: 2a000000290000002c000000i
+  - part: Female_Torso_CoolerHoodieVest-NavyOrange
+    cloth: 10000000i
+  - part: Female_Torso_CoolerHoodieVest-NavyYellow
+    cloth: 10000000i
+  - part: Female_Torso_CoolerHoodieZip-Orange
+    cloth: 23000000i
+  - part: Female_Torso_CoolerHoodieZip-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_CoolerJacket-Guard
+    cloth: 07000000i
+  - part: Female_Torso_CoolerJacketHiVis-Orange
+    cloth: 23000000i
+  - part: Female_Torso_CoolerJacketHiVis-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_CoolerJacketOpen-Navy
+    cloth: 10000000i
+  - part: Female_Torso_CoolerJacketOpen-Orange
+    cloth: 23000000i
+  - part: Female_Torso_CoolerQuarterZip-Gray
+    cloth: 2a00000029000000i
+  - part: Female_Torso_CoolerQuarterZip-Navy
+    cloth: 10000000i
+  - part: Female_Torso_Corset_Latex_NSFW
+    cloth: 36000000i
+  - part: Female_Torso_Corset_NSFW
+    cloth: 36000000i
+  - part: Female_Torso_CoverallsBlue
+    cloth: 12000000i
+  - part: Female_Torso_CoverallsBrown
+    cloth: 34000000i
+  - part: Female_Torso_CoverallsGray
+    cloth: 2a000000280000002d000000i
+  - part: Female_Torso_FreezerBibOver-Navy
+    cloth: 10000000i
+  - part: Female_Torso_FreezerBibOver-Orange
+    cloth: 23000000i
+  - part: Female_Torso_FreezerBibOver-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_FreezerBomber-Navy
+    cloth: 10000000i
+  - part: Female_Torso_FreezerBomber-Orange
+    cloth: 23000000i
+  - part: Female_Torso_FreezerBomber-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_FreezerParka-Guard
+    cloth: 07000000i
+  - part: Female_Torso_FreezerParka-Navy
+    cloth: 10000000i
+  - part: Female_Torso_FreezerParka-Orange
+    cloth: 23000000i
+  - part: Female_Torso_FreezerParka-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_FreezerParkaOpen-Navy
+    cloth: 10000000i
+  - part: Female_Torso_FreezerParkaOpen-Orange
+    cloth: 23000000i
+  - part: Female_Torso_FreezerParkaOpen-Yellow
+    cloth: 1e000000i
+  - part: Female_Torso_FreezerParkaTwoTone-OrangeNavy
+    cloth: 23000000i
+  - part: Female_Torso_FreezerParkaTwoTone-YellowNavy
+    cloth: 1e000000i
+  - part: Female_Torso_RedLatexShirt_Latex_NSFW
+    cloth: 28000000i
+  - part: Female_Torso_Tshirt-Black
+    cloth: 2900000028000000i
+  - part: Female_Torso_Tshirt-Black_Latex
+    cloth: 2900000028000000i
+  - part: Female_Torso_Tshirt-Orange
+    cloth: 230000002200000021000000i
+  - part: Female_Torso_Tshirt-Pink
+    cloth: 0c0000000b0000000a000000i
+  - part: Female_Torso_Tshirt-White
+    cloth: 2e0000002c000000i
+  - part: Female_Torso_WhiteLatexShirt_Latex_NSFW
+    cloth: 28000000i
+  - part: Female_Vest_Safety-Blue
+    cloth: 12000000i
+  - part: Female_Vest_Safety-Orange
+    cloth: 23000000i
+  - part: Female_Vest_Safety-Yellow
+    cloth: 1e000000i
+  - part: Neutral_Glasses_ShadesBlack
+    cloth: 28000000i
+  - part: Neutral_Hat_CapBlueYellow
+    cloth: 12000000i
+  - part: Neutral_Hat_CapDarkGreen
+    cloth: 28000000i
+  - part: Neutral_Hat_CapPurpleOrange
+    cloth: 0e000000i
+  - part: Neutral_Hat_CapRedWhite
+    cloth: 0300000001000000i
+  - part: Neutral_Hat_HardhatOrange
+    cloth: 24000000i
+  - part: Neutral_Hat_HardhatRed
+    cloth: 22000000i
+  - part: Neutral_Hat_HardhatWhite
+    cloth: 36000000i
+  - part: Neutral_Hat_HardhatYellow
+    cloth: 26000000i
+  - part: Neutral_Hat_HeadphonesRed
+    cloth: 22000000i
+  - part: Neutral_Hat_HeadphonesYellow
+    cloth: 24000000i
+  - part: Neutral_Legs_JeansDkBlue
+    cloth: 11000000i
+  - part: Neutral_Legs_JeansGreen
+    cloth: 1a000000i
+  - part: Neutral_Neck_Necklace-ActionMan
+    cloth: 2c000000290000002b000000i
+  - part: Neutral_Waist_Belt-ActionMans
+    cloth: 28000000i
+  - part: Neutral_Waist_Gun-ActionMan
+    cloth: 2800000029000000i
+  - part: Neutral_Glasses_Wireframe
+    cloth: 2b000000i
+  - part: Neutral_Glasses_ThickFrame
+    cloth: 00000000i
+  - part: Neutral_Glasses_Safety
+    cloth: 05000000i
+  - part: Neutral_Hat_HardhatViking
+    cloth: 3600000030000000i
