@@ -71,10 +71,18 @@ public class RoofShadeRulesTests
     }
 
     [Test]
-    public void ShaftCone_IsTwiceAsWideAtTheFloor()
+    public void ShaftCone_IsThreeTimesAsWideAtTheFloor()
     {
-        Assert.AreEqual(2f, GameCore.Building.Roof.Skylight.WidthAt(0f), 0.001f);
+        Assert.AreEqual(3f, GameCore.Building.Roof.Skylight.WidthAt(0f), 0.001f);
         Assert.AreEqual(1f, GameCore.Building.Roof.Skylight.WidthAt(1f), 0.001f);
+    }
+
+    [Test]
+    public void Light_FullInAFreezer_LessInAChiller_HalfElsewhere()
+    {
+        Assert.AreEqual(1f, Skylight.StrengthIn(GearClimate.Freezer), 1e-4f);
+        Assert.AreEqual(0.75f, Skylight.StrengthIn(GearClimate.Cooler), 1e-4f);
+        Assert.AreEqual(0.5f, Skylight.StrengthIn(GearClimate.None), 1e-4f);
     }
 
     [Test]

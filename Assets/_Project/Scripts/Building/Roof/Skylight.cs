@@ -10,6 +10,9 @@ namespace GameCore.Building.Roof
     public class Skylight : MonoBehaviour
     {
         public static float ShaftAlpha = 0.055f, PoolAlpha = 0.2f, Glow = 2.2f, ToasterGlow = 0.7f;   // Glow: above 1 so that it survives the preset exposure; Toaster burns out at full
+        /// <summary>How much of the light a room gets: a freezer all of it, a chiller (36 to 55 F) three quarters, any other room half (Mr Savage, 2026-12-27).</summary>
+        public static float Toned = 0.5f, TonedChiller = 0.75f;
+        public static float StrengthIn(GearClimate room) => room == GearClimate.Freezer ? 1f : room == GearClimate.Cooler ? TonedChiller : Toned;
         static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly Color Daylight = new(0.78f, 0.86f, 1f), Night = new(0.35f, 0.5f, 1f);   // bluish grey-white
         // across the glass (-0.5..0.5 wide, deep), width, strength
@@ -24,7 +27,7 @@ namespace GameCore.Building.Roof
             Mathf.Lerp(0.6f, 1f, v) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0f, 0.08f, v)) * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f, 0.96f, v));
 
         /// <summary>The light opens into a cone: this many times as wide at the floor as at the glass.</summary>
-        public const float Spread = 2f;
+        public const float Spread = 3f;
         public static float WidthAt(float v) => Mathf.Lerp(Spread, 1f, v);
 
         static Mesh s_cone;
@@ -76,6 +79,8 @@ namespace GameCore.Building.Roof
         bool _hot, _shown = true;
         Vector3 _top, _floor;
         int _turns = -1;
+        GearClimate _room;
+        float _tone = -1f;
 
         static GameObject s_prefab;
         public static GameObject Prefab => s_prefab != null ? s_prefab : s_prefab = Resources.Load<GameObject>("Prefabs/Skylight");
@@ -152,10 +157,10 @@ namespace GameCore.Building.Roof
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.07f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
             main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.92f, 0.95f, 1f, 1f), new Color(0.72f, 0.8f, 0.95f, 0.8f));
-            main.maxParticles = 220;
+            main.maxParticles = 110;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.useUnscaledTime = true;
-            var em = _dust.emission; em.rateOverTime = 22f;
+            var em = _dust.emission; em.rateOverTime = 11f;
             var shape = _dust.shape; shape.shapeType = ParticleSystemShapeType.ConeVolume; shape.radius = 1f;
             var noise = _dust.noise; noise.enabled = true; noise.strength = 0.12f; noise.frequency = 0.3f; noise.scrollSpeed = 0.1f;
             var col = _dust.colorOverLifetime; col.enabled = true;
@@ -204,12 +209,21 @@ namespace GameCore.Building.Roof
             var preset = GraphicsPresetManager.Instance;
             float glow = Glow * (preset != null && preset.CurrentPreset == GraphicsPresetManager.Preset.Toaster ? ToasterGlow : 1f);
             var colour = Color.Lerp(Night, Daylight, day) * glow;
-            float strength = Mathf.Lerp(0.25f, 1f, day);
+            float strength = Mathf.Lerp(0.25f, 1f, day) * Tone();
             for (int i = 0; i < _shafts.Count; i++) { var c = colour; c.a = ShaftAlpha * Beams[i].w * strength; _shafts[i].color = c; }
             var p = colour; p.a = PoolAlpha * strength;
             _poolTint ??= new MaterialPropertyBlock();
             _poolTint.SetColor(BaseColor, p);
             _pool.SetPropertyBlock(_poolTint);
+        }
+
+        // Fades over a few seconds when the room under it turns into a freezer or a chiller, or warms up again.
+        float Tone()
+        {
+            var room = CoolingService.Active ? CoolingService.RoomAt(_floor) : null;
+            _room = room != null ? ColdGearRules.For(room.temp, _room) : GearClimate.None;
+            float want = StrengthIn(_room);
+            return _tone = _tone < 0f ? want : Mathf.MoveTowards(_tone, want, Time.unscaledDeltaTime * 0.15f);
         }
 
         static Light FindSun()
