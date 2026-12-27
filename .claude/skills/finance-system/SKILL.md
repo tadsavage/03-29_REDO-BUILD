@@ -6,7 +6,7 @@ description: Working on anything financial — MoneyService, EconomyService, Pay
 
 Companions: `order-system` (billing, fees, vendor prices), `inventory-system` (spoilage write-offs), `unity:ui-uitk`. The long-form history is the "Economy & Financial Reporting System" section of `CLAUDE.md`.
 
-Files: `Assets/_Project/Scripts/Core/Managers/TimeAndMoney/` (`MoneyService`, `FinanceCategory`, `SimulationTimeService`, `GameContext`), `Assets/_Project/Scripts/1. FSM/1. Services/` (`EconomyService`, `PayrollService`), `.../UI_UX/` (`CapitalSummaryPanel`, `FinancialBreakdownPanel`, `SpentTodayPanel`, `ShiftStatusPanel`, `FinanceUIKit`, `TopBarUI`, `FloatingMoneyText`, `MoneyFlightFx`).
+Files: `Assets/_Project/Scripts/Core/Managers/TimeAndMoney/` (`MoneyService`, `FinanceCategory`, `SimulationTimeService`, `GameContext`), `Assets/_Project/Scripts/1. FSM/1. Services/` (`EconomyService`, `PayrollService`), `.../UI_UX/` (`CapitalSummaryPanel`, `FinancialBreakdownPanel`, `SpentTodayPanel`, `ShiftStatusPanel`, `FinanceUIKit`, `TopBarUI`, `FloatingMoneyText`, `ShippedFanfare` + `Hud/PaydayShow`).
 
 ## The model: two parallel cost pipelines + income
 1. **Object hourly costs** — `EconomyService`, from `ObjDataSO.hourlyCost`, pooled per **`GL_Line`** (not per object).
@@ -50,7 +50,7 @@ Pays every Active, non-`SystemManaged` employee hourly through `ForWageGLLine`, 
 | Time | `ShiftStatusPanel` | Hours left in shift + count of employees working overtime |
 - `TopBarUI.ToggleExclusive` keeps one open; `PollPanelAutoClose` (100 ms) closes after 1500 ms unhovered. Use **`.StartingIn(ms)`, not `.ExecuteLater`**, to delay a first run.
 - Tooltip retract: one `TooltipEntry` list and ONE shared idle timer created once in the constructor. Do not go back to a per-event scheduled item.
-- Floating money (`FloatingMoneyText`) and `MoneyFlightFx` (close-out sweep) are feedback: unscaled time. The money sweep is UI Toolkit because world-space text is hidden behind full-screen modals.
+- Floating money (`FloatingMoneyText`) and the payday show (`ShippedFanfare.Show` -> `Hud/PaydayShow`, sizes and limits in `PaydayRules`) are feedback: unscaled time. The show is UI Toolkit because world-space text is hidden behind full-screen modals.
 - TopBar text with per-frame changes needs fixed width; the Dev HUD card is `flexShrink = 0` with summed widths.
 
 ## Gotchas

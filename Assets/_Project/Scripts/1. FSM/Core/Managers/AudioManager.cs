@@ -76,6 +76,9 @@ public class AudioManager : MonoBehaviour
         }
     }
 
+    /// <summary>1 = the background song at its normal volume; lower while something else plays music (PaydaySound).</summary>
+    public static float MusicDuck = 1f;
+
     public void SetSfxVolume(float v)   { sfxVolume   = v; }
     public void SetMusicVolume(float v) { musicVolume = v; }
 
@@ -177,7 +180,7 @@ else
         while (timer < fadeDuration)
         {
             timer += Time.unscaledDeltaTime;
-            musicSource.volume = Mathf.Lerp(0, 1f, timer / fadeDuration) * musicVolume;
+            musicSource.volume = Mathf.Lerp(0, 1f, timer / fadeDuration) * musicVolume * MusicDuck;
             yield return null;
         }
 
@@ -189,7 +192,7 @@ else
             while (elapsed < waitTime)
             {
                 elapsed += Time.unscaledDeltaTime;
-                musicSource.volume = musicVolume;
+                musicSource.volume = musicVolume * MusicDuck;
                 yield return null;
             }
         }
@@ -199,7 +202,7 @@ else
         while (timer < fadeDuration)
         {
             timer += Time.unscaledDeltaTime;
-            musicSource.volume = Mathf.Lerp(1f, 0f, timer / fadeDuration) * musicVolume;
+            musicSource.volume = Mathf.Lerp(1f, 0f, timer / fadeDuration) * musicVolume * MusicDuck;
             yield return null;
         }
 musicSource.volume = 0;

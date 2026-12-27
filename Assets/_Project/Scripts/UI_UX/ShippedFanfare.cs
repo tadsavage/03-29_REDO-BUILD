@@ -1,10 +1,11 @@
 using System.Collections.Generic;
+using GameCore.Hud;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 /// <summary>
-/// The "you got paid" moment: big green "$X revenue received for order Y!" text with a confetti
-/// shower from the top of the screen. Played when an order ships (OrderService.AutoCloseLoadedOrders).
+/// The queue behind the "you got paid" moment, played whenever orders are billed. What is seen and heard
+/// depends on the amount: GameCore.Hud.PaydayShow. Also the layer other full-screen moments share.
 ///
 /// Lives on a UIDocument of its OWN, sorted above the toast layer (UIToast.ToastSortingOrder), so no
 /// panel, modal or toast can cover it -- the whole point is that a payout can't go unnoticed. Several
@@ -17,11 +18,6 @@ using UnityEngine.UIElements;
 public static class ShippedFanfare
 {
     private const float LayerSortingOrder = UIToast.ToastSortingOrder + 100f;
-    private const int SoloDurationMs = 4800;
-    private const int QueuedDurationMs = 2800;
-    private const int FontSizePx = 64;
-
-    private static readonly Color Green = new Color(0.36f, 0.90f, 0.42f, 1f);
 
     private static readonly Queue<(string order, int amount)> _queue = new();
     private static bool _playing;
@@ -43,7 +39,8 @@ public static class ShippedFanfare
     public static void Show(string orderNumber, int amount)
     {
         _queue.Enqueue((orderNumber, amount));
-        if (!_playing) PlayNext();
+        // The layer goes with its scene: a show cut off by loading a game must not block every later one.
+        if (!_playing || _root == null || _root.panel == null) PlayNext();
     }
 
     /// <summary>A one-off headline with the same pop-in and confetti, outside the payout queue (used when the player beats HAL 9000).</summary>
@@ -232,42 +229,8 @@ public static class ShippedFanfare
             return;
         }
 
-        int duration = othersWaiting ? QueuedDurationMs : SoloDurationMs;
-
-        var label = new Label($"${amount:N0} revenue received\nfor order {order}!");
-        label.pickingMode = PickingMode.Ignore;
-        label.style.position = Position.Absolute;
-        label.style.left = 0; label.style.right = 0;
-        label.style.top = Length.Percent(22);
-        label.style.unityTextAlign = TextAnchor.MiddleCenter;
-        label.style.whiteSpace = WhiteSpace.Normal;
-        label.style.fontSize = FontSizePx;
-        label.style.unityFontStyleAndWeight = FontStyle.Bold;
-        label.style.color = new StyleColor(Green);
-        label.style.unityTextOutlineWidth = 0.35f;
-        label.style.unityTextOutlineColor = new StyleColor(new Color(0f, 0.12f, 0f, 0.95f));
-        label.style.opacity = 0f;
-        ApplyFont(label);
-        _root.Add(label);
-        label.BringToFront();
-
-        // Pop in (overshoot), hold, fade out the last stretch.
-        label.experimental.animation.Start(0f, 1f, duration, (e, t) =>
-        {
-            float pop = t < 0.12f ? Mathf.Sin(t / 0.12f * Mathf.PI * 0.5f) : 1f;
-            float overshoot = t < 0.12f ? 1f + 0.25f * Mathf.Sin(t / 0.12f * Mathf.PI) : 1f;
-            float s = Mathf.Lerp(0.5f, 1f, pop) * overshoot;
-            e.style.scale = new Scale(new Vector3(s, s, 1f));
-            e.style.opacity = t < 0.8f ? Mathf.Min(1f, t * 10f) : 1f - Mathf.InverseLerp(0.8f, 1f, t);
-        });
-
-        ConfettiFx.Play(_root, _confettiStrip);
-
-        label.schedule.Execute(() =>
-        {
-            label.RemoveFromHierarchy();
-            PlayNext();
-        }).ExecuteLater(duration + 40);
+        PaydayShow.Play(_root, order, amount, othersWaiting, PlayNext);
+        if (PaydayRules.Size(amount) == PaydaySize.Huge) ConfettiFx.Play(_root, _confettiStrip);
     }
 
     private static void ApplyFont(Label label) => ReadableFont.Apply(label, true);

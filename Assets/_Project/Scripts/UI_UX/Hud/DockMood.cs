@@ -76,7 +76,7 @@ namespace GameCore.Hud
             if (Current == this && t.Amount > 0 && DockMoodRules.IsPayday(t.Reason)) _payday.Add(t.Amount, Now);
         }
 
-        static bool HalIsPlaying()
+        internal static bool HalIsPlaying()
         {
             var bot = GameCore.Diagnostics.PlaytestBot.Instance;
             return bot != null && bot.Running && !bot.ObserveOnly;

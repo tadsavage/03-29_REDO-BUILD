@@ -2342,15 +2342,12 @@ public class WorkQueuePanel : IUIPanel
 
         RebuildRows();
 
-        // Close-out is the one action here that moves money, and the modal hides the world popup
-        // FloatingMoneyText would otherwise show over the door — so the sale has to be acknowledged
-        // inside the panel. Played AFTER RebuildRows so the rows the money came from are already gone
-        // and the sweep reads as the consequence, not something happening alongside.
+        // Close-out is the one action here that moves money: the same payday show as an order that closes
+        // itself. It lies above this window. Played AFTER RebuildRows, so the rows are already gone.
         if (ok && billed != 0)
         {
-            var root = _overlay?.parent;
-            MoneyFlightFx.Play(root, _modal, root?.Q<Label>("MoneyLabel"), billed,
-                               label => ApplyFont(label, bold: true));
+            var paid = orderService.OrderHistory.Where(o => o != null && orderIds.Contains(o.OrderId)).Select(o => o.OrderNumber ?? o.OrderId).Distinct();
+            ShippedFanfare.Show(string.Join(", ", paid), billed);
         }
     }
 

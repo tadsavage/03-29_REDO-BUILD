@@ -243,7 +243,7 @@ namespace GameCore.Hud
                     wait = now + R(0f, pour), spin = R(0f, 6f), spinV = R(7f, 15f), goAt = now + hold + R(0f, 1f + 0.4f * tier),
                 });
             _tier = tier; _paid = amount;
-            Clip(tier == 1 || Calm ? "Coins" : "Jackpot", 0.55f);
+            Clip(tier == 1 || Calm || PaydaySound.BandPlaying ? "Coins" : "Jackpot", 0.55f);   // one tune at a time
             if (tier >= 2 && !Calm) _bulbsUntil = now + hold + 1.5f;
             if (tier >= 3 && !Calm) StartReels(amount, now);
         }
