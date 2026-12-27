@@ -3,30 +3,92 @@
 Every incident as it happened. Format: day hour:minute | category | what.
 
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE ERROR** | Script error (CleanupService): Start() can not take parameters.
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE EXCEPTION** | NullReferenceException: Object reference not set to an instance of an object
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: NullReferenceException: Object reference not set to an instance of an object
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Too many additional punctual lights shadows, increase shadow atlas size or remove some shadowed lights
 - day 1 08:00 | **START-STATE WARN** | Token refresh timed out after 30 seconds.
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Too many additional punctual lights shadows, increase shadow atlas size or remove some shadowed lights
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
-- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:01 | **START-STATE WARN** | [AiNavigation] Employee_Eric Wallace cannot reach task position at (22.12, 1.11, 65.31) (path invalid) — abandoning the walk and handing the task back.
+- day 1 08:20 | **WARN** | [AiNavigation] Employee_Adam Rivers cannot reach equipment at (58.91, 1.11, 45.66) (path invalid) — seeking next available
+- day 1 09:44 | **WARN** | [AiNavigation] Employee_Amy Anderson cannot reach task position at (-17.94, 1.11, 17.84) (path invalid) — abandoning the walk and handing the task back.
+- day 1 11:22 | **WARN** | [AiNavigation] Employee_Amy Anderson cannot reach task position at (-17.94, 1.11, 17.84) (path invalid) — abandoning the walk and handing the task back.
+- day 1 13:39 | **WARN** | Token refresh timed out after 30 seconds.
+- day 1 20:38 | **WARN** | [ReceiverReceivingWorkflow] Arrival callback fired for pallet a183f7d4-16d1-4a4c-ba6f-3b439b1afa7b but the employee is 9.0m away (max 4.5m) — refusing to start receiving.
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE EXCEPTION** | NullReferenceException: Object reference not set to an instance of an object
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE GHOST-SLOT** | RECORD b75af126 517634 x36 cell=(-1, -1) lane= - no object
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE ERROR** | "Resume" can only be called on an active agent that has been placed on a NavMesh.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Henry Savage could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Martha Brady could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Eric Lee could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Joshua Harris could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Kenneth Dixon could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Justin Gutierrez could not reach the break room in 45 game minutes - back to work.
+- day 1 23:36 | **START-STATE WARN** | [BreakService] Kathryn Parker could not reach the break room in 45 game minutes - back to work.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 20:34 | **START-STATE WARN** | [AiNavigation] Employee_Joshua Harris cannot reach equipment at (49.64, 1.11, 50.96) (path invalid) — seeking next available
+- day 1 20:37 | **START-STATE WARN** | [AiNavigation] Employee_Stephen Moore cannot reach task position at (20.09, 1.09, 30.69) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:38 | **START-STATE WARN** | [AiNavigation] Employee_Sara Lopez cannot reach task position at (20.09, 1.09, 30.69) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:38 | **START-STATE WARN** | [AiNavigation] Employee_Kathryn Parker cannot reach task position at (20.09, 1.09, 30.69) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:39 | **START-STATE WARN** | [AiNavigation] Employee_Eric Lee cannot reach equipment at (49.64, 1.11, 50.96) (path invalid) — seeking next available
+- day 1 20:40 | **START-STATE WARN** | [AiNavigation] Employee_Kenneth Edwards cannot reach task position at (19.97, 1.11, 36.39) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:40 | **START-STATE WARN** | [AiNavigation] Employee_Henry Savage cannot reach task position at (20.09, 1.14, 35.54) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:40 | **START-STATE WARN** | [AiNavigation] Employee_Martha Brady cannot reach equipment at (50.96, 1.11, 60.24) (path invalid) — seeking next available
+- day 1 20:41 | **START-STATE WARN** | [AiNavigation] Employee_Kenneth Dixon cannot reach task position at (20.09, 1.09, 30.69) (path invalid) — abandoning the walk and handing the task back.
+- day 1 20:58 | **START-STATE WARN** | [OrderSelectionTaskDriver] 'Employee_Kenneth Edwards' made no progress on order OG1340 for 10 game minutes - staging the 27 case(s) picked and freeing the rest.
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 13:00 | **START-STATE OVERLAP** | OVERLAP OutboundPallet_50b13229-d433-4655-b9d4-9752b8b5b8a7_restored & OutboundPallet_50b13229-d433-4655-b9d4-9752b8b5b8a7_restored @(35, 93)
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Failed to create agent because it is not close enough to the NavMesh
+- day 1 23:35 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment

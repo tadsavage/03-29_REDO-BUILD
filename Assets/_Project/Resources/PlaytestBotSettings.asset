@@ -15,11 +15,12 @@ MonoBehaviour:
   gameSpeed: 3
   daysPerBlock: 3
   pauseAtBlockEnd: 1
+  stopPlayAtBlockEnd: 1
   saveAtBlockEnd: 1
   pauseOnBug: 0
   decisionIntervalMinutes: 30
   startFromSlot: 1
-  layoutName: Small_two_door_setup_NavTesting
+  layoutName: three doors
   startDockStockers: 3
   startReachTruckOps: 2
   startReceivers: 2
