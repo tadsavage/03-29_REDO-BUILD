@@ -28,15 +28,15 @@ public class MiniDockTimeline
 {
     public const string ElementName = "MiniDockTimeline";
 
-    /// <summary>Hours shown across the window: half behind the now line, half ahead (16 = 8 each way).</summary>
-    private const float VisibleHours = 16f;
+    /// <summary>Hours shown across the window: half behind the now line, half ahead (24 = 12 each way).</summary>
+    private const float VisibleHours = 24f;
     private const float MaxScrubForward = 24f;
     private const float MaxScrubBack = 6f;
     /// <summary>Height of one door row in px. Must match .mini-timeline-door / -chip in the USS.</summary>
     private float RowHeight = 20f;
     /// <summary>Hours between the vertical grid lines and hour labels (a block is only half an hour).</summary>
-    private const int GridLineHours = 2;
-    private const int HourLabelPool = 11;   // VisibleHours / grid-line spacing (2 h) + a couple spare
+    private const int GridLineHours = 3;
+    private const int HourLabelPool = 11;   // VisibleHours / grid-line spacing (3 h) + a couple spare
 
     // Glide back to "now" / the top row after letting go: exponential ease plus a floor so it always
     // finishes. Hours per second / pixels per second.
@@ -229,11 +229,11 @@ public class MiniDockTimeline
         int today = time != null ? time.Day : 0;
         _lastNowHours = time != null ? today * 24f + time.Hour + time.Minute / 60f : 0f;
 
-        // Today plus the neighbouring days, so scrolling across midnight still shows trailers.
+        // Yesterday to the day after tomorrow (as far as the view can be dragged), so scrolling across midnight still shows trailers.
         var visibleAppts = schedule == null
             ? new List<DockAppointment>()
             : schedule.Appointments
-                .Where(a => a != null && !a.Parked && a.DoorNumber > 0 && a.Day >= today - 1 && a.Day <= today + 1)
+                .Where(a => a != null && !a.Parked && a.DoorNumber > 0 && a.Day >= today - 1 && a.Day <= today + 2)
                 .ToList();
 
         var doors = new SortedSet<int>();
