@@ -20,9 +20,9 @@ public class BuildPanelTuckTests
         return t;
     }
 
-    [Test] public void ItemPicked_StaysWhileTheMouseIsOnIt() { var t = new BuildPanelTuck(); Run(t, 3f, true, true); Assert.IsFalse(t.Tucked); }
+    [Test] public void ToolInHand_StaysWhileTheMouseIsOnIt() { var t = new BuildPanelTuck(); Run(t, 3f, true, true); Assert.IsFalse(t.Tucked); }
     [Test] public void NothingPicked_StaysOpen() { var t = new BuildPanelTuck(); Run(t, 1f, false, true); Run(t, 3f, false, false); Assert.IsFalse(t.Tucked); }
-    [Test] public void ItemPicked_MouseLeaves_Tucks() => Tucked();
+    [Test] public void ToolInHand_MouseLeaves_Tucks() => Tucked();
 
     [Test]
     public void SlippingOffForAMoment_DoesNotTuck()
@@ -53,8 +53,48 @@ public class BuildPanelTuckTests
     {
         var t = Tucked();
         t.Raise();
-        t.Picked();
+        t.Chosen();
         Run(t, 0.5f, true, false);
         Assert.IsTrue(t.Tucked);
+    }
+
+    static BuildPanelTuck ChosenOnThePanel(bool overTab = false)
+    {
+        var t = new BuildPanelTuck();
+        Run(t, 0.5f, false, true);
+        t.Chosen();
+        t.Tick(true, true, overTab, false, Frame);
+        return t;
+    }
+
+    [Test] public void ItemChosen_TucksAtOnce_WithTheMouseStillOnIt() => Assert.IsTrue(ChosenOnThePanel().Tucked);
+
+    [Test]
+    public void SwappingTheItemInHand_TucksAgain()
+    {
+        var t = ChosenOnThePanel();
+        t.Raise();
+        Run(t, 1f, true, true);
+        Assert.IsFalse(t.Tucked, "open while looking for another item");
+        t.Chosen(); t.Tick(true, true, false, false, Frame);
+        Assert.IsTrue(t.Tucked);
+    }
+
+    [Test]
+    public void ChosenWhereTheTabComesUp_StaysAwayUntilTheMouseReturns()
+    {
+        var t = ChosenOnThePanel(overTab: true);
+        Run(t, 2f, true, true, overTab: true);
+        Assert.IsTrue(t.Tucked);
+        Run(t, 0.1f, true, false); Run(t, 0.3f, true, false, overTab: true);
+        Assert.IsFalse(t.Tucked);
+    }
+
+    [Test]
+    public void ChosenButNothingInHand_StaysOpen()
+    {
+        var t = new BuildPanelTuck();
+        t.Chosen(); Run(t, 1f, false, true); Run(t, 1f, true, true);
+        Assert.IsFalse(t.Tucked);
     }
 }

@@ -491,7 +491,7 @@ public class BuildMenuUI : MonoBehaviour
         }
         GameCore.Hud.HudFx.Sound(moneyService != null && item.cost > moneyService.CurrentCapital ? "InvalidPlace" : "UIClick");
         _catalogTray?.ShowPicked(item);
-        _panelTuck.Picked();
+        _panelTuck.Chosen();
         OnBuildItemClicked?.Invoke(item);
     }
 
@@ -874,7 +874,7 @@ public class BuildMenuUI : MonoBehaviour
         if (_catalogTray == null || _catalogTrayBar != _buildBar)
         {
             _catalogTray = new GameCore.Hud.BuildCatalogTray(_buildBar, _utilityRow,
-                item => OnBuildItemClicked?.Invoke(item),
+                item => { _panelTuck.Chosen(); OnBuildItemClicked?.Invoke(item); },
                 () => moneyService != null ? moneyService.CurrentCapital : int.MaxValue);
             _catalogTrayBar = _buildBar;
         }
