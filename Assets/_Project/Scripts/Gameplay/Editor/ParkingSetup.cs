@@ -39,7 +39,7 @@ public static class ParkingSetup
     struct Bay { public float x, z, width, depth; public int dir; }   // Synty-local; dir -1 = drive in toward -x (open end on +x), +1 = toward +x
 
     enum Kind { Stalls, Blank, Curb }
-    enum CurbShape { Straight, OuterCorner, InnerCorner, End }
+    enum CurbShape { Straight, OuterCorner, InnerCorner, End, EndRight }
 
     struct Piece
     {
@@ -68,6 +68,7 @@ public static class ParkingSetup
         new Piece { id = 961, asset = "Parking_CurbCorner",name = "Curb Corner (outside)", cellsX = 1, cellsZ = 1, kind = Kind.Curb, curb = CurbShape.OuterCorner },
         new Piece { id = 962, asset = "Parking_CurbInner", name = "Curb Corner (inside)",  cellsX = 1, cellsZ = 1, kind = Kind.Curb, curb = CurbShape.InnerCorner },
         new Piece { id = 963, asset = "Parking_CurbEnd",   name = "Curb End",              cellsX = 1, cellsZ = 1, kind = Kind.Curb, curb = CurbShape.End },
+        new Piece { id = 1018, asset = "Parking_CurbEndRight", name = "Curb End (right)", cellsX = 1, cellsZ = 1, kind = Kind.Curb, curb = CurbShape.EndRight },
     };
 
     static Bay B(float x, float z, float w, float d, int dir) => new Bay { x = x, z = z, width = w, depth = d, dir = dir };
@@ -295,6 +296,9 @@ public static class ParkingSetup
                     break;
                 case CurbShape.End:           // runs in from -X, ramps down to the asphalt before the +X side
                     Curb(v, uv, tri, alongX, Vector3.right, Vector3.forward, new[] { (0f, 1f), (Cell - CurbRamp - 0.1f, 1f), (Cell - 0.1f, 0.02f) }, true, true);
+                    break;
+                case CurbShape.EndRight:      // mirror image of End: runs in from +X, ramps down before the -X side (no turn of End gives this)
+                    Curb(v, uv, tri, new Vector3(h, 0f, -h), Vector3.left, Vector3.forward, new[] { (0f, 1f), (Cell - CurbRamp - 0.1f, 1f), (Cell - 0.1f, 0.02f) }, true, true);
                     break;
             }
             curbMesh = SaveMesh(name + "_Curb", v, uv, tri);

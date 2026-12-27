@@ -182,6 +182,7 @@ public class NavMeshManager : MonoBehaviour
             AddStairRampSources(sources);
             AddDockTopNavMeshSources(sources, surface.defaultArea);
             AddShackDeckSources(sources, surface.defaultArea);
+            AddConcreteStepsSources(sources, surface.defaultArea);
             AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
 
             var settings = surface.GetBuildSettings();
@@ -442,6 +443,17 @@ public class NavMeshManager : MonoBehaviour
                 size  = new Vector3(box.size.x, thickness, box.size.z)
             });
         }
+    }
+
+    // The concrete steps (2026-12-27): a ramp through the middle of the treads. Too steep for machines, so only people (and rats) use it.
+    private void AddConcreteStepsSources(List<NavMeshBuildSource> sources, int defaultArea)
+    {
+        foreach (var steps in ConcreteSteps.All)
+            if (steps != null && steps.Walk != null)
+                sources.Add(new NavMeshBuildSource
+                {
+                    transform = steps.transform.localToWorldMatrix, shape = NavMeshBuildSourceShape.Mesh, sourceObject = steps.Walk, area = defaultArea
+                });
     }
 
     // Injects a thin walkable Box source at the top surface of every placed foundation
@@ -863,6 +875,7 @@ public class NavMeshManager : MonoBehaviour
                 AddStairRampSources(sources);
                 AddDockTopNavMeshSources(sources, surface.defaultArea);
                 AddShackDeckSources(sources, surface.defaultArea);
+                AddConcreteStepsSources(sources, surface.defaultArea);
                 AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
 
                 AsyncOperation op = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, settings, sources, worldBounds);

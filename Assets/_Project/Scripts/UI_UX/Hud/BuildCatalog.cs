@@ -44,7 +44,7 @@ namespace GameCore.Hud
         // Single items that belong somewhere other than their list, by item name.
         private static readonly Dictionary<string, string> ByName = new Dictionary<string, string>
         {
-            { "ShippingDoor", "docks" }, { "Rollup Door", "docks" }, { "ManDoor", "docks" }, { "Exit Stairs", "docks" },
+            { "ShippingDoor", "docks" }, { "Rollup Door", "docks" }, { "ManDoor", "docks" }, { "Exit Stairs", "docks" }, { "Concrete Steps", "docks" },
             { "Vending Machine (Blue)", "breakroom" }, { "Vending Machine (Red)", "breakroom" }, { "Bench1", "breakroom" },
             { "Bench2", "breakroom" }, { "Computer Chair", "breakroom" }, { "Filing Cabinet", "breakroom" },
             { "Water Cooler", "breakroom" }, { "Work Station", "breakroom" },

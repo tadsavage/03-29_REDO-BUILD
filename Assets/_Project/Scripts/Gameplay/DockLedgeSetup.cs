@@ -154,7 +154,7 @@ public class DockLedgeSetup : MonoBehaviour
             if (d == null || d == this) continue;
             if (d.ContainsPointXZ(probe)) return true;
         }
-        return false;
+        return ConcreteSteps.LeadUpTo(probe, outDir);   // people walk up those, no climbing
     }
 
     // True when worldPoint falls within this foundation's XZ footprint in local space.

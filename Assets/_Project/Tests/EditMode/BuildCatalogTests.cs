@@ -13,6 +13,7 @@ namespace GameCore.Tests
         [TestCase("Walls", "ManDoor", "docks")]
         [TestCase("Walls", "Wall", "walls")]
         [TestCase("Barriers", "Exit Stairs", "docks")]
+        [TestCase("Barriers", "Concrete Steps", "docks")]
         [TestCase("Barriers", "Barrier1sq", "safety")]
         [TestCase("Floors", "Ship Lane", "floors")]
         [TestCase("Grounds", "Grass1", "grounds")]
