@@ -144,6 +144,7 @@ public class CrewStage : MonoBehaviour
         {
             if (!BreakService.IsBetweenJobs(p.e)) { if (now - p.since > p.patience) Leave(p); return; }
             p.joined = true; p.since = now;
+            HangoutService.StopFor(p.e);
             if (p.e.AssignedSlot != null) BreakService.StepOffMachine(p.e);
             Walk(p);
             return;

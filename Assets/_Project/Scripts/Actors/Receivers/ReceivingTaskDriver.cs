@@ -70,6 +70,8 @@ namespace GameCore.Actors
         /// </summary>
         private WorkTask _claimedTask;
         private bool _holdingNearDock;
+        /// <summary>Standing by at the dock: a truck there still has pallets to come.</summary>
+        public bool WaitingAtDock => _holdingNearDock;
         private float _holdTimer;
 
         // The lane (door+letter, e.g. "1A") this receiver is currently working through. Sticky across
@@ -178,6 +180,7 @@ namespace GameCore.Actors
             if (!TryClaimNextReceiveTask(out var task, out var palletTransform))
                 return;
 
+            HangoutService.StopFor(_identity);
             _holdingNearDock = false;
             _taskInProgress = true;
             _claimedTask = task;

@@ -694,14 +694,14 @@ namespace GameCore.Labor
                 {
                     ds.position = homePos;
                     agent.Warp(homePos);
-                    agent.isStopped = false;
+                    if (agent.isOnNavMesh) agent.isStopped = false;
                     return;
                 }
             }
 
             ds.position = hit.position;
             agent.Warp(hit.position);
-            agent.isStopped = false;
+            if (agent.isOnNavMesh) agent.isStopped = false;
         }
 
         // ── Movement primitives (scripted transform choreography) ────────────────────────────────

@@ -62,8 +62,19 @@ public class BuildingData : MonoBehaviour
         //     removed at Tad's request 2026-07-26 after reverting the NavMesh-routing approach to
         //     rack avoidance (see navmesh-rack-avoidance-abandoned memory). Still return early:
         //     racks shouldn't fall through to the walkable-surface setup below.
+        //     Only the orange 80" rack ever got its obstacle, though. The other seven had none, so routes ran straight THROUGH them and a
+        //     reach truck stood at the rack until it gave the pallet up (yellow racks, seen live 2026-12-27). A rack without one gets the same box.
         if (Data.category == "Racking")
         {
+            if (_obstacle == null)
+            {
+                _obstacle = gameObject.AddComponent<NavMeshObstacle>();
+                _obstacle.shape = NavMeshObstacleShape.Box;
+                _obstacle.size = new Vector3(1.375f * Data.footprint.x, 2f, 1.25f);
+                _obstacle.center = new Vector3(-0.665f * (Data.footprint.x - 1), 0.8f, 0f);   // the second square of a full rack is on its -X side
+                _obstacle.carveOnlyStationary = true;
+                _obstacle.carving = true;
+            }
             return;
         }
 

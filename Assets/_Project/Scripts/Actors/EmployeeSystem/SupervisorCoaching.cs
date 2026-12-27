@@ -85,7 +85,7 @@ public static class SupervisorCoaching
             string line = SupervisorTalkLines.GoRest[Random.Range(0, SupervisorTalkLines.GoRest.Length)];
             WorldSpeechBubbles.Show(boss.transform, string.Format(line, First(e.Record)), 4f);
             SupervisorRules.Change(SupervisorService.Opinion(e.Record, boss.Record), 1f, -1f);
-            SystemsLogWindow.Log($"{boss.Record.employeeName} sent {e.Record.employeeName} for a coffee: worn out.");
+            SystemsLogWindow.Log($"Supervisor {boss.Record.employeeName} sent {e.Record.employeeName} for a coffee: worn out.");
             return;
         }
     }

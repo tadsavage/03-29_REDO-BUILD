@@ -154,7 +154,7 @@ public class WallSeeThrough : MonoBehaviour
     {
         var roof = GameCore.Building.Roof.RoofService.Instance;
         // "Always on": solid at any zoom, no holes, so what stands on it can be looked at close up.
-        if (roof == null || roof.Mode == GameCore.Building.Roof.RoofService.RoofMode.AlwaysOn) { _roofGhosted = false; return; }
+        if (roof == null || roof.Shown == GameCore.Building.Roof.RoofService.RoofMode.AlwaysOn) { _roofGhosted = false; return; }
 
         _roofGhosted = RoofGhosted(_roofGhosted, _camera.Distance, roofGhostBelowDistance, roofSolidAboveDistance, roof.IsUnderRoof(transform.position));
 

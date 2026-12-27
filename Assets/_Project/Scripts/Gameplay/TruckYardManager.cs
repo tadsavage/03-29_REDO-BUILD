@@ -308,7 +308,7 @@ public class TruckYardManager : MonoBehaviour
         if (truckPrefab == null) { Debug.LogError("[TruckYardManager] Truck Prefab not assigned."); return false; }
         if (_spawnPoint == null) { Debug.LogError("[TruckYardManager] SpawnPoint child missing from guard shack."); return false; }
 
-        var dock = FindFreeDock();
+        var dock = DoorForDelivery(shipment, null);
 
         bool ltl = GameCore.Inventory.LtlRules.ForShipment(shipment, CasesPerPallet);
         var go  = Instantiate(PrefabFor(ltl), ClearSpawnPosition(), _spawnPoint.rotation);
@@ -578,10 +578,41 @@ public class TruckYardManager : MonoBehaviour
         LayoutQueue();
     }
 
-    private DockSlot FindFreeDock()
+    /// <summary>The door a delivery may take now, null = wait. The rule is <see cref="GameCore.Inventory.DoorPick"/>: the booked door first,
+    /// another one only if nobody needs it meanwhile.</summary>
+    public static DockSlot DoorForDelivery(GameCore.Inventory.ShipmentData shipment, TruckController self)
     {
-        var free = DockSlot.All.Where(d => !d.IsOccupied).ToList();
-        return free.Count == 0 ? null : free[Random.Range(0, free.Count)];
+        // A door an outbound driver is already parked and waiting for is spoken for.
+        var taken = new HashSet<int>();
+        foreach (var t in TruckController.ActiveTrucks())
+            if (t != null && t != self && t.IsOutboundWaitingForDoor) taken.Add(t.OutboundDoorNumber);
+
+        GameCore.Services.ServiceLocator.TryGet(out GameCore.Inventory.DockScheduleService schedule);
+        GameCore.Services.ServiceLocator.TryGet(out GameCore.Economy.SimulationTimeService clock);
+        int now = clock == null ? 0 : clock.Day * 1440 + clock.Hour * 60 + clock.Minute;
+        var own = shipment != null ? schedule?.FindForPo(shipment.PONumber) : null;
+        if (own != null && (own.Parked || own.DoorNumber <= 0)) own = null;
+
+        var free = new List<(int door, int untilNext)>();
+        foreach (var d in DockSlot.All)
+        {
+            if (d == null || d.IsOccupied || taken.Contains(d.DoorNumber)) continue;
+            int until = GameCore.Inventory.DoorPick.Open;
+            if (schedule != null)
+                foreach (var a in schedule.Appointments)
+                {
+                    if (a == own || a.DoorNumber != d.DoorNumber || a.Parked || a.IsHold || a.ClosedOut) continue;
+                    if (a.Day * 1440 + a.EndMinute <= now || schedule.IsComplete(a)) continue;
+                    until = Mathf.Min(until, Mathf.Max(0, a.Day * 1440 + a.StartMinute - now));
+                }
+            free.Add((d.DoorNumber, until));
+        }
+
+        int pallets = shipment != null ? shipment.LineItems.Count : 0;
+        int need = GameCore.Inventory.DockTimes.GateToDoorMinutes + pallets * GameCore.Inventory.DockTimes.SlotMinutesPerPallet;
+        bool doorExists = own != null && DockSlot.All.Any(d => d != null && d.DoorNumber == own.DoorNumber);
+        int door = GameCore.Inventory.DoorPick.Choose(doorExists ? own.DoorNumber : 0, free, need, own != null ? now - (own.Day * 1440 + own.StartMinute) : 0);
+        return door == 0 ? null : DockSlot.All.FirstOrDefault(d => d != null && d.DoorNumber == door && !d.IsOccupied);
     }
 
     /// <summary>"Sneaky Pete's Seafood (Order OG5035)" for a log line, or "Outbound" when the pickup

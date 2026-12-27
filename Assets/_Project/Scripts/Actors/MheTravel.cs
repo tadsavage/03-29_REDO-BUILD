@@ -31,6 +31,7 @@ namespace GameCore.Actors
         private const float GoalNoClampMeters = 1.5f;
         /// <summary>A stalled leg that is this close to its goal counts as arrived (the caller's precise drive does the last bit).</summary>
         private const float NearGoalAccept = 1.2f;
+        /// <summary>Real seconds, but only those the game is running: a pause used to use them up and every machine gave its job back (2026-12-27).</summary>
         public const float TimeoutReal = 180f;
         private const float TurnDegPerSec = 140f;
         private const int MaxReasserts = 12;
@@ -251,6 +252,17 @@ namespace GameCore.Actors
                 yield break;
             }
 
+            // Right after a load the walkable floor is still being built: a leg started then failed at once ("not on the NavMesh") and the resumed
+            // putaway was cancelled (2026-12-27). Wait for the floor.
+            var floor = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
+            for (float waited = 0f; machine != null && !NavMeshManager.IsReady && waited < 20f; waited += Time.unscaledDeltaTime)
+            {
+                if (NavMesh.SamplePosition(machine.position, out _, 2f, floor)) break;
+                if (abort != null && abort()) { onDone?.Invoke(false); yield break; }
+                yield return null;
+            }
+            if (machine == null) { onDone?.Invoke(false); yield break; }
+
             // Two legs steering one agent re-issue each other's destinations every few metres and the machine shuttles back and forth (block 45:
             // a battery trip and a pick run on one jack, OG3500). Each caller must end its leg before another starts; this says when one did not.
             if (!s_active.Add(machine))
@@ -318,7 +330,7 @@ namespace GameCore.Actors
                     }
                     else
                     {
-                        float started = Time.realtimeSinceStartup;
+                        float ran = 0f;   // real seconds this leg has run, pauses left out
                         int reasserts = 0;
                         Vector3 stallPos = machine.position; float stallAt = Time.time; int stallRounds = 0;
                         // NARROW GAP (block 37, 5-door layout): the 1.15 m wall clamp below pushed a jack back out of a 1.3 m gap between a cone and a wall
@@ -332,11 +344,13 @@ namespace GameCore.Actors
                         var detourPts = new Queue<Vector3>();
                         float detourSince = 0f, nextDetourScan = 0f;
                         var detoured = new HashSet<Transform>();
-                        while (machine != null && Time.realtimeSinceStartup - started < TimeoutReal)
+                        while (machine != null && ran < TimeoutReal)
                         {
                             yield return null;
                             if (machine == null) break;
                             if (abort != null && abort()) break;
+                            if (Time.timeScale <= 0f) continue;   // paused: nothing moves and no path is worked out, so nothing is late either
+                            ran += Time.unscaledDeltaTime;
                             // The agent itself got there. A long frame (low fps / fast game speed: a reach truck covers 1-2 m a frame) can step
                             // the agent from outside the arrive radius straight onto the goal, where it consumes its path (hasPath false). The
                             // "lost" check below read that as a cleared path, re-seated the agent one frame BEHIND the machine and re-issued the
@@ -397,12 +411,12 @@ namespace GameCore.Actors
 
                             // A standing machine ahead whose gap to a rack / wall is too tight for this machine on the side the path takes:
                             // go round the OPEN side instead (two points: level with the standing machine's near end, then its far end).
-                            if (detourPts.Count == 0 && Time.unscaledTime >= nextDetourScan)
+                            if (detourPts.Count == 0 && ran >= nextDetourScan)
                             {
-                                nextDetourScan = Time.unscaledTime + 0.3f;
+                                nextDetourScan = ran + 0.3f;
                                 if (TryOpenSideDetour(machine, agent, jack, filter, detoured, detourPts))
                                 {
-                                    detourSince = Time.unscaledTime;
+                                    detourSince = ran;
                                     steerGoal = detourPts.Dequeue();
                                     agent.SetDestination(steerGoal);
                                 }
@@ -410,11 +424,11 @@ namespace GameCore.Actors
                             if (steerGoal != goal)
                             {
                                 bool reached = new Vector2(machine.position.x - steerGoal.x, machine.position.z - steerGoal.z).magnitude < 0.8f;
-                                if (reached || Time.unscaledTime - detourSince > DetourMaxReal)
+                                if (reached || ran - detourSince > DetourMaxReal)
                                 {
                                     steerGoal = (reached && detourPts.Count > 0) ? detourPts.Dequeue() : goal;
                                     if (steerGoal == goal) detourPts.Clear();
-                                    detourSince = Time.unscaledTime;
+                                    detourSince = ran;
                                     agent.SetDestination(steerGoal);
                                 }
                             }

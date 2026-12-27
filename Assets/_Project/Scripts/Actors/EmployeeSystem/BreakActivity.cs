@@ -152,8 +152,41 @@ public partial class BreakActivity : MonoBehaviour
         _right = _left = Hand.None;
         _lightHand = null; _handAtMouth = false; _handAtMouthFor = 0f;
         if (_cig != null) _cig.gameObject.SetActive(false);
-        FireService.Cigarette(_e, _room != null ? 1f : 2.5f);   // now and then one ends up in the wrong bin
+        if (!Hanging) FireService.Cigarette(_e, _room != null ? 1f : 2.5f);   // now and then one ends up in the wrong bin
         return true;
+    }
+
+    /// <summary>No work, so they sit around (<see cref="HangoutService"/>). Looks like a break but is none: no energy, no snacks, no fire risk, until <see cref="Abort"/>.</summary>
+    public bool Hanging { get; private set; }
+
+    public void HangIn(BreakRoom room, Transform spot)
+    {
+        Abort();
+        if (room == null) return;
+        Hanging = true;
+        _mode = Mode.Break;
+        _room = room; _spot = spot;
+        _vendTried = true;
+        if (HangLightUp()) return;
+        FetchMugOrSit(0.35f);
+    }
+
+    /// <summary>One after the other, standing where they are, until <see cref="Abort"/>.</summary>
+    public void HangSmoke()
+    {
+        Abort();
+        Hanging = true;
+        _mode = Mode.Break;
+        _vendTried = true;
+        if (!HangLightUp()) _step = Step.Settled;
+    }
+
+    private bool HangLightUp()
+    {
+        if (!IsSmoker(_e)) return false;
+        _cig = BreakProps.MakeCigarette();
+        _nextDrag = Time.time + UnityEngine.Random.Range(1.5f, 3f);
+        return TryStartLightUp();
     }
 
     /// <summary>One cigarette right here, where it is not allowed (<see cref="OfficeSmoking"/>), until <see cref="Abort"/>.</summary>
@@ -242,7 +275,7 @@ public partial class BreakActivity : MonoBehaviour
         if (_mug != null) { _mug.SnapHome(); _mug = null; }
         if (_office != null) { _office.SetScreen(false); _office = null; }
         StandUp(instant: true);
-        _mode = Mode.None; _step = Step.Idle;
+        _mode = Mode.None; _step = Step.Idle; Hanging = false;
         _right = _left = Hand.None;
         _room = null; _spot = null; _onWrapped = null;
         _puffAt = -1f;
@@ -476,6 +509,7 @@ public partial class BreakActivity : MonoBehaviour
     /// <summary>Coffee or a smoke perks them up: fatigue -1 and an excited bubble. Once per kind per break.</summary>
     private void EnergyBurst(string what)
     {
+        if (Hanging) return;
         var r = _e != null ? _e.Record : null;
         if (r != null) r.fatigue = Mathf.Max(0f, r.fatigue - 1f);
         if (what == "coffee" && TryMouth(out var head))

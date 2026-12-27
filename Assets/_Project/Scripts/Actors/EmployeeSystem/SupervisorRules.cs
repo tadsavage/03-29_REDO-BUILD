@@ -22,6 +22,8 @@ public class Leadership
     public int answerDay, courseDay, complaintDay, prankDay, turnedDay;
     public int bestUntilDay;                // warned: on best behaviour before this day
     public bool onBest;                     // ... which switches their bad sides off
+    // what they are worth (ShiftCallService): warnings before a shift ended with work left, and what went out because of them
+    public int warnings, savedOrders, savedMoney;
 }
 
 /// <summary>What one worker thinks of one supervisor, 0-100 each. Saved on the worker's <see cref="EmployeeRecord.bossOpinions"/>.</summary>

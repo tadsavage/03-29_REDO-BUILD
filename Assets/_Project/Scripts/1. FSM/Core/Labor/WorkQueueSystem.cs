@@ -475,6 +475,8 @@ namespace GameCore.Labor
         public bool TryClaimNextTask(EmployeeRole role, string employeeGuid, out WorkTask task, Func<WorkTask, bool> skip = null)
         {
             task = null;
+            // A load: people are back one frame before it is known who is off shift. Someone on the way home took a job in that frame (2026-12-27).
+            if (PlacementSystem.IsLoading) return false;
             if (BreakService.IsOnBreak(employeeGuid)) return false;   // break called: they finish what they have, take nothing new
             // At equal priority a Return (putting cases back on the shelf) waits behind work that
             // earns money; selectors were walking returns while customer orders went late. The player
@@ -560,6 +562,7 @@ namespace GameCore.Labor
         public bool TryClaimSpecificTask(WorkTask task, string employeeGuid)
         {
             if (task == null || task.Status != WorkTaskStatus.Available) return false;
+            if (PlacementSystem.IsLoading) return false;             // see TryClaimNextTask
             if (BreakService.IsOnBreak(employeeGuid)) return false;   // break called: no new work
             task.Status = WorkTaskStatus.Assigned;
             task.AssignedToEmployeeGuid = employeeGuid;

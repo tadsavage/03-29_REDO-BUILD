@@ -81,7 +81,8 @@ namespace GameCore.Labor
 
             // Trucks come ONLY from appointments (DispatchDueAppointments, tagged with the appointment id). Staged freight alone never summons
             // one: that trigger sent trucks by door number with no appointment, which is what let orders cross trailers (Tad, 2026-10-31).
-            DispatchDueAppointments();   // once a second, so the 90-minute lead lands on the minute rather than the next hour change
+            DispatchDueAppointments();   // once a second, so the lead lands on the minute rather than the next hour change
+            if (ServiceLocator.TryGet<ShipmentService>(out var shipments) && shipments != null) shipments.DispatchDue();
         }
 
         private void TrySubscribe()
@@ -111,14 +112,11 @@ namespace GameCore.Labor
 
         /// <summary>The BLOCK START trigger — see the class doc for why this is event-driven rather
         /// than polled.</summary>
-        /// <summary>Game hours before the block opens that the driver is sent, so the trailer is at the door when the block starts.</summary>
-        private const int ArrivalLeadHours = 1;   // (superseded by ArrivalLeadMinutes)
-
-        /// <summary>Game minutes before its block opens that an outbound driver reaches the guard shack. The trip gate-to-door takes about an hour, so
-        /// 90 minutes lets the trailer be at the door when the block starts instead of the player being fined for the driver's travel time (Tad).</summary>
-        private const int ArrivalLeadMinutes = 90;
+        /// <summary>Game minutes before its block opens that an outbound driver reaches the guard shack. The drive takes about 22 minutes, so
+        /// 45 lets the trailer be at the door when the block starts. It was 90 when the game clock ran three times faster (until 2026-11-10).</summary>
+        private const int ArrivalLeadMinutes = DockTimes.ArrivalLeadMinutes;
         private const int MaxArrivalLeadMinutes = 300;
-        private const int GateToDoorMinutes = DockScheduleService.GateToDoorMinutes;      // measured guard shack to door, game minutes
+        private const int GateToDoorMinutes = DockTimes.GateToDoorMinutes;      // guard shack to door: recorded 21 to 24 game minutes
 
         private readonly Dictionary<string, (int lead, float until)> _leadCache = new Dictionary<string, (int, float)>();
 
@@ -126,7 +124,7 @@ namespace GameCore.Labor
         /// Game minutes before its block opens that this trailer's driver is sent. A big order cannot be loaded inside its two-and-a-half-hour
         /// slot (block 24: orders were picked, staged and still missed their slot because a pallet takes ~15 game minutes to load and one dock
         /// stocker loads a trailer), so the trailer arrives early enough to start loading before the block opens: the gate trip, plus the
-        /// loading time that does not fit in the slot, plus a margin. Never less than the usual 90 minutes, never more than 5 hours.
+        /// loading time that does not fit in the slot, plus a margin. Never less than the usual 45 minutes, never more than 5 hours.
         /// </summary>
         private int ArrivalLeadFor(DockAppointment appt, int minutesUntil)
         {
@@ -142,7 +140,7 @@ namespace GameCore.Labor
                     if (o != null && appt.OrderIds.Contains(o.OrderId)) pallets += Mathf.CeilToInt(o.TotalUnits / 48f);
 
             var stat = OpsMetrics.GetBlended(OpsMetrics.Kind.LoadCycle);
-            float perPallet = stat.n >= 3 && stat.standard > 1f ? stat.standard : 16.5f;
+            float perPallet = stat.n >= 3 && stat.standard > 1f ? stat.standard : DockTimes.SlotMinutesPerPallet;
             int stockers = Mathf.Max(1, OrderPickEstimate.Headcount(EmployeeRole.DockStockerOperator));
             float loadMinutes = pallets * perPallet / stockers;
             float slotMinutes = appt.EndMinute - appt.StartMinute;

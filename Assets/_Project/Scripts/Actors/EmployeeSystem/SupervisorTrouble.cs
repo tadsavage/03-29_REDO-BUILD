@@ -186,8 +186,8 @@ public static partial class SupervisorTrouble
         EmployeeFeelings.Add(b, Feeling.Appreciated, 8f);
         EmployeeCareer.Note(r, $"Turned around by {b.Record.employeeName}", 1);
         EmployeeCareer.Note(b.Record, $"Turned {r.employeeName} around", 1);
-        SystemsLogWindow.Log($"{b.Record.employeeName} turned {r.employeeName} around. {First(r)} {how}.");
-        HudAlerts.Raise("turned:" + r.employeeGuid, HudAlertLevel.Warning, $"{r.employeeName} turned around!", $"Thanks to {b.Record.employeeName}, {First(r)} {how}.", ShiftDutyService.IsHome(e) ? (Vector3?)null : e.transform.position, 120f);
+        SystemsLogWindow.Log($"Supervisor {b.Record.employeeName} turned {r.employeeName} around. {First(r)} {how}.");
+        HudAlerts.Raise("turned:" + r.employeeGuid, HudAlertLevel.Warning, $"{r.employeeName} turned around!", $"Thanks to supervisor {b.Record.employeeName}, {First(r)} {how}.", ShiftDutyService.IsHome(e) ? (Vector3?)null : e.transform.position, 120f);
         Say(e, string.Format(Pick(TroubleLines.TurnedAround), First(b.Record)), 6f);
     }
 

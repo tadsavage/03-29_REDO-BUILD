@@ -7,6 +7,70 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-27: IDLE PEOPLE HANG OUT, NO MORE WAVING - compiled 0 errors, EditMode 912/913 (the old `WallHeights`), seen in Play, committed
+
+- Design `docs/superpowers/specs/2026-12-27-idle-hangouts-design.md`. Floor crew ON FOOT without a job for 3 game min: break room, smoke outside, chat, bathroom (one at a time), else a wall. Drivers on a machine stay on it. Off in HAL blocks, not saved, no effect on rest, morale, fires or snacks.
+- `Actors/EmployeeSystem/`: `HangoutRules` (numbers, tested), `HangoutService` (who, where), `HangoutLines` (jokes; a new one = one line), `BreakActivity.HangIn / HangSmoke / Hanging`. The "!!" alarm is now only for somebody stuck on the way.
+- **RULE: hanging out never makes anybody unavailable. New code that takes a person calls `HangoutService.StopFor(e)` first**, before it tells them where to walk.
+- Not in lanes, on the dock apron, in aisles, at chargers, on asphalt or within 3 m of a door. `YardRoadService.IsDrivable` also says yes to the warehouse floor: use `HangoutService.OnRoad`'s test for "is this road".
+- Between the parked cars only when the lot is within 60 m on foot, else outside along the building.
+- Stuck walks per 50 s at 5x on his quicksave, with 1, 0, 7, 1 and without 5, 2: same order. The big ones are people squeezing between parked machines and walls at the dock (old, not fixed). After the door rule (42 s runs): 1 and 4, two of them one hanging person at (12.5, 36), and one "!!" for a moment.
+- NOT seen: standing between parked cars, a natural day with shifts on, a save in the middle of it, second floor. Later: chess at the table, supervisors finding people in the bathroom.
+
+## 2026-12-27: DOOR TIMES, DELIVERIES AT THE BOOKED DOOR, TUG'S VOICE, ROOF OPENS - compiled 0 errors, EditMode 905/906 (the old `WallHeights`), seen in Play, committed
+
+- Design `docs/superpowers/specs/2026-12-27-dock-booking-time-design.md`. Numbers = `DockTimes` (tested): slot = 30 min swap + 7 a pallet, driver 45 min early. When the player counts as late = the old 19 a pallet (`DockScheduleService.PromisedEndMinute`), so nobody is fined sooner. Bookings in old saves keep their length. HAL scores before / after (block 48 and earlier) are not comparable.
+- FIXED: a delivery took ANY free door at random and left 2 h or more early. Now `DoorPick` (tested) / `TruckYardManager.DoorForDelivery`: its booked door; another one only if nobody needs it meanwhile; after an hour past its slot anything free. `ShipmentService.DispatchDue` looks every 5 game min.
+- Door test (4 deliveries of 8 + 4 pickups of 7 pallets, crew 2 pickers, 1 reach truck, 1 dock stocker, 1 receiver; two runs each): one door done at 12:01 / 12:01 with no truck waiting, two doors 08:50 / 08:32, no fines. One door = 90 min a truck, so about 16 a day at most. With two doors the PICKERS are the limit, not the dock.
+- Tug's level-up lines 1 to 7 = `Resources/Audio/TugLevelUp1..7`, words in `LevelUpShow.Tug`. "Always on" roof opens for the show (`RoofService.OpenForShow / Shown`; the button and its setting stay); before, that setting kept the show from ever playing.
+- FIXED: Shift Manager > COVERAGE crashed (10 jobs, 9 colours). Job and colour are one list now (`ShiftManagerPanel.Jobs`).
+- Testing gotcha: after an EditMode run wait until Main.unity is open again before entering Play, or Play starts in an empty scene.
+- NOT seen: a delivery that has to wait for its door, the hour of patience running out, a HAL block since, a real one-door building, two of the seven clips are the only ones seen in the show.
+
+## 2026-12-27: SUPERVISOR'S END-OF-SHIFT CALL, CLOSED FOR THE NIGHT - compiled 0 errors, EditMode 889/890 (the old `WallHeights`), seen in Play, committed
+
+- His rule: an hour before the last people who can load (or pick, if picking is left) go home, a SUPERVISOR on shift comes with "we're not done yet": overtime 2 / 4 / 6 h or send them home. Pauses the game. No supervisor = nobody says a word, the trucks leave, then "Closed for the night ... Way to go, dummy."
+- **RULE for anything a supervisor brings to the player: it says "Supervisor NAME"** (`ShiftCallService.Title`). He wants to see what a supervisor is worth; Staff Files > Leadership counts warnings and orders saved.
+- Code `Actors/EmployeeSystem/`: `ShiftCallRules` (numbers, tested), `ShiftCallService` (who, which trailers, credit), `UI_UX/ShiftCallUI`; `SaveData.shiftCall`. Off in HAL blocks.
+- Closed = no dock stocker scheduled for the last hour and the next two. Then `DockScheduleService.DriverPatience` is 0 instead of 8 h: outbound drivers leave at their deadline. A next crew that is in time for a trailer = no call. Deliveries keep their own 8 h.
+- In this call whoever refuses overtime still works to the end of the shift (the Actions menu version sends them home).
+- Gotcha: `DockScheduleService.IsComplete` says yes as soon as an outbound order is LOADING; do not use it for "is it loaded".
+- Seen in Play (test save, crew hours set by command): the call, 2 h overtime, both trailers shipped and credited; no supervisor: one truck left empty, one with 7 pallets, the window. NOT seen: "Send them home", nobody willing to stay, the call a full hour ahead, a delivery in the list, the line in Staff Files, a load between call and closing, a real mouse, a natural day.
+
+## 2026-12-27: FREIGHT LEFT BEHIND (starved loading jobs, loaded jack at shift end) - FIXED, compiled 0 errors, EditMode 884/885 (the old `WallHeights`), seen in Play, committed
+
+- OG2287: not blocked at the end, STARVED. Load jobs were sorted by lane letter across all trailers; another trailer's jobs in 1B to 2C were filed again and again and always came before 2D / 2E. Now `LoadJobOrder` (tested): the trailer with the earliest deadline first, then door and lane. A lane whose pass left pallets behind waits 10 game min (`_lanePutOffUntil`).
+- OG2311: 45 game min after a shift ends people were taken off their machine, freight or not. With freight they now have 120 (`ShiftDutyService.FinishesJob`, tested). A picker over 45 min stops picking, breaks off the drive to the next bay (`StopBayLeg`), stages what is aboard, parks, goes home; the rest is filed as another trip.
+- Seen in Play (quicksave; shift end and a second trailer made by hand): 2D (due first) loaded before 1B, both trailers shipped; a picker 46 min over in the middle of a drive delivered, parked outside the lanes and left. NOT seen: a natural shift end, a reach truck or dock stocker with a pallet at 45 min, the 10 min wait of a failed lane, a night without crew.
+- By design, not changed: with nobody on shift nothing gets loaded; a truck leaves 8 h after its deadline.
+- Testing gotcha: the day-end recap sets the time scale to 0 at midnight; a probe that runs past it must set it again.
+
+## 2026-12-27: PALLETS LOST WHEN AN ORDER CLOSES - FIXED, compiled 0 errors, EditMode 879/880 (the old `WallHeights`), seen in Play, committed
+
+- Releasing a trailer (driver gives up, Release button) or Close Route shipped the order at once, also with a pallet on the dock stocker's forks: that one drove off unpaid. Now `TruckController.WhenLoaderClear`: the stocker sets down the pallet in hand and takes no more (`ReleasePending`), then it runs (120 s at most). New code that ships an order directly must ask `MustWaitForLoader` first.
+- Close Route while somebody was still picking cancelled the WHOLE order, pallets on the trailer included (unpaid). `CompleteReturnedOrder` now ships and bills what is aboard; `MatchPickedToPallets` keeps cases put back off the bill.
+- A pallet left on a jack after its order closed was destroyed with its cases (`TryRescueStrandedJack`): they go back into stock now.
+- Seen in Play (quicksave, the last pallet put in the lane by command): release mid-carry, Close Route with and without a picker (279 billed = 279 aboard), stranded jack 81 -> 108 cases. NOT seen: the driver giving up by himself, the real buttons, cases put back by a picker while pallets are aboard, a release in the middle of a dig-out.
+- Block 45 (OG6513): its log is gone, so which of these it was is not proven.
+- The two open cases (OG2287, OG2311) = section above.
+
+## 2026-12-27: ERRORS WHILE LOADING A SAVE - FIXED, compiled 0 errors, EditMode 879/880 (the old `WallHeights`), seen in Play, committed
+
+- REAL: two pallets on one fork position. `OutboundPalletPersistence.SetDownCarried` restarted a selector's run after the FIRST pallet was back on the jack; the run took a new empty one onto the free spot, then the saved second one landed inside it. Now all pallets first, then `ResumeRun`. Saves that already hold a double lose the extra EMPTY one (`IsDoubledEmpty`, tested).
+- REAL: for one frame after the respawn nobody is known to be off shift: a selector on the way home took a job and got stuck. No task can be claimed while `PlacementSystem.IsLoading`.
+- FALSE ALARM: "pallet record with no pallet", "A Chep & A Chep": the bot checked a half-loaded world. It waits for `IsLoading` now. Anything new that checks the world must too.
+- Floor errors ("Failed to create agent"): people were put down before the walkable floor existed. The first load holds game time until `NavMeshManager.IsReady` (15 s at most); `MheTravel.Leg` waits for the floor too. Bought character models: copy them with `EmployeeSpawner.VisualCopy` (stripped before they wake up).
+- Load with no floor at all: 147 errors -> 8 (machines being created, harmless); loads in a running game 14 -> 0.
+- NOT seen: a save that really holds a double being loaded (rule tested only), a whole day after a load, a standalone build.
+
+## 2026-12-27: WORKERS GAVE UP REACHABLE JOBS - FIXED, compiled 0 errors, EditMode 873/874 (the old `WallHeights`), seen in Play, committed
+
+- Four causes: (1) Unity's route budget (100 steps a frame) was far too small, routes took up to 8 real s: `NavMeshManager.PathIterationsPerFrame` = 2000, same frame rate. (2) The "no progress for 10 s" check did not see progress on a long way round (`agent.remainingDistance` is Infinity until the last stretch): `Actors/SeekProgress.cs` measures the route (tested). (3) Only the orange 80" rack blocked the route map, so reach trucks were sent THROUGH the other seven and stood there: `BuildingData` gives every rack without an obstacle the same box. (4) `MheTravel` legs timed out while the game was PAUSED.
+- An invalid path is asked again 3 times before a person gives the job back.
+- Same save, about 45 s at 5x: people giving up 21 (40 s) -> 2 and 1, reach truck legs failing 2 to 4 -> 0 and 0.
+- Known: somebody boxed in by others still gives up after 10 s (right), and `AiNavigation` "persistently stuck" then rebakes the whole mesh: a hitch of about 0.5 s.
+- NOT seen: a whole day of play, 48" and half racks in Play, the selector with no progress on an order (OG1340) again.
+
 ## 2026-12-27: DAY AND NIGHT ARE BACK (night 9 pm to 5 am) - compiled 0 errors, EditMode 865/866 (the old `WallHeights`), seen in Play, committed
 
 - It had only been held at noon (`lockToMidday` in Main.unity, since 2026-11-01). Now fully dark 21:00 to 05:00, dusk 19:30 to 21:00, dawn 05:00 to 06:30. Hours = `nightFrom`, `nightTo`, `twilightHours` on `DayNightCycle` in the scene (the scene wins over the code); arithmetic `DaylightRules` (tested).

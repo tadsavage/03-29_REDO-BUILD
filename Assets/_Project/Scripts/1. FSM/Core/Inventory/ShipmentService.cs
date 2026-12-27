@@ -131,13 +131,22 @@ namespace GameCore.Inventory
         /// back to the old day-only rule rather than never shipping — the fallback is what stops a
         /// missing appointment turning into freight that silently never arrives.
         /// </summary>
-        /// <summary>How many dock blocks ahead of its booked slot an inbound truck is sent (see DispatchDueShipments).</summary>
-        private const int InboundLeadHours = 2;   // hours (not blocks): blocks are 4 h now, and a truck 4 h early would just sit
+        private long _dispatchedAt = -1;
+
+        /// <summary>Asked once a second by the dispatch service, so a delivery leaves on the minute and not on the next full hour. Looks every 5 game minutes.</summary>
+        public void DispatchDue()
+        {
+            if (Clock == null) return;
+            long now = Clock.Day * 1440L + Clock.Hour * 60 + Clock.Minute;
+            if (now >= _dispatchedAt && now < _dispatchedAt + 5) return;
+            _dispatchedAt = now;
+            DispatchDueShipments(Clock.Day);
+        }
 
         private void DispatchDueShipments(int today)
         {
             ServiceLocator.TryGet(out DockScheduleService dockSchedule);
-            int nowHour = dockSchedule?.CurrentHour ?? 0;
+            int nowMinute = (dockSchedule?.CurrentHour ?? 0) * 60 + (Clock?.Minute ?? 0);
 
             foreach (var shipment in _pendingShipments.ToList())
             {
@@ -147,12 +156,10 @@ namespace GameCore.Inventory
                 if (appt != null)
                 {
                     if (appt.Parked) continue;                       // not scheduled yet — it waits
-                    // Sent ONE BLOCK EARLY (2026-10-22 soak): road → gate → guard check → door takes ~1.5-2 game hours, so
-                    // a truck sent when its 2 h slot opened reached the dock near the slot's END. With every slot booked
-                    // back to back each truck ran into the next one's and the queue snowballed all day. The dwell clock
-                    // doesn't start before the slot (TruckController.InboundClockStart), so arriving early costs nothing.
-                    int sendAtHour = appt.Day * 24 + appt.StartHour - InboundLeadHours;
-                    if (today * 24 + nowHour < sendAtHour) continue;
+                    // Sent as early as a pickup is (2026-12-27; it was 2 hours, from the days of 4 hour slots, and with the shorter slots
+                    // deliveries stood in somebody else's time). The dwell clock does not start before the slot (TruckController.InboundClockStart).
+                    int sendAt = appt.Day * 1440 + appt.StartMinute - DockTimes.ArrivalLeadMinutes;
+                    if (today * 1440 + nowMinute < sendAt) continue;
                 }
                 else if (shipment.ArrivalDayNumber > today) continue;
 

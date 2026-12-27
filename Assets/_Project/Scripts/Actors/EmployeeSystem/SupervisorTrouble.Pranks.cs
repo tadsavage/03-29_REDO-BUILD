@@ -112,7 +112,7 @@ public static partial class SupervisorTrouble
         TroubleRules.AddGrudge(SupervisorService.Opinion(s.e.Record, s.b.Record), -TroubleRules.PrankRelief * 0.5f);
         HrService.Like(s.e.Record, 2f);          // the crew approves
         HrService.File(s.e, Infraction.Slacking, $"Caught behind {s.b.Record.employeeName} with {(s.kind == Prank.Sign ? "a sign and a roll of tape" : "a whoopee cushion")}.", s.b.Record.employeeName);
-        SystemsLogWindow.LogWarning($"{s.b.Record.employeeName} caught {s.e.Record.employeeName} in the middle of a prank.");
+        SystemsLogWindow.LogWarning($"Supervisor {s.b.Record.employeeName} caught {s.e.Record.employeeName} in the middle of a prank.");
         Say(s.e, Pick(TroubleLines.CaughtOut), 4.5f);
     }
 
@@ -255,11 +255,11 @@ public static partial class SupervisorTrouble
                 HrService.File(one, Infraction.Fighting, $"Fist fight with {c}. {n} pulled them apart.", n);
                 HrService.File(two, Infraction.Fighting, $"Fist fight with {a}. {n} pulled them apart.", n);
             }
-            SystemsLogWindow.Log($"{n} pulled {a} and {c} apart. Nobody got hurt.");
+            SystemsLogWindow.Log($"Supervisor {n} pulled {a} and {c} apart. Nobody got hurt.");
             TraitLife.BrokeUpFight(b.Record);
             return true;
         }
-        SystemsLogWindow.LogWarning($"{n} tried to stop {a} and {c}. They did not even look up.");
+        SystemsLogWindow.LogWarning($"Supervisor {n} tried to stop {a} and {c}. They did not even look up.");
         if (fists && Random.value < TroubleRules.CatchesOneChance)
         {
             Say(b, Pick(TroubleLines.CatchesOne), 4.5f); Clip(b, "Receiving An Uppercut", 3f);

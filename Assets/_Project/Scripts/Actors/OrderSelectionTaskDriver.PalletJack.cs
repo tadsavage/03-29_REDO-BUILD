@@ -48,6 +48,11 @@ namespace GameCore.Actors
             => jack != null && s_jackClaims.TryGetValue(jack, out var owner) && owner != null;
 
         /// <summary>The jack's battery went flat mid-run (EquipmentBattery.NeedsCharge).</summary>
+        /// <summary>The shift ended a while ago and there are cases on the jack: no more picking, deliver these and go home.</summary>
+        private bool ShiftOverWithLoad => JackLoaded && ShiftDutyService.MustWrapUp(_identity ??= GetComponent<EmployeeIdentity>());
+        private bool _drivingToBay;
+        /// <summary>On the way to the next pick when that happens: break the drive off (a round of the one-way aisles took over an hour).</summary>
+        private bool StopBayLeg => _drivingToBay && ShiftOverWithLoad;
         private bool JackOutOfPower => _jack != null && _jack.GetComponent<EquipmentBattery>() is EquipmentBattery b && b.MustStop;   // flat, or broken (2026-12-24)
 
         /// <summary>This selector climbed off a flat jack: the jack finishes the delivery on its own, the selector patrols.</summary>
@@ -176,16 +181,18 @@ namespace GameCore.Actors
                 {
                     // Freight of an order that has shipped or been cancelled can never be staged: it used to sit on the jack for ever
                     // (the jack stayed "loaded", so every later run skipped it). Strip those pallets so the jack is usable again.
-                    int stripped = 0;
+                    // The cases go back on the shelf: destroyed with the pallet they were neither billed nor in stock (2026-12-27).
+                    int stripped = 0, back = 0;
                     foreach (var p in slot.GetComponentsInChildren<OutboundPalletBuilder>(true))
                     {
                         if (p == null || string.IsNullOrEmpty(p.OrderId)) continue;
                         string pid = p.OrderId;
                         if (_orderService.ActiveOrders.Any(o => o.OrderId == pid)) continue;   // another live order's pallet stays
+                        while (p.RemoveLastCase(out string sku, out string from)) if (PutCaseBack(from, sku)) back++;
                         Destroy(p.gameObject);
                         stripped++;
                     }
-                    Debug.LogWarning($"[OrderSelectionTaskDriver] Pallet jack '{slot.name}' was left loaded with {stripped} pallet(s) of order {load.OrderId}, which is no longer active - removed them so the jack can work again.");
+                    Debug.LogWarning($"[OrderSelectionTaskDriver] Pallet jack '{slot.name}' was left loaded with {stripped} pallet(s) of order {load.OrderId}, which is no longer active - removed them so the jack can work again, {back} case(s) back in stock.");
                     s_loadedIdleSince.Remove(slot);
                     continue;
                 }
@@ -238,6 +245,10 @@ namespace GameCore.Actors
 
         /// <summary>The jack carries at least one case (its pallets hold stock).</summary>
         private bool JackLoaded => _pallets.Exists(p => p != null && p.TotalCases > 0);
+        /// <summary>Riding or working a jack with picked cases on it, or still delivering them up to and including parking it (taken
+        /// off there, the jack stays in the lane): nobody may send this person away from it.</summary>
+        public bool HasLoadedJack => OnJack && (JackLoaded || _delivering);
+        private bool _delivering;   // from the start of JackStageRoutine until the jack is let go
         private int _bayLegFailures;                 // consecutive failed bay legs (retried before abandoning the jack)
         private const int BayLegRetries = 5;
 
@@ -479,6 +490,14 @@ namespace GameCore.Actors
                     break;
                 }
 
+                if (ShiftOverWithLoad && !_currentOrder.IsFullyPicked)
+                {
+                    Debug.Log($"[OrderSelectionTaskDriver] '{name}': shift is over - staging the {TotalCasesOnPallets()} case(s) picked for order {_currentOrder.OrderNumber}; the rest is another trip.");
+                    MarkPartialUnlessLoading(_currentOrder);
+                    completion = OrderData.OrderStatus.Staged;
+                    break;
+                }
+
                 if (!_currentOrder.IsFullyPicked && PlanTripDone())
                 {
                     Debug.Log($"[OrderSelectionTaskDriver] Order {_currentOrder.OrderId} ({_currentOrder.CustomerName}) pallet {_currentTask.PlanNumber} of {_currentTask.PlanTotal} built on the pallet jack.");
@@ -580,7 +599,10 @@ namespace GameCore.Actors
                     Vector3 bayFlat = slotTooFar ? slotFlat : BayFirstPositionFlat(location, slotFlat);
                     float bayMoveStart = OpsMetrics.Now;
                     ComputeBayPark(bayFlat, toAisle, location, palletIndex, out Vector3 park, out Vector3 parkHeading);
+                    _drivingToBay = true;
                     yield return DriveBayLeg(park, parkHeading, $"bay {bayKey}", slotTooFar);
+                    _drivingToBay = false;
+                    if (!_jackLegOk && _jack != null && ShiftOverWithLoad) continue;   // broken off: handled at the top of the loop
                     if (_jackLegOk) OpsMetrics.Record(OpsMetrics.Kind.JackBayMove, OpsMetrics.Now - bayMoveStart);
                     // BLOCK 11 (aisle 2, bay 02-06): a second jack behind one already parked on the same bay pair stalled 1.6-1.7 m short of the
                     // stop, gave the leg up 5 times, then the selectors dumped their loads on the 10-minute no-progress rule, for ~18 game hours.
@@ -615,7 +637,7 @@ namespace GameCore.Actors
                         yield break;
                     }
                     _bayLegFailures = 0;
-                    if (JackOutOfPower) continue;   // died on the way here: handled at the top of the loop
+                    if (JackOutOfPower || ShiftOverWithLoad) continue;   // died on the way here: handled at the top of the loop
 
                     {
                         // VERIFY THE STOP (Tad, 2026-11-03): the first stop of a bay is never run through the reach check above, and DriveJackTo
@@ -784,7 +806,7 @@ namespace GameCore.Actors
 
             for (int i = 0; i < takeQty; i++)
             {
-                if (_jack == null || ReturnsRequested) yield break;
+                if (_jack == null || ReturnsRequested || ShiftOverWithLoad) yield break;
                 yield return RecoverIfMovedFromPark();   // hit by something since the last case: drive back to the stop first
                 if (_jack == null) yield break;
                 float caseStart = OpsMetrics.Now;
@@ -852,6 +874,8 @@ namespace GameCore.Actors
         /// <summary>Lane resolve, drive to the lane's open end, back in, leave the pallets, drive out.</summary>
         private IEnumerator JackStageRoutine(OrderData.OrderStatus completion)
         {
+            _drivingToBay = false;
+            _delivering = true;
             // A joined trip stages into the anchor's lane, so the anchor is the trip's order/task for staging.
             var order = _anchorOrder ?? _currentOrder;
             var task = _anchorTask ?? _currentTask;
@@ -1238,6 +1262,7 @@ namespace GameCore.Actors
         {
             _stagingLoaded = false;
             _stagedWindingDown = false;
+            _delivering = false;
             ReleaseJackLaneLock();
             DestroyHeldCase();
             DropSpareChep();
@@ -1884,6 +1909,7 @@ namespace GameCore.Actors
                 {
                     yield return JackSafeLeg(hops[h], phase + " (aisle circuit " + (h + 1) + "/" + hops.Count + ")");
                     if (_jack == null) yield break;
+                    if (!_safeLegOk && StopBayLeg) yield break;
                     if (!_safeLegOk)
                     {
                         // One more try; the circuit is the one-way rule (Tad, 2026-12-04), so a jack that cannot finish it does NOT take the
@@ -1923,12 +1949,13 @@ namespace GameCore.Actors
             {
                 Debug.Log($"[AisleFlow] '{name}' {phase}: {why}.");
                 bool viaOk = false;
-                yield return MheTravel.Leg(_jack.transform, via, phase + " (round the one-way aisles)", r => viaOk = r);
+                yield return MheTravel.Leg(_jack.transform, via, phase + " (round the one-way aisles)", r => viaOk = r, abort: () => StopBayLeg);
                 if (_jack == null) yield break;
+                if (StopBayLeg) yield break;
                 if (!viaOk) Debug.LogWarning($"[AisleFlow] '{name}': could not reach the aisle entry for '{phase}' - trying the direct route.");
             }
             bool ok = false;
-            yield return MheTravel.Leg(_jack.transform, goal, phase, r => ok = r);
+            yield return MheTravel.Leg(_jack.transform, goal, phase, r => ok = r, abort: () => StopBayLeg);
             _safeLegOk = ok;
         }
 

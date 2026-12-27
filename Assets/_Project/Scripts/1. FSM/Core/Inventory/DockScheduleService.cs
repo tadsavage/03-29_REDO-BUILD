@@ -165,8 +165,7 @@ namespace GameCore.Inventory
         /// </summary>
         public int RequestedDay;
 
-        /// <summary>Grid steps (30 minutes each) this tile covers, sized from the pallets it carries (15 min per pallet, rounded up
-        /// to the next half hour). 0 = not recorded (an empty hold, or an older save): the default for its kind is used.</summary>
+        /// <summary>Grid steps (30 minutes each) this tile covers, sized from the pallets it carries (<see cref="DockTimes"/>). 0 = not recorded (an empty hold, or an older save): the default for its kind is used.</summary>
         public int Span;
 
         public int StartMinute => BlockIndex * DockScheduleService.BlockMinutes;
@@ -298,10 +297,8 @@ namespace GameCore.Inventory
         /// 2 hours for bulk and inbound. Real tiles use <see cref="SpanForPallets"/>.</summary>
         public static int SpanFor(AppointmentKind kind) => kind == AppointmentKind.Outbound ? 8 : 4;
 
-        /// <summary>Grid steps for a load of this many pallets: 15 minutes each, rounded UP to the next half hour, at least one step.
-        /// 14 pallets = 210 minutes = 7 steps; 3 pallets = 45 minutes = 2 steps.</summary>
-        public static int SpanForPallets(int pallets)
-            => Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(0, pallets) * (float)MinutesPerPalletLoad / BlockMinutes));
+        /// <summary>Grid steps for a load of this many pallets: the truck swap plus 7 minutes each, see <see cref="DockTimes"/>.</summary>
+        public static int SpanForPallets(int pallets) => DockTimes.SlotBlocks(pallets, BlockMinutes);
 
         /// <summary>True when a tile of <paramref name="span"/> steps starting at <paramref name="blockIndex"/> fits inside the day.</summary>
         public static bool FitsDay(int blockIndex, int span) => blockIndex >= 0 && span >= 1 && blockIndex + span <= BlocksPerDay;
@@ -389,13 +386,25 @@ namespace GameCore.Inventory
 
         public int CurrentBlock => BlockForMinute((Clock?.Hour ?? 0) * 60 + (Clock?.Minute ?? 0));
 
-        /// <summary>Tad's loading rule (2026-10-31): a load gets 15 game minutes per pallet. A trailer's slot always has at least
-        /// its block span, and stretches to the pallets it carries when that is longer - a 10-pallet load gets 150 minutes,
-        /// not a fine at the end of the 2-hour block.</summary>
-        public const int MinutesPerPalletLoad = 19;   // (15 + 2 extra) x 1.1, rounded up (Tad, 2026-11-01), loads and offloads
-
         /// <summary>How long this appointment's trailer may run past its start before it counts as late.</summary>
         public int AllowedMinutes(DockAppointment appt, OrderService orders)
+        {
+            int allowed = PromisedMinutes(appt, orders);
+            // Outbound loads get a quarter more time than the bare figure (Tad, 2026-11-03: be more forgiving). Inbound offloads are unchanged.
+            if (appt.Kind != AppointmentKind.Inbound) allowed = Mathf.CeilToInt(allowed * OutboundLoadAllowanceFactor);
+            return allowed;
+        }
+
+        /// <summary>Absolute game minute until which the customer or vendor counts on this door. Later than the end of the slot on the calendar:
+        /// use it, not EndMinute, for anything that judges the player or gives up on an order.</summary>
+        public int PromisedEndMinute(DockAppointment appt)
+        {
+            ServiceLocator.TryGet(out OrderService orders);
+            return appt.Day * 1440 + appt.StartMinute + PromisedMinutes(appt, orders);
+        }
+
+        /// <summary>The slot, or 19 minutes per pallet it carries when that is longer (<see cref="DockTimes.AllowedMinutes"/>).</summary>
+        private static int PromisedMinutes(DockAppointment appt, OrderService orders)
         {
             int span = appt.SpanBlocks * BlockMinutes;
             int pallets = 0;
@@ -414,10 +423,7 @@ namespace GameCore.Inventory
                     pallets += o.ReleasedToFloor && o.PlannedPallets > 0 ? o.PlannedPallets : orders.PreviewPalletCount(o);
                 }
             }
-            int allowed = System.Math.Max(span, pallets * MinutesPerPalletLoad);
-            // Outbound loads get a quarter more time than the bare figure (Tad, 2026-11-03: be more forgiving). Inbound offloads are unchanged.
-            if (appt.Kind != AppointmentKind.Inbound) allowed = Mathf.CeilToInt(allowed * OutboundLoadAllowanceFactor);
-            return allowed;
+            return DockTimes.AllowedMinutes(span, pallets, BlockMinutes);
         }
 
         /// <summary>Multiplier on an outbound trailer's loading allowance (slot span or 19 min per pallet, whichever is longer).</summary>
@@ -439,7 +445,8 @@ namespace GameCore.Inventory
             return fromSlot;
         }
 
-        /// <summary>Game minutes budgeted for an outbound truck's drive from the guard shack to its door (measured; OutboundTruckDispatchService sends the driver early by this much).</summary>
+        /// <summary>Game minutes budgeted for an outbound truck's drive from the guard shack to its door before it counts against the player. Generous on purpose: the real
+        /// drive is about 22 minutes, which is what OutboundTruckDispatchService plans with.</summary>
         public const int GateToDoorMinutes = 72;
 
         private int NowAbs() => CurrentDay * 1440 + CurrentHour * 60 + (Clock?.Minute ?? 0);
@@ -465,7 +472,10 @@ namespace GameCore.Inventory
         public const int OutboundDriverPatienceMinutes = 8 * 60;
 
         /// <summary>The absolute game minute at which this appointment's outbound driver gives up and leaves.</summary>
-        public int DriverGiveUpMinute(DockAppointment appt) => DeadlineMinute(appt) + OutboundDriverPatienceMinutes;
+        public int DriverGiveUpMinute(DockAppointment appt) => DeadlineMinute(appt) + DriverPatience;
+
+        /// <summary>How long a driver waits past the deadline: 8 hours, but not at all once the dock has closed for the night (nobody is coming to load, Mr Savage 2026-12-27).</summary>
+        public static int DriverPatience => ShiftCallService.Closed ? 0 : OutboundDriverPatienceMinutes;
 
         /// <summary>The deadline as day + "HH:MM" text, e.g. "Day 3 @ 20:30".</summary>
         public string DeadlineLabel(DockAppointment appt)
@@ -1613,7 +1623,7 @@ namespace GameCore.Inventory
             var existing = candidates.FirstOrDefault(a => a.Day == scheduledDay
                                                          && a.OrderIds.Count == 0
                                                          && (wantedBlock == null || a.BlockIndex == wantedBlock.Value));
-            // The trailer's length is what its pallets need (15 min each, rounded up to a half hour). A hold reserved a default length, so
+            // The trailer's length is what its pallets need (DockTimes). A hold reserved a default length, so
             // fit it to this order; if it cannot grow in place the hold is released and the order books a fresh, correctly sized slot.
             int orderSpan = SpanForPallets(PalletsFor(new[] { order.OrderId }, null));
             if (existing != null && !TryFitSpan(existing, orderSpan))

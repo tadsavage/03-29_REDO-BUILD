@@ -26,12 +26,16 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
     private static readonly HashSet<string> s_running = new();             // people running over right now
     private static int s_lastLine = -1;
 
-    // What Tug says; TugLevelUp1..7 in Resources/Audio are his recordings of the same lines, silent while they do not exist.
+    // What Tug says, word for word as Mr Savage recorded it: line 1 = Resources/Audio/TugLevelUp1, and so on.
     private static readonly string[] Tug =
     {
-        "Attention, everybody. Somebody down there just got better at their job. Let's all try that.", "This is Tug. We have a level up in the building. No, there is no bonus. Clap.",
-        "Would the crew please stop what they are doing and look impressed.", "Somebody leveled up. The rest of you, I know where you park.",
-        "Ladies and gentlemen, a skilled worker. I didn't think we could afford one.", "Level up on the floor! Put it on the fridge. Not my fridge.", "Good news from the floor. First time I've said that this week.",
+        "Hey everybody, looks like somebody down there just got better at their job. Let's all try that.",
+        "Hey everybody, this is Tug. We have a level up in the building. I repeat, we have a level up in the building. And no, there is no bonus. Just clapping.",
+        "Would the crew please stop what they're doing and look impressed.",
+        "All right, somebody leveled up. The rest of you, I know where you park.",
+        "Well, well, well. Would you look at that, everybody. A skilled worker. I didn't think we could afford one.",
+        "Level up on the floor! Put it on the fridge. Not my fridge.",
+        "Holy moly, good news from the floor. Haven't had that all week.",
     };
     private static readonly string[] CrewLines = { "WOOOO!", "Look at you!", "About damn time!", "Show-off!", "Drinks are on them!", "Teach me that!", "Who's a big kid now?", "Level up, baby!", "Do it again!", "Now lift my boxes too!" };
 
@@ -95,6 +99,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
 
     private void Update()
     {
+        RoofService.OpenForShow = _on || _cameraOut;   // a roof that is "always on" opens for the show and closes when the camera flies back
         if (_fade > 0f && _music.isPlaying) { _music.volume = Mathf.Max(0f, _music.volume - Time.unscaledDeltaTime / _fade); if (_music.volume <= 0f) { _music.Stop(); _fade = 0f; } }
         for (int i = _glass.Count - 1; i >= 0; i--) if (!_glass[i].Tick(Mathf.Min(Time.unscaledDeltaTime, 0.05f))) { _glass[i].RemoveFromHierarchy(); _glass.RemoveAt(i); }
         if (_on) { Run(); return; }
@@ -112,8 +117,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
 
     private EmployeeRecord _wheelFor;
     private static bool OnSite(EmployeeIdentity e) => e != null && e.isActiveAndEnabled && !ShiftDutyService.IsHome(e);
-    private static bool Watchable(EmployeeIdentity e) => OnSite(e) && Fine(e) && e.transform.position.y < 3f   // upstairs people are not drawn from the ground view
-        && (RoofService.Instance == null || RoofService.Instance.Mode != RoofService.RoofMode.AlwaysOn);          // under a solid roof there is nothing to see
+    private static bool Watchable(EmployeeIdentity e) => OnSite(e) && Fine(e) && e.transform.position.y < 3f;   // upstairs people are not drawn from the ground view
     private static bool Fine(EmployeeIdentity e) => e.Record != null && BreakService.IsFit(e) && !AccidentService.IsHeld(e) && !AmbulanceService.IsPatient(e);
 
     /// <summary>The player is not in the middle of something.</summary>
@@ -136,6 +140,7 @@ public class LevelUpShow : MonoBehaviour, IUIPanel
 
     private void Begin(EmployeeIdentity e, int level)
     {
+        RoofService.OpenForShow = true;
         _on = true; _star = e; _level = level; _t = 0f; _step = 0; _skip = _quit = _opened = false;
         UIKeyBindingManager.Instance?.RegisterAuxiliary(this);
         _back = Doc(_back, "back", 1f); _front = Doc(_front, "front", 3f);

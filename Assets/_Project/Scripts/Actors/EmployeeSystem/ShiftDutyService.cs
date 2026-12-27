@@ -21,6 +21,9 @@ public class ShiftDutyService : MonoBehaviour
     public static bool Enabled = true;
 
     public const int ClockOutGiveUpMinutes = 45;
+    /// <summary>With freight on the machine they finish the delivery first. At 45 minutes a picker was taken off a loaded jack, the night
+    /// had no crew, and the truck left without it (OG2311, 2026-12-26).</summary>
+    public const int ClockOutLoadedGiveUpMinutes = 120;
     public const int WalkOutGiveUpMinutes = 40;
     public const float OffPreferenceMorale = 2f;
 
@@ -462,6 +465,21 @@ public class ShiftDutyService : MonoBehaviour
         return bot != null && bot.Running && !bot.ObserveOnly;
     }
 
+    /// <summary>The shift is over: does somebody still busy get to finish the job in hand?</summary>
+    public static bool FinishesJob(long minutesOver, bool freightOnMachine) => minutesOver < (freightOnMachine ? ClockOutLoadedGiveUpMinutes : ClockOutGiveUpMinutes);
+
+    /// <summary>Clocked out long enough ago that a picker stops picking and only delivers what is on the jack.</summary>
+    public static bool MustWrapUp(EmployeeIdentity e) =>
+        e != null && s_states.TryGetValue(e, out var s) && s.phase == Phase.ClockingOut && !FinishesJob(GameWeek.NowMinute - s.since, false);
+
+    private static bool HasFreight(EmployeeIdentity e)
+    {
+        var selector = e.GetComponent<GameCore.Actors.OrderSelectionTaskDriver>();
+        if (selector != null && selector.HasLoadedJack) return true;
+        var battery = e.AssignedSlot != null && !e.AssignedSlot.IsPalletJack ? e.AssignedSlot.GetComponent<EquipmentBattery>() : null;
+        return battery != null && battery.CarryingPallet;
+    }
+
     private void Advance(EmployeeIdentity e, long now)
     {
         if (!s_states.TryGetValue(e, out var s)) return;
@@ -490,7 +508,7 @@ public class ShiftDutyService : MonoBehaviour
 
             case Phase.ClockingOut:
                 if (BreakService.IsOnRealBreak(e)) BreakService.EndBreakFor(e);
-                if (now - s.since < ClockOutGiveUpMinutes && !BreakService.IsBetweenJobs(e)) return;
+                if (FinishesJob(now - s.since, HasFreight(e)) && !BreakService.IsBetweenJobs(e)) return;
                 if (e.AssignedSlot != null) BreakService.StepOffMachine(e);
                 s.phase = Phase.WalkingOut; s.since = now; s.seekTries = 0;
                 nav.Patrol();

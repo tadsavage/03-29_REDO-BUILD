@@ -121,6 +121,11 @@ namespace GameCore.Persistence
             foreach (var snap in snapshots)
             {
                 if (snap == null || string.IsNullOrEmpty(snap.orderId)) continue;
+                if (IsDoubledEmpty(snap, snapshots))
+                {
+                    Debug.LogWarning($"[OutboundPalletPersistence] The save holds two pallets on one fork position (order {snap.orderId}) - the extra empty one is left out.");
+                    continue;
+                }
 
                 var go = Object.Instantiate(prefab);
                 go.name = $"OutboundPallet_{snap.orderId}_restored";
@@ -177,6 +182,25 @@ namespace GameCore.Persistence
             Debug.Log($"[OutboundPalletPersistence] Restored {restored}/{snapshots.Count} outbound pallet(s); {s_toSetDown.Count} to set down in a lane.");
         }
 
+        /// <summary>An EMPTY pallet saved on the same fork position of the same jack as another one. Loads before 2026-12-27 made these
+        /// (see <see cref="SetDownCarried"/>) and the next save kept them. The one with cases stays; of two empties the first.</summary>
+        public static bool IsDoubledEmpty(OutboundPalletSnapshot snap, List<OutboundPalletSnapshot> all)
+        {
+            if (snap == null || string.IsNullOrEmpty(snap.carrierEmployeeGuid) || !IsEmpty(snap)) return false;
+            int me = all.IndexOf(snap);
+            for (int i = 0; i < all.Count; i++)
+            {
+                var o = all[i];
+                if (i == me || o == null || o.carrierEmployeeGuid != snap.carrierEmployeeGuid) continue;
+                Vector3 d = o.carrierLocalPosition - snap.carrierLocalPosition; d.y = 0f;   // the forks may have lifted only one of them
+                if (d.sqrMagnitude > 0.3f * 0.3f) continue;
+                if (!IsEmpty(o) || i < me) return true;
+            }
+            return false;
+        }
+
+        private static bool IsEmpty(OutboundPalletSnapshot s) => s.caseLocalPositions.Count == 0 && string.IsNullOrEmpty(s.wholeSkuId);
+
         /// <summary>Phase 2: every pallet that was mid-carry goes into a free slot of its order's lanes, STAGED. Needs lane
         /// geometry, so it runs from the post-load coroutine. A pallet with nowhere to go stays on the floor and is reported.</summary>
         public static void SetDownCarried()
@@ -186,11 +210,18 @@ namespace GameCore.Persistence
             ServiceLocator.TryGet<InventoryService>(out var inv);
             ServiceLocator.TryGet<OrderService>(out var orders);
 
+            // ALL pallets go back on their jacks before any selector starts again (2026-12-27). Resumed after the first one, the selector
+            // found the other fork position free, took a new empty pallet onto it, and the saved second pallet then landed inside that one.
+            var resume = new List<(OutboundPalletBuilder p, string guid)>();
             foreach (var p in s_toSetDown)
             {
                 if (p == null) continue;
                 // On a pallet jack at save time and its operator is riding one again: back on the forks, not in a lane.
-                if (s_carrierPose.TryGetValue(p, out var pose) && TryPutBackOnJack(p, pose.guid, pose.lp, pose.lr)) continue;
+                if (s_carrierPose.TryGetValue(p, out var pose) && TryPutBackOnJack(p, pose.guid, pose.lp, pose.lr))
+                {
+                    if (!resume.Any(r => r.guid == pose.guid)) resume.Add((p, pose.guid));
+                    continue;
+                }
                 var order = orders?.ActiveOrders.FirstOrDefault(o => o.OrderId == p.OrderId);
                 bool placed = false;
                 if (order != null && inv != null &&
@@ -217,6 +248,7 @@ namespace GameCore.Persistence
             }
             s_toSetDown.Clear();
             s_carrierPose.Clear();
+            foreach (var r in resume) ResumeRun(r.p, r.guid);
         }
 
         /// <summary>Puts a pallet that was riding a pallet jack back on that jack's forks, at its saved pose. Returns false
@@ -233,6 +265,14 @@ namespace GameCore.Persistence
             p.Stage = OutboundPalletBuilder.PalletStage.Staged;
             p.SetNavObstacleActive(false);
             Debug.Log($"[OutboundPalletPersistence] Pallet for order {p.OrderId} put back on pallet jack {jack.name} (its selector is riding it).");
+            return true;
+        }
+
+        private static void ResumeRun(OutboundPalletBuilder p, string guid)
+        {
+            var identity = EmployeeRegistry.Instance != null ? EmployeeRegistry.Instance.GetByGuid(guid) : null;
+            var jack = identity != null ? identity.AssignedSlot : null;
+            if (jack == null) return;
 
             // Resume the selector's run from here. Their pick task was released on load (no resume path for selectors), so it goes
             // straight back to them; the driver mounts nothing (already aboard) and carries on with the pallet on the forks.
@@ -253,7 +293,6 @@ namespace GameCore.Persistence
                         Debug.Log($"[OutboundPalletPersistence] Resumed {identity.Record?.employeeName} picking order {order.OrderNumber} on {jack.name}.");
                 }
             }
-            return true;
         }
 
         private static GameObject ResolveChepEmptyPrefab()

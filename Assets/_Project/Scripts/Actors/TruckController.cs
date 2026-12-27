@@ -337,6 +337,36 @@ public class TruckController : MonoBehaviour
     /// <summary>True once the load was closed out or released: a loader must take no more pallets.</summary>
     public bool LoadIsComplete => _loadComplete;
 
+    // RELEASED WHILE BEING LOADED (block 45, OG6513): letting the trailer go shipped the order at once, also with a pallet on the dock
+    // stocker's forks. That pallet was not billed, went into the trailer of an order that no longer existed and drove away. Now the
+    // stocker sets down the pallet in hand and takes no more, then the release runs.
+    private System.Action _whenLoaderClear;
+    private float _loaderClearWait;
+    private bool _loaderWaitOver;
+
+    /// <summary>A dock stocker is loading this trailer right now: use <see cref="WhenLoaderClear"/> instead of shipping at once.</summary>
+    public bool MustWaitForLoader => _loadClaimed && !_loaderWaitOver;
+
+    /// <summary>The trailer is about to be let go: the loader finishes the pallet in hand and takes no more.</summary>
+    public bool ReleasePending => _whenLoaderClear != null;
+
+    /// <summary>Runs <paramref name="action"/> once the dock stocker is clear of the trailer (at most MaxDepartHoldSeconds). Asking again replaces it.</summary>
+    public void WhenLoaderClear(System.Action action)
+    {
+        if (_whenLoaderClear == null) _loaderClearWait = 0f;
+        _whenLoaderClear = action;
+    }
+
+    private void RunWhenLoaderClear()
+    {
+        if (_loadClaimed && _loaderClearWait < MaxDepartHoldSeconds) { _loaderClearWait += Time.deltaTime; return; }
+        var action = _whenLoaderClear;
+        _whenLoaderClear = null;
+        _loaderWaitOver = true;
+        try { action(); }
+        finally { _loaderWaitOver = false; }
+    }
+
     /// <summary>Resets the docked idle clock (same "reset timer slightly" pattern the inbound
     /// offload fallback already uses when pallets remain but no dock stocker is free yet) so
     /// offloadFallbackTimeout doesn't force this outbound truck to depart empty while it's still
@@ -2636,6 +2666,7 @@ private DockSlot        _dock;
             // Outbound: only its own door will do, and it waits until its appointment is closed out.
             if (OutboundAppointmentGone(out _))
             {
+                ShiftCallService.TruckLeft($"The truck for {TruckYardManager.OutboundWhoFor(_outboundAppointmentId)} left empty");
                 SystemsLogWindow.LogWarning($"The driver for {OutboundLink()} waited for " +
                                             $"{LogLinks.Door(_outboundDoorNumber, _outboundAppointmentId)} " +
                                             $"through the appointment and another {OutboundGraceMinutes} minutes, then left empty.");
@@ -2646,7 +2677,7 @@ private DockSlot        _dock;
         }
         else
         {
-            freeDock = FindAnyFreeDock();
+            freeDock = TruckYardManager.DoorForDelivery(AssignedShipment, this);
         }
         if (freeDock == null) return;
 
@@ -2671,31 +2702,10 @@ private DockSlot        _dock;
         BeginBackIn();
     }
 
-    /// <summary>Same random-pick-among-free-doors policy as TruckYardManager.FindFreeDock — kept local
-    /// (rather than routing back through the yard manager) since a waiting truck already knows the
-    /// full DockSlot registry directly.</summary>
-    private DockSlot FindAnyFreeDock()
-    {
-        // A door an outbound driver is already parked and waiting for is spoken for — otherwise an
-        // inbound truck grabs it the moment it frees and the outbound pickup misses its window again.
-        var reserved = new HashSet<int>();
-        foreach (var t in TruckController.ActiveTrucks())
-            if (t != null && t != this && t.IsOutboundWaitingForDoor) reserved.Add(t.OutboundDoorNumber);
-
-        List<DockSlot> free = null;
-        foreach (var d in DockSlot.All)
-        {
-            if (d == null || d.IsOccupied || reserved.Contains(d.DoorNumber)) continue;
-            free ??= new List<DockSlot>();
-            free.Add(d);
-        }
-        return free == null ? null : free[Random.Range(0, free.Count)];
-    }
-
     /// <summary>How long an outbound driver keeps waiting after their booked window ends (the late fee
     /// has already been charged by then) before giving up and leaving empty. The red stage of the
     /// delay bar counts this down.</summary>
-    private const int OutboundGraceMinutes = GameCore.Inventory.DockScheduleService.OutboundDriverPatienceMinutes;   // 8 h (Tad, 2026-11-03)
+    private static int OutboundGraceMinutes => GameCore.Inventory.DockScheduleService.DriverPatience;   // 8 h (Tad, 2026-11-03), 0 once the dock is closed for the night
 
     /// <summary>True when this outbound driver is done waiting: the appointment was pulled off the
     /// grid (Parked) or deleted, or its window ended more than OutboundGraceMinutes ago. A truck with
@@ -2722,7 +2732,7 @@ private DockSlot        _dock;
         if (appt == null || clock == null) return false;
         if (!GameCore.Services.ServiceLocator.TryGet(out GameCore.Inventory.DockScheduleService sched) || sched == null) return false;
         int now = clock.Day * 1440 + clock.Hour * 60 + clock.Minute;
-        int end = sched.DeadlineMinute(appt);   // the one shared deadline: block, or 15 min per pallet if longer
+        int end = sched.DeadlineMinute(appt);   // the one shared deadline
         minutes = end - now;
         return true;
     }
@@ -2757,7 +2767,7 @@ private DockSlot        _dock;
             }
         }
 
-        float windowMinutes = appt.SpanBlocks * GameCore.Inventory.DockScheduleService.BlockMinutes;
+        float windowMinutes = schedule.AllowedMinutes(appt, orders);   // the same time the deadline is made of
         float frac;
         Color color;
         string text;
@@ -2772,7 +2782,7 @@ private DockSlot        _dock;
         else
         {
             int left = Mathf.Max(0, OutboundGraceMinutes + toEnd);
-            frac = Mathf.Clamp01(left / (float)OutboundGraceMinutes);
+            frac = Mathf.Clamp01(left / Mathf.Max(1f, OutboundGraceMinutes));
             color = TruckDoorWaitBar.DwellRedColor;
             int aboard = LoadContainer != null ? LoadContainer.childCount : 0;
             // A trailer with freight aboard doesn't leave (see UpdateDockedOutbound) — say what it's
@@ -2807,6 +2817,7 @@ private DockSlot        _dock;
         _offloadComplete = false;
         _loadClaimed     = false;
         _loadComplete    = false;
+        _whenLoaderClear = null;
 
         { var stampCtx = Ctx; _dockStampSimMinute = stampCtx != null && stampCtx.TimeService != null ? stampCtx.TimeService.TotalMinutesElapsed : -1; }
 
@@ -2852,6 +2863,7 @@ private DockSlot        _dock;
             if (_loadClaimed && _departHoldSeconds < MaxDepartHoldSeconds) { _departHoldSeconds += Time.deltaTime; return; }
             BeginDeparture();
         }
+        else if (_whenLoaderClear != null) RunWhenLoaderClear();
         else if (!string.IsNullOrEmpty(_outboundAppointmentId))
         {
             // Booked pickup: the driver doesn't know or care whether the freight is staged — they
@@ -2865,6 +2877,7 @@ private DockSlot        _dock;
             bool cargoAboard = LoadContainer != null && LoadContainer.childCount > 0;
             if (!_loadClaimed && !cargoAboard && OutboundAppointmentGone(out _))
             {
+                ShiftCallService.TruckLeft($"Door {_outboundDoorNumber}: the truck for {TruckYardManager.OutboundWhoFor(_outboundAppointmentId)} left empty");
                 string door = _dock != null ? LogLinks.Door(_dock.DoorNumber, _outboundAppointmentId) : "the door";
                 SystemsLogWindow.LogWarning($"The driver for {OutboundLink()} sat at {door} through their " +
                                             $"appointment and another {OutboundGraceMinutes} minutes with nothing loaded and left empty.");
@@ -2876,7 +2889,9 @@ private DockSlot        _dock;
                 // Eight hours past the booked slot with freight aboard: the driver has had enough and goes, taking what is on the
                 // trailer (billed); everything not aboard is cut, with the usual release penalties.
                 _gaveUpWithCargo = true;
-                SystemsLogWindow.LogWarning($"The driver for {OutboundLink()} waited {OutboundGraceMinutes / 60} hours past the slot and left with what was aboard.");
+                int palletsAboard = LoadContainer.childCount;
+                ShiftCallService.TruckLeft($"Door {_outboundDoorNumber}: the truck for {TruckYardManager.OutboundWhoFor(_outboundAppointmentId)} left with only {palletsAboard} pallet{(palletsAboard == 1 ? "" : "s")} aboard");
+                SystemsLogWindow.LogWarning($"The driver for {OutboundLink()} waited {(OutboundGraceMinutes > 0 ? OutboundGraceMinutes / 60 + " hours past the slot" : "until the deadline")} and left with what was aboard.");
                 orderSvc.ReleaseTrailer(this, out _);
             }
         }
@@ -3311,8 +3326,13 @@ private DockSlot        _dock;
                                      $"that's a lost load worth ${lostValue:N0} and a vendor hit of " +
                                      $"-{InboundFinalPenalty}.");
 
+        ShiftCallService.TruckLeft($"Delivery {po} left with everything still aboard (${lostValue:N0} lost)");
         ForceLeaveNow();
     }
+
+    /// <summary>Game minute an untouched delivery's driver leaves at (the 8-hour mark); -1 = not waiting, or unloading has begun.</summary>
+    public long InboundLeavesAt => _isOutbound || AssignedShipment == null || _inboundClockStartSimMinute < 0 || _state != TruckState.Docked && _state != TruckState.WaitingForDoor
+        || (LoadContainer != null && TotalPalletsAtDock > 0 && LoadContainer.childCount < TotalPalletsAtDock) ? -1 : _inboundClockStartSimMinute + (long)(InboundDeadlineHours * 60f);
 
     /// <summary>Abandons whatever the truck is doing and heads for the gate — used only by
     /// ResolveInboundDeadline, which unlike ForceDeparture (Docked-only) must also cover a truck still

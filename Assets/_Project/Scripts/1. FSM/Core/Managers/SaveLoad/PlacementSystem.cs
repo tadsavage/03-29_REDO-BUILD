@@ -33,6 +33,14 @@ public class PlacementSystem : MonoBehaviour
     private float quicksaveTimer = 0f;
     private string lastSaveName = "quicksave";
 
+    private static float s_loadingUntil;
+    /// <summary>True from the start of a load until everybody and everything carried is back. In between the old and the new world exist at the
+    /// same time and carried pallets have a record but no body yet: whoever checks the world must wait. Ends by itself after a minute.</summary>
+    public static bool IsLoading => Time.unscaledTime < s_loadingUntil;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetLoading() => s_loadingUntil = 0f;
+
     // Called by GameContext
     public void Initialize(MoneyService money)
     {
@@ -583,6 +591,7 @@ public class PlacementSystem : MonoBehaviour
         save.sanitation = MessService.Capture();
         save.fire = FireService.Capture();
         save.awards = AwardService.Capture();
+        save.shiftCall = ShiftCallService.Capture();
         save.maintenance = MaintenanceService.Capture();
         save.cooling = CoolingService.Capture();
         save.skylights = GameCore.Building.Roof.Skylights.Capture();
@@ -722,6 +731,7 @@ public class PlacementSystem : MonoBehaviour
 
     private void ApplySaveData(SaveData save)
     {
+        s_loadingUntil = Time.unscaledTime + 60f;
         var tools = FindAnyObjectByType<PlacementStateMachine>();
         FireService.Restore(null);
         AwardService.Restore(null);
@@ -1177,6 +1187,7 @@ public class PlacementSystem : MonoBehaviour
         MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
         FireService.Restore(save.fire);
         AwardService.Restore(save.awards);
+        ShiftCallService.Restore(save.shiftCall);
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────
         // Respawn all saved trucks at their exact saved transforms. DockSlots are already
@@ -1308,11 +1319,23 @@ public class PlacementSystem : MonoBehaviour
     {
         yield return null; // wait one frame for Destroy() → Unregister to flush
 
+        // The first load after starting the game: people used to be put down before there was a floor to walk on, with hundreds of errors.
+        // Game time stands still for that moment so nothing runs without its staff.
+        if (!NavMeshManager.IsReady && NavMeshManager.Instance != null)
+        {
+            float speed = Time.timeScale;
+            Time.timeScale = 0f;
+            for (float waited = 0f; !NavMeshManager.IsReady && waited < 15f; waited += Mathf.Min(Time.unscaledDeltaTime, 0.5f)) yield return null;
+            if (Time.timeScale == 0f) Time.timeScale = speed;
+            ShiftDutyService.BeginLoad();   // its 20 s start again: nobody is back yet
+        }
+
         var spawner = Object.FindAnyObjectByType<EmployeeSpawner>();
         if (spawner == null)
         {
             Debug.LogWarning("[PlacementSystem] No EmployeeSpawner found — saved employees not restored.");
             ShiftDutyService.RestoreDuty(null);
+            s_loadingUntil = 0f;
             yield break;
         }
 
@@ -1340,6 +1363,7 @@ public class PlacementSystem : MonoBehaviour
         ShiftDutyService.RestoreDuty(dutyStates);
         int cars = EmployeeCarService.RestoreCars(parkedCars, ShiftDutyService.ArrivalCallbackFor);
         if (cars > 0) Debug.Log($"[PlacementSystem] Restored {cars} employee car(s).");
+        s_loadingUntil = 0f;
     }
 
     // ---------------------------------------------------------

@@ -134,3 +134,8 @@ One shared answer to "who is on the dock at that time?", read by the Scheduler, 
 
 ## LTL trucks (2026-12-24)
 Loads of 12 pallets or less (and at most 10 floor positions) arrive / leave on `Truck_LTL`, a truck with a short trailer. `LtlRules.ForShipment` / `ForAppointment` decide at spawn in `TruckYardManager` (`PrefabFor`). Count a truck's positions with `truck.FloorSlots`, not `PalletSlotCount`, and map a loading sequence with `LtlRules.DeckSlot` / `CargoSlotForSequence`; slots 0 and 6 do not exist on it (`truck.RearSlot`).
+
+## Door times and which door a delivery takes (2026-12-27)
+- `DockTimes` holds every number. SLOT (room on the calendar) = 30 + 7 min a pallet, rounded up to 30; ALLOWANCE (late or not) = 19 a pallet, never less than the slot. Ask `DockScheduleService.PromisedEndMinute(appt)` for "is it late", `appt.EndMinute` only for "is the calendar taken".
+- Deliveries and pickups leave `ArrivalLeadMinutes` (45) before their slot. Deliveries take the door on the schedule: `TruckYardManager.DoorForDelivery` with the tested rule `DoorPick`. Never pick a door for a delivery any other way.
+

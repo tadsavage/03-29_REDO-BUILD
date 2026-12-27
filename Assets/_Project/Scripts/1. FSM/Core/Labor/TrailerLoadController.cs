@@ -96,6 +96,7 @@ namespace GameCore.Labor
 
         private PlacementGrid _grid;
         private float _nextScan;
+        private readonly Dictionary<string, float> _lanePutOffUntil = new();   // "lane>appointment" -> Time.time, see LoadJobOrder
 
         private void OnDestroy()
         {
@@ -162,9 +163,14 @@ namespace GameCore.Labor
             foreach (var t in workQueue.GetPendingTasksForRole(EmployeeRole.DockStockerOperator))
                 if (t.Type == WorkTaskType.Load && TryParseLaneAddress(t.FromLocation, out int d, out string l))
                     byLane.Add((t, d, l, int.TryParse(t.ToLocation, out int dd) && dd > 0 ? dd : d)); // ToLocation = DOCK door; FromLocation = lane (may be another door)
-            byLane.Sort((a, b) => a.door != b.door
-                ? a.door.CompareTo(b.door)
-                : string.CompareOrdinal(a.lane, b.lane));
+            // The trailer with the earliest deadline first, then lane by lane (LoadJobOrder).
+            (bool, int, int, string) Key((WorkTask task, int door, string lane, int dock) j)
+            {
+                var appt = loadSched != null && !string.IsNullOrEmpty(j.task.AppointmentId) ? loadSched.FindById(j.task.AppointmentId) : null;
+                return (_lanePutOffUntil.TryGetValue($"{j.door}{j.lane}>{j.task.AppointmentId}", out float until) && Time.time < until,
+                        appt != null ? loadSched.DeadlineMinute(appt) : int.MaxValue, j.door, j.lane);
+            }
+            byLane = byLane.Select(j => (j, key: Key(j))).OrderBy(x => x.key, Comparer<(bool, int, int, string)>.Create(LoadJobOrder.Compare)).Select(x => x.j).ToList();
 
             foreach (var (task, door, lane, dockDoor) in byLane)
             {
@@ -531,7 +537,7 @@ namespace GameCore.Labor
                 var pallet = pallets[i];
                 if (pallet == null) continue;
                 // The player cut / closed out the order, or the trailer has already pulled away: take no more pallets.
-                if (TruckGone(truck) || truck.LoadIsComplete) break;
+                if (TruckGone(truck) || truck.LoadIsComplete || truck.ReleasePending) break;
                 // Rig destroyed mid-run — stop dispatching pallets and FALL THROUGH to the restore
                 // block below, rather than piling up more exceptions and skipping cleanup entirely.
                 if (ds == null) break;
@@ -577,6 +583,11 @@ namespace GameCore.Labor
                           $"loaded, the rest stay staged; Load task released for another dock stocker.");
                 yield break;
             }
+
+            // Something it came for is still standing there (no way to it): other lanes and trailers go first for a while.
+            string passKey = $"{doorNumber}{lane}>{task.AppointmentId}";
+            if (pallets.Any(p => p != null && p.IsOnFloor && p.Stage == OutboundPalletBuilder.PalletStage.Staged)) _lanePutOffUntil[passKey] = Time.time + LoadJobOrder.PutOffSeconds;
+            else _lanePutOffUntil.Remove(passKey);
 
             // Mark every order this truck just finished loading Loaded (not shipped/billed yet —
             // that's the player's explicit close-out, see OrderService.CloseOutOrders).
@@ -925,6 +936,7 @@ namespace GameCore.Labor
             }
 
             yield return PlaceCarriedInTrailer(ds, forks, truck, palletT, slotIndex, doorPos, driveY, crossDoor || fromFarEnd, stackBaseY);
+            if (truck == null) yield break;   // a save was loaded in the middle of it
 
             // "cargoSlot" spelled out because these numbers run 0-11 over the TRAILER's 12-slot bed
             // (nose-first, alternating left/right — see CargoSlotForSequence) and read nothing like the
@@ -1105,14 +1117,14 @@ namespace GameCore.Labor
                 {
                     ds.position = homePos;
                     agent.Warp(homePos);
-                    agent.isStopped = false;
+                    if (agent.isOnNavMesh) agent.isStopped = false;
                     return;
                 }
             }
 
             ds.position = hit.position;
             agent.Warp(hit.position);
-            agent.isStopped = false;
+            if (agent.isOnNavMesh) agent.isStopped = false;
         }
 
         // ── Cross-door travel (staging lane at a different door than the trailer) ───────────────────

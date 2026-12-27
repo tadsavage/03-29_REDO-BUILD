@@ -159,7 +159,7 @@ public static class SupervisorService
         if (pet) SupervisorRules.Change(o, 2f, -2f);
         else { var (r, f) = SupervisorRules.LetGo; float g = o.grudge; SupervisorRules.Change(o, r, f); o.grudge = g; }   // nobody holds it against them
         if (pet) SupervisorTrouble.Favoured(boss, e);
-        SystemsLogWindow.Log($"{boss.Record.employeeName} saw {e.Record.employeeName} ({HrRules.Name(what).ToLowerInvariant()}) and let it go.");
+        SystemsLogWindow.Log($"Supervisor {boss.Record.employeeName} saw {e.Record.employeeName} ({HrRules.Name(what).ToLowerInvariant()}) and let it go.");
         return true;
     }
 

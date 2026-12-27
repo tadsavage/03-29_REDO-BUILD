@@ -33,7 +33,7 @@ namespace GameCore.Building.Roof
         // ---------------------------------------------------------------- bootstrap
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { Instance = null; _forceHidden = false; ForceShown = false; _showPref = -1; }
+        private static void ResetStatics() { Instance = null; _forceHidden = false; ForceShown = false; OpenForShow = false; _showPref = -1; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Boot()
@@ -246,6 +246,10 @@ namespace GameCore.Building.Roof
             set { _showPref = (int)value; PlayerPrefs.SetInt(ShowPrefKey, _showPref); PlayerPrefs.Save(); ApplyVisibility(); }
         }
 
+        /// <summary>A level-up show wants to be seen (2026-12-27): "always on" behaves like the regular roof until this is off again. The button and the saved setting stay.</summary>
+        public static bool OpenForShow { get; set; }
+        public RoofMode Shown => OpenForShow && Mode == RoofMode.AlwaysOn ? RoofMode.Regular : Mode;
+
         /// <summary>One press of the ROOF button: regular, always on, always off, and round again.</summary>
         public static RoofMode Next(RoofMode m) =>
             m == RoofMode.Regular ? RoofMode.AlwaysOn : m == RoofMode.AlwaysOn ? RoofMode.Off : RoofMode.Regular;
@@ -259,7 +263,7 @@ namespace GameCore.Building.Roof
 
         // The second floor view still wins over "always on": it is there to look under the roof.
         public bool Visible => !_forceHidden && !FloorView.DeckShown &&
-                               (Mode == RoofMode.AlwaysOn || ((Mode == RoofMode.Regular || ForceShown || FireService.RoofBurns) && WallsFullyRaised()));
+                               (Shown == RoofMode.AlwaysOn || ((Shown == RoofMode.Regular || ForceShown || FireService.RoofBurns) && WallsFullyRaised()));
 
         // ---------------------------------------------------------------- lifecycle
 

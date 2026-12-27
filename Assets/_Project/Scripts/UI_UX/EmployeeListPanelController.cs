@@ -1073,6 +1073,13 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         head.style.marginTop = 10f;
         s.Add(head);
         if (count > 0) OpinionBars(s, respect, fear);
+        if (r.lead.warnings > 0)
+        {
+            var worth = Txt($"Warned you {r.lead.warnings} time{(r.lead.warnings == 1 ? "" : "s")} that work was left at the end of a shift. "
+                + (r.lead.savedOrders > 0 ? $"Saved {r.lead.savedOrders} order{(r.lead.savedOrders == 1 ? "" : "s")} worth ${r.lead.savedMoney:N0}." : "No order saved by it yet."), 13, r.lead.savedOrders > 0 ? GoodC : Soft);
+            worth.style.whiteSpace = WhiteSpace.Normal; worth.style.marginTop = 10f;
+            s.Add(worth);
+        }
         if (r.status != EmploymentStatus.Active || !SupervisorService.Active) return s;
         int complaints = r.lead.complaints != null ? r.lead.complaints.Count : 0;
         var talk = ActionBtn(complaints == 0 ? "Talk about leading" : complaints == 1 ? "1 complaint: deal with it" : $"{complaints} complaints: deal with them", () => BossTalkUI.Open(r.employeeGuid), complaints > 0 ? "sf-btn sf-btn-good" : "sf-btn");

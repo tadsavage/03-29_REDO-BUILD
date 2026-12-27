@@ -33,16 +33,22 @@ public class ShiftManagerPanel : IUIPanel
     public const float VarianceMorale = 1f;
     public const float Under40Morale = 3f;
 
-    private static readonly EmployeeRole[] RoleOrder =
+    // Job and colour together: two separate lists went out of step when a job was added, and the COVERAGE tab crashed (2026-12-27).
+    private static readonly (EmployeeRole role, Color color)[] Jobs =
     {
-        EmployeeRole.OrderSelector, EmployeeRole.Receiver, EmployeeRole.ReachTruckOperator, EmployeeRole.DockStockerOperator,
-        EmployeeRole.Buyer, EmployeeRole.HR, EmployeeRole.Supervisor, EmployeeRole.Sanitation, EmployeeRole.Mechanic, EmployeeRole.RefrigerationTech,
+        (EmployeeRole.OrderSelector, new Color(0.30f, 0.62f, 0.85f)),
+        (EmployeeRole.Receiver, new Color(0.90f, 0.62f, 0.30f)),
+        (EmployeeRole.ReachTruckOperator, new Color(0.48f, 0.80f, 0.50f)),
+        (EmployeeRole.DockStockerOperator, new Color(0.75f, 0.52f, 0.86f)),
+        (EmployeeRole.Buyer, new Color(0.93f, 0.45f, 0.70f)),
+        (EmployeeRole.HR, new Color(0.95f, 0.82f, 0.35f)),
+        (EmployeeRole.Supervisor, new Color(0.40f, 0.82f, 0.80f)),
+        (EmployeeRole.Sanitation, new Color(0.62f, 0.78f, 0.42f)),
+        (EmployeeRole.Mechanic, new Color(0.80f, 0.36f, 0.28f)),
+        (EmployeeRole.RefrigerationTech, new Color(0.80f, 0.91f, 0.97f)),
     };
-
-    private static readonly Color[] RoleColors =
-    {
-        new Color(0.30f, 0.62f, 0.85f), new Color(0.90f, 0.62f, 0.30f), new Color(0.48f, 0.80f, 0.50f), new Color(0.75f, 0.52f, 0.86f), new Color(0.93f, 0.45f, 0.70f), new Color(0.95f, 0.82f, 0.35f), new Color(0.40f, 0.82f, 0.80f), new Color(0.62f, 0.78f, 0.42f), new Color(0.80f, 0.36f, 0.28f),
-    };
+    private static readonly EmployeeRole[] RoleOrder = Array.ConvertAll(Jobs, j => j.role);
+    private static readonly Color[] RoleColors = Array.ConvertAll(Jobs, j => j.color);
 
     private class Draft
     {

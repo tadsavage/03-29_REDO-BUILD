@@ -1150,6 +1150,7 @@ public class EquipmentBattery : MonoBehaviour
         VacatingBay = true;
         _helperTrip = true;
         _designatedHelper = helper;
+        HangoutService.StopFor(helper);
         s_helpers.Add(helper);
         // The bay it is standing on NOW: once the helper boards, the vehicle's navigation wakes up and starts to drift.
         var bay = Station != null ? Station : PalletJackParkingSpot.ChargerAt(BodyCentre);

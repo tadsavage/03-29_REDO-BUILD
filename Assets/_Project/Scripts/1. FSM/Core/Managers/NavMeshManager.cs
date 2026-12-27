@@ -46,9 +46,15 @@ public class NavMeshManager : MonoBehaviour
     private readonly List<BuildingData> _stairBuildingDataCache = new();
     private readonly List<PlacedObject> _rackingCache = new();
 
+    /// <summary>How much route finding all walkers and machines together get per frame. Unity's own 100 is far too little for this map: with 31
+    /// people a route took up to 8 real seconds and people gave their jobs back before they had one (measured 2026-12-27: 1 in 10 routes over
+    /// 2.3 s at 100, 0.07 s at 2000, same frame rate).</summary>
+    private const int PathIterationsPerFrame = 2000;
+
     private void Awake()
     {
         Instance = this;
+        NavMesh.pathfindingIterationsPerFrame = PathIterationsPerFrame;
         _surfaces = new List<NavMeshSurface>(Object.FindObjectsByType<NavMeshSurface>());
 
         // Enforce exclusions at runtime regardless of saved NavMeshModifier state.

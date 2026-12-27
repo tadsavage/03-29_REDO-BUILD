@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// Raises an alert emote above the agent when it has nowhere to go (0–1 waypoints)
-/// or is physically stuck (hasn't moved in stuckSeconds despite having a valid path).
+/// Raises an alert emote above the agent when it is on its way somewhere
+/// and physically stuck (hasn't moved in stuckSeconds despite having a valid path).
 ///
 /// This component only does the DETECTION + timing; the visual is the shared
 /// <see cref="EmoteBubble"/>, driven via its priority channel so the alert always
@@ -116,6 +116,7 @@ public class NoWaypointIndicator : MonoBehaviour
         // An operator walking toward MHE equipment to board it has a real destination — just
         // not one that came from the Worker waypoint patrol — so it must not count as "nowhere
         // to go" and trigger the wave/stuck alert for the entire approach.
+        // Nowhere to go is not an alarm any more (Mr Savage, 2026-12-27: everybody without work stood there waving): see HangoutService.
         bool noWaypoints = !_aiNav.HasEnoughWaypoints && !_aiNav.IsSeekingEquipment && !_aiNav.IsSeekingTask;
 
         // ── Stuck detection ───────────────────────────────────────────────────
@@ -145,7 +146,7 @@ public class NoWaypointIndicator : MonoBehaviour
         }
 
         // ── Condition ─────────────────────────────────────────────────────────
-        bool conditionActive = noWaypoints || (_stuckTimer >= stuckSeconds);
+        bool conditionActive = _stuckTimer >= stuckSeconds;
 
         if (conditionActive)
             _conditionTimer += Time.deltaTime;

@@ -147,7 +147,7 @@ public class BreakService : MonoBehaviour
     /// <summary>"On break (12 min left)" etc. for cards; null when working.</summary>
     public static string Describe(EmployeeIdentity e)
     {
-        if (e == null || !s_states.TryGetValue(e, out var s) || s_instance == null || s_instance._clock == null) return null;
+        if (e == null || !s_states.TryGetValue(e, out var s) || s_instance == null || s_instance._clock == null) return HangoutService.Describe(e);
         long now = s_instance._clock.TotalMinutesElapsed;
         return s.phase switch
         {
@@ -415,6 +415,7 @@ public class BreakService : MonoBehaviour
     private void StartWalk(EmployeeIdentity e, BreakState s, AiNavigation nav, long now)
     {
         // A driver steps off; the machine stays where it is parked. The Buyer gets up from her desk.
+        HangoutService.StopFor(e);
         if (e.AssignedSlot != null) s.machine = StepOffMachine(e);
         BreakActivity.Get(e)?.Abort();
 

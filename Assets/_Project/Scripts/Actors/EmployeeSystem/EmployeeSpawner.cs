@@ -855,7 +855,7 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
 
         var workerAnimator = identity.GetComponentInChildren<Animator>(true);
 
-        var avatar = Instantiate(fixedModel);
+        var avatar = VisualCopy(fixedModel);
 
         // Third-party character packs (e.g. Polyperfect) ship their own locomotion stack on the
         // root — a CharacterController, NavMeshAgent, and wander/AI script — meant for the model
@@ -863,7 +863,6 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
         // worker's own EmployeeIdentity/NavMeshAgent/AiNavigation, so those components must come
         // off or they'd fight the worker's real movement (double NavMeshAgent, a second collider
         // volume, and a wander script yanking the mesh off in its own direction).
-        StripForeignLocomotion(avatar);
 
         // Hide the worker's own animated mesh — the fixed avatar replaces it visually.
         foreach (var smr in identity.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -902,12 +901,25 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
         FootContactShadow.Attach(avatar, identity.transform);   // soft ground shadows under the feet/body so the avatar doesn't look like it floats
     }
 
+    /// <summary>A copy of a character model for looks only. It is stripped before it wakes up: its own walker used to look for the walkable floor
+    /// at the world's origin first, one error per person on every load.</summary>
+    internal static GameObject VisualCopy(GameObject model)
+    {
+        var asleep = new GameObject("VisualCopy");
+        asleep.SetActive(false);
+        var copy = Instantiate(model, asleep.transform);
+        StripForeignLocomotion(copy);
+        copy.transform.SetParent(null, false);
+        Destroy(asleep);
+        return copy;
+    }
+
     // ─── Overlay cleanup ────────────────────────────────────────────────────────
     /// <summary>Removes locomotion/AI components a third-party character prefab (e.g. Polyperfect)
     /// ships on its own root, which are meant for the model to drive itself standalone and would
     /// otherwise conflict with the worker's own NavMeshAgent/AiNavigation once this is parented on
     /// as a visual-only overlay.</summary>
-    internal static void StripForeignLocomotion(GameObject avatar)
+    private static void StripForeignLocomotion(GameObject avatar)
     {
         // Wander script first — it RequireComponents CharacterController, so Unity refuses to
         // remove the controller while the script is still attached to the same GameObject.

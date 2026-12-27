@@ -3163,6 +3163,17 @@ namespace GameCore.Inventory
                     continue;
                 }
 
+                // Being loaded right now: the pallet on the forks goes aboard first, then the route closes.
+                var loading = schedule?.FindForOrder(id) is { } appt
+                    ? TruckController.ActiveTrucks().FirstOrDefault(t => t != null && t.IsOutbound && t.OutboundAppointmentId == appt.Id && t.MustWaitForLoader) : null;
+                if (loading != null)
+                {
+                    loading.WhenLoaderClear(() => CloseRoute(new List<string> { id }));
+                    SystemsLogWindow.Log($"Order {number}: the route closes as soon as the dock stocker has set down the pallet in hand.");
+                    handled++;
+                    continue;
+                }
+
                 int aboard = 0;
                 foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
                     if (p != null && p.OrderId == id && p.Lifecycle == PalletLifecycle.Shipped)
@@ -3201,6 +3212,17 @@ namespace GameCore.Inventory
         {
             if (order == null || !_activeOrders.Contains(order)) return;
             if (OtherSelectorsOnOrder(order, finishedTask) > 0) return;
+            // Part of the order is already on (or on its way into) the trailer: that part ships and is paid, as in CloseRoute. Archiving it
+            // as cancelled sent the trailer away with eight pallets nobody paid for (2026-12-27).
+            if (SceneRegistry<OutboundPalletBuilder>.Active().Any(p => p != null && p.OrderId == order.OrderId &&
+                                                                       p.Lifecycle is PalletLifecycle.Shipped or PalletLifecycle.Loading))
+            {
+                if (finishedTask != null && finishedTask.Status == WorkTaskStatus.Assigned) _workQueue?.CompleteTask(finishedTask.TaskId);
+                MatchPickedToPallets(order);
+                order.ReturnsMode = false;
+                CloseRoute(new List<string> { order.OrderId });
+                return;
+            }
             ServiceLocator.TryGet<DockScheduleService>(out var schedule);
             string number = order.OrderNumber ?? order.OrderId;
             int door = order.AssignedDoorNumber;
@@ -3208,6 +3230,22 @@ namespace GameCore.Inventory
             ReclaimOrphanedFreight();
             SystemsLogWindow.Log($"Order {number} returned to picks Complete.");
             if (door > 0) TryReleaseDoorIfClear(door, 0);
+        }
+
+        /// <summary>Cases a selector put back on the shelf still count as picked: bring the order down to what is really on its pallets,
+        /// or the customer would be billed for them.</summary>
+        private void MatchPickedToPallets(OrderData order)
+        {
+            var onPallets = new Dictionary<string, int>();
+            foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
+                if (p != null && p.OrderId == order.OrderId)
+                    foreach (var (sku, cases) in CasesOn(p)) onPallets[sku] = onPallets.GetValueOrDefault(sku) + cases;
+            foreach (var li in order.LineItems)
+            {
+                int have = onPallets.GetValueOrDefault(li.SkuId);
+                li.QuantityPicked = Mathf.Min(li.QuantityPicked, have);
+                onPallets[li.SkuId] = have - li.QuantityPicked;
+            }
         }
 
         private void ArchiveWithoutPenalty(OrderData order, DockScheduleService schedule)
@@ -3566,6 +3604,12 @@ namespace GameCore.Inventory
             fineCharged = 0;
             var preview = PreviewReleaseTrailer(truck);
             if (!preview.Allowed) return false;
+            if (truck.MustWaitForLoader)
+            {
+                truck.WhenLoaderClear(() => ReleaseTrailer(truck, out _));
+                SystemsLogWindow.Log($"The trailer at door {(truck.DockedAt != null ? truck.DockedAt.DoorNumber : 0)} leaves as soon as the dock stocker has set down the pallet in hand.");
+                return true;
+            }
 
             // Ships exactly what is aboard. Everything else is dropped: unclaimed picks are cancelled, pallets in a lane go back
             // to stock (whole pallets via putaway, mixed case-picked ones via a selector's reverse pick), and a pallet already
@@ -3629,8 +3673,8 @@ namespace GameCore.Inventory
             if (_timeService == null || order == null) return false;
             var appt = ServiceLocator.TryGet<DockScheduleService>(out var sched) && sched != null ? sched.FindForOrder(order.OrderId) : null;
             if (appt == null) return false;
-            if (appt.Day != _timeService.Day) return appt.Day < _timeService.Day;
-            return _timeService.Hour * 60 + _timeService.Minute >= appt.EndMinute;
+            // Not appt.EndMinute: slots on the calendar got shorter on 2026-12-27, the time an order may wait for a restock did not.
+            return _timeService.Day * 1440 + _timeService.Hour * 60 + _timeService.Minute >= sched.PromisedEndMinute(appt);
         }
 
         // ── Why is a Loaded order not shipping? (Tad, 2026-11-03) ────────────────────────────────────

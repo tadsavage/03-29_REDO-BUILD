@@ -409,8 +409,9 @@ namespace GameCore.Diagnostics
             // Keep the headline score in step with the table (which is recomputed live); otherwise it only moved on events/decisions.
             if (Time.unscaledTime >= _nextScoreEval) { _nextScoreEval = Time.unscaledTime + 1f; EvaluateScore(null); }
 
-            if (now >= _nextHealth) { _nextHealth = now + Mathf.Max(5, S.healthCheckIntervalMinutes); SafeRun(HealthCheck, "health"); }
-            if (now >= _nextDecision) { _nextDecision = now + Mathf.Max(5, S.decisionIntervalMinutes); SafeRun(Decide, "decide"); }
+            // Never while a save is still being put back: the half-built world reads as lost and doubled pallets (2026-12-27).
+            if (now >= _nextHealth && !PlacementSystem.IsLoading) { _nextHealth = now + Mathf.Max(5, S.healthCheckIntervalMinutes); SafeRun(HealthCheck, "health"); }
+            if (now >= _nextDecision && !PlacementSystem.IsLoading) { _nextDecision = now + Mathf.Max(5, S.decisionIntervalMinutes); SafeRun(Decide, "decide"); }
             if (S == null || S.daysPerBlock < 1) S = LoadSettings();
             if (time.Day >= _startDay + Mathf.Max(1, S.daysPerBlock)) FinishBlock();
         }
@@ -1330,7 +1331,7 @@ namespace GameCore.Diagnostics
             if (!ServiceLocator.TryGet<DockScheduleService>(out var sched) || sched == null) return -1;
             var appt = sched.FindForPo(po);
             if (appt == null) return -1;
-            long slotStart = (long)appt.Day * 1440 + appt.StartMinute, slotEnd = (long)appt.Day * 1440 + appt.EndMinute;
+            long slotStart = (long)appt.Day * 1440 + appt.StartMinute, slotEnd = sched.PromisedEndMinute(appt);
             if (checkIn > slotStart) return Math.Max(slotEnd, checkIn + DockScheduleService.GateToDoorMinutes);
             return slotEnd;
         }

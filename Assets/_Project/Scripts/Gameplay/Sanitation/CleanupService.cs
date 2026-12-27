@@ -320,10 +320,13 @@ public class CleanupService : MonoBehaviour
     /// <summary>Somebody from outside, out of the people pack: only the body and its Animator.</summary>
     public static GameObject Extra(GameObject prefab, Vector3 at, Quaternion rot, Transform parent)
     {
-        var man = Instantiate(prefab, at, rot, parent);
-        FloorView.Watch(man);
+        var asleep = new GameObject("Extra"); asleep.SetActive(false);   // switched off before it wakes up, or its own agent looks for the floor
+        var man = Instantiate(prefab, at, rot, asleep.transform);
         foreach (var c in man.GetComponentsInChildren<Behaviour>(true)) if (!(c is Animator)) c.enabled = false;   // the pack's own wander script and agent
         foreach (var c in man.GetComponentsInChildren<Collider>(true)) c.enabled = false;
+        man.transform.SetParent(parent, true);
+        Destroy(asleep);
+        FloorView.Watch(man);
         var anim = man.GetComponentInChildren<Animator>();
         if (anim != null) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
         return man;

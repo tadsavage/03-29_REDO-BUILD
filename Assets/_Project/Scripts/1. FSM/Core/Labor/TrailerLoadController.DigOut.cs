@@ -316,6 +316,7 @@ namespace GameCore.Labor
             for (int moved = 0; ok && moved <= MaxBlockersPerRun && ds != null; moved++)
             {
                 if (ds == null) { ok = false; break; }
+                if (truck == null || truck.ReleasePending) { ok = false; failWhy = "the trailer is leaving"; break; }
                 if (!TryPlanDig(inv, queue, srcDoor, srcLane, task.PalletId, out var blockers, out failWhy)) { ok = false; break; }
                 if (blockers.Count == 0) break;
 
@@ -370,7 +371,7 @@ namespace GameCore.Labor
                 var link = PalletMasterLink.Find(task.PalletId);
                 var rec = inv?.GetPallet(task.PalletId);
                 if (link == null || rec == null) { ok = false; failWhy = "the order's pallet disappeared"; }
-                else if (truck == null || truck.DockedAt == null) { ok = false; failWhy = "the trailer left"; }
+                else if (truck == null || truck.DockedAt == null || truck.ReleasePending) { ok = false; failWhy = "the trailer left"; }
                 else
                 {
                     int cases = rec.Quantity;

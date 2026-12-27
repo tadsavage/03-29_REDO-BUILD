@@ -128,10 +128,14 @@ public class AiNavigation : MonoBehaviour
     /// moving" — and straight-line because agent.remainingDistance reads +Infinity while the agent has
     /// no current path, which made this fire on agents that were walking perfectly well.</summary>
     private const float SeekNoProgressTimeout = 10f;
-    private const float SeekProgressEpsilon   = 0.25f;
-    private float _seekBestRemaining = float.MaxValue;
-    private float _seekBestPath = float.MaxValue;   // best agent.remainingDistance seen on a usable path (see the no-progress backstop)
-    private float _seekNoProgressSeconds;
+    private readonly SeekProgress _seekProgress = new SeekProgress();
+    private float _nextRouteMeasure;
+    /// <summary>A path can come back invalid for a moment (something was carved in or out while it was being worked out) although the target is
+    /// perfectly reachable: ask again this many times before giving the job back (2026-12-27).</summary>
+    private const int InvalidPathRetries = 3;
+    private const float InvalidPathRetrySeconds = 0.5f;
+    private int _invalidRetries;
+    private float _nextInvalidRetry;
 public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
     /// <summary>True when there are at least 2 waypoints — enough for a return trip.</summary>
     public bool HasEnoughWaypoints => waypoints != null && waypoints.Length >= 2;
@@ -495,10 +499,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
         _taskTargetPosition = position;
         _onTaskArrived = onArrived;
         _seekingTask = true;
-        _seekBestRemaining = float.MaxValue;
-        _seekBestPath = float.MaxValue;
-        _seekNoProgressSeconds = 0f;
-        _partialSeekSeconds = 0f;
+        ResetSeekTracking();
         // Same reasoning as SeekEquipment: an employee walking to a receive task never went through
         // the Worker-waypoint patrol bootstrap, so without this the off-mesh-link/dock-climb logic
         // (which gates on `initialized`) would never even try to path them up onto the dock.
@@ -531,10 +532,26 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
 #endif
         _seekingTask = false;
         _onTaskArrived = null;
-        _seekBestRemaining = float.MaxValue;
-        _seekBestPath = float.MaxValue;
-        _seekNoProgressSeconds = 0f;
+        ResetSeekTracking();
+    }
+
+    private void ResetSeekTracking()
+    {
+        _seekProgress.Reset();
+        _nextRouteMeasure = 0f;
+        _invalidRetries = 0;
+        _nextInvalidRetry = 0f;
         _partialSeekSeconds = 0f;
+    }
+
+    /// <summary>Length of the agent's current route, corner by corner. agent.remainingDistance is Infinity until the last stretch.</summary>
+    private float RouteLength()
+    {
+        var c = agent.path.corners;
+        if (c.Length < 2) return -1f;
+        float len = Vector3.Distance(transform.position, c[0]);
+        for (int i = 1; i < c.Length; i++) len += Vector3.Distance(c[i - 1], c[i]);
+        return len;
     }
 
     /// <summary>Marks the agent as busy with a stationary task (e.g. receiving a pallet) so the
@@ -1051,7 +1068,8 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
 
         if (!agent.isOnNavMesh)
         {
-            Debug.LogWarning($"[AiNavigation] {gameObject.name}: still not on NavMesh after bake. Update() recovery will retry.");
+            if (agent.enabled)   // switched off = at home or riding: nothing to put down
+                Debug.LogWarning($"[AiNavigation] {gameObject.name}: still not on NavMesh after bake. Update() recovery will retry.");
             yield break;
         }
 
@@ -1205,19 +1223,17 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
             // ...and the PATH distance counts too (2026-11-12): a walk that has to go round a rack block (the selectors' 30 m walk to the jacks
             // runs out to z 55 and back) gets FARTHER from the target in a straight line for 10+ s while it is walking perfectly well, so the
             // straight-line test alone fired the backstop at the start of every run ("stopped 15-31 m short") and cost 25-34 s. Path progress
-            // only counts while the path is usable (finite, not pending); either measure improving resets the timer.
-            float pathRemaining = (!agent.pathPending && agent.hasPath && !float.IsInfinity(agent.remainingDistance)) ? agent.remainingDistance : float.MaxValue;
-            bool pathProgress = pathRemaining < _seekBestPath - SeekProgressEpsilon;
-            if (pathRemaining < _seekBestPath) _seekBestPath = pathRemaining;
-            if (remaining < _seekBestRemaining - SeekProgressEpsilon || pathProgress)
+            // only counts while the path is usable (not pending); either measure improving resets the timer.
+            // agent.remainingDistance is Infinity on every route with corners until its last stretch, so on a long way round it never counted
+            // and people walking at full speed were stopped (2026-12-27, watched live). The route is now measured corner by corner.
+            float route = -1f;   // unknown this frame
+            if (!agent.pathPending && agent.hasPath && Time.time >= _nextRouteMeasure)
             {
-                if (remaining < _seekBestRemaining) _seekBestRemaining = remaining;
-                _seekNoProgressSeconds = 0f;
+                _nextRouteMeasure = Time.time + 0.5f;
+                route = RouteLength();
             }
-            else if (!HeldInQueue)   // deliberately held (waiting behind another machine) is not "no progress"
-            {
-                _seekNoProgressSeconds += Time.deltaTime;
-            }
+            // deliberately held (waiting behind another machine) is not "no progress"
+            _seekProgress.Step(remaining, route, Time.deltaTime, HeldInQueue);
 
             // A NavMesh rebake (NavMeshManager switches every surface off and on) wipes every agent's path, and for the next frame the
             // agent reads hasPath=false, PathComplete, remainingDistance 0: exactly what the arrival test below took for "arrived".
@@ -1249,11 +1265,24 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
                 // failure. Block 76 logged "cannot reach task position" for an employee exactly on the target, a false bug incident each time.
                 // Same 1 m radius as the arrival branch above, flat (the target's height can differ a few cm from the agent's).
                 Vector3 toTarget = _taskTargetPosition - transform.position; toTarget.y = 0f;
-                if (toTarget.sqrMagnitude > 1.0f || otherFloor)
-                    Debug.LogWarning($"[AiNavigation] {name} cannot reach task position at {_taskTargetPosition} (path invalid) — abandoning the walk and handing the task back.");
-                var callback = _onTaskArrived;
-                CancelSeekPosition();
-                callback?.Invoke();
+                bool notThere = toTarget.sqrMagnitude > 1.0f || otherFloor;
+                if (notThere && (_invalidRetries < InvalidPathRetries || Time.time < _nextInvalidRetry))
+                {
+                    if (Time.time >= _nextInvalidRetry)
+                    {
+                        _invalidRetries++;
+                        _nextInvalidRetry = Time.time + InvalidPathRetrySeconds;
+                        SetDestinationSnapped(_taskTargetPosition);
+                    }
+                }
+                else
+                {
+                    if (notThere)
+                        Debug.LogWarning($"[AiNavigation] {name} cannot reach task position at {_taskTargetPosition} (path invalid) — abandoning the walk and handing the task back.");
+                    var callback = _onTaskArrived;
+                    CancelSeekPosition();
+                    callback?.Invoke();
+                }
             }
             else if (!agent.pathPending && agent.pathStatus == NavMeshPathStatus.PathPartial)
             {
@@ -1311,7 +1340,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
             // grace check's threshold, so that branch never accumulated, while the target cell stayed
             // just out of reach (staged pallets carve the NavMesh). Nothing was logged and the order
             // sat Assigned indefinitely. Hand the task back rather than deadlock it.
-            if (_seekingTask && _seekNoProgressSeconds >= SeekNoProgressTimeout)
+            if (_seekingTask && _seekProgress.Seconds >= SeekNoProgressTimeout)
             {
                 // Reports the straight-line gap, not agent.remainingDistance: that printed "Infinity m
                 // short" here, which read as a formatting quirk rather than the reason this fired.
@@ -2124,7 +2153,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
     private void UpdateRebakeTrigger()
     {
         // No-waypoint check: question mark is showing over agent's head
-        if (_indicator != null && _indicator.IsShowingIndicator)
+        if (_indicator != null && _indicator.enabled && !HasEnoughWaypoints && !_taskBusy && !_seekingTask && !_seekingEquipment)
         {
             // Re-scan for waypoints; do NOT rebake (2026-11-26). A rebake cannot create waypoints (placing one already rebakes, and
             // OnNavMeshBaked re-scans), but this used to force a whole-warehouse rebake every 25 scaled seconds for as long as any

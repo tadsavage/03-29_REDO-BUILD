@@ -22,7 +22,7 @@ public class PodiumCast : ScriptableObject
         if (e != null && e.models.Length > 0)
         {
             var model = e.models[((seed % e.models.Length) + e.models.Length) % e.models.Length];     // the same pick as in the game
-            if (model != null) { body = Instantiate(model); EmployeeSpawner.StripForeignLocomotion(body); }
+            if (model != null) body = EmployeeSpawner.VisualCopy(model);
         }
         if (body == null)
         {

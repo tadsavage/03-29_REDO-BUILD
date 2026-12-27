@@ -143,7 +143,7 @@ namespace GameCore.Actors
             _pollTimer = TaskPollInterval;
 
             // A save is putting jack-carried pallets back on their jacks: don't claim work until they are (or the jack is lost).
-            if (OutboundPalletPersistence.RestorePending) return;
+            if (OutboundPalletPersistence.RestorePending || PlacementSystem.IsLoading) return;
             if (Time.time < _planRetryAfter) return;   // handed a planned pallet back (empty pick faces) a moment ago
             if (TryRescueStrandedJack()) return;      // a loaded jack left unmanned: deliver its pallet before taking new work
             // NO HAND PICKING (Tad, 2026-11-05): with jacks in the building but none free, a selector waits for one instead of
@@ -153,6 +153,7 @@ namespace GameCore.Actors
             if (!TryClaimNextOrderTask(out _currentTask, out _currentOrder))
                 return;
 
+            HangoutService.StopFor(_identity);
             _taskInProgress = true;
             _pickFloorKey = long.MinValue;   // a new trip starts at the beginning of the sequence
             _nav.SetTaskBusy(true);

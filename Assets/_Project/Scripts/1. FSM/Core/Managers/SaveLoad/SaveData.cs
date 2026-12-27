@@ -153,6 +153,8 @@ public class SaveData
     public FireState fire = new();
     /// <summary>Daily awards and company records (<see cref="AwardService"/>).</summary>
     public AwardBook awards = new();
+    /// <summary>The supervisor's end-of-shift call (<see cref="ShiftCallService"/>).</summary>
+    public ShiftCallState shiftCall = new();
 
     // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
     public CoolingState cooling = new();
