@@ -199,7 +199,7 @@ public class BuyerService : MonoBehaviour
         if (nav == null) return;
 
         // Off shift, going home, on a break, or being driven in by a car: the duty / break services own her. Start over when she is back.
-        if (!OnDuty(e))
+        if (!OnDuty(e) || (FireService.Burning && CrewStage.IsHeld(e)))   // a fire: out, like everybody else
         {
             if (s_states.ContainsKey(e)) Forget(e);
             return;

@@ -7,6 +7,19 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: FIRES, FIRE DEPARTMENT, OFFICE SMOKERS, NO SMOKING SIGNS - compiled 0 errors, EditMode 777/778 (the old `WallHeights`), seen in Play, committed
+
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-26-fires*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Sprinklers = a later round. The podium show comes next (its spec is ready).
+- **HIDDEN, never put it in any game text (Mr Savage):** overdue maintenance on a cooling unit makes a roof fire more likely.
+- Contents only: walls, racks, roof and floor never burn. Order freight and stacks of empty pallets do not burn either.
+- Code `Scripts/Gameplay/Fire/`: `FireRules` (every number, tested), `FireService` (start, spread, 911) + `.Damage` (what is lost, remains, buying back) + `.Crew` (fight, film, walk out, walk back), `FireVisit` (engine, hose men, bill), `FireFx`, `FireUI`, `FireLines`, `OfficeSmoking`, `NoSmokingSigns`. Saved in `SaveData.fire`.
+- Test in Play: `Tools > Fire > Test in Play`. Rebuild pieces: `python Art/Tools/fire_fx.py`, `fire_truck.py` (Blender), then `Tools > Fire > Build Fire Pieces`.
+- 911 clips = his recordings `Resources/Audio/Fire911One/Two` through `Intercom.Alternate`; they stop when the fire is out.
+- `ShiftDutyService.WaitOutFire`: people who are not on the clock yet leave too. Idle people stay where they stand, so whoever is sent somewhere has to be sent back (`FireService.GoBack`).
+- Seen in Play (fires started by command): break room, HR office upstairs, roof, stock; extinguishers, burnt hands, filming, hoses up the spiral stair, $1,200 / $10,000 (chemicals set by hand) / ambulance +$500, sweeping, buying the desk back, save + load in a fire, everybody out and back in, a smoker in the buyer's office, signs.
+- NOT seen: a fire starting by itself, a real shop fire, a burnt pallet going to the dumpster, all 3 to 4 rounds of the 911 clips, a guard smoking at the shack since the sign, the engine with no road, 4:3, a standalone build; sounds not heard by ear.
+- Known: people jam at a single exit door for a few minutes when the whole crew comes back at once ("no progress" warnings).
+
 ## 2026-12-26: WOW-STYLE CONTROLS, NOW THE JUMP IN (V) CONTROLS - compiled 0 errors, EditMode 764/765 (the old `WallHeights`), seen in Play, committed
 
 - `Scripts/Actors/WoWControls/` (namespace `WoWControls`, usable on its own): `WoWPlayerInput` (keys, in the Inspector) -> `WoWCameraController` (orbit, zoom, collision, cursor) -> `WoWCharacterMovement` (motor). Contracts in `CharacterCommand.cs`; an AI implements `ICharacterInput`. Arithmetic in `WoWMoveRules` (tested).

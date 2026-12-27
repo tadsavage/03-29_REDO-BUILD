@@ -148,6 +148,7 @@ public class FloorView : MonoBehaviour
 
         foreach (var shell in RoomService.DrawnUpstairs()) Draw(shell, up);
         foreach (var puddle in MessService.DrawnUpstairs()) Draw(puddle, up);
+        foreach (var heap in FireService.DrawnUpstairs()) Draw(heap, up);
         s_visitors.RemoveAll(v => v == null);
         foreach (var v in s_visitors) Draw(v, up || !IsUpstairs(v.transform.position) || CoolingTechs.IsOnRoof(v.transform));
 

@@ -53,6 +53,7 @@ public class ShiftDutyService : MonoBehaviour
         public float punchUntil;       // ToClock: real seconds of punching in still to go (> 0 = at the clock punching)
         public BreakRoom room;         // Waiting: the break room spot they hold
         public Transform spot;
+        public Vector3? refuge;        // ToClock / Waiting while it burns: where they stand outside
     }
 
     // A load wipes and respawns every employee: the shift rules stand still until the saved duty states are back (RestoreDuty).
@@ -479,6 +480,8 @@ public class ShiftDutyService : MonoBehaviour
             return;
         }
 
+        if ((s.phase == Phase.ToClock || s.phase == Phase.Waiting) && WaitOutFire(e, s, nav, now)) return;
+
         switch (s.phase)
         {
             case Phase.ToClock: AdvanceClock(e, s, nav, now); break;
@@ -742,6 +745,31 @@ public class ShiftDutyService : MonoBehaviour
     {
         var ag = e.GetComponent<NavMeshAgent>();
         if (ag != null && ag.isActiveAndEnabled && ag.isOnNavMesh) ag.isStopped = false;
+    }
+
+    /// <summary>It burns (2026-12-26): nobody lines up at the clock or sits in the break room. They wait outside with the others, then carry on.</summary>
+    private static bool WaitOutFire(EmployeeIdentity e, DutyState s, AiNavigation nav, long now)
+    {
+        if (!FireService.Evacuating)
+        {
+            if (s.refuge == null) return false;
+            if (now - s.since < 20 && !FireService.WayBack(e)) return true;
+            s.refuge = null; s.since = now; s.seekTries = 0; s.place = -1;
+            nav.CancelSeekPosition();
+            return false;
+        }
+        if (s.punchUntil > 0f || s.phase == Phase.Waiting && ShiftClock.ShouldBeWorking(e.Record, now)) return false;   // on the clock: FireService takes them
+        if (s.refuge == null)
+        {
+            if (FireService.PlaceOutside(e) is not { } spot) return false;
+            s.clock?.Leave(e); s.clock = null;
+            s.room?.Release(e); s.room = null; s.spot = null;
+            s.refuge = spot; s.seekTries = 0;
+            nav.CancelSeekPosition();
+        }
+        s.since = now;
+        if (!nav.IsSeekingTask && s.seekTries < 6 && SameFloor.Gap(e.transform.position, s.refuge.Value).sqrMagnitude > 1f) { s.seekTries++; nav.SeekPosition(s.refuge.Value, null); }
+        return true;
     }
 
     private static void AdvanceWaiting(EmployeeIdentity e, DutyState s, AiNavigation nav, long now)

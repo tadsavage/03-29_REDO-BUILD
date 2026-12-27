@@ -74,6 +74,22 @@ public class MessService : MonoBehaviour
         return m;
     }
 
+    /// <summary>A square a fire has burnt (<see cref="FireService"/>): swept like any mess, but it does not smell, spread or make anybody slip.</summary>
+    public static Mess Soot(Vector2Int c, int level, string where)
+    {
+        var m = new Mess { id = s_state.nextId++, kind = (int)MessKind.Soot, seed = Random.Range(1, 9999), x = c.x, y = c.y, level = level, room = "", by = where, since = GameWeek.NowMinute };
+        m.cells.Add(c);
+        s_state.messes.Add(m);
+        return m;
+    }
+
+    public static void AddCell(Mess m, Vector2Int c)
+    {
+        if (m.cells.Contains(c)) return;
+        m.cells.Add(c);
+        if (s_views.TryGetValue(m.id, out var v) && v != null) v.Refresh();
+    }
+
     public static void Unblock(Mess m)
     {
         m.leaking = false;
@@ -85,6 +101,7 @@ public class MessService : MonoBehaviour
     public static void Mop(Mess m, Vector2Int cell)
     {
         if (!m.cells.Remove(cell)) return;
+        if (m.IsSoot) FireService.Swept(m.level, cell);
         if (s_views.TryGetValue(m.id, out var v) && v != null) v.Refresh();
         if (m.cells.Count == 0 && !m.leaking) Remove(m);
     }
@@ -113,6 +130,12 @@ public class MessService : MonoBehaviour
             if (m.Order == MessOrder.None)
             {
                 int id = m.id;
+                if (m.IsSoot)
+                {
+                    if (!FireService.StillBurning(m))
+                        HudAlerts.Keep("mess-" + id, HudAlertLevel.Warning, "Burnt floor", $"The fire {m.by} left {m.cells.Count} black square{(m.cells.Count == 1 ? "" : "s")}.", Center(m.Source, m.level), () => MessUI.Open(id), "Click to have it cleaned");
+                    continue;
+                }
                 HudAlerts.Keep("mess-" + id, m.cells.Count > 6 ? HudAlertLevel.Danger : HudAlertLevel.Warning, m.leaking ? "A toilet is overflowing" : "Sewage on the floor",
                     $"{m.by} did it. {m.cells.Count} square{(m.cells.Count == 1 ? "" : "s")} of floor so far.", Center(m.Source, m.level), () => MessUI.Open(id), "Click to deal with it");
             }
@@ -170,6 +193,7 @@ public class MessService : MonoBehaviour
 
     private void Step(EmployeeIdentity e, Mess m, long now)
     {
+        if (m.IsSoot) return;
         _prints.Dirty(e.transform);
         string id = e.Record.employeeGuid, key = id + m.id;
         if (string.IsNullOrEmpty(id) || (s_stepped.TryGetValue(key, out long at) && now - at < BathroomRules.StepAgainMinutes)) return;

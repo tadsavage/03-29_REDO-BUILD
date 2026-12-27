@@ -581,6 +581,7 @@ public class PlacementSystem : MonoBehaviour
         save.vending = VendingService.Capture();
         save.pests = PestService.Capture();
         save.sanitation = MessService.Capture();
+        save.fire = FireService.Capture();
         save.maintenance = MaintenanceService.Capture();
         save.cooling = CoolingService.Capture();
         save.skylights = GameCore.Building.Roof.Skylights.Capture();
@@ -721,6 +722,7 @@ public class PlacementSystem : MonoBehaviour
     private void ApplySaveData(SaveData save)
     {
         var tools = FindAnyObjectByType<PlacementStateMachine>();
+        FireService.Restore(null);
         MessService.Restore(null);
         MaintenanceService.Restore(null);
         CoolingService.Clear();   // back once the walls and the roof of the save stand
@@ -1171,6 +1173,7 @@ public class PlacementSystem : MonoBehaviour
         GameCore.Building.Roof.Skylights.Restore(save.skylights);
         MaintenanceService.Restore(save.maintenance);
         MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
+        FireService.Restore(save.fire);
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────
         // Respawn all saved trucks at their exact saved transforms. DockSlots are already

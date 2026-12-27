@@ -6,7 +6,7 @@ using UnityEngine;
 [DefaultExecutionOrder(1002)]
 public class ToolHands : MonoBehaviour
 {
-    private enum Job { None, Carry, Mop, Plunge, Rub, Wash, Push, Wrench }
+    private enum Job { None, Carry, Mop, Plunge, Rub, Wash, Push, Wrench, Spray, Film, Hose }
     private Job _job;
     private Transform _tool, _rub;
     private readonly List<Animator> _bodies = new();
@@ -23,6 +23,12 @@ public class ToolHands : MonoBehaviour
     public void Wrench(Transform wrench) => Begin(Job.Wrench, wrench);
     public void Plunge(Transform plunger) => Begin(Job.Plunge, plunger);
     public void Rub(Transform shoes) { if (_rub == shoes && _job == (shoes != null ? Job.Rub : Job.None)) return; _rub = shoes; Begin(shoes != null ? Job.Rub : Job.None, null); }
+    /// <summary>A fire extinguisher under the left arm, the nozzle held out in the right hand.</summary>
+    public void Spray(Transform extinguisher) => Begin(Job.Spray, extinguisher);
+    /// <summary>A fire hose: both hands on the nozzle, leaning into it.</summary>
+    public void Hose(Transform nozzle) => Begin(Job.Hose, nozzle);
+    /// <summary>Holding a phone up with both hands.</summary>
+    public void Film(Transform phone) => Begin(Job.Film, phone);
     /// <summary>Hands under the running tap.</summary>
     public void Wash(Transform tap) { _rub = tap; Begin(Job.Wash, null); }
     public void Done() => Begin(Job.None, null);
@@ -72,6 +78,24 @@ public class ToolHands : MonoBehaviour
             var bolt = new Vector3(0.02f, 0.92f, 0.62f); var grip = bolt + Quaternion.Euler(0f, 0f, Mathf.Lerp(20f, -75f, turn)) * new Vector3(0f, 0.30f, -0.06f);
             _hi = grip; _lo = new Vector3(-0.24f, 0.98f, 0.52f);
             if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(bolt), Quaternion.FromToRotation(Vector3.up, transform.TransformDirection(grip - bolt)));
+        }
+        else if (_job == Job.Spray)
+        {
+            float shake = Mathf.Sin(_t * 23f) * 0.008f;
+            _hi = new Vector3(0.12f + Mathf.Sin(_t * 2.3f) * 0.05f, 1.08f + shake, 0.62f); _lo = new Vector3(-0.16f, 0.98f + shake, 0.34f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(new Vector3(-0.17f, 0.82f, 0.36f)), transform.rotation * Quaternion.Euler(14f, 0f, 6f));
+        }
+        else if (_job == Job.Hose)
+        {
+            float kick = Mathf.Sin(_t * 19f) * 0.01f;
+            _hi = new Vector3(0.08f, 1.12f + kick, 0.56f); _lo = new Vector3(-0.02f, 1.03f + kick, 0.36f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(new Vector3(0.05f, 1.12f + kick, 0.56f)), transform.rotation * Quaternion.Euler(-8f, 0f, 0f));
+        }
+        else if (_job == Job.Film)
+        {
+            var at = new Vector3(0f, 1.60f + Mathf.Sin(_t * 1.7f) * 0.015f, 0.46f);
+            _hi = at + new Vector3(0.12f, -0.02f, 0f); _lo = at + new Vector3(-0.12f, -0.02f, 0f);
+            if (_tool != null) _tool.SetPositionAndRotation(transform.TransformPoint(at), transform.rotation);
         }
         else if (_job != Job.None)
         {

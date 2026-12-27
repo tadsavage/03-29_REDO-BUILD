@@ -64,7 +64,7 @@ public class CleanupService : MonoBehaviour
 
     public static bool SendSanitation(Mess m)
     {
-        if (m == null || m.Order != MessOrder.None || WhyNoSanitation() != null) return false;
+        if (m == null || m.Order != MessOrder.None || WhyNoSanitation() != null || FireService.StillBurning(m)) return false;
         m.Order = MessOrder.Sanitation; s_asked[m.id] = GameWeek.NowMinute;
         return true;
     }
@@ -72,7 +72,7 @@ public class CleanupService : MonoBehaviour
     /// <summary>Somebody from another job who does it on their own (skills Janitor's Best Friend and Plumber's Buddy).</summary>
     public static bool Volunteer(Mess m, EmployeeIdentity e)
     {
-        if (s_instance == null || m == null || m.Order != MessOrder.None || s_jobs.Exists(j => j.m == m) || !s_instance.TryBegin(m, e)) return false;
+        if (s_instance == null || m == null || FireService.StillBurning(m) || m.Order != MessOrder.None || s_jobs.Exists(j => j.m == m) || !s_instance.TryBegin(m, e)) return false;
         m.Order = MessOrder.Sanitation; s_asked[m.id] = GameWeek.NowMinute;
         SystemsLogWindow.Log($"{e.Record.employeeName} saw the mess and grabbed a mop.");
         return true;
@@ -82,7 +82,7 @@ public class CleanupService : MonoBehaviour
 
     public static bool CallPlumber(Mess m)
     {
-        if (m == null || m.Order != MessOrder.None || WhyNoPlumber() != null || !ServiceLocator.TryGet(out MoneyService money)) return false;
+        if (m == null || m.IsSoot || m.Order != MessOrder.None || WhyNoPlumber() != null || !ServiceLocator.TryGet(out MoneyService money)) return false;
         money.Deduct(BathroomRules.PlumberPrice, FinanceCategory.Sanitation);
         m.Order = MessOrder.Plumber; m.due = GameWeek.NowMinute + Random.Range(BathroomRules.PlumberMin, BathroomRules.PlumberMax);
         SystemsLogWindow.Log($"A plumber is coming, ${BathroomRules.PlumberPrice:N0}.");
@@ -162,8 +162,8 @@ public class CleanupService : MonoBehaviour
             CrewStage.MoveTo(j.part, CrewStage.Reachable(j.e, to, 1f) ?? j.e.transform.position);
             while (!j.part.There) yield return null;
         }
-        BathroomService.Say(j.e, SanitationLines.CleanerStart);
-        yield return Work(j.m, j.e.transform, j.tools, Go, SanitationLines.CleanerDone);
+        BathroomService.Say(j.e, j.m.IsSoot ? FireLines.CleanerStart : SanitationLines.CleanerStart);
+        yield return Work(j.m, j.e.transform, j.tools, Go, j.m.IsSoot ? FireLines.CleanerDone : SanitationLines.CleanerDone);
         if (MessService.Get(j.m.id) == null) GrowthService.Award(j.e, GrowthRules.MessCleaned);
         End(j);
     }

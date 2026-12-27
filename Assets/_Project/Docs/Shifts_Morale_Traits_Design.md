@@ -383,3 +383,15 @@ Simulated, a crew of ten with a supervisor, per week (`TraitRulesTests.TwoWeeksO
 | Rookies now | 1.45 | 0.63 | 0.11 | 1.32 | 0.34 (0.10) | 0.01 |
 | Level 10 | 0.80 | 0.28 | 0.05 | 0.62 | 0.15 (0.04) | 0.01 |
 | Unhappy, tired rookies | 4.72 | 3.13 | 0.77 | 9.20 | 0.33 (0.11) | 0.04 |
+
+## Fires (built 2026-12-26)
+
+Numbers in `FireRules`. Off in HAL blocks.
+
+- Never in the first 5 days and never two at once. Per cigarette 0.21% in the break room, times how careless, unhappy and tired the smoker is. Per hour: cooling unit 0.010% (x3 overdue, x2 broken; hidden from the player), shop 0.020% (more with broken machines waiting), rats 0.004% each.
+- Simulated (`FireRulesTests`): a decent crew has a fire every 25 to 45 days, a careless and miserable one every 8 to 16 days.
+- Spread per game minute: 28% to something that burns, 9% over a room's floor, 5% over the open hall, chemicals x1.7. With his own rooms: 6 to 11 squares burning after 15 minutes, 15 to 23 squares if nobody comes.
+- Things are lost at half their burning time (furniture 14 min, stock 20, chemicals 26, cooling unit 40). Put out earlier = saved.
+- Up to 3 people fight, 4 squares per extinguisher, full again the next morning. 3% per square to get hurt, double over 60 risk.
+- 911 after 5 minutes, at once for chemicals and the roof. $1,200 a visit, $10,000 with chemicals; an ambulance trip is $500 on top of the medical bill.
+- After it: Safe -5 for everybody there. Appreciated +5 for whoever fought it, +10 if they put it out before the fire department.

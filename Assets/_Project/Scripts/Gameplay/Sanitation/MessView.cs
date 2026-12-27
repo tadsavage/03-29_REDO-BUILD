@@ -23,9 +23,10 @@ public class MessView : MonoBehaviour
         v._mesh = new Mesh { name = "Puddle" }; v._mesh.MarkDynamic();
         go.GetComponent<MeshFilter>().sharedMesh = v._mesh;
         var r = go.GetComponent<MeshRenderer>();
-        r.sharedMaterial = Resources.Load<Material>("Bathrooms/Sewage");
+        r.sharedMaterial = Resources.Load<Material>(m.IsSoot ? "Fire/Soot" : "Bathrooms/Sewage");
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         go.transform.position = MessService.Center(m.Source, m.level) + Vector3.up * (0.022f + 0.001f * (m.id % 5));
+        CoolingUnit.NotFloor(go);   // an empty puddle in the middle of a NavMesh bake was an error, a full one a second floor
         v.Refresh();
         return v;
     }

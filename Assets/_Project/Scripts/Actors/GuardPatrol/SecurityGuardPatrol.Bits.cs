@@ -178,6 +178,7 @@ public partial class SecurityGuardPatrol
         Icon("IconSmoke"); Say(GuardLines.Smoke);
         var cig = BreakProps.MakeCigarette(); cig.localScale *= 1.7f; _props.Add(cig);      // bigger than life: it is the joke
         _poses.Do(Act.Smoke); _poses.Right = cig;
+        FireService.Cigarette(_e, 1.5f);
         float start = Time.time; bool caught = false;
         while (Time.time - start < D.smokeSeconds && !caught) { yield return Wait(0.3f); caught = Time.time - start > 3f && SomebodyNear(transform.position, D.smokeAlarmRange); }
         if (caught)

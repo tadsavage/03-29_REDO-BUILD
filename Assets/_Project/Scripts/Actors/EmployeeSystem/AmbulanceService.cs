@@ -132,7 +132,7 @@ public class AmbulanceService : MonoBehaviour
                 if (!yard) return;
                 foreach (var o in s_patients) if (o.stage == Stage.Coming) return;   // one at a time
                 p.car = EmployeeCarService.TryDispatchAmbulance(Prefab, p.e.transform.position, car => OnScene(p, car));
-                if (p.car != null) { p.stage = Stage.Coming; p.since = now; }
+                if (p.car != null) { p.stage = Stage.Coming; p.since = now; Charge(); }
                 break;
 
             case Stage.Coming:
@@ -145,6 +145,14 @@ public class AmbulanceService : MonoBehaviour
                 TakenHome(p, "is on the way to hospital");
                 break;
         }
+    }
+
+    /// <summary>The trip itself, on top of the medical bill (Mr Savage, 2026-12-26).</summary>
+    private static void Charge()
+    {
+        if (!GameCore.Services.ServiceLocator.TryGet<GameCore.Economy.MoneyService>(out var money) || money == null) return;
+        money.Deduct(FireRules.AmbulanceTrip, FinanceCategory.Medical);
+        SystemsLogWindow.Log($"The ambulance sends a bill for the trip: ${FireRules.AmbulanceTrip:N0}.");
     }
 
     private static GameObject Prefab => s_prefab != null ? s_prefab : s_prefab = Resources.Load<GameObject>(PrefabPath);

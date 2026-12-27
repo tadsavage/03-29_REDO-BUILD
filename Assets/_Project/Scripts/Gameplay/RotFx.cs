@@ -89,6 +89,7 @@ public class RotFx : MonoBehaviour
             s_slime.EnableKeyword("_EMISSION");
             s_slime.SetColor("_EmissionColor", new Color(0.05f, 0.13f, 0.01f));
         }
+        if (FireService.IsBurnt(_palletId)) { Burn(box); return; }
         _rats = PestService.IsRuined(_palletId);
         if (_rats && s_sludge == null)
         {
@@ -136,6 +137,26 @@ public class RotFx : MonoBehaviour
         Shape(flies, new Vector3(r * 2.6f, box.size.y * 0.8f, r * 2.6f), 3f);
         Swirl(flies, 1.6f, 1.4f);
         flies.Play();
+    }
+
+    /// <summary>Burnt stock: everything on the pallet is black, and a thread of smoke still comes off it. No slime, no flies.</summary>
+    private void Burn(Bounds box)
+    {
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_BaseColor", new Color(0.05f, 0.046f, 0.043f));
+        foreach (var r in _pallet.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(block);
+        var smoke = DustPuff.Make("Smoulder", transform);
+        if (smoke == null) return;
+        if (s_cloud == null) s_cloud = smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+        smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial = s_cloud;
+        smoke.transform.localPosition = box.center + Vector3.up * box.extents.y;
+        var main = smoke.main;
+        main.useUnscaledTime = false; main.loop = true; main.maxParticles = 12;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(2.5f, 4f); main.startSpeed = new ParticleSystem.MinMaxCurve(0.1f, 0.25f); main.startSize = new ParticleSystem.MinMaxCurve(0.25f, 0.55f);
+        main.startColor = new Color(0.28f, 0.27f, 0.26f, 0.35f); main.gravityModifier = -0.03f;
+        Fade(smoke);
+        Shape(smoke, new Vector3(box.size.x * 0.6f, 0.05f, box.size.z * 0.6f), 1.6f);
+        smoke.Play();
     }
 
     /// <summary>One burst of green where a pallet lands in the dumpster.</summary>

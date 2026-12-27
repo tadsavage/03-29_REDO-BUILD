@@ -5,7 +5,7 @@ using UnityEngine;
 public enum BathroomTier { Dingy, Modern, Executive }
 
 // Saved as a number: add new ones at the end (stains, spills and cobwebs come with the dirty warehouse).
-public enum MessKind { Sewage }
+public enum MessKind { Sewage, Soot }
 public enum MessOrder { None, Sanitation, Plumber }
 
 /// <summary>One thing on the floor that has to be cleaned up. Every kind of dirt is one of these.</summary>
@@ -21,6 +21,7 @@ public class Mess
     public List<Vector2Int> cells = new();
 
     public Vector2Int Source => new(x, y);
+    public bool IsSoot => (MessKind)kind == MessKind.Soot;
     public MessOrder Order { get => (MessOrder)order; set => order = (int)value; }
 }
 

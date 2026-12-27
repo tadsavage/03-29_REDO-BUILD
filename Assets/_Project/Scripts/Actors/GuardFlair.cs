@@ -245,6 +245,7 @@ public class GuardFlair : MonoBehaviour
         _cig.gameObject.SetActive(false);
         _lightHand = null; _handAtMouth = false; _handAtMouthFor = 0f; _puffAt = -1f;
         _habit = Habit.Smoke; _habitLeft = secs;
+        if (Random.value < 0.5f) WorldSpeechBubbles.Show(transform, FireLines.ShackSmoke[Random.Range(0, FireLines.ShackSmoke.Length)], 4f);   // right beside the sign
         _lastSmoke = Time.time;
         return true;
     }

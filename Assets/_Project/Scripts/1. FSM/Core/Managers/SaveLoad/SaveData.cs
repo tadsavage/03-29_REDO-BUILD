@@ -149,6 +149,8 @@ public class SaveData
     // Vending machines: stock, open orders, what people bought lately (VendingService). An old save has none: they start with a cheap mix.
     public VendingState vending = new();
     public PestState pests = new();
+    /// <summary>The fire that burns, or what the last ones left (<see cref="FireService"/>).</summary>
+    public FireState fire = new();
 
     // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
     public CoolingState cooling = new();

@@ -271,7 +271,7 @@ namespace GameCore.Building.Roof
 
         // The second floor view still wins over "always on": it is there to look under the roof.
         public bool Visible => !_forceHidden && !FloorView.DeckShown &&
-                               (Mode == RoofMode.AlwaysOn || ((Mode == RoofMode.Regular || ForceShown) && WallsFullyRaised()));
+                               (Mode == RoofMode.AlwaysOn || ((Mode == RoofMode.Regular || ForceShown || FireService.RoofBurns) && WallsFullyRaised()));
 
         // ---------------------------------------------------------------- lifecycle
 

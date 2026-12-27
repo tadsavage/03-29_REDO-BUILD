@@ -197,7 +197,7 @@ public class PalletCard : MonoBehaviour
 
     private PalletFacts Facts(PalletMasterRecord record, out WorkTask task)
     {
-        var f = new PalletFacts { State = PalletLifecycleResolver.Resolve(_pallet), Rotten = SpoilageService.IsRotten(record), Rats = record != null && PestService.IsRuined(record.PalletId), DumpDoor = WasteService.Door, DumpReady = WasteService.Stage == DumpsterStage.Here };
+        var f = new PalletFacts { State = PalletLifecycleResolver.Resolve(_pallet), Rotten = SpoilageService.IsRotten(record), Burnt = record != null && FireService.IsBurnt(record.PalletId), Rats = record != null && PestService.IsRuined(record.PalletId), DumpDoor = WasteService.Door, DumpReady = WasteService.Stage == DumpsterStage.Here };
         task = null;
         if (record != null && ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null)
             foreach (var t in queue.Tasks)

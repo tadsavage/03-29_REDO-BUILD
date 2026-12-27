@@ -191,6 +191,7 @@ namespace GameCore.Hud
             CoolingService.KeepAlerts();
             MaintenanceUI.KeepAlerts();
             MessService.KeepAlerts();
+            FireService.KeepAlerts();
             HudAlerts.EndSweep();
         }
 

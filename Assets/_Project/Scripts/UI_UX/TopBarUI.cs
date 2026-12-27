@@ -520,6 +520,9 @@ public class TopBarUI : MonoBehaviour
         return false;
     }
 
+    /// <summary>Back to 1x because something happens that has to be seen (a fire).</summary>
+    public void SlowToNormal() { if (Time.timeScale > 1f) SetSpeed(1f); }
+
     private void SetSpeed(float scale)
     {
         Time.timeScale = scale;

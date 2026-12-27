@@ -152,7 +152,20 @@ public partial class BreakActivity : MonoBehaviour
         _right = _left = Hand.None;
         _lightHand = null; _handAtMouth = false; _handAtMouthFor = 0f;
         if (_cig != null) _cig.gameObject.SetActive(false);
+        FireService.Cigarette(_e, _room != null ? 1f : 2.5f);   // now and then one ends up in the wrong bin
         return true;
+    }
+
+    /// <summary>One cigarette right here, where it is not allowed (<see cref="OfficeSmoking"/>), until <see cref="Abort"/>.</summary>
+    public bool SmokeHere()
+    {
+        Abort();
+        _mode = Mode.Break;
+        _cig = BreakProps.MakeCigarette();
+        _nextDrag = Time.time + UnityEngine.Random.Range(1.5f, 3f);
+        if (TryStartLightUp()) return true;
+        Abort();
+        return false;
     }
 
     /// <summary>Hurt: down on their back where they are until <see cref="Abort"/> (<see cref="AmbulanceService"/>).</summary>

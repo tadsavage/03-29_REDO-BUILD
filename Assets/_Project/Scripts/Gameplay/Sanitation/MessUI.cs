@@ -43,7 +43,7 @@ public class MessUI : MonoBehaviour, IUIPanel
         Center(root);
         _card = Card("mess", 500f);
         root.Add(_card);
-        _card.Add(TitleRow("Toilet trouble", Hide));
+        _card.Add(TitleRow(MessService.Get(_id).IsSoot ? "Burnt floor" : "Toilet trouble", Hide));
         _body = new VisualElement { style = { flexShrink = 0f } };
         _card.Add(_body);
         _shown = null;
@@ -79,6 +79,7 @@ public class MessUI : MonoBehaviour, IUIPanel
         _shown = now;
         _body.Clear();
 
+        if (m.IsSoot) { Soot(m, noCrew, status); return; }
         var room = RoomService.Get(m.room);
         string where = room != null ? "the " + RoomRules.TitleOf((RoomType)room.type) : "a bathroom";
         _body.Add(Text($"{m.by} blocked a toilet in {where} at {GameWeek.Clock((int)(m.since % 1440))}.", 16, Ink));
@@ -103,5 +104,17 @@ public class MessUI : MonoBehaviour, IUIPanel
         call.SetEnabled(noMoney == null);
         _body.Add(call);
         _body.Add(Text(noMoney ?? "Fixes the toilet and mops up too. About two hours until the van is here.", 14, noMoney != null ? new Color(1f, 0.72f, 0.25f) : Dim));
+    }
+
+    private void Soot(Mess m, string noCrew, string status)
+    {
+        _body.Add(Text($"There was a fire {m.by}. {m.cells.Count} square{(m.cells.Count == 1 ? " is" : "s are")} still black, and what burnt lies on {(m.cells.Count == 1 ? "it" : "them")}.", 16, Ink));
+        if (FireService.StillBurning(m)) { _body.Add(Text("It is still burning. Nobody mops that.", 17, new Color(1f, 0.55f, 0.50f), true)); return; }
+        _body.Add(Text("Once the floor is clean you can put new things there.", 15, Dim));
+        if (status != null) { var s = Text(status, 17, Ink, true); s.style.marginTop = 14f; _body.Add(s); return; }
+        var send = Btn("Send sanitation  ·  free", Good, () => { CleanupService.SendSanitation(MessService.Get(_id)); AudioManager.Play("UIClick"); Refresh(); });
+        send.style.marginTop = 14f; send.SetEnabled(noCrew == null);
+        _body.Add(send);
+        if (noCrew != null) _body.Add(Text(noCrew, 14, new Color(1f, 0.72f, 0.25f)));
     }
 }

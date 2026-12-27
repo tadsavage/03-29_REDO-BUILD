@@ -18,6 +18,7 @@ public static class ShackDeck
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_shacks.Clear(); s_decks.Clear(); }
 
+    public static IReadOnlyList<TruckYardManager> Shacks => s_shacks;
     public static void Register(TruckYardManager shack) { if (shack != null && !s_shacks.Contains(shack)) s_shacks.Add(shack); }
     public static void Unregister(TruckYardManager shack) { s_shacks.Remove(shack); s_decks.Remove(shack); }
 
