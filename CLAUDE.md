@@ -7,6 +7,13 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-27: DAY AND NIGHT ARE BACK (night 9 pm to 5 am) - compiled 0 errors, EditMode 865/866 (the old `WallHeights`), seen in Play, committed
+
+- It had only been held at noon (`lockToMidday` in Main.unity, since 2026-11-01). Now fully dark 21:00 to 05:00, dusk 19:30 to 21:00, dawn 05:00 to 06:30. Hours = `nightFrom`, `nightTo`, `twilightHours` on `DayNightCycle` in the scene (the scene wins over the code); arithmetic `DaylightRules` (tested).
+- Night brightness = `nightAmbient` in the scene (0.68 / 0.75 / 0.92). The old 0.10 / 0.13 / 0.22 was black since the exposure went down in November. No moon light: it hardly showed.
+- Cameras that draw into a texture (avatar shop, negotiation, item creator) get the daytime ambient (`LightPreview`); the game camera and anything that sets its own ambient do not.
+- Seen in Play (clock set by command): Good, Ultra, Toaster at night, dusk, dawn, noon, the clock running through dusk. NOT seen: the preview windows themselves (a test camera only), guards' flashlights, a whole night of play, a standalone build.
+
 ## 2026-12-27: SKYLIGHTS NO LONGER SOLD, ROOF FROM INSIDE - compiled 0 errors, EditMode 866/867 (the old `WallHeights`), seen in Play, committed
 
 - FIXED: while a building stood open for 6 s (a long wall out, being extended) every skylight on it was sold without a word, so the next save had none. Now they wait, hidden, and come back with the roof; sold only when the floor under them is gone (`Skylights.Lost`, tested). A room built under one no longer sells it.

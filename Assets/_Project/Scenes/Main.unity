@@ -4523,9 +4523,9 @@ MonoBehaviour:
   moon: {fileID: 0}
   skyboxBlendMaterial: {fileID: 2100000, guid: 1cf6f4c6e6e0518419839d3f5448dd99, type: 2}
   sunYaw: 170
-  sunriseHour: 5
-  sunsetHour: 21
-  twilightHours: 1.25
+  nightFrom: 21
+  nightTo: 5
+  twilightHours: 1.5
   maxSunIntensity: 1.25
   noonSunColor: {r: 1, g: 0.96, b: 0.88, a: 1}
   horizonSunColor: {r: 1, g: 0.74, b: 0.55, a: 1}
@@ -4534,10 +4534,10 @@ MonoBehaviour:
   dayExposure: 1
   nightExposure: 0.5
   dayAmbient: {r: 0.5578, g: 0.5770516, b: 0.5924529, a: 1}
-  nightAmbient: {r: 0.1, g: 0.13, b: 0.22, a: 1}
+  nightAmbient: {r: 0.68, g: 0.75, b: 0.92, a: 1}
   controlAmbient: 1
   globalBrightness: 1.9
-  lockToMidday: 1
+  lockToMidday: 0
 --- !u!4 &1706856163
 Transform:
   m_ObjectHideFlags: 0

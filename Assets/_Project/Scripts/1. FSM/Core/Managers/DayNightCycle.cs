@@ -32,12 +32,12 @@ public class DayNightCycle : MonoBehaviour
     [Header("Sun Arc")]
     [Tooltip("Compass heading the sun arc swings along (degrees).")]
     [SerializeField] private float sunYaw = 170f;
-    [Tooltip("Game hour the sun crosses the horizon at dawn.")]
-    [Range(1f, 9f)] [SerializeField] private float sunriseHour = 3.5f;   // Tad 2026-10-17: sunrise 03-04, night 23-03
-    [Tooltip("Game hour the sun crosses the horizon at dusk.")]
-    [Range(15f, 23.5f)] [SerializeField] private float sunsetHour = 22.5f; // dusk 22-23
-    [Tooltip("Hours of dawn/dusk ramp on each side of sunrise/sunset.")]
-    [Range(0.25f, 3f)] [SerializeField] private float twilightHours = 0.5f;  // 1-hour dusk / sunrise ramps
+    [Tooltip("Game hour it is fully dark (21 = 9 pm). Dusk is the twilight hours before it.")]
+    [Range(15f, 23.5f)] [SerializeField] private float nightFrom = DaylightRules.NightFrom;
+    [Tooltip("Game hour the first light comes (5 = 5 am). Dawn is the twilight hours after it.")]
+    [Range(1f, 9f)] [SerializeField] private float nightTo = DaylightRules.NightTo;
+    [Tooltip("How many game hours dusk and dawn each take.")]
+    [Range(0.25f, 3f)] [SerializeField] private float twilightHours = DaylightRules.Twilight;
 
     [Header("Sun Light")]
     [SerializeField] private float maxSunIntensity = 1.25f;
@@ -56,7 +56,7 @@ public class DayNightCycle : MonoBehaviour
     [Header("Ambient")]
     [Tooltip("Daytime ambient floor. The cycle uses the BRIGHTER of this and your scene's authored ambient, so day never comes out darker than the lighting you tuned.")]
     [SerializeField] private Color dayAmbient = new Color(0.82f, 0.83f, 0.85f);
-    [SerializeField] private Color nightAmbient = new Color(0.10f, 0.13f, 0.22f);
+    [SerializeField] private Color nightAmbient = new Color(0.68f, 0.75f, 0.92f);   // 2026-12-27: was 0.10 / 0.13 / 0.22, black since the exposure went down in November
     [Tooltip("Drive RenderSettings ambient by time of day. Disable to leave your existing ambient 100% untouched (sky + sun still animate).")]
     [SerializeField] private bool controlAmbient = true;
 
@@ -65,8 +65,8 @@ public class DayNightCycle : MonoBehaviour
     [Range(0.5f, 2f)] [SerializeField] private float globalBrightness = 1.12f;
 
     [Header("Cycle")]
-    [Tooltip("Hold the lighting at solar noon (midway between sunrise and sunset) instead of following the clock. Tad, 2026-11-01: cycle off.")]
-    [SerializeField] private bool lockToMidday = true;
+    [Tooltip("Hold the lighting at solar noon (midway between sunrise and sunset) instead of following the clock. Off again since 2026-12-27.")]
+    [SerializeField] private bool lockToMidday = false;
 
     private SimulationTimeService _time;
     private Material _runtimeSky;
@@ -116,26 +116,23 @@ public class DayNightCycle : MonoBehaviour
         // Read every frame so the sky stays smooth even at high TimeScale.
         Apply(CurrentHour());
         // Night by the CLOCK, even while the lighting is held at midday (guards' flashlights, 2026-12-17).
-        float clockHour = _time != null ? _time.Hour + _time.Minute / 60f : 12f;
-        IsNight = DayStrength(clockHour) < 0.35f;
+        IsNight = DayStrength(ClockHour()) < 0.35f;
     }
 
     /// <summary>True from dusk to dawn by the game clock (sunset / sunrise hours of this cycle), whether or not the lighting is
     /// locked to midday. Read by the guards' flashlights.</summary>
     public static bool IsNight { get; private set; }
 
-    private float CurrentHour()
-    {
-        if (lockToMidday) return (sunriseHour + sunsetHour) * 0.5f;
-        if (_time != null) return _time.Hour + _time.Minute / 60f; // 0..24
-        return 12f; // editor / no clock → noon
-    }
+    private float CurrentHour() => lockToMidday ? (nightFrom + nightTo) * 0.5f : ClockHour();
+
+    // With the part of the minute, so shadows glide instead of stepping once a game minute (3 real seconds).
+    private float ClockHour() => _time != null ? _time.Hour + (_time.Minute + _time.FractionOfMinute) / 60f : 12f;
 
     private void Apply(float hour)
     {
         // ── Sun arc ──────────────────────────────────────────────────────────
-        // pitch: sunriseHour → 0 (rising on horizon), solar noon → 90 (overhead),
-        // sunsetHour → 180 (setting), then 180..360 through the night (below the horizon).
+        // pitch: sunrise → 0 (rising on horizon), solar noon → 90 (overhead),
+        // sunset → 180 (setting), then 180..360 through the night (below the horizon).
         // Fixed 2026-10-02: this used to be hardcoded to a 06:00/18:00 day, so with sunsetHour = 21 the sun sat BELOW the
         // horizon from 18:00 to 21:00 while still being lit (dayStrength > 0), lighting the warehouse from underneath and
         // throwing forklift/rack shadows UP the walls.
@@ -183,6 +180,7 @@ public class DayNightCycle : MonoBehaviour
             UltraAmbient = Color.Lerp(nightAmbient, _dayAmbientTarget * globalBrightness, dayStrength);
             HasUltraAmbient = true;
             RenderSettings.ambientLight = Color.Lerp(nightAmbient, _dayAmbientTarget * globalBrightness * PresetAmbientMultiplier, dayStrength);
+            _worldAmbient = RenderSettings.ambientLight;
         }
     }
 
@@ -196,30 +194,39 @@ public class DayNightCycle : MonoBehaviour
     /// two read alike. 1 = no change. Static so it survives the manager being re-applied.</summary>
     public static float PresetAmbientMultiplier = 1f;
 
-    private float SunPitch(float hour)
+    private float SunPitch(float hour) => DaylightRules.SunPitch(hour, nightFrom, nightTo, twilightHours);
+    private float DayStrength(float hour) => DaylightRules.DayStrength(hour, nightFrom, nightTo, twilightHours);
+
+    // Pictures drawn into a texture (avatar shop, negotiation, item creator) share the world's ambient and would turn dark blue at
+    // night, so they get the daytime ambient. Not the game camera (save thumbnails), and not a studio that has set its own ambient.
+    private Color _worldAmbient;
+    private bool _previewLit;
+
+    private void OnEnable()
     {
-        float dayLen = Mathf.Max(0.1f, sunsetHour - sunriseHour);
-        if (hour >= sunriseHour && hour <= sunsetHour)
-            return 180f * (hour - sunriseHour) / dayLen;                        // 0..180 across the day
-        float nightLen = 24f - dayLen;
-        float t = hour > sunsetHour ? hour - sunsetHour : hour + 24f - sunsetHour;  // hours since sunset
-        return 180f + 180f * t / nightLen;                                       // 180..360 across the night
+        RenderPipelineManager.beginCameraRendering += LightPreview;
+        RenderPipelineManager.endCameraRendering += UnlightPreview;
     }
 
-    // 1 in full daylight, 0 in full night, smooth twilight ramp across the horizon.
-    private float DayStrength(float hour)
+    private void LightPreview(ScriptableRenderContext _, Camera cam)
     {
-        float tw = twilightHours;
-        if (hour <= sunriseHour - tw || hour >= sunsetHour + tw) return 0f;
-        if (hour >= sunriseHour + tw && hour <= sunsetHour - tw) return 1f;
-        if (hour < sunriseHour + tw) // dawn ramp
-            return Mathf.SmoothStep(0f, 1f, (hour - (sunriseHour - tw)) / (2f * tw));
-        // dusk ramp
-        return Mathf.SmoothStep(1f, 0f, (hour - (sunsetHour - tw)) / (2f * tw));
+        if (!controlAmbient || cam.targetTexture == null || cam.cameraType != CameraType.Game || cam.CompareTag("MainCamera")) return;
+        if (RenderSettings.ambientMode != AmbientMode.Flat || RenderSettings.ambientLight != _worldAmbient) return;
+        RenderSettings.ambientLight = _dayAmbientTarget * globalBrightness * PresetAmbientMultiplier;
+        _previewLit = true;
+    }
+
+    private void UnlightPreview(ScriptableRenderContext _, Camera cam)
+    {
+        if (!_previewLit) return;
+        _previewLit = false;
+        RenderSettings.ambientLight = _worldAmbient;
     }
 
     private void OnDisable()
     {
+        RenderPipelineManager.beginCameraRendering -= LightPreview;
+        RenderPipelineManager.endCameraRendering -= UnlightPreview;
         // Restore ambient mode if we changed it (e.g. on play-mode exit).
         if (controlAmbient) RenderSettings.ambientMode = _prevAmbientMode;
     }
