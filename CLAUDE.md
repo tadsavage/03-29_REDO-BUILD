@@ -22,6 +22,19 @@
 - The drawn roof only had a top, so from inside it was invisible in every mode. `RoofShade.Underside` = the ceiling, with openings under the skylights.
 - Seen in Play (camera and walls by command): three modes from outside, close and inside looking up, a wall out and back, save + load. NOT seen: a real mouse, Jump In (V) under it, a room built under a skylight, the second floor view, a standalone build.
 
+## 2026-12-27: CONCRETE STEPS (item 1019, $1,200, Build > Docks & doors) - compiled 0 errors, EditMode 858/859 (the old `WallHeights`), seen in Play, committed
+
+- 1 square wide, 2 long, 6 steps up to a foundation's floor (1.106 m); no railing, so flights side by side make one wide stair. Rebuild: `Tools > Grounds 2.0 > Build Concrete Steps` with Main.unity open, then save the scene.
+- `Building/ConcreteSteps.cs`: walking ramp added to the bake by `NavMeshManager.AddConcreteStepsSources`; too steep for machines. `DockLedgeSetup` leaves out its climbing link where steps lead up. `CanUseStairs` stays off (hard-coded for the metal Exit Stairs).
+- Seen in Play (by command): two directions, three side by side, an agent walking up, undo / redo, save + load. NOT seen: a real mouse, drag-placing a row, the boss on foot (V) on them, a standalone build.
+
+## 2026-12-27: PAYDAY SHOW (order money on screen) - compiled 0 errors, EditMode 853/854 (the old `WallHeights`), seen in Play, committed
+
+- Under $10,000 = crooked cardboard sign, one coin, a moth, laugh track; $10,000 = green sign + cash register; $15,000 = gold sign, light, notes, coins, short sting; $30,000 = bulbs, rain of money, confetti, band + applause. The good ones fly into the money box.
+- `UI_UX/Hud/PaydayRules.cs` (limits, times, jokes; tested; a new joke = one line), `PaydayShow.cs` (drawing + `PaydaySound`), queue still `ShippedFanfare.Show(order, amount)`. Closing orders by hand in the Work Queue uses it too (`MoneyFlightFx` is gone). HAL blocks: short green sign, silent. HUD SOUNDS off = silent.
+- Sounds are synthesised: `python Art/Tools/payday_fx.py` -> `Resources/Payday/`; a real recording under the same name replaces one. `AudioManager.MusicDuck` turns the background song down while the band plays.
+- NOT seen: a real truck shipping, closing by hand in the Work Queue, a HAL block, a load in the middle, 4:3, a standalone build; sounds not heard by ear.
+
 ## 2026-12-26: PODIUM AWARDS SHOW, WORKER OF THE DAY - compiled 0 errors, EditMode 853/854 (the old `WallHeights`), seen in Play, committed
 
 - Spec / plan `docs/superpowers/{specs,plans}/2026-12-26-podium-show*`. Replaces the flat silhouettes lineup. Plays after Continue, Load or New Career, before the loading screen; never for HAL. Click / Space = next, Esc = straight to work. Switch: title settings "AWARDS SHOW" and Menu > Settings (PlayerPrefs `Podium.Show`).
@@ -105,6 +118,7 @@
 - Seen in Play: buy, place, delete, drag with a simulated mouse; undo / redo, sell, save + load by command. NOT seen: his own mouse, a skylight over a second floor or over racks, night, a standalone build.
 - Later: the shafts fall STRAIGHT down (his arrows; no lean, R only turns the glass) and reach the floor (`Skylight.ShaftFade`, tested; the old fade used `SmoothStep` as an edge function).
 - Then (his words): half the strength, and a cone twice as wide at the floor (`Skylight.Spread`, pool and dust follow). Seen in Play; light on vs off within 0.5 ms on Ultra, Good and Toaster (Editor).
+- 2026-12-27 (his words): light by the room under it: freezer full, chiller (36 to 55 F) 75%, anything else 50% (`Skylight.StrengthIn`, tested; fades when the room changes); cone 3x as wide at the floor; half the dust, everywhere. The small sharp patch on the floor is the real sun through the opening: not dimmed. EditMode 863/864 (the old `WallHeights`), seen in Play (chiller by setting the room to 45 F), committed.
 
 ## 2026-12-25: ASPHALT RULES - EditMode 714/715 (the old `WallHeights`), seen in Play, committed
 
@@ -366,7 +380,7 @@
 - With walls fully lowered a click passes through walls: sell by clicking furniture, or raise the walls.
 - Old fixed offices in saves still work. HR Office and Break Room are still the fixed ones: next, each with its own short plan.
 - Ghost colours (same day): what is on the mouse = baby blue, already placed = faded green, red = not here. The wall under the door in hand is hidden.
-- The build panel slides behind the dock when something is in hand and the mouse leaves it; rest on the "Build menu" tab (not while dragging), press BUILD / B, or click it to bring it back. Rules `Hud/BuildPanelTuck.cs` (tested), slide `DepartmentDockLayout.TuckBuild`.
+- The build panel slides behind the dock at once when an item to place is picked (2026-12-27); with a tool (Move, Delete) when the mouse leaves it; rest on the "Build menu" tab (not while dragging), press BUILD / B, or click it to bring it back. Rules `Hud/BuildPanelTuck.cs` (tested), slide `DepartmentDockLayout.TuckBuild`.
 - FIXED (same day): a wall meeting a wall that runs east-west got its T turned 180 degrees (build mode and offices alike), leaving a gap. `WallTeeRotationTests`. Ts already placed that way stay until rebuilt; selling an office straightens them.
 - Dust puff where each office piece lands (same day): `Building/DustPuff.cs`, shared with the roof, soft round specks (they were hard squares).
 - Window walls (same day, Mr Savage's rule): a plain building wall on an office side that faces outdoors (no roof beyond it) becomes the office's half-glass wall, never at corners; solid again when the office is sold or undone. `RoomRules.WindowSquares` (tested), `RoomService.SyncWindows`, originals saved in `SaveData.officeWindows`; older offices get windows on load. Only re-checked when an office comes, goes or loads: extending the building past a window leaves it until then.
@@ -591,6 +605,7 @@
 ## 2026-12-17: blank asphalt tiles + curbs in the Parking tab; parking no longer carves the NavMesh - compiled 0 errors, seen in Play, NOT committed
 
 - `Tools > Parking > Build Parking Kit` (`ParkingSetup.ExtraPieces`) now also builds ids 956-963: Asphalt 1x1 / 2x2 / 4x4 / 8x8 (Synty `Road_Small_02`'s plain asphalt, one quad per cell with a quarter of its texture rect, so the grain matches the stall pieces) and Curb / Curb Corner (outside) / Curb Corner (inside) / Curb End (1 cell each: an asphalt cell + a 15 cm bevelled concrete curb on its near (-Z) edge, rotate to put it on another side; Synty has no raised curb, so the curb is built in code from the atlas' grey swatches, as a `Surface/Curb` child that casts shadows). No `ParkingStall` children: cars never park on them. Cost 0 like the other parking pieces. Scene saved (8 lines: the tab entries).
+- 2026-12-27: Curb End (right), id 1018 = mirror image of Curb End (no turn gives it). Seen beside the original in the Editor; not placed in Play yet.
 - FOUND + FIXED: every parking piece carved a 10.8 m NavMesh hole (category "Parking" fell through to `BuildingData`'s "standard blocking object" branch; measured: no NavMesh at any lot centre). The kit now sets `pathfindingClear = 1, navArea = 0` on ALL parking pieces (950-963): no obstacle, not baked, the ground under them stays walkable; `MachineClearance` treats them as non-solid. Checked in Play (quicksave): 48 pieces, 0 obstacles, all on NavMesh; Human paths from the grass over the curb row into the lot, onto side curbs and blank tiles = PathComplete. Curbs do not block anyone (people step over 15 cm; vehicles follow scripted routes; `YardRoadService` counts all category "Parking" as drivable).
 - Not re-watched: a car parking end to end after this change (stall count unchanged at 15, stall code untouched). Screenshot: `Assets/Screenshots/Parking_Curbs_2026-12-17.png`.
 - 2026-12-18 ("new tiles vanish on reopening" - not a data bug: the build item list was a 320 px scroll box (~4 cards), the new pieces sit below the 6 lots, and the list KEPT its scroll offset between opens; the new icons were near-black): `BuildMenuUI.OpenSubmenu` resets the scroll to the top on every open (now and once after layout), `.buildmenu-submenu-root` max-height 320 -> 600 px (~8 cards; Flavor's 28 still scroll, stays above the tray), and `ParkingSetup.BuildIcon` lights + lifts the dark tones of blank/curb icons (curbs drawn at an angle). Seen in Play by hand: 8 cards, opens at the top after scrolling to the bottom, icons readable.
