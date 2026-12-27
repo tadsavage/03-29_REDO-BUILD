@@ -16,7 +16,7 @@ namespace GameCore.Building.Roof
     /// (same vertices, so nothing visibly changes). Removed roof lifts away and shrinks.
     ///
     /// Three modes on the ROOF button (<see cref="RoofMode"/>). Regular: visible while the walls are fully raised, and
-    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height. Always off. The drawn roof casts no shadows (RoofShade does that, always), has no colliders and
+    /// WallSeeThrough fades it when zoomed in. Always on: solid at any zoom and wall height, from inside too. The camera zooms through it in every mode. Always off. The drawn roof casts no shadows (RoofShade does that, always), has no colliders and
     /// sits on Ignore Raycast, so the roof never takes a click.
     /// </summary>
     public class RoofService : MonoBehaviour
@@ -213,6 +213,18 @@ namespace GameCore.Building.Roof
         public bool HasWallAt(Vector2Int cell) =>
             _walls != null && cell.x >= 0 && cell.y >= 0 && cell.x < _w && cell.y < _h && _walls[cell.x, cell.y];
 
+        public bool HasFloorAt(Vector2Int cell) =>
+            _found != null && cell.x >= 0 && cell.y >= 0 && cell.x < _w && cell.y < _h && _found[cell.x, cell.y];
+
+        /// <summary>This point is inside the building: under the deck, with roof or a wall over it (so passing through an inner wall changes nothing).</summary>
+        public bool IsUnderRoof(Vector3 world)
+        {
+            if (_grid == null || !_built || world.y >= DeckWorldY) return false;
+            var at = (world - _grid.Origin) / _cs;
+            var cell = new Vector2Int(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
+            return HasRoofAt(cell) || HasWallAt(cell);
+        }
+
         public Renderer ChunkRendererAt(Vector2Int cell) =>
             _chunks.TryGetValue(new Vector2Int(cell.x / ChunkCells, cell.y / ChunkCells), out var ch) ? ch.mr : null;
 
@@ -237,30 +249,6 @@ namespace GameCore.Building.Roof
         /// <summary>One press of the ROOF button: regular, always on, always off, and round again.</summary>
         public static RoofMode Next(RoofMode m) =>
             m == RoofMode.Regular ? RoofMode.AlwaysOn : m == RoofMode.AlwaysOn ? RoofMode.Off : RoofMode.Regular;
-
-        /// <summary>How far the camera's orbit centre goes up while the roof is always on: to the roof surface over the roof,
-        /// easing to nothing over the first few squares outside, so trucks in the yard can still be looked at close up.</summary>
-        public static float CameraLift(Vector3 focus)
-        {
-            const int Reach = 6;
-            var s = Instance;
-            if (s == null || !s._built || s.Mode != RoofMode.AlwaysOn || !s.Visible) return 0f;
-            float up = s.DeckWorldY - focus.y;
-            if (up <= 0f) return 0f;
-            var at = (focus - s._grid.Origin) / s._cs;
-            var c = new Vector2Int(Mathf.FloorToInt(at.x), Mathf.FloorToInt(at.z));
-            if (s.HasRoofAt(c)) return up;
-            float near = Reach;
-            for (int x = -Reach; x <= Reach; x++)
-                for (int y = -Reach; y <= Reach; y++)
-                {
-                    var n = new Vector2Int(c.x + x, c.y + y);
-                    if (!s.HasRoofAt(n)) continue;
-                    float dx = Mathf.Max(0f, Mathf.Abs(at.x - n.x - 0.5f) - 0.5f), dy = Mathf.Max(0f, Mathf.Abs(at.z - n.y - 0.5f) - 0.5f);
-                    near = Mathf.Min(near, Mathf.Sqrt(dx * dx + dy * dy));
-                }
-            return up * Mathf.SmoothStep(1f, 0f, near / Reach);
-        }
 
         /// <summary>HAL playtest blocks hide the roof without touching the player's setting.</summary>
         public static bool ForceHidden

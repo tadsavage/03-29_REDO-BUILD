@@ -156,14 +156,14 @@ public class WallSeeThrough : MonoBehaviour
         // "Always on": solid at any zoom, no holes, so what stands on it can be looked at close up.
         if (roof == null || roof.Mode == GameCore.Building.Roof.RoofService.RoofMode.AlwaysOn) { _roofGhosted = false; return; }
 
-        float d = _camera.Distance;
-        if (d < roofGhostBelowDistance) _roofGhosted = true;
-        else if (d >= roofSolidAboveDistance) _roofGhosted = false;
+        _roofGhosted = RoofGhosted(_roofGhosted, _camera.Distance, roofGhostBelowDistance, roofSolidAboveDistance, roof.IsUnderRoof(transform.position));
 
         if (_roofGhosted)
         {
             foreach (var r in roof.ChunkRenderers) into.Add(r);
             foreach (var r in roof.PanelRenderers) into.Add(r);   // roof still dropping in ghosts too
+            var shade = roof.GetComponent<GameCore.Building.Roof.RoofShade>();
+            if (shade != null && shade.Underside != null) into.Add(shade.Underside);
             return;
         }
         // The roof only opens along with the walls: if no wall in the corridor is being cut (camera too far or too
@@ -184,6 +184,11 @@ public class WallSeeThrough : MonoBehaviour
             if (fat.IntersectRay(ray, out float hit) && hit <= distance) into.Add(r);
         }
     }
+
+    /// <summary>Regular mode: from outside, closer than the threshold, the roof is see-through. With the camera itself inside (under the roof,
+    /// between the walls) it stays solid: it hides nothing from there (Mr Savage, 2026-12-27).</summary>
+    public static bool RoofGhosted(bool was, float zoom, float ghostBelow, float solidAbove, bool cameraInside) =>
+        !cameraInside && (zoom < ghostBelow || (was && zoom < solidAbove));
 
     /// <summary>
     /// True only when the camera is outside the building and looking at something inside it.

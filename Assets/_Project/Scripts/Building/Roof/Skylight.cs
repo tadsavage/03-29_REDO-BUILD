@@ -187,7 +187,7 @@ namespace GameCore.Building.Roof
             var roof = RoofService.Instance;
             bool show = roof != null && roof.Visible && Roofed && !Carried;
             if (show != _shown) { _shown = show; foreach (var r in Model) r.enabled = show; }
-            if (_light.activeSelf == (Carried || !Roofed)) _light.SetActive(!_light.activeSelf);
+            if (_light.activeSelf != show) _light.SetActive(show);   // no roof to be seen, no shafts, pool or dust either
 
             bool hot = Time.frameCount - _hotFrame <= 1;
             if (hot != _hot)

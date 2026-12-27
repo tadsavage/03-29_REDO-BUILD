@@ -110,19 +110,28 @@ public static class RoofLadders
     }
     public static void Moved(RoofLadderRecord l) => ViewOf(l.id)?.Seat();
 
-    /// <summary>Its wall or roof is gone for good: sold. Not while the player has something in hand.</summary>
+    /// <summary>No use waiting for it: no building behind it any more, the building now goes on past it, or a door or another ladder took its wall.
+    /// A wall or roof that is only open for now is not lost (Mr Savage, 2026-12-27).</summary>
+    public static bool Lost(bool buildingBehind, bool outside, bool taken) => !buildingBehind || !outside || taken;
+
+    /// <summary>While its wall or the roof behind it is open a ladder waits, hidden, like the units. Lost for good = sold, but not while the player has something in hand.</summary>
     public static void Check(bool busy)
     {
         for (int i = All.Count - 1; i >= 0; i--)
         {
             var l = All[i]; var wall = new Vector2Int(l.x, l.y);
-            if (Problem(wall, l.side, l.id) is not { } why || why == "Something is in the way") { if (s_since.Remove(l.id)) ViewOf(l.id)?.Seat(); continue; }
+            string why = Problem(wall, l.side, l.id); bool stands = why == null || why == "Something is in the way";
+            var view = ViewOf(l.id);
+            if (view != null && view.Stands != stands) { view.Stands = stands; if (stands) view.Seat(); }
+            var roof = RoofService.Instance; Vector2Int outer = wall + Dir(l.side), inner = wall - Dir(l.side);
+            if (stands || !Lost(roof.HasFloorAt(inner) || roof.HasRoofAt(inner), !roof.HasRoofAt(outer) && !roof.HasWallAt(outer) && CoolingService.RoomAt(outer) == null,
+                    why == "Not on a door" || why == "There is a ladder here already")) { s_since.Remove(l.id); continue; }
             if (busy || !s_since.TryGetValue(l.id, out float since)) { s_since[l.id] = Time.unscaledTime; continue; }
             if (Time.unscaledTime - since < GraceSeconds || !ServiceLocator.TryGet<MoneyService>(out var money) || money == null) continue;
             int pays = money.CalculateRefund(CoolingRules.LadderPrice);
             Remove(l);
             money.Refund(pays, MoneyLine);
-            SystemsLogWindow.LogWarning($"A roof ladder lost its wall and was sold for ${pays:N0}.");
+            SystemsLogWindow.LogWarning($"A roof ladder had no outside wall left to stand on and was sold for ${pays:N0}.");
         }
     }
 
@@ -198,6 +207,8 @@ public class RoofLadder : MonoBehaviour
 
     public RoofLadderRecord Record { get; private set; }
     public bool Carried;
+    /// <summary>Its wall and the roof behind it are there. If not it waits, hidden.</summary>
+    public bool Stands = true;
     Renderer[] _renderers; Bounds _box; bool _shown = true, _hot; int _hotFrame = -10;
     MaterialPropertyBlock _tint;
 
@@ -224,7 +235,7 @@ public class RoofLadder : MonoBehaviour
 
     void Update()
     {
-        bool on = WallsUp && !Carried;
+        bool on = WallsUp && Stands && !Carried;
         if (on != _shown) { _shown = on; foreach (var r in _renderers) r.enabled = on; }
         bool hot = Time.frameCount - _hotFrame <= 1;
         if (hot == _hot) return;

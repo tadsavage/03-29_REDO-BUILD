@@ -114,6 +114,10 @@ namespace GameCore.Building.Roof
             }
         }
 
+        /// <summary>The building under it is gone. A building that is only open for the moment (a wall out, being extended) is not: the skylight
+        /// waits, hidden, and is back when the roof is. Nor is a room built under it later: its walls hold it up, as with the cooling units.</summary>
+        public static bool Lost(bool floor, bool wall) => !floor && !wall;
+
         public static int SellValue(MoneyService money) => money.CalculateRefund(Price);
     }
 
@@ -164,17 +168,22 @@ namespace GameCore.Building.Roof
             for (int i = Skylights.All.Count - 1; i >= 0; i--)
             {
                 var s = Skylights.All[i];
-                bool roofed = true;
-                foreach (var c in Skylights.Footprint(s).allPositionsWithin) if (!roof.HasRoofAt(c)) { roofed = false; break; }
+                bool roofed = true, lost = false;
+                foreach (var c in Skylights.Footprint(s).allPositionsWithin)
+                {
+                    if (roof.HasRoofAt(c) || roof.HasWallAt(c)) continue;
+                    roofed = false;
+                    lost |= Skylights.Lost(roof.HasFloorAt(c), roof.HasWallAt(c));
+                }
                 var view = ViewOf(s.id); if (view != null) view.Roofed = roofed;
-                if (roofed) { _noRoofSince.Remove(s.id); continue; }
+                if (!lost) { _noRoofSince.Remove(s.id); continue; }
                 if (busy || !_noRoofSince.TryGetValue(s.id, out float since)) { _noRoofSince[s.id] = Time.unscaledTime; continue; }
                 if (Time.unscaledTime - since < RoofGraceSeconds || !ServiceLocator.TryGet<MoneyService>(out var money) || money == null) continue;
                 int pays = Skylights.SellValue(money);
                 Skylights.Remove(s);
                 _noRoofSince.Remove(s.id);
                 money.Refund(pays, Skylights.MoneyLine);
-                SystemsLogWindow.LogWarning($"A skylight lost the roof under it and was sold for ${pays:N0}.");
+                SystemsLogWindow.LogWarning($"A skylight had nothing left to stand on and was sold for ${pays:N0}.");
             }
         }
 

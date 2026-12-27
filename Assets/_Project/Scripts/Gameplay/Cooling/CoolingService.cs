@@ -337,7 +337,8 @@ public class CoolingService : MonoBehaviour
         RoomsVersion++;
     }
 
-    /// <summary>A unit whose roof is gone is sold, but not while the player still has something in hand: a wall being moved is not a wall gone.</summary>
+    /// <summary>While the building is open its units wait, hidden, and come back with the roof, like the skylights (Mr Savage, 2026-12-27).
+    /// One is sold only when the building under it is gone, and not while the player still has something in hand.</summary>
     void CheckRoofs(RoofService roof)
     {
         if (s_state.units.Count == 0 && s_state.ladders.Count == 0) return;
@@ -347,17 +348,22 @@ public class CoolingService : MonoBehaviour
         for (int i = s_state.units.Count - 1; i >= 0; i--)
         {
             var u = s_state.units[i];
-            bool roofed = true;
-            foreach (var c in Footprint(u).allPositionsWithin) if (!roof.HasRoofAt(c) && !roof.HasWallAt(c)) { roofed = false; break; }   // a room built under it later: its walls hold it up
+            bool roofed = true, lost = false;
+            foreach (var c in Footprint(u).allPositionsWithin)
+            {
+                if (roof.HasRoofAt(c) || roof.HasWallAt(c)) continue;   // a room built under it later: its walls hold it up
+                roofed = false;
+                lost |= Skylights.Lost(roof.HasFloorAt(c), false);
+            }
             var view = ViewOf(u.id); if (view != null) view.Roofed = roofed;
-            if (roofed) { _noRoofSince.Remove(u.id); continue; }
+            if (!lost) { _noRoofSince.Remove(u.id); continue; }
             if (busy || !_noRoofSince.TryGetValue(u.id, out float since)) { _noRoofSince[u.id] = Time.unscaledTime; continue; }
             if (Time.unscaledTime - since < RoofGraceSeconds || !ServiceLocator.TryGet<MoneyService>(out var money) || money == null) continue;
             int pays = SellValue(u, money), number = NumberOf(u);
             Remove(u);
             _noRoofSince.Remove(u.id);
             money.Refund(pays, CoolingCommand.MoneyLine);
-            SystemsLogWindow.LogWarning($"Cooling unit {number} lost the roof under it and was sold for ${pays:N0}.");
+            SystemsLogWindow.LogWarning($"Cooling unit {number} had no building left under it and was sold for ${pays:N0}.");
         }
     }
 
