@@ -47,10 +47,19 @@ public static class GrowthService
 
     public static int PointsLeft(EmployeeRecord r) => SkillBook.Left(Of(r), r.skillLevel);
 
+    /// <summary>Learned, not worked for: a lesson, a talk. Counts for the level, not for awards.</summary>
+    public static bool Teach(EmployeeRecord r, float xp) => Add(r, xp);
+
     public static void Award(EmployeeIdentity e, float xp) { if (e != null) Award(e.Record, xp); }
 
     /// <summary>True = at least one level up.</summary>
     public static bool Award(EmployeeRecord r, float xp)
+    {
+        if (r != null && xp > 0f && Active) { EmployeeCareer.Of(r).workToday += xp; SessionLineupTracker.Worked(r, xp); }
+        return Add(r, xp);
+    }
+
+    private static bool Add(EmployeeRecord r, float xp)
     {
         if (r == null || xp <= 0f || !Active) return false;
         var g = Of(r);

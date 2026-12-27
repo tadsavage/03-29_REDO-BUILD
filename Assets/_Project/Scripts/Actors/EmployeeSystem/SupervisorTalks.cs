@@ -446,7 +446,7 @@ public class SupervisorTalks : MonoBehaviour
             n.lessons++; n.lessonDay = GameWeek.Today;
         }
         if (gain <= 0f) return "";
-        bool up = GrowthService.Award(r, gain);
+        bool up = GrowthService.Teach(r, gain);
         EmployeeMorale.Float(t.e, up ? $"Level {r.skillLevel}!" : $"+{gain:0} experience", EmployeeMorale.UpColor);
         return up ? $": +{gain:0} experience, now level {r.skillLevel}" : $": +{gain:0} experience";
     }

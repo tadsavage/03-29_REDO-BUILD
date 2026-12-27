@@ -22,9 +22,11 @@ public class EmployeeCareer
     public int palletsMoved;           // putaway, replenish, pallet pick, load, receive, return
     public int casesPicked;            // order selection
     public int tasksToday, palletsToday, casesToday;
+    public float workToday;            // experience earned today: the measure behind the daily awards (AwardService)
     public List<int> recentMinutes = new List<int>();   // oldest first, one entry per finished day
     public List<int> recentTasks = new List<int>();
     public List<CareerEvent> history = new List<CareerEvent>();
+    public List<PersonalAward> awards = new List<PersonalAward>();   // Staff File > Awards, oldest first
 
     [Serializable]
     public class CareerEvent
@@ -54,6 +56,7 @@ public class EmployeeCareer
         if (r.career.recentMinutes == null) r.career.recentMinutes = new List<int>();
         if (r.career.recentTasks == null) r.career.recentTasks = new List<int>();
         if (r.career.history == null) r.career.history = new List<CareerEvent>();
+        if (r.career.awards == null) r.career.awards = new List<PersonalAward>();
         return r.career;
     }
 
@@ -64,6 +67,7 @@ public class EmployeeCareer
         if (c == null || string.IsNullOrEmpty(text)) return;
         c.history.Add(new CareerEvent { day = GameWeek.Today, text = text, kind = kind });
         if (c.history.Count > MaxHistory) c.history.RemoveAt(0);
+        SessionLineupTracker.Noted(r, c.history[c.history.Count - 1]);
     }
 
     /// <summary>Called by ShiftDutyService at the day rollover, before the day's counters are reset.</summary>
@@ -79,6 +83,7 @@ public class EmployeeCareer
         while (c.recentMinutes.Count > RecentDays) c.recentMinutes.RemoveAt(0);
         while (c.recentTasks.Count > RecentDays) c.recentTasks.RemoveAt(0);
         c.tasksToday = c.palletsToday = c.casesToday = 0;
+        c.workToday = 0f;
     }
 
     // ── finished work tasks ───────────────────────────────────────────────────────────────────────────
@@ -106,6 +111,7 @@ public class EmployeeCareer
                 if (t.HasPlan) foreach (var line in t.PlanLines()) cases += line.Value;
                 c.casesPicked += cases;
                 c.casesToday += cases;
+                SessionLineupTracker.Moved(who.Record, 0, cases);
                 break;
             case WorkTaskType.Putaway:
             case WorkTaskType.Replenish:
@@ -116,6 +122,7 @@ public class EmployeeCareer
             case WorkTaskType.Dump:
                 c.palletsMoved++;
                 c.palletsToday++;
+                SessionLineupTracker.Moved(who.Record, 1, 0);
                 break;
         }
     }

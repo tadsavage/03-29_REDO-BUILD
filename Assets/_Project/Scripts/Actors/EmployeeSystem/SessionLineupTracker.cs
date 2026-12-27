@@ -4,9 +4,7 @@ using GameCore.Labor;
 using UnityEngine;
 
 /// <summary>
-/// Per-employee performance snapshot for the pro-sports startup lineup cinematic.
-/// Currently ranks by <see cref="wqTasksCompleted"/>; additional metrics can contribute
-/// through <see cref="SessionLineupTracker.ComputeUnderlyingScore"/> without changing the save schema.
+/// What one person did in the last play session, for the podium between the title menu and the game (<see cref="PodiumRules"/> ranks them).
 /// </summary>
 [Serializable]
 public class EmployeeSessionStats
@@ -16,6 +14,10 @@ public class EmployeeSessionStats
     public EmployeeRole role;
     public int wqTasksCompleted;
     public float underlyingScore;
+    // 2026-12-26 (LastSessionLineupData.version 2)
+    public int minutes, pallets, cases;
+    public float work;                                          // experience earned
+    public List<EmployeeCareer.CareerEvent> notes = new();      // what happened to them
 
     public EmployeeSessionStats Clone() => new EmployeeSessionStats
     {
@@ -24,24 +26,27 @@ public class EmployeeSessionStats
         role = role,
         wqTasksCompleted = wqTasksCompleted,
         underlyingScore = underlyingScore,
+        minutes = minutes, pallets = pallets, cases = cases, work = work,
+        notes = new List<EmployeeCareer.CareerEvent>(notes ?? new()),
     };
 }
 
 /// <summary>
 /// Saved at the end of a play session (and on every save) inside <see cref="SaveData.lastSessionLineup"/>
-/// so the TitleMenu startup cinematic can load and showcase the top 5 performers without loading the game scene.
+/// so the podium can be played from the title menu without loading the game scene.
 /// </summary>
 [Serializable]
 public class LastSessionLineupData
 {
     public List<EmployeeSessionStats> entries = new();
     public long sessionTimestampTicks;
+    public int version;                 // 2 = minutes, work and notes are counted; less = only jobs
 
     public bool HasPerformers => entries != null && entries.Count > 0;
 
     /// <summary>
     /// Selects up to <paramref name="maxCount"/> performers ranked best-first (score desc, WQ tasks desc,
-    /// name asc, guid asc), then reverses the slice so the intro reveals #5 -> #4 -> #3 -> #2 -> MVP last.
+    /// name asc, guid asc), then reverses the slice so the podium shows #5 -> #4 -> #3 -> #2 -> MVP last.
     /// Returns an empty list when no performers exist (triggering the empty-roster rat fallback).
     /// </summary>
     public static List<EmployeeSessionStats> BuildTopLineup(IList<EmployeeSessionStats> source, int maxCount = 5)
@@ -86,13 +91,6 @@ public class LastSessionLineupData
     public List<EmployeeSessionStats> GetTopLineup(int maxCount = 5) => BuildTopLineup(entries, maxCount);
 }
 
-public enum LineupCinematicDebugMode
-{
-    Auto = 0,
-    ForcePopulated = 1,
-    ForceEmptyRat = 2,
-}
-
 /// <summary>
 /// Tracks per-employee Work Queue completions during the active play session and produces
 /// <see cref="LastSessionLineupData"/> snapshots for <see cref="SaveData"/>.
@@ -102,11 +100,10 @@ public static class SessionLineupTracker
 {
     private static readonly Dictionary<string, EmployeeSessionStats> s_sessionStats = new();
 
-    /// <summary>Optional debug override so both the Top-5/MVP path and the empty-roster rat path can be previewed.</summary>
-    public static LineupCinematicDebugMode DebugMode = LineupCinematicDebugMode.Auto;
+    /// <summary>Less than this many worked minutes in total is no session: load, look round, save. The save then keeps the session it had.</summary>
+    public const int RealSession = 60;
 
-    /// <summary>Optional override lineup used during testing/previews when non-null.</summary>
-    public static LastSessionLineupData DebugOverrideLineup;
+    private static LastSessionLineupData s_before;      // the session the loaded save came with
 
     public static int TrackedCount => s_sessionStats.Count;
 
@@ -115,24 +112,42 @@ public static class SessionLineupTracker
     {
         // Domain Reload is off in Play entry: clear stale session tallies and unhook before re-hooking.
         s_sessionStats.Clear();
-#if !UNITY_EDITOR
-        DebugMode = LineupCinematicDebugMode.Auto;
-        DebugOverrideLineup = null;
-#endif
+        s_before = null;
 
         WorkQueueSystem.OnTaskCompleted -= OnTaskCompleted;
         WorkQueueSystem.OnTaskCompleted += OnTaskCompleted;
     }
 
     /// <summary>Clears tallies for a new play session (call after loading a save or starting a new game).</summary>
-    public static void ResetSession()
+    public static void ResetSession(LastSessionLineupData before = null)
     {
         s_sessionStats.Clear();
+        s_before = before;
+    }
+
+    // ── counted as it happens ──
+    private static EmployeeSessionStats Of(EmployeeRecord r)
+    {
+        if (r == null || string.IsNullOrEmpty(r.employeeGuid)) return null;
+        if (!s_sessionStats.TryGetValue(r.employeeGuid, out var s)) s_sessionStats[r.employeeGuid] = s = new EmployeeSessionStats { employeeGuid = r.employeeGuid };
+        s.employeeName = r.employeeName; s.role = r.role;
+        return s;
+    }
+
+    public static void MinuteWorked(EmployeeRecord r) { var s = Of(r); if (s != null) s.minutes++; }
+    public static void Worked(EmployeeRecord r, float xp) { var s = Of(r); if (s != null) s.work += xp; }
+    public static void Moved(EmployeeRecord r, int pallets, int cases) { var s = Of(r); if (s != null) { s.pallets += pallets; s.cases += cases; } }
+    public static void Noted(EmployeeRecord r, EmployeeCareer.CareerEvent e)
+    {
+        var s = Of(r);
+        if (s == null) return;
+        s.notes.Add(e);
+        if (s.notes.Count > EmployeeCareer.MaxHistory) s.notes.RemoveAt(0);
     }
 
     /// <summary>
     /// Extensible scoring formula for ranking performers and selecting the MVP.
-    /// Currently 1 point per completed Work Queue task.
+    /// 1 point per completed Work Queue task.
     /// </summary>
     public static float ComputeUnderlyingScore(EmployeeSessionStats stats)
     {
@@ -175,13 +190,18 @@ public static class SessionLineupTracker
     /// <summary>
     /// Builds a save-ready lineup snapshot combining active roster members and session task tallies.
     /// If the warehouse has zero employees and zero completions, returns an empty lineup so the
-    /// startup cinematic triggers the empty-roster rat scene.
+    /// podium shows the rat.
     /// </summary>
     public static LastSessionLineupData CaptureForSave()
     {
+        int worked = 0;
+        foreach (var s in s_sessionStats.Values) worked += s.minutes;
+        if (worked < RealSession && s_before != null && s_before.HasPerformers) return s_before;
+
         var snapshot = new LastSessionLineupData
         {
             sessionTimestampTicks = DateTime.Now.Ticks,
+            version = 2,
         };
 
         var merged = new Dictionary<string, EmployeeSessionStats>(s_sessionStats.Count);

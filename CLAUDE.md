@@ -7,6 +7,20 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-26: PODIUM AWARDS SHOW, WORKER OF THE DAY - compiled 0 errors, EditMode 853/854 (the old `WallHeights`), seen in Play, committed
+
+- Spec / plan `docs/superpowers/{specs,plans}/2026-12-26-podium-show*`. Replaces the flat silhouettes lineup. Plays after Continue, Load or New Career, before the loading screen; never for HAL. Click / Space = next, Esc = straight to work. Switch: title settings "AWARDS SHOW" and Menu > Settings (PlayerPrefs `Podium.Show`).
+- Five best of the last play session, real avatars, 5th place first; the winner lifts a golden forklift. Nobody on staff = the rat with popcorn. Places 1 to 3 may only say TRUE things; his 50 jokes are for 4th and 5th.
+- Ranking = experience earned per hour against the normal for the job + points for deeds (`PodiumRules`, tested), never the number of jobs. A session under 60 worked minutes keeps the one before.
+- At midnight: Worker of the Day, Most Pallets, Most Cases, company records (`AwardRules` tested, `AwardService`, `SaveData.awards`), morning alert, Staff > Records & awards, AWARDS in Staff Files. Off in HAL blocks.
+- Code `Actors/EmployeeSystem/Podium/` and `UI_UX/Podium/`. The stage is GENERATED: change `PodiumStageBuilder`, then `Tools > Podium > Build Stage`. Test in Play on the title menu: `Tools > Podium > Play Now With The Newest Save`; `PodiumShow.Hold` freezes it.
+- Gotchas: a material made in code needs `globalIlluminationFlags = BakedEmissive` or URP switches its glow off on saving. After the show the screen stays black on purpose until the game has loaded. The live Unity log may be `%LOCALAPPDATA%/Unity/Editor/Editor.log`: check the file times.
+- Seen in Play: all five places, clapping, the disliked one covering their face, trophy, confetti, two people only, the rat, Continue into the running game, a real midnight with three awards and the alert, both windows, save + load in memory, Space, Esc, switch off. 6.9 ms a frame in the Editor (title alone 3.3).
+- DISCO (same night, his wish): dimmer room, two mirror balls, six coloured beams throughout. Winner's finale = lights out 0.7 s, then the sign (3x, two lines, lower) comes on blinding and calms down in 2.6 s; everybody dances, confetti, a synthesised disco loop, 18 rats run past in front (every third wears shades). All of it = `UI_UX/Podium/PodiumDisco.cs`; sign brightness `Glare` (tested), number of rats `Rats`, room brightness `Room`. The dots are a cubemap cookie: only `TitleMenu_URP` allows light cookies. EditMode 832/833. Finale 7.2 ms a frame in the Editor. The music was not heard by ear. Flat cyan things = the Editor still compiling a shader the first time.
+- SOUND (2026-12-27): Mr Savage narrates (his recording `Audio/Recap_Fork_Yeah!.m4a`, loudspeaker effect, length kept). All sound = `UI_UX/Podium/PodiumSound.cs`; it starts `VoiceAt` = 1 s into the show: change only that if it is early or late. The show's lengths (`Intro`, `Person`, `PartyAt`) are timed to it. Horns count 1, 2, 3, 4 toots, then one long; everything else goes quiet while he talks. Rebuild: m4a -> wav, then `python Assets/_Project/Audio/Tools/podium_audio.py in.wav Assets/_Project/Resources/Podium`.
+- PHOTOBOMB: one upright rat slides in during the rats, looks left, right, blinks over his shades, slides out (`PodiumDisco.Peek*`, tested; built by `Peeker`). Gotchas: `Animator.speed` is not saved in a prefab (disable the Animator to freeze it); Unity's built-in `Sphere.fbx` is TWO metres across, `New-Sphere.fbx` one.
+- NOT seen: the crowd booing somebody close up, a real mouse, New Career and Load from the list, the two settings buttons, 4:3, a standalone build; sounds not heard by ear.
+
 ## 2026-12-26: MANAGER AVATAR CREATOR - compiled 0 errors, EditMode 811/812 (the old `WallHeights`), seen in Play, committed
 
 - Design / plan `docs/superpowers/{specs,plans}/2026-12-26-manager-avatar-creator*`. How it is built and its rules: "Manager avatar creator" under Hard rules.
@@ -16,7 +30,7 @@
 
 ## 2026-12-26: FIRES, FIRE DEPARTMENT, OFFICE SMOKERS, NO SMOKING SIGNS - compiled 0 errors, EditMode 777/778 (the old `WallHeights`), seen in Play, committed
 
-- Design / plan `docs/superpowers/{specs,plans}/2026-12-26-fires*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Sprinklers = a later round. The podium show comes next (its spec is ready).
+- Design / plan `docs/superpowers/{specs,plans}/2026-12-26-fires*` (approved). Numbers: `Shifts_Morale_Traits_Design.md`. Off in HAL blocks. Sprinklers = a later round.
 - **HIDDEN, never put it in any game text (Mr Savage):** overdue maintenance on a cooling unit makes a roof fire more likely.
 - Contents only: walls, racks, roof and floor never burn. Order freight and stacks of empty pallets do not burn either.
 - Code `Scripts/Gameplay/Fire/`: `FireRules` (every number, tested), `FireService` (start, spread, 911) + `.Damage` (what is lost, remains, buying back) + `.Crew` (fight, film, walk out, walk back), `FireVisit` (engine, hose men, bill), `FireFx`, `FireUI`, `FireLines`, `OfficeSmoking`, `NoSmokingSigns`. Saved in `SaveData.fire`.
@@ -63,9 +77,8 @@
 - In a build a mesh without Read/Write becomes a box: anything the player must walk INSIDE or climb needs Read/Write on (`Stairs_Spiral.fbx` has it now).
 - Seen in Play (simulated keys): walls, dock edge, stair side, racks, dumpster, pallet stack (blocked, then jumped onto), exit stairs, spiral stair up and down, man door, dock door both ways, paused and running, V in and out. NOT seen: a real mouse / keyboard, the break-room table from above, a moving machine or truck hitting him, industrial stair, a trailer, a standalone build.
 
-## 2026-12-25: TITLE MENU LINEUP CINEMATIC (made by GitHub Copilot) - EditMode 723/724 (the old `WallHeights`), seen in Play, committed
+## 2026-12-25: TITLE TRUCK (from GitHub Copilot's branch; its flat lineup is gone, see the podium show)
 
-- Before the FORK IT! card: top 5 by jobs finished (MVP last), or a rat with popcorn when the newest save has no staff. Only from `TitleMenu.unity`. Preview: `Tools > Lineup Cinematic`. `SessionLineupTracker` (saved as `SaveData.lastSessionLineup`), `StartupLineupCinematic`, `StartupCinematicAudio`. Workers are drawn silhouettes, not their avatars.
 - Title warehouse: `TitleTruckPass` (added by the controller at runtime) sends a silhouette of the LTL truck slowly past the open dock door, first after 6 s, then every 30 to 60 s, either way. Meshes only, `TitleMenu/Resources/TitleTruck/` (own shader that takes little fog). Scene file not touched. Seen in Play left to right only; no engine sound.
 - Brought over file by file from branch `tadsavage-startup-lineup-cinematic`. **Its roof commit `2592a28b6` was left out on purpose** (a second skylight system): do not merge that branch whole.
 

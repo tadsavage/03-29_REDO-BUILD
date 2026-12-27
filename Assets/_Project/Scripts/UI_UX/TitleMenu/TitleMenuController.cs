@@ -419,7 +419,7 @@ namespace GameCore.TitleMenu
                 title = name,
                 detail = $"{DifficultyNames[difficulty][0]}{DifficultyNames[difficulty].Substring(1).ToLower()}  ·  an empty lot on Harbor Ave",
             };
-            LoadGame("dock");
+            LoadGame("dock", true);
         }
 
         // ── Load Manifest ────────────────────────────────────────────────────────────────
@@ -540,7 +540,7 @@ namespace GameCore.TitleMenu
                 detail = when + e.SlotLabel.Substring(0, 1) + e.SlotLabel.Substring(1).ToLower() + "  ·  saved " + e.SavedAt.ToString("MMM d, h:mm tt"),
                 picture = Thumb(e),
             };
-            LoadGame("continue");
+            LoadGame("continue", !e.IsHal, e.DataPath);
         }
 
         // ── Sandbox (and the HAL 9000 dev entries) ───────────────────────────────────────
@@ -651,6 +651,8 @@ namespace GameCore.TitleMenu
                         Screen.fullScreenMode = Screen.fullScreenMode == FullScreenMode.Windowed
                             ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
                     });
+                    AddSection(s, "BEFORE THE SHIFT");
+                    AddChoice(s, "AWARDS SHOW", () => PodiumShow.On ? "ON" : "OFF", _ => PodiumShow.On = !PodiumShow.On);
                     break;
                 default:
                     AddSection(s, "ON THE FLOOR  ·  CLICK A ROW, THEN PRESS A KEY");
@@ -1176,13 +1178,18 @@ namespace GameCore.TitleMenu
         // Loading the game
         // ══════════════════════════════════════════════════════════════════════════════════
 
-        private void LoadGame(string focal)
+        /// <param name="show">The podium first (<see cref="PodiumShow"/>), with the crew of <paramref name="save"/>; no save = nobody works there yet.</param>
+        private void LoadGame(string focal, bool show = false, string save = null)
         {
             if (_busy) return;
             _busy = true;
             SaveSettingsJson();
             cameraRig?.FocusOn(focal);
-            Animate(_fade, Prop.Opacity, 1f, 0.7f, TitleEase.InOutSine, null, () => StartCoroutine(LoadAsync()), 0.25f);
+            Animate(_fade, Prop.Opacity, 1f, 0.7f, TitleEase.InOutSine, null, () =>
+            {
+                void Load() => StartCoroutine(LoadAsync());
+                if (!show || !PodiumShow.On || !PodiumShow.Play(GetComponent<UIDocument>(), TitleSaveInfo.ReadPodium(save), Load)) Load();
+            }, 0.25f);
             if (_radioSrc != null) StartCoroutine(FadeOutRadio(0.9f));
         }
 
@@ -1250,8 +1257,7 @@ namespace GameCore.TitleMenu
             if (_logo != null) Set(_logo, Prop.Opacity, 0f);
             if (_radio != null) Set(_radio, Prop.Opacity, 0f);
             foreach (var it in _main.items) Set(it.el, Prop.Opacity, 0f);
-            LastSessionLineupData lineup = ResolveStartupLineup();
-            TitleSplash.Show(GetComponent<UIDocument>(), default, lineup,
+            TitleSplash.Show(GetComponent<UIDocument>(), default,
                 onTitleImpact: () => { _holdRadio = false; if (_radioOn) NextTrack(); },
                 onFinished: () =>
                 {
@@ -1259,19 +1265,6 @@ namespace GameCore.TitleMenu
                     if (_holdRadio) { _holdRadio = false; if (_radioOn) NextTrack(); }
                     PlayIntro(false, -0.45f);
                 });
-        }
-
-        private LastSessionLineupData ResolveStartupLineup()
-        {
-            switch (SessionLineupTracker.DebugMode)
-            {
-                case LineupCinematicDebugMode.ForcePopulated:
-                    return SessionLineupTracker.DebugOverrideLineup ?? SessionLineupTracker.CreateDebugSampleLineup();
-                case LineupCinematicDebugMode.ForceEmptyRat:
-                    return new LastSessionLineupData();
-                default:
-                    return TitleSaveInfo.ReadLineup(_newest?.DataPath);
-            }
         }
 
         private void PlayIntro(bool fadeFromBlack, float shift = 0f)

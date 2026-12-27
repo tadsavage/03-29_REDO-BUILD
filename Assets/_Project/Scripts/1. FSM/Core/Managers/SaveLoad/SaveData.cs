@@ -25,8 +25,8 @@ public class SaveData
 
     public List<EmployeeRecord> employeeRecords = new();
 
-    // Last play session's per-employee WQ completions & underlying score for the startup lineup
-    // cinematic. Absent in older saves (empty entries → fallback check or empty-roster rat scene).
+    // What everybody did in the last play session, for the podium between the title menu and the game (TitleSaveInfo.ReadPodium).
+    // Saves without it use the day's numbers on the employee records.
     public LastSessionLineupData lastSessionLineup = new();
 
     // Per-lane operational config (max stack, usage, FIFO/LIFO). Empty in older saves.
@@ -151,6 +151,8 @@ public class SaveData
     public PestState pests = new();
     /// <summary>The fire that burns, or what the last ones left (<see cref="FireService"/>).</summary>
     public FireState fire = new();
+    /// <summary>Daily awards and company records (<see cref="AwardService"/>).</summary>
+    public AwardBook awards = new();
 
     // Ammonia cooling: the units on the roof, room temperatures and settings, stock's time in the cold (CoolingService).
     public CoolingState cooling = new();

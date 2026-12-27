@@ -73,6 +73,7 @@ namespace GameCore.Hud
                 case "objectives": DailyObjectivesHud.Toggle(); break;
                 case "skills": SkillTreeUI.Toggle(); break;
                 case "treats": TreatsUI.Toggle(); break;
+                case "awards": AwardsUI.Toggle(); break;
                 case "vending": VendingUI.Toggle(); break;
                 case "maintenance": MaintenanceUI.Toggle(); break;
                 case "pests": PestUI.Toggle(); break;
@@ -100,6 +101,7 @@ namespace GameCore.Hud
                 case "objectives": return DailyObjectivesHud.IsShown;
                 case "skills": return SkillTreeUI.Shown;
                 case "treats": return TreatsUI.Shown;
+                case "awards": return AwardsUI.Shown;
                 case "vending": return VendingUI.Shown;
                 case "maintenance": return MaintenanceUI.Shown;
                 case "pests": return PestUI.Shown;

@@ -965,6 +965,7 @@ public static partial class TitleMenuSceneBuilder
         // (native crash in GPUResidentDrawer.PostPostLateUpdate, 2026-12-07). The game presets have it off too.
         var grd = uso.FindProperty("m_GPUResidentDrawerMode");
         if (grd != null) grd.intValue = 0;
+        uso.FindProperty("m_SupportsLightCookies").boolValue = true;      // the mirror balls of the awards show
         uso.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(urp);
         AssetDatabase.SaveAssets();

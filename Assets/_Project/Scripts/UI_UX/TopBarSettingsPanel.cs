@@ -135,6 +135,12 @@ public class TopBarSettingsPanel : MonoBehaviour
             var manager = new Button(AvatarCreatorStage.OpenInGame) { name = "ig-btn-manager-look", text = "EDIT MANAGER APPEARANCE" };
             foreach (var c in _igBtnWarehouseMaterial.GetClasses()) manager.AddToClassList(c);
             par.Insert(par.IndexOf(_igBtnLevelShow) + 1, manager);
+
+            // The podium before the game.
+            var podium = new Button { name = "ig-btn-podium", text = PodiumShow.SettingText };
+            foreach (var c in _igBtnWarehouseMaterial.GetClasses()) podium.AddToClassList(c);
+            podium.clicked += () => { PodiumShow.On = !PodiumShow.On; podium.text = PodiumShow.SettingText; GameCore.Hud.HudFx.Sound("UIClick"); };
+            par.Insert(par.IndexOf(manager) + 1, podium);
             // They do not fit in one line: two by two.
             par.style.flexWrap = Wrap.Wrap; par.style.height = StyleKeyword.Auto; par.style.justifyContent = Justify.SpaceBetween;
             foreach (var child in par.Children())

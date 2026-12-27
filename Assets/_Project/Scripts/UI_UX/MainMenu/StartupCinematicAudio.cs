@@ -157,6 +157,41 @@ public static class StartupCinematicAudio
         return MakeClip(isMvp ? "LineupMvpHit" : "LineupWhooshHit", data);
     }
 
+    /// <summary>A handful of people going "boooo": buzzing voices that slide down, through the two resonances of an "oo".</summary>
+    public static AudioClip CreateBoo(float duration = 2.4f)
+    {
+        int n = Mathf.Max(1, Mathf.RoundToInt(duration * SampleRate));
+        var data = new float[n];
+        var rng = new System.Random(4242);
+        const int Voices = 9;
+        for (int v = 0; v < Voices; v++)
+        {
+            float pitch = Mathf.Lerp(95f, 230f, (float)rng.NextDouble()), start = (float)rng.NextDouble() * 0.45f, phase = (float)rng.NextDouble(), wobble = 4f + (float)rng.NextDouble() * 2.5f;
+            float a1 = 0f, a2 = 0f, b1 = 0f, b2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SampleRate - start;
+                if (t < 0f) continue;
+                float left = duration - start - t, u = t / (duration - start);
+                phase += pitch * Mathf.Lerp(1.12f, 0.82f, u) * (1f + 0.012f * Mathf.Sin(t * wobble * 6.283f)) / SampleRate;
+                float buzz = (phase - Mathf.Floor(phase)) * 2f - 1f + ((float)rng.NextDouble() - 0.5f) * 0.15f;
+                float lo = Ring(buzz, 330f, 0.985f, ref a1, ref a2), hi = Ring(buzz, 760f, 0.98f, ref b1, ref b2);
+                data[i] += (lo + hi * 0.45f) * Mathf.Clamp01(t / 0.12f) * Mathf.Clamp01(left / 0.6f);
+            }
+        }
+        float peak = 0.0001f;
+        foreach (float s in data) peak = Mathf.Max(peak, Mathf.Abs(s));
+        for (int i = 0; i < n; i++) data[i] = data[i] / peak * 0.8f;
+        return MakeClip("PodiumBoo", data);
+    }
+
+    private static float Ring(float x, float hz, float r, ref float y1, ref float y2)
+    {
+        float y = (1f - r) * x + 2f * r * Mathf.Cos(6.2831853f * hz / SampleRate) * y1 - r * r * y2;
+        y2 = y1; y1 = y;
+        return y;
+    }
+
     /// <summary>Brassy stadium horn chord stab for the MVP finale.</summary>
     public static AudioClip CreateMvpFanfare(float duration = 2.1f)
     {
@@ -260,6 +295,43 @@ public static class StartupCinematicAudio
             }
         }
         return MakeClip("LineupRatScurry", data);
+    }
+
+    /// <summary>Eight seconds of disco that loops: kick on every beat, open hat between, clap on two and four, octave bass, chord stabs. 120 beats a minute.</summary>
+    public static AudioClip CreateDiscoLoop()
+    {
+        const float beat = 0.5f;
+        int n = Mathf.RoundToInt(16 * beat * SampleRate);
+        var data = new float[n];
+        var rng = new System.Random(1977);
+        float[] roots = { 55.00f, 43.65f, 65.41f, 49.00f };                        // A minor, F, C, G: one bar each
+        float[][] chords = { new[] { 220f, 261.63f, 329.63f }, new[] { 220f, 261.63f, 349.23f }, new[] { 196f, 261.63f, 329.63f }, new[] { 196f, 246.94f, 293.66f } };
+        void Add(float at, float length, System.Func<float, float> f)
+        {
+            int from = Mathf.RoundToInt(at * SampleRate), len = Mathf.RoundToInt(length * SampleRate);
+            for (int i = 0; i < len; i++) { float t = i / (float)SampleRate; data[(from + i) % n] += f(t) * Mathf.Min(1f, t * 400f) * Mathf.Min(1f, (length - t) * 200f); }
+        }
+        float Saw(float hz, float t) { float p = hz * t % 1f; return p * 2f - 1f; }
+        for (int b = 0; b < 16; b++)
+        {
+            float at = b * beat; int bar = b / 4; float root = roots[bar]; var chord = chords[bar];
+            Add(at, 0.24f, t => Mathf.Sin(2f * Mathf.PI * (48f * t + 3.2f * (1f - Mathf.Exp(-t * 32f)))) * Mathf.Exp(-t * 13f) * 0.62f);
+            float last = 0f;
+            Add(at + 0.25f, 0.16f, t => { float w = (float)(rng.NextDouble() * 2.0 - 1.0), h = w - last; last = w; return h * Mathf.Exp(-t * 20f) * 0.13f; });
+            if (b % 2 == 1) Add(at, 0.18f, t => (float)(rng.NextDouble() * 2.0 - 1.0) * (Mathf.Exp(-t * 26f) + (t > 0.02f ? Mathf.Exp(-(t - 0.02f) * 34f) * 0.6f : 0f)) * 0.17f);
+            for (int e = 0; e < 2; e++)
+            {
+                float hz = root * (e == 0 ? 1f : 2f), low = 0f;
+                Add(at + e * 0.25f, 0.21f, t => { low += (Saw(hz, t) - low) * 0.16f; return low * Mathf.Exp(-t * 6f) * 0.52f; });
+            }
+            if (b % 4 is 0 or 3 || b % 8 == 2)
+            {
+                float low = 0f;
+                Add(at + 0.25f, 0.17f, t => { float v = 0f; foreach (float hz in chord) v += Saw(hz * 2f, t) + Saw(hz * 2.008f, t); low += (v / 6f - low) * 0.4f; return low * Mathf.Exp(-t * 11f) * 0.30f; });
+            }
+        }
+        for (int i = 0; i < n; i++) data[i] = (float)System.Math.Tanh(data[i] * 1.15f) * 0.85f;
+        return MakeClip("PodiumDisco", data);
     }
 
     private static float SmoothStep(float a, float b, float x)

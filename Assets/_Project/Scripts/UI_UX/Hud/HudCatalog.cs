@@ -70,6 +70,7 @@ namespace GameCore.Hud
                 A("treats", "Treats", "donuts, pizza, family day", "Hud", "bar_treats"),
                 A("vending", "Vending", "snacks: order, profit, mood", "Hud", "bar_vending"),
                 A("maintenance", "Maintenance", "machines, PMs and repairs", "Hud", "bar_maintenance"),
+                A("awards", "Records & awards", "best days, daily winners", "Hud", "bar_awards"),
                 A("survey", "Survey", "what they really think", "Hud", "bar_survey"),
                 A("pests", "Pest control", "rats and the exterminator", "Hud", "bar_pests"),
                 A("aod", "Wardrobe", "outfits", "Hud", "bar_aod")),

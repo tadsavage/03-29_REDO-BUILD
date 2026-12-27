@@ -582,6 +582,7 @@ public class PlacementSystem : MonoBehaviour
         save.pests = PestService.Capture();
         save.sanitation = MessService.Capture();
         save.fire = FireService.Capture();
+        save.awards = AwardService.Capture();
         save.maintenance = MaintenanceService.Capture();
         save.cooling = CoolingService.Capture();
         save.skylights = GameCore.Building.Roof.Skylights.Capture();
@@ -700,7 +701,7 @@ public class PlacementSystem : MonoBehaviour
         if (FormerEmployeeArchive.HasInstance)
             save.formerEmployees = FormerEmployeeArchive.Instance.Snapshot();
 
-        // Last-session lineup data for the pro-sports startup cinematic.
+        // The last play session, for the podium in the title menu.
         save.lastSessionLineup = SessionLineupTracker.CaptureForSave();
 
         // ── MHE OPERATOR CARRIED-PALLET PERSISTENCE ──────────────────────────
@@ -723,12 +724,13 @@ public class PlacementSystem : MonoBehaviour
     {
         var tools = FindAnyObjectByType<PlacementStateMachine>();
         FireService.Restore(null);
+        AwardService.Restore(null);
         MessService.Restore(null);
         MaintenanceService.Restore(null);
         CoolingService.Clear();   // back once the walls and the roof of the save stand
         GameCore.Building.Roof.Skylights.Clear();
         if (tools != null) { tools.CancelAll(); tools.History?.Clear(); }   // nothing half drawn survives a load, and nothing from before it can be undone
-        SessionLineupTracker.ResetSession();
+        SessionLineupTracker.ResetSession(save.lastSessionLineup);
         // Employee world banners belong to the session that opened them. A load rebuilds the HUD and the staff, so a card left
         // up from before the load can be stranded on screen, swallowing clicks and camera drags. Clear them all first.
         EmployeeWorldBanners.Existing?.HideAll();
@@ -1174,6 +1176,7 @@ public class PlacementSystem : MonoBehaviour
         MaintenanceService.Restore(save.maintenance);
         MessService.Restore(save.sanitation);   // after the rooms: a blocked toilet is one of theirs
         FireService.Restore(save.fire);
+        AwardService.Restore(save.awards);
 
         // ── RESTORE TRUCK YARD ───────────────────────────────────────────────
         // Respawn all saved trucks at their exact saved transforms. DockSlots are already

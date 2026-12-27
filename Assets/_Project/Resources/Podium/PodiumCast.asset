@@ -1,0 +1,112 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e138f842cc4986c4aa16937aa25c8702, type: 3}
+  m_Name: PodiumCast
+  m_EditorClassIdentifier: GameCore.Simulation::PodiumCast
+  entries:
+  - role: 5
+    female: 0
+    models:
+    - {fileID: 6298834174758672602, guid: f597f1dcbb9164a4dbd208a4d876ae4d, type: 3}
+  - role: 5
+    female: 1
+    models:
+    - {fileID: 1902560445004585836, guid: 1ff675a9d7662474d8d3ef3406a8bbc9, type: 3}
+  - role: 6
+    female: 0
+    models:
+    - {fileID: 8214505089139217242, guid: a37846151c2b16c4194e97c5b14e2fcb, type: 3}
+  - role: 6
+    female: 1
+    models:
+    - {fileID: 1859758781311065194, guid: dc1f64e223f359f4ea5a04a2e298df00, type: 3}
+  - role: 7
+    female: 0
+    models:
+    - {fileID: 1532020556118192233, guid: 4d343708bdd39564aa5d01ec80d3ecdb, type: 3}
+  - role: 7
+    female: 1
+    models:
+    - {fileID: 7742280318673001730, guid: 8ea9df9358de39c46bb90fdab400c3eb, type: 3}
+  - role: 8
+    female: 0
+    models:
+    - {fileID: 7620271021023955913, guid: e7731e319bf5d884289e05d643be0d5f, type: 3}
+  - role: 8
+    female: 1
+    models:
+    - {fileID: 4607409748621003327, guid: e1f25da782070d442854da6dc2435386, type: 3}
+  - role: 9
+    female: 0
+    models:
+    - {fileID: 817718357453161023, guid: b5448b89dfe30d6418a0776272ea153b, type: 3}
+  - role: 9
+    female: 1
+    models:
+    - {fileID: 6611552144811947126, guid: 30e84e341120cb041b7fe4933fbd4e53, type: 3}
+  - role: 10
+    female: 0
+    models:
+    - {fileID: 8214505089139217242, guid: a37846151c2b16c4194e97c5b14e2fcb, type: 3}
+  - role: 10
+    female: 1
+    models:
+    - {fileID: 1859758781311065194, guid: dc1f64e223f359f4ea5a04a2e298df00, type: 3}
+  - role: 11
+    female: 0
+    models:
+    - {fileID: 8772185892445538940, guid: 97211c984f99db543b6c70bd84803d87, type: 3}
+  - role: 11
+    female: 1
+    models:
+    - {fileID: 3519552005533136172, guid: a5db326fa30f62c4a99b7f41b97cbf96, type: 3}
+  - role: 12
+    female: 0
+    models:
+    - {fileID: 6298834174758672602, guid: f597f1dcbb9164a4dbd208a4d876ae4d, type: 3}
+  - role: 12
+    female: 1
+    models:
+    - {fileID: 1902560445004585836, guid: 1ff675a9d7662474d8d3ef3406a8bbc9, type: 3}
+  - role: 13
+    female: 0
+    models:
+    - {fileID: 6374369181962106909, guid: 970393d6aa0d39a459753be9d83dd6a3, type: 3}
+  - role: 13
+    female: 1
+    models:
+    - {fileID: 2022251859081974265, guid: 86450d995633d0d4e9c6c938c2c2ca1d, type: 3}
+  - role: 14
+    female: 0
+    models:
+    - {fileID: 8772185892445538940, guid: 97211c984f99db543b6c70bd84803d87, type: 3}
+  - role: 14
+    female: 1
+    models:
+    - {fileID: 5461349201993334166, guid: 5e88427156fbaef4b8e8da2431bb7e25, type: 3}
+  - role: 15
+    female: 0
+    models:
+    - {fileID: 6298834174758672602, guid: f597f1dcbb9164a4dbd208a4d876ae4d, type: 3}
+  - role: 15
+    female: 1
+    models:
+    - {fileID: 1902560445004585836, guid: 1ff675a9d7662474d8d3ef3406a8bbc9, type: 3}
+  - role: 16
+    female: 0
+    models:
+    - {fileID: 6298834174758672602, guid: f597f1dcbb9164a4dbd208a4d876ae4d, type: 3}
+  - role: 16
+    female: 1
+    models:
+    - {fileID: 1902560445004585836, guid: 1ff675a9d7662474d8d3ef3406a8bbc9, type: 3}
+  idle: {fileID: 9100000, guid: 3fc09cb0debdc1643af46f5a9ad12811, type: 2}

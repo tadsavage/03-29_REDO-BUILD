@@ -341,6 +341,7 @@ public class ShiftDutyService : MonoBehaviour
                 {
                     if (home || !ShiftClock.ShouldBeWorking(r, m)) continue;
                     r.minutesWorkedToday++;
+                    SessionLineupTracker.MinuteWorked(r);
                     if (ShiftClock.InOvertime(r, m)) r.overtimeMinutesToday++;
                 }
             }
@@ -846,6 +847,7 @@ public class ShiftDutyService : MonoBehaviour
 
     private void OnNewDay(int day)
     {
+        AwardService.DayEnded(day - 1);   // before the loop below puts the day's counters back to zero
         foreach (var e in EmployeeRegistry.Instance.All)
         {
             var r = e != null ? e.Record : null;

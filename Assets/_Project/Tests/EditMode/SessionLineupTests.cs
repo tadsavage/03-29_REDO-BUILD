@@ -114,34 +114,71 @@ public class SessionLineupTests
         Assert.AreEqual(0, loaded.lastSessionLineup.entries.Count);
     }
 
-    [Test]
-    public void TitleSaveInfo_ReadLineup_ReadsSavedLineupFromFile()
+    private static EmployeeRecord Person(string guid, string name) => new() { employeeGuid = guid, employeeName = name, role = EmployeeRole.ReachTruckOperator, career = new EmployeeCareer() };
+
+    private static List<PodiumPerson> Read(SaveData save)
     {
-        string path = Path.Combine(Path.GetTempPath(), $"lineup_test_{System.Guid.NewGuid():N}.json");
+        string path = Path.Combine(Path.GetTempPath(), $"podium_test_{System.Guid.NewGuid():N}.json");
+        try { File.WriteAllText(path, JsonUtility.ToJson(save)); return TitleSaveInfo.ReadPodium(path); }
+        finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    [Test]
+    public void ReadPodium_UsesTheSession_AndOnlyPeopleStillOnStaff()
+    {
+        var save = new SaveData { employeeRecords = new List<EmployeeRecord> { Person("e1", "Still Here"), Person("e3", "Hired Later") } };
+        save.lastSessionLineup = new LastSessionLineupData { version = 2, entries = new List<EmployeeSessionStats>
+        {
+            new() { employeeGuid = "e1", employeeName = "Still Here", wqTasksCompleted = 22, minutes = 300, pallets = 21, work = 25f, notes = new List<EmployeeCareer.CareerEvent> { new() { day = 2, text = "Reached level 3", kind = 1 } } },
+            new() { employeeGuid = "e2", employeeName = "Fired Since", wqTasksCompleted = 90, minutes = 300 },
+        } };
+        var crew = Read(save);
+        Assert.AreEqual(2, crew.Count);
+        Assert.AreEqual("Still Here", crew[0].rec.employeeName);
+        Assert.AreEqual(22, crew[0].jobs); Assert.AreEqual(300, crew[0].minutes); Assert.AreEqual(21, crew[0].pallets); Assert.AreEqual(25f, crew[0].work);
+        Assert.AreEqual("Reached level 3", crew[0].notes[0].text);
+        Assert.AreEqual(0, crew[1].minutes);
+    }
+
+    [Test]
+    public void ReadPodium_OldSave_UsesTheDay()
+    {
+        var r = Person("e1", "Old Timer");
+        r.minutesWorkedToday = 200; r.career.tasksToday = 7; r.career.palletsToday = 6;
+        r.career.history.Add(new EmployeeCareer.CareerEvent { day = 4, text = "Reached level 2" }); r.career.history.Add(new EmployeeCareer.CareerEvent { day = 1, text = "Hired" });
+        var save = new SaveData { employeeRecords = new List<EmployeeRecord> { r } };
+        save.time.day = 4;
+        save.lastSessionLineup.entries.Add(new EmployeeSessionStats { employeeGuid = "e1", wqTasksCompleted = 99 });   // version 0: jobs only
+        var p = Read(save)[0];
+        Assert.AreEqual(7, p.jobs); Assert.AreEqual(200, p.minutes); Assert.AreEqual(7f, p.work); Assert.AreEqual(1, p.notes.Count);
+    }
+
+    [Test]
+    public void ReadPodium_NoSaveOrBroken_IsNobody()
+    {
+        Assert.AreEqual(0, TitleSaveInfo.ReadPodium(null).Count);
+        Assert.AreEqual(0, TitleSaveInfo.ReadPodium("Z:/not/there.json").Count);
+        Assert.AreEqual(0, Read(new SaveData()).Count);
+    }
+
+    [Test]
+    public void ShortSession_KeepsTheOneTheSaveHad()
+    {
+        var before = SessionLineupTracker.CreateDebugSampleLineup();
+        var r = Person("emp-9", "Pat");
         try
         {
-            var save = new SaveData
-            {
-                lastSessionLineup = new LastSessionLineupData
-                {
-                    entries = new List<EmployeeSessionStats>
-                    {
-                        new() { employeeGuid = "e1", employeeName = "MVP Worker", role = EmployeeRole.OrderSelector, wqTasksCompleted = 22, underlyingScore = 22 },
-                    }
-                }
-            };
-            File.WriteAllText(path, JsonUtility.ToJson(save));
-
-            var read = TitleSaveInfo.ReadLineup(path);
-            Assert.IsTrue(read.HasPerformers);
-            Assert.AreEqual(1, read.entries.Count);
-            Assert.AreEqual("MVP Worker", read.entries[0].employeeName);
-            Assert.AreEqual(22, read.entries[0].wqTasksCompleted);
+            SessionLineupTracker.ResetSession(before);
+            for (int i = 0; i < SessionLineupTracker.RealSession - 1; i++) SessionLineupTracker.MinuteWorked(r);
+            Assert.AreSame(before, SessionLineupTracker.CaptureForSave());
+            SessionLineupTracker.MinuteWorked(r); SessionLineupTracker.Worked(r, 3f); SessionLineupTracker.Moved(r, 2, 0);
+            var now = SessionLineupTracker.CaptureForSave();
+            Assert.AreNotSame(before, now);
+            Assert.AreEqual(2, now.version);
+            var e = now.entries.Find(x => x.employeeGuid == "emp-9");
+            Assert.AreEqual(60, e.minutes); Assert.AreEqual(3f, e.work); Assert.AreEqual(2, e.pallets);
         }
-        finally
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
+        finally { SessionLineupTracker.ResetSession(); }
     }
 
     [Test]

@@ -696,6 +696,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         right.Add(ScheduleSection(r, group));
         right.Add(PaySection(r, c));
         if (HrService.Active || r.hr?.sheets?.Count > 0) right.Add(HrSection(r));
+        right.Add(AwardsSection(c));
         right.Add(HistorySection(r, c));
 
         if (group != Group.Former) _profileScroll.Add(ActionsSection(e));
@@ -1146,6 +1147,27 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
             s.Add(b);
         }
         if (f.sheets.Count == 0) s.Add(Txt("Nothing in here. Yet.", 13, Dim));
+        return s;
+    }
+
+    private VisualElement AwardsSection(EmployeeCareer c)
+    {
+        int n = c.awards?.Count ?? 0;
+        var s = Section("AWARDS", n == 0 ? null : $"{n}");
+        if (n == 0) s.Add(Txt("Nothing on the shelf yet.", 13, Dim));
+        for (int i = n - 1; i >= Mathf.Max(0, n - 6); i--)
+        {
+            var a = c.awards[i];
+            var row = new VisualElement { style = { marginTop = 6f } };
+            row.Add(Txt($"{AwardRules.Title(a.kind)}  ·  {GameWeek.Label(a.day)}", 13, new Color(1f, 0.80f, 0.28f), bold: true));
+            var t = Txt(a.text, 13, Ink);
+            t.style.whiteSpace = WhiteSpace.Normal;
+            row.Add(t);
+            s.Add(row);
+        }
+        var all = JobTalkUI.Btn("All records and awards", JobTalkUI.Plain, AwardsUI.Open);
+        all.style.height = 32f; ReadableFont.Apply(all, true, 14);
+        s.Add(all);
         return s;
     }
 

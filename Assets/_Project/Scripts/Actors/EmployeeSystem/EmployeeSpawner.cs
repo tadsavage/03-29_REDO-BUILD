@@ -751,12 +751,24 @@ private static GameObject _buyerAvatarFemale;
 
 private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, string employeeGuid)
     {
+        var pool = FixedPoolFor(role, gender);
+        if (pool == null || pool.Length == 0) return null;
+        if (pool.Length == 1) return pool[0];
+
+        int seed  = ModularAvatarAssembler.StableSeed(employeeGuid);
+        int index = ((seed % pool.Length) + pool.Length) % pool.Length;
+        return pool[index];
+    }
+
+    /// <summary>The one-piece models for this job and gender, or null = the modular avatar. (PodiumCast copies them for the title menu.)</summary>
+    public GameObject[] FixedPoolFor(EmployeeRole role, EmployeeGender gender)
+    {
         // Each pool is split by gender so the picked model always matches the employee's actual
         // gender — a female-named hire never ends up with the male body (the bug Tad reported).
         // "Random" means random among that gender's own variants (today just one per gender; room
         // to grow later as more variants get added), never a coin flip on which gender shows up.
         bool female = gender == EmployeeGender.Female;
-        GameObject[] pool = role switch
+        return role switch
         {
             // HR shares the Boss look (2026-09-21, Tad's ask) — both are office/management staff.
             EmployeeRole.Boss or EmployeeRole.HR
@@ -794,13 +806,6 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
             _ => PoolOrSingle(female ? _workerAvatarModelPoolFemale : _workerAvatarModelPoolMale,
                     female ? _workerFemaleAvatarModel : _workerMaleAvatarModel),
         };
-
-        if (pool == null || pool.Length == 0) return null;
-        if (pool.Length == 1) return pool[0];
-
-        int seed  = ModularAvatarAssembler.StableSeed(employeeGuid);
-        int index = ((seed % pool.Length) + pool.Length) % pool.Length;
-        return pool[index];
     }
 
     /// <summary>True once AvatarPartLibrary has at least one WORKING "body" part for this gender —
@@ -902,7 +907,7 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
     /// ships on its own root, which are meant for the model to drive itself standalone and would
     /// otherwise conflict with the worker's own NavMeshAgent/AiNavigation once this is parented on
     /// as a visual-only overlay.</summary>
-    private static void StripForeignLocomotion(GameObject avatar)
+    internal static void StripForeignLocomotion(GameObject avatar)
     {
         // Wander script first — it RequireComponents CharacterController, so Unity refuses to
         // remove the controller while the script is still attached to the same GameObject.

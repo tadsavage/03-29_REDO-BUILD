@@ -395,3 +395,10 @@ Numbers in `FireRules`. Off in HAL blocks.
 - Up to 3 people fight, 4 squares per extinguisher, full again the next morning. 3% per square to get hurt, double over 60 risk.
 - 911 after 5 minutes, at once for chemicals and the roof. $1,200 a visit, $10,000 with chemicals; an ambulance trip is $500 on top of the medical bill.
 - After it: Safe -5 for everybody there. Appreciated +5 for whoever fought it, +10 if they put it out before the fire department.
+
+## Podium and daily awards (built 2026-12-26)
+
+- Score = work per hour against the normal for the job, scaled by the hours worked (full weight from 8 h), plus points for deeds from the Staff File (a fire put out counts most). Pace counts up to 3x normal. Jobs paid by the hour count as 0.8 of normal.
+- Session for the podium: at least 60 worked minutes in total, else the save keeps the previous one.
+- Daily awards at midnight need 120 minutes worked; Most Pallets at least 3, Most Cases at least 10. The list keeps 60 days, records stay for good.
+- Awards change no feelings, pay or levels.

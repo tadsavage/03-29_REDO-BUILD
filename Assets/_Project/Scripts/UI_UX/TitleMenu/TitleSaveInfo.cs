@@ -166,54 +166,53 @@ namespace GameCore.TitleMenu
             return best;
         }
 
+        [Serializable] private class PodiumTime { public int day; }
         [Serializable]
-        private class LineupOnlySave
+        private class PodiumSave
         {
             public LastSessionLineupData lastSessionLineup;
             public List<EmployeeRecord> employeeRecords;
+            public PodiumTime time;
         }
 
-        /// <summary>
-        /// Reads only the <c>lastSessionLineup</c> block (falling back to <c>employeeRecords</c> for
-        /// legacy saves written before lineup tracking existed) so the startup cinematic can display
-        /// the top 5 performers and MVP without loading the game scene.
-        /// Returns an empty <see cref="LastSessionLineupData"/> if missing, corrupt, or no save exists.
-        /// </summary>
-        public static LastSessionLineupData ReadLineup(string dataPath)
+        /// <summary>Everybody on staff in this save with what they did in its last play session, for the podium. Saves from before that was counted: the day's
+        /// numbers. Empty = nobody works there, no save, or a broken one.</summary>
+        public static List<PodiumPerson> ReadPodium(string dataPath)
         {
-            if (string.IsNullOrEmpty(dataPath) || !File.Exists(dataPath))
-                return new LastSessionLineupData();
+            var list = new List<PodiumPerson>();
+            if (string.IsNullOrEmpty(dataPath) || !File.Exists(dataPath)) return list;
             try
             {
-                string text = File.ReadAllText(dataPath);
-                var parsed = JsonUtility.FromJson<LineupOnlySave>(text);
-                if (parsed?.lastSessionLineup != null && parsed.lastSessionLineup.entries != null && parsed.lastSessionLineup.entries.Count > 0)
-                    return parsed.lastSessionLineup;
-
-                if (parsed?.employeeRecords != null && parsed.employeeRecords.Count > 0)
+                var save = JsonUtility.FromJson<PodiumSave>(File.ReadAllText(dataPath));
+                if (save?.employeeRecords == null) return list;
+                var session = new Dictionary<string, EmployeeSessionStats>();
+                if (save.lastSessionLineup is { version: >= 2, entries: not null })
+                    foreach (var e in save.lastSessionLineup.entries) if (e != null && !string.IsNullOrEmpty(e.employeeGuid)) session[e.employeeGuid] = e;
+                foreach (var r in save.employeeRecords)
                 {
-                    var fallback = new LastSessionLineupData();
-                    for (int i = 0; i < parsed.employeeRecords.Count; i++)
+                    if (!PodiumRules.CanStand(r)) continue;
+                    if (session.Count == 0) { list.Add(AwardService.Today(r, save.time?.day ?? 0)); FillWork(list[^1]); continue; }
+                    var p = new PodiumPerson { rec = r };
+                    if (session.TryGetValue(r.employeeGuid, out var s))
                     {
-                        var r = parsed.employeeRecords[i];
-                        if (r == null || string.IsNullOrEmpty(r.employeeGuid)) continue;
-                        fallback.entries.Add(new EmployeeSessionStats
-                        {
-                            employeeGuid = r.employeeGuid,
-                            employeeName = string.IsNullOrEmpty(r.employeeName) ? "WAREHOUSE PRO" : r.employeeName,
-                            role = r.role,
-                            wqTasksCompleted = r.career != null ? r.career.tasksToday : 0,
-                            underlyingScore = r.career != null ? r.career.tasksToday : 0,
-                        });
+                        p.minutes = s.minutes; p.jobs = s.wqTasksCompleted; p.pallets = s.pallets; p.cases = s.cases; p.work = s.work;
+                        if (s.notes != null) p.notes = s.notes;
                     }
-                    return fallback;
+                    list.Add(p);
                 }
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[TitleMenu] Could not read lineup from save: {e.Message}");
+                Debug.LogWarning($"[TitleMenu] Could not read the crew from the save: {e.Message}");
+                list.Clear();
             }
-            return new LastSessionLineupData();
+            return list;
+        }
+
+        /// <summary>Experience of the day was not kept before 2026-12-26: what the finished jobs were worth.</summary>
+        private static void FillWork(PodiumPerson p)
+        {
+            if (p.work <= 0f) p.work = p.jobs * (p.rec.role == EmployeeRole.OrderSelector ? GrowthRules.TaskXp(GameCore.Labor.WorkTaskType.OrderSelect) : 1f);
         }
     }
 }
