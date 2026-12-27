@@ -1179,7 +1179,7 @@ public static partial class TitleMenuSceneBuilder
         {
             m.EnableKeyword("_EMISSION");
             m.SetColor("_EmissionColor", emission.Value);
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;   // with None, URP switches the glow off when the material is saved
         }
         m.enableInstancing = true;
         EditorUtility.SetDirty(m);
