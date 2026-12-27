@@ -3981,9 +3981,12 @@ private static void ApplyLilitaFont(VisualElement el)
             const float keep = 120f;
             float ww = _tlWorldSize.x * _tlScale, wh = _tlWorldSize.y * _tlScale;
             _tlPan.x = Mathf.Clamp(_tlPan.x, labelW + keep - ww, labelW);
-            // Vertical: the grid can't be pulled down off the header, and if every door fits in the window
-            // it can't move at all; otherwise it scrolls only until the last door's bottom meets the window's.
-            _tlPan.y = Mathf.Clamp(_tlPan.y, Mathf.Min(headerH, vpH - wh), headerH);
+            // Vertical: the grid can't be pulled down off the header. It scrolls until the last door's bottom meets
+            // the window's, or further by what zooming in has added, so the door under the mouse can stay there
+            // even when every door fits. Fully zoomed out that extra is nothing.
+            float zoomedIn = _tlScale - TimelineMinScale;
+            float zoomRoom = (_tlWorldSize.y + TimelineHeaderTotal) * zoomedIn;
+            _tlPan.y = Mathf.Clamp(_tlPan.y, Mathf.Min(headerH - zoomRoom, vpH - wh), headerH);
         }
 
         ApplyTimelineClips();
@@ -4018,18 +4021,18 @@ private static void ApplyLilitaFont(VisualElement el)
         _tlLabelClip.style.width = labelW; _tlLabelClip.style.bottom = 0;
     }
 
-    /// <summary>Zooms by <paramref name="factor"/>. Horizontally it zooms about the cursor, so whatever is
-    /// under the cursor stays under it. Vertically the wheel is locked: the row at the top edge of the
-    /// grid stays at the top edge (just under the header), so zooming never slides lanes under the bar.
-    /// Middle-drag panning is what moves the grid up and down.</summary>
+    /// <summary>Zooms by <paramref name="factor"/> about the cursor, both ways: the door and the hour under it stay
+    /// under it. The header and the door names grow with the zoom, so a cursor on (or just beside) them holds the
+    /// grid's edge instead, and what it points at is never pushed underneath them.</summary>
     private void ZoomTimelineAt(Vector2 viewportPoint, float factor)
     {
         float s0 = _tlScale;
         float s1 = Mathf.Clamp(s0 * factor, TimelineMinScale, TimelineMaxScale);
         if (Mathf.Approximately(s0, s1)) return;
-        float worldX = (viewportPoint.x - _tlPan.x) / s0;
-        float worldYAtTop = (TimelineHeaderTotal * s0 - _tlPan.y) / s0;   // grid row sitting at the header's lower edge
-        _tlPan = new Vector2(viewportPoint.x - worldX * s1, TimelineHeaderTotal * s1 - worldYAtTop * s1);
+        var corner = new Vector2(NewSchedulerDoorLabelWidth, TimelineHeaderTotal);   // the grid's top-left corner at zoom 1
+        Vector2 from = Vector2.Max(viewportPoint, corner * s0);
+        Vector2 to = Vector2.Max(viewportPoint, corner * s1);
+        _tlPan = to - (from - _tlPan) / s0 * s1;
         _tlScale = s1;
         _tlScaleInit = true;
         ApplyTimelineView();
