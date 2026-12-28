@@ -3099,9 +3099,19 @@ private DockSlot        _dock;
             economy.AdjustPartnershipLevel(AssignedShipment.SupplierId, 5,
                 $"PO {AssignedShipment.PONumber} got a door before the dwell clock penalized it");
         }
+        EarnDriverReputation("driver got a door on time");
 
         string gotDoor = _dock != null ? $" — {LogLinks.Door(_dock.DoorNumber, AssignedShipment.PONumber)}" : "";
         SystemsLogWindow.LogGuard($"{LogLinks.Po(AssignedShipment.PONumber)} got a door on time{gotDoor} — vendor standing improved.");
+    }
+
+    /// <summary>A little reputation for a supplier's driver treated well (Mr Savage, 2026-12-27). Nothing any more once he has
+    /// waited long enough to cost standing.</summary>
+    private void EarnDriverReputation(string what)
+    {
+        int gain = GameCore.Inventory.ReputationService.DriverGain(_inboundPenaltyTierApplied > 0);
+        if (GameCore.Services.ServiceLocator.TryGet(out GameCore.Inventory.ReputationService reputation) && reputation != null)
+            reputation.Add(gain, $"PO {AssignedShipment.PONumber}: {what}");
     }
 
     /// <summary>The warehouse's first "Standard" (Tad's naming) — a task-level time allowance the
@@ -3134,6 +3144,7 @@ private DockSlot        _dock;
                 $"PO {AssignedShipment.PONumber} — offloaded in {elapsedMinutes:0} of {allowedMinutes:0} " +
                 "min (beat the offload Standard)");
         }
+        EarnDriverReputation("unloaded fast");
 
         string atDoor = _dock != null ? LogLinks.Door(_dock.DoorNumber, AssignedShipment.PONumber) : "the door";
         SystemsLogWindow.LogSystem($"{LogLinks.Po(AssignedShipment.PONumber)} beat the offload Standard — " +

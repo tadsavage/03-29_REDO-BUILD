@@ -30,7 +30,8 @@ namespace GameCore.Inventory
     ///
     /// SCOPE, stated honestly: the design lists five inputs. FOUR are wired here because their events
     /// exist — orders shipped, orders fined for being late, orders cancelled, and (as of the Vendor
-    /// Partnership rework) a vendor's Partnership Level moving. Driver wait time at the dock and
+    /// Partnership rework) a vendor's Partnership Level going DOWN (never up: only good work earns
+    /// reputation, money must not buy it; Mr Savage, 2026-12-27). Driver wait time at the dock and
     /// contaminated product are NOT wired, because neither raises an event yet and authoring a
     /// handler for an event nobody sends is how this codebase grew its dead Overage / Shortage
     /// plumbing. They go in when the mechanic behind them does.
@@ -48,6 +49,11 @@ namespace GameCore.Inventory
         // Gains
         public const int PerfectOrderGain = 5;   // on time, 100% fill
         public const int OnTimeShortGain = 2;    // on time, but scratched
+
+        public const int DriverOnTimeGain = 1;   // a supplier's driver: a door on time, and once more for a fast unload
+
+        /// <summary>What one good turn for a supplier's driver earns: nothing once he has been kept waiting.</summary>
+        public static int DriverGain(bool keptWaiting) => keptWaiting ? 0 : DriverOnTimeGain;
 
         // Losses
         public const int LateOrderPenalty = 10;
@@ -215,12 +221,16 @@ namespace GameCore.Inventory
             => Add(-(order != null && order.CancelReputationCost > 0 ? order.CancelReputationCost : CancelledOrderPenalty),
                    $"order {order?.OrderId} was cancelled");
 
-        /// <summary>Rolls a per-vendor Partnership swing into the global score, damped by
-        /// PartnershipContributionWeight — reuses the existing Add() gain/loss/band-crossing pipeline
+        /// <summary>What a supplier's opinion does to the global score: letting one down costs half of what it cost with
+        /// them, pleasing one earns nothing here. Buying raises the supplier's own level, and that used to buy most of
+        /// a player's reputation.</summary>
+        public static int FromPartnership(int delta) => delta < 0 ? Mathf.RoundToInt(delta * PartnershipContributionWeight) : 0;
+
+        /// <summary>Rolls a lost bit of Vendor Partnership into the global score (see FromPartnership) — reuses the existing Add() gain/loss/band-crossing pipeline
         /// untouched, so OnReputationChanged and the UIToast band-crossing announcement continue to
         /// work exactly as they do today for order-driven changes.</summary>
         private void HandleVendorPartnershipChanged(string vendorId, int delta, string reason)
-            => Add(Mathf.RoundToInt(delta * PartnershipContributionWeight), $"vendor {vendorId} partnership: {reason}");
+            => Add(FromPartnership(delta), $"vendor {vendorId} partnership: {reason}");
 
         // ── Persistence ──────────────────────────────────────────────────────
 

@@ -7,10 +7,20 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-27: ONLY GOOD WORK EARNS REPUTATION - compiled 0 errors, EditMode 940/940, checked in Play by command, committed
+
+- His rule: money must not buy reputation. `ReputationService.FromPartnership` (tested): a supplier's level going UP adds nothing, going DOWN still costs half. Buying still raises that supplier's own level (+1 per $1,000). The text on ordering says "+N PARTNERSHIP" now.
+- Checked: $30,000 bought = supplier +30, reputation 0; supplier -20 = reputation -10; a complete order on time +5.
+- His call: supplier drivers count a little. A door on time +1, a fast unload +1 (`ReputationService.DriverGain`, tested; `TruckController.EarnDriverReputation`), nothing once the driver has waited 2 h (first penalty). Seen in Play with real trucks in Tug's building.
+- Reputation in blocks and saves from before this is not comparable. Not done: the new playtest in a NEW company that shows how slow the climb is now.
+- Text that is still wrong: going up a rung says "New suppliers will take your call", but suppliers are not locked by reputation.
+- The tutorial is ON HOLD (his words). Draft: `docs/superpowers/specs/2026-12-27-tutorial-design.md`, not approved, not committed.
+
 ## 2026-12-27: TUG'S WAREHOUSE, steps 2 and 3: RUSTY LOOK, PITCHED ROOF, FURGY - compiled 0 errors, EditMode 932/932, seen in Play, committed (branch `feat/tug-warehouse-look`)
 
 - `TugLook`: the pieces that came with the building carry "tug" in `PlacedObject.customData` (saved), one shader `TugOld` paints them by their place; whatever the player buys stays clean. Walls the game swaps (T, office window) inherit it. `TugRoof` = the pitched roof over the flat one, comes off when an outside wall changes or something stands on the roof. `TugYard` = junk + Furgy. All pictures: `Art/Tools/tug_look.py`; models `tug_junk.py`, `furgy.py`; barks `furgy_bark.py`.
 - Furgy (`TugDog`, numbers `TugDogRules`, tested) has no collider and no agent: nobody waits for a dog. Sleeps on the island behind the guard shack (9 pm to 6 am and naps), barks at trucks at most every 20 real s, jumps SIDEWAYS out of the way of anything that rolls (100 truck runs straight at him at 10 m/s, in curves and backing: 0 hits, closest 1.4 m; never across to the other side of a truck, else he sits tight), greets the boss in V.
+- **Way in (EditMode 933/933, seen in Play by simulated clicks, committed):** title menu > TUTORIAL > ENTER TUG'S WAREHOUSE. The menu sets `TugWarehouse.EnterNext` (never saved), `GameContext.Start` asks `TakeEntry()` once and loads the building; opening view = `TugWarehouse.Load`. No HAL challenge there (`AutoObserveSuppressed`), so slot 7 is not written; it starts again after that game is saved and loaded. The lessons will hang on this same button.
 - The starting save `TugWarehouse.json` is stored WITH the look. After changing the plan: build and store it again (step 1 below).
 - Same door test as before, whole day at 5x: done 11:57 (11:58 and 12:00 without the look), 4 deliveries + 4 pickups, no fines, no truck touched the junk. Median frame 28.7 ms in the Editor.
 - Gotchas: Blender's FBX exporter turns parts nested three deep (`bake_space_transform`): export them one level up and hang them on in code. A piece's object name differs between built and loaded ("Office Wall" / "OfficeWall(Clone)"): never recognise it by name. `Furgy.fbx` and `TugJunk.fbx` have Read/Write on; neither is in the walkable floor.

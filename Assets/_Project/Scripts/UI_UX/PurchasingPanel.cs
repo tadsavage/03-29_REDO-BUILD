@@ -3512,7 +3512,7 @@ public class PurchasingPanel : IUIPanel
                         // the initial button click, ahead of this same confirm dialog, which read as
                         // "thanks for your business" before the player had actually agreed to anything.
                         DispatchRewardFx.Play(_overlay, dispatchButton,
-                            $"THANKS FOR YOUR BUSINESS! +{partnershipGainPreview} REPUTATION GAIN");
+                            $"THANKS FOR YOUR BUSINESS! +{partnershipGainPreview} PARTNERSHIP");
                         CommitDispatchVendorOrder(vendor, deliveryFee);
                     },
                     onConfirmPreHide: () =>
