@@ -7,6 +7,19 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-27: LEVELS SLOWER WITH CATCH-UP, FEWER SUNGLASSES - compiled 0 errors, EditMode 942/942, leveling NOT seen in Play, committed
+
+- His aim: everybody reaches level 2 within a three day demo, later levels take longer. Cost 70, 120, 150, 180, then +30. Everybody gets 3 per full hour on the clock (12 h a day at most), work adds up to 12 a day, below the crew average x1.5 (`GrowthRules`, `GrowthService`, tested).
+- Assumes the demo is played at 3x (an hour = about 2.5 game days). The wheel (level 5) is out of the demo. Quests: `FUTURE_IDEAS.md`, not to be built yet.
+- Sunglasses: about 8% of the floor crew (`ModularAvatarAssembler.GlassesChance`), was 30%.
+
+## 2026-12-27: FEET STAY PLANTED WHEN PEOPLE STAND - compiled 0 errors, EditMode 940/940, measured in Play, committed
+
+- Cause: standing clips had "bake sideways movement into the pose" OFF and avatars apply no root motion, so the hips' sway was thrown away and the feet slid instead. ON now for `Idle.anim`, `ReceivingBasic.anim` and 17 mood clips (list `KeepSway` in `MoodClipLibraryBuilder`, so a rebuild keeps it).
+- Idle: feet 6.1 cm -> 2.3 / 2.8 cm, hips 0.7 -> 5.9 cm. Seen in Play by numbers (feet 2.1 / 2.4, hips 4.8). Watched by Mr Savage 2026-12-27: looks good.
+- Never turn it on for a clip that travels, turns, sits or lies down (walks, falls, Running, `DS_Drive`: tried, feet 41 cm). A new standing mood clip: measure first, then add its name to `KeepSway`.
+- Left: dock stocker drivers' feet move about 10 cm in `DS_Drive` (the clip itself).
+
 ## 2026-12-27: ONLY GOOD WORK EARNS REPUTATION - compiled 0 errors, EditMode 940/940, checked in Play by command, committed
 
 - His rule: money must not buy reputation. `ReputationService.FromPartnership` (tested): a supplier's level going UP adds nothing, going DOWN still costs half. Buying still raises that supplier's own level (+1 per $1,000). The text on ordering says "+N PARTNERSHIP" now.

@@ -21,7 +21,7 @@ public class CoachRulesTests
         Assert.Greater(CoachRules.LessonGain(3, 0f, mentor, 5, TalkReaction.Fine), 2f * CoachRules.LessonGain(3, 0f, knowItAll, 5, TalkReaction.Fine));
         var g = new EmployeeGrowth(); int level = 1;
         for (int d = 0; d < 5; d++) GrowthRules.Add(g, ref level, (int)CoachRules.LessonGain(level, 0f, mentor, 20, TalkReaction.Glad));
-        Assert.That(level, Is.InRange(3, 5));
+        Assert.That(level, Is.InRange(2, 3));   // the dearer levels of 2026-12-27
     }
 
     [Test] public void ALessonIsWorthLessToAnExpertASulkerAndSomebodyWornOut()

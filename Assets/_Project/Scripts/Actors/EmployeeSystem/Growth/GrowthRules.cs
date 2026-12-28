@@ -20,16 +20,29 @@ public class EmployeeGrowth
     public int overtimeShifts, rotDays, rotDay;   // on the way to one
     public int donutDay, lunchDay;                // Snack Smuggler, Snack Thief
     public float coldMinutes;  // today in rooms below 36 F
+    public int jobDay;         // the day jobToday counts
+    public float jobToday;     // experience from work that day, up to GrowthRules.JobsADay
 }
 
 /// <summary>Every number of levels and experience, without any scene.</summary>
 public static class GrowthRules
 {
     public const int Top = 20, RetrainCost = 1000;
-    public const float Repair = 8f, Checkup = 4f, MessCleaned = 4f, CoolingVisit = 10f, TruckChecked = 3f, PurchaseOrder = 3f, HrMeeting = 6f, SupervisorTalk = 3f, PalletOffTrailer = 1f, PerHour = 2f, Coached = 2f;
+    public const float Repair = 8f, Checkup = 4f, MessCleaned = 4f, CoolingVisit = 10f, TruckChecked = 3f, PurchaseOrder = 3f, HrMeeting = 6f, SupervisorTalk = 3f, PalletOffTrailer = 1f, Coached = 2f;
 
-    /// <summary>Experience from this level to the next one, 0 at the top.</summary>
-    public static int Need(int level) => level >= Top ? 0 : 10 + 10 * Mathf.Max(1, level);
+    // Mr Savage, 2026-12-27: everybody gets their first level within a three day demo, and each level after takes longer.
+    // Showing up pays most of it, work adds a capped amount, and whoever is behind the crew catches up faster.
+    public const float PerHour = 3f, JobsADay = 12f, CatchUp = 1.5f;
+    public const int PaidHoursADay = 12;   // somebody with no schedule is on the clock around the clock
+
+    /// <summary>Experience from this level to the next one, 0 at the top: 70, 120, 150, 180 and 30 more each.</summary>
+    public static int Need(int level) => level >= Top ? 0 : level <= 1 ? 70 : 60 + 30 * level;
+
+    /// <summary>How much of <paramref name="xp"/> from work still counts after <paramref name="already"/> today.</summary>
+    public static float Counted(float already, float xp) => Mathf.Clamp(JobsADay - already, 0f, Mathf.Max(0f, xp));
+
+    /// <summary>Below the crew's average level = learns faster.</summary>
+    public static float Behind(int level, float crewAverage) => level < crewAverage - 0.001f ? CatchUp : 1f;
 
     /// <summary>Adds experience, returns how many levels that was.</summary>
     public static int Add(EmployeeGrowth g, ref int level, int xp)

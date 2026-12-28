@@ -5,19 +5,32 @@ public class GrowthRulesTests
 {
     [Test] public void WhatTheNextLevelCosts()
     {
-        Assert.AreEqual(20, GrowthRules.Need(1)); Assert.AreEqual(70, GrowthRules.Need(6)); Assert.AreEqual(0, GrowthRules.Need(20));
+        Assert.AreEqual(70, GrowthRules.Need(1)); Assert.AreEqual(120, GrowthRules.Need(2)); Assert.AreEqual(180, GrowthRules.Need(4)); Assert.AreEqual(240, GrowthRules.Need(6)); Assert.AreEqual(0, GrowthRules.Need(20));
         int total = 0; for (int l = 1; l < 5; l++) total += GrowthRules.Need(l);
-        Assert.AreEqual(140, total);
+        Assert.AreEqual(520, total);
     }
 
     [Test] public void OneBigAwardCanBeTwoLevels()
     {
         var g = new EmployeeGrowth(); int lv = 1;
-        Assert.AreEqual(2, GrowthRules.Add(g, ref lv, 55)); Assert.AreEqual(3, lv); Assert.AreEqual(5, g.xp);
+        Assert.AreEqual(2, GrowthRules.Add(g, ref lv, 195)); Assert.AreEqual(3, lv); Assert.AreEqual(5, g.xp);
         lv = 20; g.xp = 0;
         Assert.AreEqual(0, GrowthRules.Add(g, ref lv, 999)); Assert.AreEqual(0, g.xp); Assert.AreEqual(20, lv);
         lv = 19; g.xp = 0;
         Assert.AreEqual(1, GrowthRules.Add(g, ref lv, 9999)); Assert.AreEqual(0, g.xp); Assert.AreEqual(20, lv);
+    }
+
+    [Test] public void EverybodyLevelsInAThreeDayDemo()
+    {
+        Assert.GreaterOrEqual(3 * 8 * GrowthRules.PerHour, GrowthRules.Need(1));                               // showing up is enough
+        Assert.Greater(2 * (8 * GrowthRules.PerHour + GrowthRules.JobsADay), GrowthRules.Need(1));             // the hardest worker: day two
+        Assert.Less(8 * GrowthRules.PerHour + GrowthRules.JobsADay, GrowthRules.Need(1));                      // and nobody on day one
+    }
+
+    [Test] public void WorkCountsUpToTwelveADayAndStragglersCatchUp()
+    {
+        Assert.AreEqual(8f, GrowthRules.Counted(0f, 8f)); Assert.AreEqual(4f, GrowthRules.Counted(8f, 8f)); Assert.AreEqual(0f, GrowthRules.Counted(12f, 8f));
+        Assert.AreEqual(1.5f, GrowthRules.Behind(1, 1.4f)); Assert.AreEqual(1f, GrowthRules.Behind(2, 1.4f)); Assert.AreEqual(1f, GrowthRules.Behind(3, 3f));
     }
 
     [Test] public void RookiesAndVeterans()

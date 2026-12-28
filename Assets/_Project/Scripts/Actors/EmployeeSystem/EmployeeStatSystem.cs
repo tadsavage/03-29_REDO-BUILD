@@ -6,7 +6,6 @@ using UnityEngine;
 /// Daily tick service for employee stat changes.
 /// Handles:
 /// - Fatigue decay when working, replenish when resting
-/// - Experience for jobs paid by the hour (the rest: GrowthService)
 /// - Leave status recovery (no experience gain while on leave)
 /// - Overtime tracking (prevents fatigue replenish off-shift)
 ///
@@ -92,7 +91,6 @@ public class EmployeeStatSystem : MonoBehaviour
         // ─── Skill & Experience (NOT on leave) ────────────────────────────────
         if (worked)
         {
-            if (GrowthService.ByTheHour(record.role)) GrowthService.Award(record, workedMinutes / 60f * GrowthRules.PerHour);
             record.safety = Mathf.Clamp(record.safety + safetyDay * (record.skill / 100f), 0f, 100f);
         }
 

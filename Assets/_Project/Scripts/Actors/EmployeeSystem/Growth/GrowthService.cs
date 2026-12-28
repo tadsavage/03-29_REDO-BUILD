@@ -55,15 +55,41 @@ public static class GrowthService
     /// <summary>True = at least one level up.</summary>
     public static bool Award(EmployeeRecord r, float xp)
     {
-        if (r != null && xp > 0f && Active) { EmployeeCareer.Of(r).workToday += xp; SessionLineupTracker.Worked(r, xp); }
-        return Add(r, xp);
+        if (r == null || xp <= 0f || !Active) return false;
+        EmployeeCareer.Of(r).workToday += xp; SessionLineupTracker.Worked(r, xp);   // awards rank all the work, also past the day's limit
+        var g = Of(r);
+        if (g.jobDay != GameWeek.Today) { g.jobDay = GameWeek.Today; g.jobToday = 0f; }
+        float counted = GrowthRules.Counted(g.jobToday, xp);
+        g.jobToday += counted;
+        return Add(r, counted);
+    }
+
+    /// <summary>Pay for showing up, called for every minute on the clock: once each full hour, whatever the job.</summary>
+    public static void OnTheClock(EmployeeRecord r)
+    {
+        int m = r.minutesWorkedToday;
+        if (m > 0 && m % 60 == 0 && m <= GrowthRules.PaidHoursADay * 60) Add(r, GrowthRules.PerHour);
+    }
+
+    /// <summary>The average level of the people on staff.</summary>
+    private static float CrewAverage()
+    {
+        if (EmployeeRegistry.Instance == null) return 1f;
+        int sum = 0, n = 0;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            var r = e != null && !e.SystemManaged ? e.Record : null;
+            if (r == null || r.status != EmploymentStatus.Active) continue;
+            sum += Mathf.Clamp(r.skillLevel, 1, GrowthRules.Top); n++;
+        }
+        return n > 0 ? sum / (float)n : 1f;
     }
 
     private static bool Add(EmployeeRecord r, float xp)
     {
         if (r == null || xp <= 0f || !Active) return false;
         var g = Of(r);
-        g.rest += xp * TraitEffects.Learn(r);
+        g.rest += xp * TraitEffects.Learn(r) * GrowthRules.Behind(r.skillLevel, CrewAverage());
         int whole = Mathf.FloorToInt(g.rest + 0.0001f);
         g.rest = Mathf.Max(0f, g.rest - whole);
         int level = r.skillLevel, up = GrowthRules.Add(g, ref level, whole);
@@ -77,7 +103,7 @@ public static class GrowthService
         return true;
     }
 
-    /// <summary>Jobs that have no finished work of their own to count: paid by the hour.</summary>
+    /// <summary>Jobs that have no finished work of their own to count: the podium ranks them as ordinary workers.</summary>
     public static bool ByTheHour(EmployeeRole role) => role is not (EmployeeRole.OrderSelector or EmployeeRole.ReachTruckOperator or EmployeeRole.DockStockerOperator or EmployeeRole.Receiver
         or EmployeeRole.Mechanic or EmployeeRole.RefrigerationTech or EmployeeRole.Sanitation or EmployeeRole.Security or EmployeeRole.Buyer or EmployeeRole.HR or EmployeeRole.Supervisor);
 

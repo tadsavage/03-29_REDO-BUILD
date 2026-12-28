@@ -117,3 +117,7 @@ Ultra to **Gaussian** DoF (cleaner, no bokeh halo, less physical), or shrink the
 - Update (Tad, 2026-10-27): rack-label text is unreadable at low camera angles, "smeared, not out of focus". Try first: (1) blur only BEYOND the focus point
   (no near-field blur, so close labels/rack faces stay sharp); (2) focus follows the camera's look point (screen centre), not a fixed distance;
   then Gaussian DoF if a halo remains.
+
+## Quests (Mr Savage, 2026-12-27: written down for later, NOT to be built yet)
+- There should be quests. They pay big chunks of experience, around 25 points at a time.
+- Goes with leveling: people who are behind (fewer hours, less work) need a way to gain ground quickly. Rewarding first place is wrong, it makes the top person run away.

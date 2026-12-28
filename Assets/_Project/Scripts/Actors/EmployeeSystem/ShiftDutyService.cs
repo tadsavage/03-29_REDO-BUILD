@@ -352,6 +352,7 @@ public class ShiftDutyService : MonoBehaviour
                     r.minutesWorkedToday++;
                     SessionLineupTracker.MinuteWorked(r);
                     if (ShiftClock.InOvertime(r, m)) r.overtimeMinutesToday++;
+                    GrowthService.OnTheClock(r);
                 }
             }
         }

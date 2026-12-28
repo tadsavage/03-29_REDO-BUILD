@@ -336,7 +336,7 @@ Every number is in `Resources/GuardBehaviorData` (open it in the Inspector, chan
 
 Numbers in `GrowthRules`, skills and texts in `SkillBook`, both tested. Off in HAL blocks (no experience, every skill counts as nothing). This replaces "every day of work adds 0.5 skill".
 
-- Everybody is hired at level 1, top is 20. From level L to the next: 10 + 10 x L experience (20, 30, 40 ...). 1 point for each level gained: none at level 1, the first at level 2 (changed 2026-12-26).
+- Everybody is hired at level 1, top is 20. From level L to the next (changed 2026-12-27): 70, then 120, 150, 180 and 30 more each time. 1 point for each level gained: none at level 1, the first at level 2 (changed 2026-12-26).
 - People in an old save keep their level and start at the bottom of it, with one point for each level above 1.
 
 | Work done | Experience |
@@ -353,7 +353,11 @@ Numbers in `GrowthRules`, skills and texts in `SkillBook`, both tested. Off in H
 | Talk held by a supervisor | 3 |
 | Lesson, for the one who learns | 10 (level 1) to 4 (level 20), times the teacher |
 | Coached after a mistake | 2 |
-| Jobs with none of these | 2 an hour |
+| Showing up, everybody | 3 for each full hour on the clock (12 hours a day at most) |
+
+- Work (the rows above, not lessons or coaching) counts up to 12 a day. The awards still rank all of it.
+- Below the crew's average level: everything counts x1.5.
+- Aim (Mr Savage): everybody reaches level 2 within a three day demo (2 to 3 days at 3x), later levels about day 6, 11, 17.
 
 | Level | 1 | 5 | 10 | 20 |
 |---|---|---|---|---|
