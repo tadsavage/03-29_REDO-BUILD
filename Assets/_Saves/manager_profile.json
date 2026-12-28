@@ -1,60 +1,40 @@
 {
     "name": "Tad",
     "employeeId": "WHSE-163",
-    "gender": "female",
+    "gender": "male",
     "body": 0,
     "heightCm": 168.0,
     "skin": 1,
-    "browColor": 1,
+    "browColor": 7,
     "worn": [
         {
             "key": "head",
-            "part": "Female_Head_2.0-LowPoly",
+            "part": "Male_Head_Body",
             "color": -1
         },
         {
             "key": "hair",
-            "part": "Female_Hair_PoodleCurls-Gold",
-            "color": 0
+            "part": "Male_Hair_Reg_Brown",
+            "color": 7
         },
         {
             "key": "torso",
-            "part": "Female_Torso_BlackLatexShirt_Latex_NSFW",
+            "part": "Male_Torso_CoolerHoodie-Gray",
             "color": -1
         },
         {
             "key": "legs",
-            "part": "Female_Legs_FreezerBibStriped-Navy",
+            "part": "Neutral_Legs_JeansGreen",
             "color": -1
         },
         {
             "key": "feet",
-            "part": "Female_Feet_CoolerBoots-Tan",
-            "color": 0
-        },
-        {
-            "key": "vest",
-            "part": "",
-            "color": -1
-        },
-        {
-            "key": "hands",
-            "part": "Female_Hands_Gloves-Black-Ring_NSFW",
-            "color": -1
-        },
-        {
-            "key": "neck",
-            "part": "Female_Neck_Scarf-Navy",
-            "color": -1
-        },
-        {
-            "key": "face",
-            "part": "",
+            "part": "Male_Feet_FreezerBoots-Black",
             "color": -1
         },
         {
             "key": "glasses",
-            "part": "",
+            "part": "Neutral_Glasses_ThickFrame",
             "color": -1
         },
         {
@@ -69,7 +49,12 @@
         },
         {
             "key": "hat.knit",
-            "part": "",
+            "part": "Male_Hat_Beanie-Navy",
+            "color": -1
+        },
+        {
+            "key": "hands",
+            "part": "Male_Hands_FreezerGloves-Orange",
             "color": -1
         }
     ]
