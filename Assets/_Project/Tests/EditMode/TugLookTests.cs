@@ -59,6 +59,13 @@ public class TugLookTests
     }
 
     [Test]
+    public void TutorialEntryCountsOnce()
+    {
+        TugWarehouse.EnterNext = true;
+        Assert.IsTrue(TugWarehouse.TakeEntry()); Assert.IsFalse(TugWarehouse.TakeEntry(), "the next game is an ordinary one");
+    }
+
+    [Test]
     public void DogSleepsAtNight()
     {
         for (int i = 0; i <= 10; i++) { Assert.AreEqual(Doing.Nap, TugDogRules.Next(23, i / 10f)); Assert.AreEqual(Doing.Nap, TugDogRules.Next(3, i / 10f)); }

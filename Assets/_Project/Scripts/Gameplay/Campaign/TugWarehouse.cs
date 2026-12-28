@@ -16,12 +16,22 @@ public static class TugWarehouse
     /// <summary>What the player starts with. First guess, to be tuned with the campaign.</summary>
     public const int StartCash = 60000;
 
+    /// <summary>Set by the title menu just before it loads the game scene: start in Tug's building. Never saved, so it cannot send a later game there.</summary>
+    public static bool EnterNext;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)] private static void ResetStatics() => EnterNext = false;
+
+    /// <summary>Asked once by the game when it starts: true = came through the Tutorial page.</summary>
+    public static bool TakeEntry() { bool enter = EnterNext; EnterNext = false; return enter; }
+
     public static bool Load()
     {
         var asset = Resources.Load<TextAsset>(Resource);
         var system = Object.FindAnyObjectByType<PlacementSystem>();
         if (asset == null || system == null) { Debug.LogWarning("[TugWarehouse] No starting save or no game to load it into."); return false; }
         system.DeserializeFromJson(asset.text);
+        // The first thing the player sees: the front with the sign, the door and the junk.
+        var cam = Object.FindAnyObjectByType<FreeLookCamera>();
+        if (cam != null) cam.SetState(new CameraSaveData { focusPoint = new Vector3(9, 3, 24), yaw = -20, pitch = 22, distance = 38 });
         return true;
     }
 

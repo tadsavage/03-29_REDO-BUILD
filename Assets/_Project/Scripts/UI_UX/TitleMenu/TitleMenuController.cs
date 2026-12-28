@@ -269,9 +269,25 @@ namespace GameCore.TitleMenu
 
         private void OpenTutorial()
         {
-            var s = OpenPanel("tutorial", "TUTORIAL", "ORIENTATION", "The orientation video is still being filmed. Until then: watch your toes, and never stand under a pallet.", "SOON", "dock");
+            var s = OpenPanel("tutorial", "TUTORIAL", "ORIENTATION", "Uncle Tug's old place: one dock door, plenty of rust and a corgi named Furgy. The lessons are still being written, so for now look around and run it your own way.", null, "dock");
+            var enter = AddRow(s, "ENTER TUG'S WAREHOUSE", "Starts fresh every time. Save it to keep it.", null, true);
+            enter.activate = EnterTugsWarehouse;
             AddBack(s);
             ShowPanel(s);
+            Select(s, s.items.IndexOf(enter), false);
+        }
+
+        private void EnterTugsWarehouse()
+        {
+            if (_busy) return;
+            if (string.IsNullOrEmpty(_playerName)) _playerName = "Tug Dudley";
+            PlayerPrefs.SetString("PlayerName", _playerName);
+            PlayerPrefs.SetInt("IsNewGame", 0);
+            PlayerPrefs.SetInt("FromMainMenu", 1);
+            PlayerPrefs.Save();
+            TugWarehouse.EnterNext = true;
+            _loadInfo = new LoadingScreenManager.Info { headline = "ORIENTATION", title = "Tug Dudley Warehousing", detail = "One door, some rust, one very good dog" };
+            LoadGame("dock");
         }
 
         private Item WireStaticItem(MenuScreen screen, string name, Action activate, Func<bool> enabled = null)

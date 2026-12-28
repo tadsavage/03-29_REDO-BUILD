@@ -227,7 +227,14 @@ public class GameContext : MonoBehaviour
 
         Debug.Log($"[GameContext.Start] FromMainMenu={fromMainMenu}, IsNewGame={isNewGame}, LoadSlotIndex={loadSlotIndex}");
 
-        if (isNewGame)
+        if (TugWarehouse.TakeEntry())
+        {
+            // Learning in Tug's building is not a HAL challenge: no score block, and nothing written to slot 7.
+            GameCore.Diagnostics.PlaytestBot.AutoObserveSuppressed = true;
+            bool loaded = TugWarehouse.Load();
+            SyncAndBake(grid, bake: !loaded);
+        }
+        else if (isNewGame)
         {
             Debug.Log("[GameContext.Start] New game path: starting fresh.");
             PlayerPrefs.SetInt("IsNewGame", 0);
