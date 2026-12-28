@@ -1,0 +1,990 @@
+{
+    "saveName": "slot_save",
+    "money": 500000,
+    "spentToday": 0,
+    "cameraData": {
+        "focusPoint": {
+            "x": -40.63504409790039,
+            "y": 0.0,
+            "z": 7.951976776123047
+        },
+        "distance": 44.99999237060547,
+        "pitch": 23.399991989135742,
+        "yaw": 353.5158996582031
+    },
+    "placedObjects": [],
+    "rooms": [],
+    "storedOfficeExtras": [],
+    "officeWindows": [],
+    "devSettings": [
+        {
+            "key": "NavMeshManager._debounceTime",
+            "val": "0.5"
+        },
+        {
+            "key": "NavMeshManager._limitBakeToGrid",
+            "val": "True"
+        },
+        {
+            "key": "NavMeshManager._gridBakeMargin",
+            "val": "10"
+        },
+        {
+            "key": "NavMeshManager._gridBakeMinY",
+            "val": "-10"
+        },
+        {
+            "key": "NavMeshManager._gridBakeMaxY",
+            "val": "40"
+        },
+        {
+            "key": "NavMeshManager._skipRatBakeWithoutRats",
+            "val": "True"
+        },
+        {
+            "key": "FreeLookCamera.dofUltraFStop",
+            "val": "5.6"
+        },
+        {
+            "key": "FreeLookCamera.dofFStopFocused",
+            "val": "4"
+        },
+        {
+            "key": "FreeLookCamera.dofFStopPalletFocus",
+            "val": "32"
+        },
+        {
+            "key": "FreeLookCamera.dofFocusSmoothTime",
+            "val": "0.25"
+        },
+        {
+            "key": "FreeLookCamera.defaultPitch",
+            "val": "45"
+        },
+        {
+            "key": "FreeLookCamera.minDistance",
+            "val": "0.5"
+        },
+        {
+            "key": "FreeLookCamera.maxDistance",
+            "val": "45"
+        },
+        {
+            "key": "FreeLookCamera.defaultDistance",
+            "val": "15"
+        },
+        {
+            "key": "WallVisibilityManager.foundationHeight",
+            "val": "1.11"
+        },
+        {
+            "key": "WallVisibilityManager.cutHeight",
+            "val": "2"
+        },
+        {
+            "key": "WallVisibilityManager.slideDuration",
+            "val": "2"
+        }
+    ],
+    "toolsWindowX": 100.0,
+    "toolsWindowY": 120.0,
+    "guidanceLinesVisible": true,
+    "waypointsVisible": true,
+    "hoverPopupEnabled": false,
+    "employeeRecords": [],
+    "lastSessionLineup": {
+        "entries": [],
+        "sessionTimestampTicks": 639340146306301649,
+        "version": 2
+    },
+    "laneConfigs": [],
+    "laneZones": [],
+    "slotAssignments": [],
+    "locationStatuses": [],
+    "shiftDefinitions": [],
+    "shipments": [],
+    "orders": [],
+    "contracts": [],
+    "generatedOffers": [],
+    "dockAppointments": [],
+    "market": {
+        "dealsGeneratedForDay": 1,
+        "prices": [
+            {
+                "skuId": "102435",
+                "price": 14,
+                "history": [
+                    14,
+                    14,
+                    13,
+                    14,
+                    15,
+                    14,
+                    14
+                ]
+            },
+            {
+                "skuId": "105672",
+                "price": 27,
+                "history": [
+                    26,
+                    25,
+                    26,
+                    26,
+                    26,
+                    26,
+                    27
+                ]
+            },
+            {
+                "skuId": "113489",
+                "price": 49,
+                "history": [
+                    59,
+                    59,
+                    56,
+                    60,
+                    55,
+                    53,
+                    49
+                ]
+            },
+            {
+                "skuId": "118432",
+                "price": 19,
+                "history": [
+                    17,
+                    18,
+                    19,
+                    18,
+                    19,
+                    19,
+                    19
+                ]
+            },
+            {
+                "skuId": "122495",
+                "price": 16,
+                "history": [
+                    15,
+                    14,
+                    15,
+                    14,
+                    15,
+                    16,
+                    16
+                ]
+            },
+            {
+                "skuId": "129481",
+                "price": 45,
+                "history": [
+                    44,
+                    46,
+                    45,
+                    43,
+                    43,
+                    46,
+                    45
+                ]
+            },
+            {
+                "skuId": "134958",
+                "price": 56,
+                "history": [
+                    52,
+                    54,
+                    51,
+                    51,
+                    55,
+                    58,
+                    56
+                ]
+            },
+            {
+                "skuId": "141256",
+                "price": 25,
+                "history": [
+                    25,
+                    24,
+                    25,
+                    24,
+                    22,
+                    24,
+                    25
+                ]
+            },
+            {
+                "skuId": "145982",
+                "price": 14,
+                "history": [
+                    15,
+                    16,
+                    15,
+                    15,
+                    14,
+                    13,
+                    14
+                ]
+            },
+            {
+                "skuId": "148972",
+                "price": 5,
+                "history": [
+                    5,
+                    5,
+                    5,
+                    5,
+                    5,
+                    5,
+                    5
+                ]
+            },
+            {
+                "skuId": "152431",
+                "price": 14,
+                "history": [
+                    16,
+                    16,
+                    15,
+                    14,
+                    14,
+                    15,
+                    14
+                ]
+            },
+            {
+                "skuId": "158942",
+                "price": 16,
+                "history": [
+                    14,
+                    13,
+                    14,
+                    14,
+                    15,
+                    15,
+                    16
+                ]
+            },
+            {
+                "skuId": "164923",
+                "price": 21,
+                "history": [
+                    23,
+                    22,
+                    20,
+                    22,
+                    21,
+                    21,
+                    21
+                ]
+            },
+            {
+                "skuId": "172495",
+                "price": 15,
+                "history": [
+                    17,
+                    17,
+                    16,
+                    16,
+                    16,
+                    15,
+                    15
+                ]
+            },
+            {
+                "skuId": "178439",
+                "price": 19,
+                "history": [
+                    20,
+                    20,
+                    19,
+                    18,
+                    18,
+                    19,
+                    19
+                ]
+            },
+            {
+                "skuId": "182491",
+                "price": 30,
+                "history": [
+                    31,
+                    29,
+                    31,
+                    31,
+                    28,
+                    29,
+                    30
+                ]
+            },
+            {
+                "skuId": "189432",
+                "price": 18,
+                "history": [
+                    18,
+                    18,
+                    19,
+                    18,
+                    17,
+                    17,
+                    18
+                ]
+            },
+            {
+                "skuId": "193587",
+                "price": 14,
+                "history": [
+                    16,
+                    15,
+                    15,
+                    14,
+                    15,
+                    15,
+                    14
+                ]
+            },
+            {
+                "skuId": "194831",
+                "price": 22,
+                "history": [
+                    19,
+                    21,
+                    22,
+                    23,
+                    21,
+                    20,
+                    22
+                ]
+            },
+            {
+                "skuId": "198432",
+                "price": 24,
+                "history": [
+                    26,
+                    27,
+                    25,
+                    25,
+                    25,
+                    23,
+                    24
+                ]
+            },
+            {
+                "skuId": "201495",
+                "price": 25,
+                "history": [
+                    27,
+                    25,
+                    26,
+                    26,
+                    27,
+                    27,
+                    25
+                ]
+            },
+            {
+                "skuId": "209875",
+                "price": 12,
+                "history": [
+                    13,
+                    13,
+                    13,
+                    14,
+                    14,
+                    13,
+                    12
+                ]
+            },
+            {
+                "skuId": "215678",
+                "price": 20,
+                "history": [
+                    18,
+                    17,
+                    17,
+                    18,
+                    20,
+                    18,
+                    20
+                ]
+            },
+            {
+                "skuId": "248905",
+                "price": 23,
+                "history": [
+                    23,
+                    23,
+                    23,
+                    25,
+                    25,
+                    23,
+                    23
+                ]
+            },
+            {
+                "skuId": "276945",
+                "price": 35,
+                "history": [
+                    32,
+                    33,
+                    34,
+                    33,
+                    36,
+                    35,
+                    35
+                ]
+            },
+            {
+                "skuId": "304759",
+                "price": 27,
+                "history": [
+                    30,
+                    28,
+                    27,
+                    28,
+                    26,
+                    26,
+                    27
+                ]
+            },
+            {
+                "skuId": "347610",
+                "price": 22,
+                "history": [
+                    25,
+                    26,
+                    25,
+                    24,
+                    25,
+                    23,
+                    22
+                ]
+            },
+            {
+                "skuId": "421698",
+                "price": 25,
+                "history": [
+                    23,
+                    24,
+                    24,
+                    22,
+                    24,
+                    24,
+                    25
+                ]
+            },
+            {
+                "skuId": "435689",
+                "price": 29,
+                "history": [
+                    26,
+                    25,
+                    28,
+                    30,
+                    30,
+                    29,
+                    29
+                ]
+            },
+            {
+                "skuId": "482913",
+                "price": 18,
+                "history": [
+                    18,
+                    17,
+                    16,
+                    17,
+                    18,
+                    18,
+                    18
+                ]
+            },
+            {
+                "skuId": "517634",
+                "price": 32,
+                "history": [
+                    32,
+                    33,
+                    30,
+                    32,
+                    29,
+                    31,
+                    32
+                ]
+            },
+            {
+                "skuId": "520894",
+                "price": 12,
+                "history": [
+                    14,
+                    13,
+                    13,
+                    12,
+                    13,
+                    13,
+                    12
+                ]
+            },
+            {
+                "skuId": "564219",
+                "price": 24,
+                "history": [
+                    22,
+                    22,
+                    23,
+                    21,
+                    23,
+                    24,
+                    24
+                ]
+            },
+            {
+                "skuId": "615873",
+                "price": 16,
+                "history": [
+                    17,
+                    18,
+                    17,
+                    17,
+                    18,
+                    17,
+                    16
+                ]
+            },
+            {
+                "skuId": "638412",
+                "price": 34,
+                "history": [
+                    32,
+                    33,
+                    35,
+                    34,
+                    32,
+                    33,
+                    34
+                ]
+            },
+            {
+                "skuId": "649320",
+                "price": 57,
+                "history": [
+                    57,
+                    59,
+                    53,
+                    56,
+                    53,
+                    52,
+                    57
+                ]
+            },
+            {
+                "skuId": "659083",
+                "price": 18,
+                "history": [
+                    18,
+                    17,
+                    16,
+                    17,
+                    17,
+                    18,
+                    18
+                ]
+            },
+            {
+                "skuId": "678132",
+                "price": 18,
+                "history": [
+                    17,
+                    17,
+                    16,
+                    16,
+                    17,
+                    17,
+                    18
+                ]
+            },
+            {
+                "skuId": "732408",
+                "price": 42,
+                "history": [
+                    43,
+                    40,
+                    41,
+                    40,
+                    39,
+                    40,
+                    42
+                ]
+            },
+            {
+                "skuId": "750426",
+                "price": 20,
+                "history": [
+                    21,
+                    22,
+                    22,
+                    22,
+                    22,
+                    21,
+                    20
+                ]
+            },
+            {
+                "skuId": "792146",
+                "price": 19,
+                "history": [
+                    20,
+                    19,
+                    19,
+                    21,
+                    20,
+                    20,
+                    19
+                ]
+            },
+            {
+                "skuId": "801236",
+                "price": 10,
+                "history": [
+                    10,
+                    9,
+                    9,
+                    10,
+                    10,
+                    10,
+                    10
+                ]
+            },
+            {
+                "skuId": "856320",
+                "price": 12,
+                "history": [
+                    12,
+                    11,
+                    12,
+                    13,
+                    13,
+                    12,
+                    12
+                ]
+            },
+            {
+                "skuId": "864209",
+                "price": 23,
+                "history": [
+                    26,
+                    24,
+                    25,
+                    25,
+                    24,
+                    23,
+                    23
+                ]
+            },
+            {
+                "skuId": "897034",
+                "price": 12,
+                "history": [
+                    13,
+                    13,
+                    12,
+                    13,
+                    13,
+                    12,
+                    12
+                ]
+            },
+            {
+                "skuId": "903561",
+                "price": 25,
+                "history": [
+                    24,
+                    24,
+                    24,
+                    24,
+                    23,
+                    24,
+                    25
+                ]
+            },
+            {
+                "skuId": "912457",
+                "price": 18,
+                "history": [
+                    19,
+                    18,
+                    18,
+                    17,
+                    19,
+                    19,
+                    18
+                ]
+            },
+            {
+                "skuId": "975031",
+                "price": 16,
+                "history": [
+                    17,
+                    15,
+                    15,
+                    15,
+                    15,
+                    15,
+                    16
+                ]
+            },
+            {
+                "skuId": "983721",
+                "price": 48,
+                "history": [
+                    47,
+                    44,
+                    47,
+                    48,
+                    46,
+                    48,
+                    48
+                ]
+            },
+            {
+                "skuId": "999999",
+                "price": 18,
+                "history": [
+                    18,
+                    19,
+                    20,
+                    19,
+                    18,
+                    17,
+                    18
+                ]
+            }
+        ],
+        "deals": [
+            {
+                "id": "08339659",
+                "skuId": "615873",
+                "vendorId": "Vendor_SummitPeakSpecialty",
+                "pallets": 4,
+                "casesPerPallet": 24,
+                "unitPrice": 13,
+                "listPriceWhenOffered": 16,
+                "expiresAfterDay": 1,
+                "claimed": false
+            },
+            {
+                "id": "3b9d71f1",
+                "skuId": "975031",
+                "vendorId": "Vendor_GoldenGroveGourmet",
+                "pallets": 4,
+                "casesPerPallet": 48,
+                "unitPrice": 13,
+                "listPriceWhenOffered": 16,
+                "expiresAfterDay": 1,
+                "claimed": false
+            },
+            {
+                "id": "dc34be2b",
+                "skuId": "304759",
+                "vendorId": "Vendor_GoldenGroveGourmet",
+                "pallets": 2,
+                "casesPerPallet": 16,
+                "unitPrice": 17,
+                "listPriceWhenOffered": 27,
+                "expiresAfterDay": 1,
+                "claimed": false
+            }
+        ]
+    },
+    "reputation": {
+        "score": 0,
+        "history": []
+    },
+    "loans": {
+        "loans": [
+            {
+                "id": "e12a7512c20b41e4b5afa3edf8b08d93",
+                "offerId": "mortgage",
+                "name": "Warehouse Mortgage",
+                "amount": 500000,
+                "balance": 500000.0,
+                "apr": 0.7799999713897705,
+                "termWeeks": 0,
+                "weeklyPayment": 12500,
+                "startDay": 1,
+                "nextDueDay": 8,
+                "lastRefinanceDay": -999,
+                "missedPayments": 0,
+                "interestPaid": 0,
+                "weeklyRate": 0.014999999664723873,
+                "minPrincipal": 5000,
+                "weeklyOverpayment": 0
+            }
+        ],
+        "mortgageCreated": true,
+        "totalBorrowed": 0
+    },
+    "buildSpend": 0,
+    "initialBuildCost": 0,
+    "costBasis": {
+        "skus": [],
+        "cost": [],
+        "cases": []
+    },
+    "buildPhaseOver": false,
+    "playtestState": "{\"blockNo\":1006,\"startDay\":1,\"startCash\":500000,\"startIncome\":0,\"startRep\":0,\"startInventory\":0,\"startBorrowed\":0,\"startBuild\":0,\"shipped\":0,\"shippedOnTime\":0,\"late\":0,\"palletsAtStart\":0,\"cashDipHours\":0,\"cashSamples\":0,\"errors\":0,\"startKey\":1920,\"incKeys\":[],\"incCounts\":[],\"seenKeys\":[],\"seenVals\":[],\"activeKeys\":[],\"finedIds\":[],\"outCredit\":0.0,\"outWeight\":0.0,\"inOnTime\":0,\"inLate\":0,\"scoringVersion\":2,\"inJudged\":[],\"inDuePo\":[],\"inDueAt\":[],\"otLabel\":[],\"otNote\":[],\"otIn\":[],\"otW\":[],\"otCredit\":[]}",
+    "broker": {
+        "offers": []
+    },
+    "formerEmployees": [],
+    "economy": {
+        "hourlyByGLLine": [],
+        "fractionalByGLLine": []
+    },
+    "time": {
+        "hour": 8,
+        "minute": 0,
+        "day": 1,
+        "fractionalMinutes": 0.0
+    },
+    "workQueue": [],
+    "pallets": [],
+    "dockPallets": [],
+    "trucks": [],
+    "parkedCars": [],
+    "dutyStates": [],
+    "treats": {
+        "lastDay": [
+            0,
+            0,
+            0
+        ],
+        "repeats": [
+            0,
+            0,
+            0
+        ]
+    },
+    "waste": {
+        "door": 0,
+        "stage": 0,
+        "fill": 0,
+        "seed": 1,
+        "palletsDumped": 0,
+        "goodsLost": 0
+    },
+    "sanitation": {
+        "messes": [],
+        "nextId": 1,
+        "warnedDay": 0,
+        "crewMinutes": 0
+    },
+    "maintenance": {
+        "pmDays": 7
+    },
+    "vending": {
+        "machines": [],
+        "tastes": []
+    },
+    "pests": {
+        "rats": [],
+        "nests": [],
+        "ruined": [],
+        "nextId": 1,
+        "since": -1,
+        "lastHour": 32,
+        "contract": 0,
+        "nextVisit": -1
+    },
+    "fire": {
+        "burning": false,
+        "seen": false,
+        "chemical": false,
+        "paid": false,
+        "place": 0,
+        "level": 0,
+        "unit": 0,
+        "help": 0,
+        "mess": -1,
+        "startedOn": 0,
+        "where": "",
+        "cause": "",
+        "calledBy": "",
+        "since": 0,
+        "calledAt": -1,
+        "outAt": 0,
+        "squares": [],
+        "burnt": [],
+        "lastDay": -99,
+        "count": 0,
+        "things": [],
+        "pallets": [],
+        "spent": []
+    },
+    "awards": {
+        "days": [],
+        "records": [],
+        "newDay": -1
+    },
+    "shiftCall": {
+        "askedGap": -1,
+        "quietUntil": 0,
+        "warnedUntil": 0,
+        "overtimeUntil": 0,
+        "bossGuid": "",
+        "bossName": "",
+        "heldFrom": 0,
+        "heldOrders": [],
+        "sawSupervisor": false,
+        "left": [],
+        "leftSince": 0,
+        "toldTonight": false
+    },
+    "cooling": {
+        "units": [],
+        "rooms": [],
+        "cold": [],
+        "ladders": [],
+        "nextId": 1,
+        "day": 0,
+        "kwhToday": 0.0,
+        "costToday": 0.0,
+        "owed": 0.0
+    },
+    "skylights": {
+        "nextId": 1,
+        "items": []
+    },
+    "survey": {
+        "number": 0,
+        "running": false,
+        "nextDay": 0,
+        "offerDay": 0,
+        "resultsAt": -1,
+        "score": 0,
+        "seen": false,
+        "shared": false,
+        "fear": false,
+        "forms": []
+    },
+    "hr": {
+        "nextMeetingAt": 0,
+        "romances": [],
+        "breakUps": [],
+        "dramas": [],
+        "lastShooting": -1000,
+        "thefts": [],
+        "theftDay": 0,
+        "smallDay": 0
+    },
+    "carriedPallets": [],
+    "outboundPallets": [],
+    "gameVolume": 0.800000011920929,
+    "musicVolume": 0.30000001192092896,
+    "graphicsPreset": "Good",
+    "difficulty": 0,
+    "resolutionIndex": 2,
+    "screenWidth": 2560,
+    "screenHeight": 1440
+}

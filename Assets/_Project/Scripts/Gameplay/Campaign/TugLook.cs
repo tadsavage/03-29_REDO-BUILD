@@ -60,9 +60,25 @@ public static class TugLook
             if (po != null && po.data != null && po.data.id == TugWarehousePlan.DockDoor && po.level == 0 && po.gridX == TugWarehousePlan.DoorX && po.gridY == TugWarehousePlan.Front) Paint(po, Door);
     }
 
+    /// <summary>The same look for a piece of the player's own building (<see cref="WarehouseGrime"/>). No mark: it is not saved and takes
+    /// no part in Tug's roof or yard. How much of it shows is the global _WhClean.</summary>
+    public static void Wear(PlacedObject po)
+    {
+        if (po == null || po.data == null || IsOld(po)) return;
+        var d = po.data;
+        bool floor = d.objName != null && d.objName.StartsWith("Foundation");
+        if (d.category == "Walls")
+        {
+            if (d.id == TugWarehousePlan.DockDoor && OldWalls > 0 && po.level == 0 && po.gridX == TugWarehousePlan.DoorX && po.gridY == TugWarehousePlan.Front) return;   // Tug's own: DressDoor
+            Paint(po, d.id == TugWarehousePlan.Wall || d.id == TugWarehousePlan.Corner ? Wall : Door, true);
+        }
+        else if (d.category == "Parking") Paint(po, Road, true);
+        else if (floor) Paint(po, Floor, true);
+    }
+
     private const int Wall = 0, Door = 1, Floor = 2, Road = 3;
 
-    private static void Paint(PlacedObject po, int kind)
+    private static void Paint(PlacedObject po, int kind, bool generic = false)
     {
         foreach (var r in po.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -73,7 +89,7 @@ public static class TugLook
             {
                 var own = mats[i];
                 if (own == null || own.shader == Shader || own.renderQueue > 2500) continue;
-                mats[i] = Of(own, kind);
+                mats[i] = Of(own, kind, generic);
             }
             r.sharedMaterials = mats;
         }
@@ -83,16 +99,17 @@ public static class TugLook
     private static Shader Shader => s_shader != null ? s_shader : s_shader = Resources.Load<Shader>(Folder + "TugOld");
     private static Texture2D Tex(string name) => Resources.Load<Texture2D>(Folder + name);
 
-    private static Material Of(Material own, int kind)
+    private static Material Of(Material own, int kind, bool generic)
     {
         var map = own.HasProperty("_BaseMap") ? own.GetTexture("_BaseMap") : own.HasProperty("_Albedo_Map") ? own.GetTexture("_Albedo_Map") : own.mainTexture;
-        var key = (map != null ? map : Texture2D.whiteTexture, kind);
+        var key = (map != null ? map : Texture2D.whiteTexture, generic ? kind + 4 : kind);
         if (s_mats.TryGetValue(key, out var m) && m != null) return m;
         m = new Material(Shader) { name = "TugOld" + kind, globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack };
         m.SetTexture("_BaseMap", key.Item1);
         var b = TugWarehousePlan.Building;
         m.SetVector("_Rect", new Vector4(X(b.xMin), X(b.yMin), X(b.xMax - 1), X(b.yMax - 1)));
         m.SetFloat("_Mode", kind >= Floor ? 1 : 0); m.SetFloat("_Keyed", kind == Door ? 1 : 0);
+        m.SetFloat("_Generic", generic ? 1 : 0);
         if (kind < Floor) { m.SetTexture("_Front", Tex("TugFront")); m.SetTexture("_Side", Tex("TugWall")); m.SetTexture("_Inside", Tex("TugInside")); }
         else
         {

@@ -1,4 +1,6 @@
 // The old look of Uncle Tug's building (2026-12-27). One material a kind, no copies a piece.
+// The player's own building wears it too while nobody knows the company: _WhClean (set by WarehouseGrime) fades it away with reputation.
+// _Generic 1 = not Tug's building: outside or inside is asked of _WhIndoor, the squares under a roof.
 // _Mode 0 = wall: painted by its place in the building (front / other sides / inside), height from the piece's own foot, so it sinks with the wall.
 // _Mode 1 = ground: the piece keeps its own colours, a grey picture (128 = unchanged) makes them dirtier.
 Shader "Warehouse/TugOld"
@@ -23,7 +25,7 @@ Shader "Warehouse/TugOld"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST, _Rect, _Size; half4 _Tint; half _Mode, _Keyed, _Smoothness;
+            float4 _BaseMap_ST, _Rect, _Size; half4 _Tint; half _Mode, _Keyed, _Smoothness, _Generic;
         CBUFFER_END
         struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
         ENDHLSL
@@ -49,6 +51,8 @@ Shader "Warehouse/TugOld"
             TEXTURE2D(_Side); SAMPLER(sampler_Side);
             TEXTURE2D(_Inside); SAMPLER(sampler_Inside);
             TEXTURE2D(_Dirt); SAMPLER(sampler_Dirt);
+            TEXTURE2D(_WhIndoor); SAMPLER(sampler_WhIndoor);
+            float4 _WhGrid; half _WhClean;   // global: grid origin x, z, one over its width and depth; 0 = as dirty as it gets
             struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
 
             V vert(A i)
@@ -69,6 +73,14 @@ Shader "Warehouse/TugOld"
                     if (on < 0.5h) return own;
                 }
                 float v = saturate((ws.y - UNITY_MATRIX_M._m13) / _Size.w) * 0.998 + 0.001;
+                if (_Generic > 0.5h)
+                {
+                    if (abs(n.y) > 0.7h) return own;                                  // the top of a wall
+                    float at = abs(n.x) > abs(n.z) ? ws.z : ws.x;
+                    float indoor = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz - _WhGrid.xy) * _WhGrid.zw, 0).r;   // a metre out from this face
+                    if (indoor > 0.5) return SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(at / _Size.y, v)).rgb;
+                    return SAMPLE_TEXTURE2D(_Side, sampler_Side, float2(at / _Size.x, v)).rgb;
+                }
                 bool front = ws.z < _Rect.y, back = ws.z > _Rect.w, side = ws.x < _Rect.x || ws.x > _Rect.z;
                 float2 q = min(abs(ws.xz - _Rect.xy), abs(ws.xz - _Rect.zw));
                 float along = q.y < q.x ? ws.x : ws.z;                              // which wall this is, not which way the face looks
@@ -88,7 +100,7 @@ Shader "Warehouse/TugOld"
             {
                 half3 own = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, n = normalize(i.n);
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = _Mode < 0.5h ? Wall(own, i.ws, n) : Ground(own, i.ws, n);
+                s.albedo = lerp(_Mode < 0.5h ? Wall(own, i.ws, n) : Ground(own, i.ws, n), own, _WhClean);
                 s.smoothness = _Smoothness; s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);
                 InputData d = (InputData)0;
                 d.positionWS = i.ws; d.positionCS = i.cs; d.normalWS = n; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
