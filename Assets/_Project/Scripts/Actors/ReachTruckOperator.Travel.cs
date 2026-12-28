@@ -13,14 +13,14 @@ namespace GameCore.Actors
         /// <summary>After StopAllCoroutines: the drive it cut off never cleans up after itself.</summary>
         private void EndOwnLeg() { MheTravel.ForceEnd(this, this); _inTravelLeg = false; }
 
-        private IEnumerator RtLeg(Vector3 target, string phase, System.Action<bool> onDone)
+        private IEnumerator RtLeg(Vector3 target, string phase, System.Action<bool> onDone, System.Func<bool> abort = null)
         {
             if (_heldLaneLock.HasValue) ReleaseLaneLock();   // an open-floor leg never runs inside a lane
             SetDriveMode(DriveMode.Manual, $"leg → {phase}");
             if (_vehicleNav != null) _vehicleNav.SetTaskBusy(true);
             bool ok = false;
             _inTravelLeg = true;
-            yield return MheTravel.Leg(transform, target, phase, r => ok = r, 0.5f, driver: this);
+            yield return MheTravel.Leg(transform, target, phase, r => ok = r, 0.5f, abort, driver: this);
             _inTravelLeg = false;
             if (_vehicleNav != null) _vehicleNav.SetTaskBusy(false);
             onDone?.Invoke(ok);

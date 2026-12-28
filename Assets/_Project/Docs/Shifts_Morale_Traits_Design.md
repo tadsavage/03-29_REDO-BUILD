@@ -406,3 +406,18 @@ Numbers in `FireRules`. Off in HAL blocks.
 - Session for the podium: at least 60 worked minutes in total, else the save keeps the previous one.
 - Daily awards at midnight need 120 minutes worked; Most Pallets at least 3, Most Cases at least 10. The list keeps 60 days, records stay for good.
 - Awards change no feelings, pay or levels.
+
+## Litter and the sanitation porter (built 2026-12-24)
+`LitterRules` / `PorterRules` (numbers and order of jobs, tested) / `LitterService` / `PorterService`. Off in HAL blocks.
+
+- **Dropping:** 0.5 (morale 100) to 1.8 (morale 0) pieces per person per hour. With a can within 20 m it goes in the can, else it may land on the floor: 15% to 90% by morale. Tidy / Organized x0.3, Disorganized / Cuts Corners x2.5.
+- **Morale:** 3 or more pieces within 8 m cost 1 point an hour (half Safe, half Appreciated), at most 4 a day.
+- **Dumpsters:** picked up at 05:00 from 20 pieces on. Garbage costs $60; plastic and wood bring in money.
+
+Simulated (rules only, not the game; 12 people, 8 hours), pieces on the floor:
+
+| Crew | No can nearby | Can nearby 60% of the time |
+|---|---|---|
+| Good | 32 | 14 |
+| Average | 94 | 39 |
+| Bad | 182 | 74 |

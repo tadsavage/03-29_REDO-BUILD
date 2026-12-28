@@ -30,6 +30,8 @@ public class SanitationState
 {
     public List<Mess> messes = new();
     public int nextId = 1;
+    public List<Litter> litter = new();          // see LitterService
+    public List<BinSnapshot> bins = new();
     public int warnedDay;                // the day the crew started asking for a bathroom, 0 = they have one
     public int crewMinutes;              // game minutes the floor crew has been on site without one, until they start asking
 }

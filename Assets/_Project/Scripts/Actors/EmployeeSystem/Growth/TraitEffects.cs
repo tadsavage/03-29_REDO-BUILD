@@ -47,6 +47,8 @@ public static class TraitEffects
     }
     public static float Stomach(EmployeeRecord r) => Of(r, TraitPair.Stomach, 0f, 2f);
     public static float RestroomGap(EmployeeRecord r) => Of(r, TraitPair.Bladder, 2f, 0.5f);
+    /// <summary>How much litter they leave, 1 = normal (sanitation part 1).</summary>
+    public static float Litter(EmployeeRecord r) => Of(r, TraitPair.Tidy, 0.3f, 2.5f) * Of(r, TraitPair.Safety, 1f, 2.5f);
     public static float Clogs(EmployeeRecord r) => Of(r, TraitPair.Tidy, 0f, 2f);
 
     // ── people and luck ──
