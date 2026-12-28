@@ -4241,6 +4241,98 @@
                 "WARN|[AiNavigation] Employee_Martha Brady cannot reach equipment at (#, #, #) (path invalid) — seeking next available",
                 "WARN|[AiNavigation] Employee_Eric Lee cannot reach equipment at (#, #, #) (path invalid) — seeking next available"
             ]
+        },
+        {
+            "block": 49,
+            "startDay": 1,
+            "endDay": 4,
+            "score": 83.19065856933594,
+            "onTime": 100.0,
+            "fill": 98.57322692871094,
+            "throughput": 100.0,
+            "revenue": 100.0,
+            "profit": 100.0,
+            "cash": 100.0,
+            "reliability": 66.66667175292969,
+            "reputation": 100.0,
+            "revenueTotal": 187720,
+            "repStart": 0,
+            "repEnd": 306,
+            "utilReceiver": 0.09980620443820953,
+            "utilReach": 0.22189922630786896,
+            "utilDock": 0.08462529629468918,
+            "utilSelector": 0.1666666716337204,
+            "headReceiver": 4,
+            "headReach": 4,
+            "headDock": 6,
+            "headSelector": 4,
+            "doors": 3,
+            "machines": 7,
+            "backlogReceive": 0.058139536529779434,
+            "backlogPutaway": 4.740310192108154,
+            "backlogPick": 0.38372093439102173,
+            "backlogLoad": 0.01550387591123581,
+            "backlogOrders": 1.6937984228134155,
+            "waitingTrucks": 0.302325576543808,
+            "shipFrac": 0.0,
+            "ordersShipped": 8,
+            "ordersLate": 4,
+            "palletsShipped": 78,
+            "bugIncidents": 4,
+            "errors": 0,
+            "cashStart": 493605,
+            "cashEnd": 357365,
+            "inventoryStart": 0,
+            "inventoryEnd": 202159,
+            "netProfit": 65919,
+            "incomeKeys": [
+                "Case Pick",
+                "Handling"
+            ],
+            "incomeVals": [
+                183837,
+                3883
+            ],
+            "expenseKeys": [
+                "Inventory",
+                "Wages",
+                "Fines",
+                "Maintenance",
+                "Groundskeeping",
+                "Lease / Mortgage",
+                "Loss Prevention",
+                "Sanitation",
+                "Contract Labor"
+            ],
+            "expenseVals": [
+                294007,
+                10373,
+                5666,
+                5591,
+                2764,
+                2703,
+                1703,
+                716,
+                437
+            ],
+            "bugKeys": [
+                "REPEATING|x# and counting: [OpsMetrics] save failed: Win# IO returned #. Path: C:\\Users\\MURILLO\\Documents\\GitHub\\### REDO\\Metrics\\bot_metrics.json",
+                "ORPHAN-OUTBOUND| #B# (order #-d##bcf-b#a#-# gone)",
+                "WARN|Token refresh timed out after # seconds.",
+                "WARN|[OrderSelectionTaskDriver] 'Employee_Edward Finch': could not reach the mouth of lane #A (try #/#) - waiting, then trying again."
+            ],
+            "bugCounts": [
+                1,
+                1,
+                1,
+                1
+            ],
+            "startStateKeys": [
+                "REPEATING|x# and counting: Attempting to render to a depth only surface with no dummy color attachment",
+                "WARN|[AiNavigation] Employee_Laura Peterson cannot reach equipment at (#, #, #) (path invalid) — seeking next available",
+                "WARN|[AiNavigation] Employee_James Peterson cannot reach equipment at (#, #, #) (path invalid) — seeking next available",
+                "WARN|[AiNavigation] Employee_Elizabeth Jackson cannot reach equipment at (#, #, #) (path invalid) — seeking next available"
+            ]
         }
     ]
 }
