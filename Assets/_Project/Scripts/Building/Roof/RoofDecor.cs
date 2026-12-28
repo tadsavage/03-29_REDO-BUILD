@@ -24,7 +24,7 @@ namespace GameCore.Building.Roof
                 _obstaclesHash = obstacles;
                 Rebuild(roof);
             }
-            bool show = roof.Visible;
+            bool show = roof.Visible && !TugRoof.Covers;
             if (_root != null && show != _shown) { _shown = show; _root.SetActive(show); }
         }
 
@@ -108,7 +108,7 @@ namespace GameCore.Building.Roof
                 }
                 _clusters.Add((cluster.cells, renderers.ToArray()));
             }
-            _shown = roof.Visible;
+            _shown = roof.Visible && !TugRoof.Covers;
             _root.SetActive(_shown);
         }
 

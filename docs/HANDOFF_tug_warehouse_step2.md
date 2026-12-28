@@ -2,6 +2,8 @@
 
 Mr Savage approved: fix the `WallHeights` test (and never bring it up again), the rusty look, Furgy the corgi. Design: `docs/superpowers/specs/2026-12-27-tug-warehouse-design.md`. His two pictures: `docs/Campaign/tug_warehouse_roof.jpg`, `tug_warehouse_open.jpg`.
 
+> **DONE 2026-12-27 (night):** steps 2 and 3 are in the project (branch `feat/tug-warehouse-look`). The project files are newer than the copies in `docs/Campaign/tug_step2_staged/`: do not install those again. Current state: CLAUDE.md. The rest of this file is history.
+
 ## State
 - **Step 1 (the building itself): done**, seen in Play, not committed. Section in CLAUDE.md.
 - **Steps 2 and 3: written, NOT in the project yet, never run in Unity.** All of it is in `docs/Campaign/tug_step2_staged/`. The game code compiled outside Unity (0 errors); the new tests, the test fix and the shader have not been compiled or run at all.

@@ -7,7 +7,16 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
-## 2026-12-27: UNCLE TUG'S WAREHOUSE, step 1 "it works" - compiled 0 errors, EditMode 922/923 (the old `WallHeights`), seen in Play, NOT committed
+## 2026-12-27: TUG'S WAREHOUSE, steps 2 and 3: RUSTY LOOK, PITCHED ROOF, FURGY - compiled 0 errors, EditMode 932/932, seen in Play, committed (branch `feat/tug-warehouse-look`)
+
+- `TugLook`: the pieces that came with the building carry "tug" in `PlacedObject.customData` (saved), one shader `TugOld` paints them by their place; whatever the player buys stays clean. Walls the game swaps (T, office window) inherit it. `TugRoof` = the pitched roof over the flat one, comes off when an outside wall changes or something stands on the roof. `TugYard` = junk + Furgy. All pictures: `Art/Tools/tug_look.py`; models `tug_junk.py`, `furgy.py`; barks `furgy_bark.py`.
+- Furgy (`TugDog`, numbers `TugDogRules`, tested) has no collider and no agent: nobody waits for a dog. Sleeps on the island behind the guard shack (9 pm to 6 am and naps), barks at trucks at most every 20 real s, jumps SIDEWAYS out of the way of anything that rolls (100 truck runs straight at him at 10 m/s, in curves and backing: 0 hits, closest 1.4 m; never across to the other side of a truck, else he sits tight), greets the boss in V.
+- The starting save `TugWarehouse.json` is stored WITH the look. After changing the plan: build and store it again (step 1 below).
+- Same door test as before, whole day at 5x: done 11:57 (11:58 and 12:00 without the look), 4 deliveries + 4 pickups, no fines, no truck touched the junk. Median frame 28.7 ms in the Editor.
+- Gotchas: Blender's FBX exporter turns parts nested three deep (`bake_space_transform`): export them one level up and hang them on in code. A piece's object name differs between built and loaded ("Office Wall" / "OfficeWall(Clone)"): never recognise it by name. `Furgy.fbx` and `TugJunk.fbx` have Read/Write on; neither is in the walkable floor.
+- NOT seen: a truck in the side lot, a natural day with shifts and breaks, the crew parking, a whole day of trucks since the last dodge rules (only the runs below), a standalone build, the barks by ear.
+
+## 2026-12-27: UNCLE TUG'S WAREHOUSE, step 1 "it works" - compiled 0 errors, EditMode 922/923 (the old `WallHeights`), seen in Play, committed
 
 - The one-door building the campaign starts in. Design `docs/superpowers/specs/2026-12-27-tug-warehouse-design.md` (approved). Step 2 = rust, stains, sign, pitched roof, weeds; step 3 = Furgy the corgi. Each only after he has looked at the one before.
 - Code `Scripts/Gameplay/Campaign/`: `TugWarehousePlan` (numbers only, tested), `TugWarehouse` (`Load()`, `StartCash` 60000 = a first guess). The starting save `Resources/Campaign/TugWarehouse.json` is GENERATED: change the plan, start a new company in Play, `Tools > Campaign > Build Tug's Warehouse`, then `Store As Tug's Starting Save`. Nothing in the game loads it yet.

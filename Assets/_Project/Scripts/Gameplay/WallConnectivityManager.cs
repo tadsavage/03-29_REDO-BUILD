@@ -249,6 +249,7 @@ private static float CornerRotation(bool n, bool e, bool s, bool w)
         Vector2Int[] offsets = targetData.GetFootprintOffsets(targetRotation);
         GameObject newInstance = finalizer.FinalizePlacement(cell, offsets, targetData, targetRotation, null, true);
         if (newInstance == null) return;
+        TugLook.Inherit(oldInstance.GetComponent<PlacedObject>(), newInstance);   // Uncle Tug's old walls stay old
 
         if (money != null)
         {

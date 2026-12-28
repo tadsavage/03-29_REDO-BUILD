@@ -23,7 +23,7 @@ public static class TugWarehousePlan
     public const int LaneFrom = 65, LaneLong = 5, Lanes = 5;
 
     public const int Foundation = 964, Wall = 82, Corner = 17, DockDoor = 63, ManDoor = 49, ShipLane = 35, GuardShack = 47, SideLot = 107,
-                     Rack = 52, Steps = 1019, EmptyPallets = 64, Light = 201, ReachTruck = 61, DockStocker = 28, PalletJack = 50, Charger = 920, ParkingRow = 950;
+                     Rack = 52, Steps = 1019, EmptyPallets = 64, Light = 201, ReachTruck = 61, DockStocker = 28, PalletJack = 50, Charger = 920, ParkingRow = 950, Dumpster = 29;
 
     public static RectInt Building => new(Left, Front, Right - Left + 1, Back - Front + 1);
     public static RectInt Office => new(Left, RoomsY, RoomsX - Left + 1, Back - RoomsY + 1);
@@ -105,7 +105,42 @@ public static class TugWarehousePlan
         yield return new Item(GuardShack, 47, 23, 2);
         yield return new Item(SideLot, 80, 43, 3);
         yield return new Item(Steps, SideDoorX, Front - 1);
+        yield return new Item(Dumpster, 52, 63, 1);
     }
+
+    /// <summary>The old roof ladder, on the right-hand wall.</summary>
+    public static Vector2Int LadderWall => new(Right, 78);
+
+    /// <summary>Weeds along the walls. Real pieces: whoever wants a tidy yard can delete them.</summary>
+    public static IEnumerable<Item> Weeds()
+    {
+        const string left = "g.rg.s.gsg..rgg.s.g.rgs.g..gr", right = "s.gg.r.rg.g.s....gg.rs.g.gg.s", back = "g.sg.r.g.r.gs.g.r", front = "g............gs";
+        for (int i = 0; i < left.Length; i++) if (Weed(left[i], Left - 1, Front + 1 + i, i, out var w)) yield return w;
+        for (int i = 0; i < right.Length; i++) if (Weed(right[i], Right + 1, Front + 1 + i, i, out var w)) yield return w;
+        for (int i = 0; i < back.Length; i++) if (Weed(back[i], Left + i, Back + 1, i, out var w)) yield return w;
+        for (int i = 0; i < front.Length; i++) if (Weed(front[i], Left + i, Front - 1, i, out var w)) yield return w;
+    }
+
+    private static bool Weed(char c, int x, int y, int i, out Item item)
+    {
+        int id = c switch { 'g' => 72, 'r' => 71, 's' => 73, _ => 0 };
+        item = new Item(id, x, y, i % 4);
+        return id != 0;
+    }
+
+    /// <summary>Things that stand about in the yard and are not for sale (<see cref="TugYard"/>): where, in squares, and how they are turned.</summary>
+    public static readonly (string name, float x, float y, float turn)[] Junk =
+    {
+        ("Pallets", 56.9f, 59.7f, 8), ("PalletLeaning", 58.3f, 60.15f, 4), ("BarrelRusty", 55.2f, 59.9f, 20), ("BarrelBlue", 55.7f, 59.5f, 80), ("Tyre", 54.7f, 59.2f, 0),
+        ("Bollard", 59.2f, 59.7f, 0), ("Bollard", 66.1f, 59.7f, 0), ("Bollard", 71f, 59.7f, 0), ("BarrelRusty", 71.4f, 65f, 140), ("Tyre", 52.6f, 66.3f, 30),
+    };
+
+    /// <summary>Where Furgy sleeps, and what they patrol. Squares, all outside the building.</summary>
+    public static readonly Vector2 DogBed = new(47f, 27f);   // on the island behind the shack, between the two lanes
+    public static readonly Vector2[] DogSpots =
+    {
+        new(57, 57.5f), new(52, 64), new(51.5f, 75), new(52, 88), new(62, 94), new(73, 90), new(73.5f, 76), new(73, 64), new(69, 57), new(76, 53), new(46, 57), new(44, 48), new(55, 42), new(51, 30), new(66, 40), new(38, 35),
+    };
 
     public static IEnumerable<Item> Inside()
     {

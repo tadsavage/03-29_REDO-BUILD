@@ -208,6 +208,7 @@ namespace GameCore.Building.Roof
         public int Version { get; private set; }
         public bool[,] Walls => _walls;
         public bool[,] Floor => _found;
+        public float WallTopWorldY => (_grid != null ? _grid.Origin.y : 0f) + _wallTopY;
         public float DeckWorldY => (_grid != null ? _grid.Origin.y : 0f) + _deckY;
 
         public bool HasWallAt(Vector2Int cell) =>
@@ -274,6 +275,7 @@ namespace GameCore.Building.Roof
             gameObject.AddComponent<RoofDecor>();
             gameObject.AddComponent<SkylightService>();
             gameObject.AddComponent<RoofShade>();
+            gameObject.AddComponent<TugRoof>();
             _mats = new[]
             {
                 Resources.Load<Material>("Materials/Roof/RoofMembrane"),
@@ -504,7 +506,7 @@ namespace GameCore.Building.Roof
                 }
                 parts.ToMesh(ch.mesh);
                 ch.mf.sharedMesh = ch.mesh;
-                ch.mr.enabled = Visible;
+                ch.mr.enabled = Visible && !TugRoof.Covers;
             }
         }
 
@@ -669,11 +671,14 @@ namespace GameCore.Building.Roof
             return wv == null || wv.CurrentMode == WallVisibilityManager.WallVisibilityMode.Full;
         }
 
+        /// <summary>Uncle Tug's old roof came or went.</summary>
+        public void Redraw() => ApplyVisibility();
+
         private void ApplyVisibility()
         {
             bool vis = Visible;
             _lastVisible = vis;
-            foreach (var ch in _chunks.Values) if (ch.mr != null) ch.mr.enabled = vis;
+            foreach (var ch in _chunks.Values) if (ch.mr != null) ch.mr.enabled = vis && !TugRoof.Covers;
             foreach (var p in _panels) if (p.go != null) { var mr = p.go.GetComponent<MeshRenderer>(); if (mr != null) mr.enabled = vis; }
         }
 

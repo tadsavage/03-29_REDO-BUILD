@@ -48,7 +48,9 @@ namespace GameCore.Tests
         {
             var down = Room("down", 0);
             Assert.AreEqual(RoomWallHeight.Full, RoomService.WallHeightFor(down));
-            SecondFloor.Deck.Add(new Vector2Int(7, 7));   // one corner is enough
+            SecondFloor.Deck.Add(new Vector2Int(7, 7));   // a deck that only reaches the wall lowers that square, not the room
+            Assert.AreEqual(RoomWallHeight.Full, RoomService.WallHeightFor(down));
+            SecondFloor.Deck.Add(new Vector2Int(6, 6));   // one square over the room's own floor is enough
             Assert.AreEqual(SecondFloorRules.UnderWall, RoomService.WallHeightFor(down));
             Assert.AreEqual(SecondFloorRules.UpperWall, RoomService.WallHeightFor(Room("up", 1)));
         }

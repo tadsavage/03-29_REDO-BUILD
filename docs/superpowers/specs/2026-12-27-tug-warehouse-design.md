@@ -1,6 +1,6 @@
 # Uncle Tug's warehouse with Furgy: short plan (2026-12-27)
 
-Status: APPROVED by Mr Savage ("Yes, build it", 2026-12-27). Step 1 (it works) is built, steps 2 (looks) and 3 (Furgy) wait for his look at step 1. Wishes and pictures: `2026-12-27-tug-warehouse-notes.md`, `docs/Campaign/tug_warehouse_*.jpg`.
+Status: APPROVED by Mr Savage ("Yes, build it", 2026-12-27). All three steps are built and seen in Play (2026-12-27); state and what was not seen: CLAUDE.md. He still has to look at steps 2 and 3. Wishes and pictures: `2026-12-27-tug-warehouse-notes.md`, `docs/Campaign/tug_warehouse_*.jpg`.
 
 Changed while building: a starting SAVE (`Resources/Campaign/TugWarehouse.json`) instead of a HAL layout; a real break room beside the office instead of an open corner; five lanes instead of two; one stack of empty pallets on open floor between the racks (beside the chargers the pallet jacks blocked each other); a dingy bathroom beside the break room (his wish), so the building is 15 squares wide inside; asphalt from the gate to the door and six parking bays for the crew (his wish).
 

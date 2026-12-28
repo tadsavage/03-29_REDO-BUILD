@@ -1123,6 +1123,7 @@ public class PlacementSystem : MonoBehaviour
         // Now that every door's customData is the correct restored value, re-running this fixes
         // DockSlot.DoorNumber to match before anything below depends on it.
         DockSlot.AssignDoorNumbers();
+        TugLook.DressDoor();
 
         // Rebuild the employee set from the save UNCONDITIONALLY — even when the save has zero
         // employees. Destroy whatever employees are currently in the scene, then respawn exactly
@@ -1521,6 +1522,7 @@ public class PlacementSystem : MonoBehaviour
         bd.Initialize(root, rotationDeg, offsets, so);
 
         PlacedObjectRegistry.Register(po);
+        TugLook.Dress(po);
 
         foreach (var o in offsets)
         {

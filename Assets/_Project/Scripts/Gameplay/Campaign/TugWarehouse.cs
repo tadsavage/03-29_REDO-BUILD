@@ -54,11 +54,14 @@ public static class TugWarehouse
             if (!validator.IsValidPlacement(root, cells, data)) { refused.Add($"{data.objName} at {root.x},{root.y}"); return null; }
             fsm.History.Push(new PlaceCommand(grid, finalizer, root, cells, data, deg, money));
             placed++;
-            return grid.GetObjectsInCell(root)?.LastOrDefault(e => e.data == data).instance;
+            var made = grid.GetObjectsInCell(root)?.LastOrDefault(e => e.data == data).instance;
+            if (made != null) TugLook.Mark(made.GetComponent<PlacedObject>());
+            return made;
         }
         void All(IEnumerable<TugWarehousePlan.Item> items) { foreach (var i in items) Put(i); }
 
-        All(TugWarehousePlan.Paving()); All(TugWarehousePlan.Ground()); All(TugWarehousePlan.Walls()); All(TugWarehousePlan.LaneSquares()); All(TugWarehousePlan.Yard());
+        All(TugWarehousePlan.Paving()); All(TugWarehousePlan.Ground()); All(TugWarehousePlan.Walls()); All(TugWarehousePlan.LaneSquares()); All(TugWarehousePlan.Yard()); All(TugWarehousePlan.Weeds());
+        TugLook.DressDoor();
 
         var detector = Object.FindAnyObjectByType<RackCollectionDetector>();
         if (detector != null) detector.enabled = false;   // the addresses come from the plan: no setup window
@@ -83,6 +86,9 @@ public static class TugWarehouse
         Room(RoomType.DingyBathroom, TugWarehousePlan.Bathroom, TugWarehousePlan.BathDoor);
 
         All(TugWarehousePlan.Inside()); All(TugWarehousePlan.Machines());
+        GameCore.Building.Roof.RoofService.Instance?.RebuildInstant();
+        string no = RoofLadders.Problem(TugWarehousePlan.LadderWall, 0);
+        if (no == null) { RoofLadders.Add(RoofLadders.New(TugWarehousePlan.LadderWall, 0)); placed++; } else refused.Add("roof ladder: " + no);
         return $"Tug's warehouse: {placed} placed, {refused.Count} refused{(refused.Count > 0 ? ": " + string.Join("; ", refused.Take(12)) : "")}.";
     }
 
