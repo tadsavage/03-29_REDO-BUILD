@@ -85,8 +85,12 @@ public static class ModularAvatarAssembler
         { "face", 0.50f },   // face accessories that sit ON the base head (gag, blindfold, piercings...): the head mesh itself is never swapped
         { "hat", 0.50f },
         { "waist", 0.40f },    // belts: a skinned layer over the hips, independent of legs/torso
-        { "glasses", 0.30f },  // shades etc.: its OWN slot so they stack with the gag (face) instead of competing with it
+        { "glasses", 0.30f },  // the glasses ROLL (own slot, stacks with the gag); how many really wear them = GlassesChance
     };
+
+    // Share of the floor crew in sunglasses (Mr Savage: between 5 and 10%). The pick is still made at the 30% roll above and only kept
+    // under this, so nobody else's clothes or hair change: the random numbers are used exactly as before.
+    private const double GlassesChance = 0.08;
 
     // Baseball cap: chance of wearing one when no hard hat was rolled (0.6 x ~50% no-hardhat = ~30% of everyone).
     private const float CapChance = 0.60f;
@@ -237,7 +241,8 @@ public static class ModularAvatarAssembler
             }
 
             // Other accessory slots (e.g. facial hair) may be skipped entirely.
-            if (OptionalSlotChance.TryGetValue(slot, out float chance) && rng.NextDouble() > chance)
+            double roll = 0;
+            if (OptionalSlotChance.TryGetValue(slot, out float chance) && (roll = rng.NextDouble()) > chance)
                 continue;
 
             // Core/expression slots (body, eyes, eyebrows, mouth, face, chest, legs, feet) always
@@ -248,6 +253,7 @@ public static class ModularAvatarAssembler
 
             // pick can now be null (2026-09-30) — every candidate in this slot explicitly
             // zero-weighted, meaning "show nothing here" rather than "fall back to something."
+            if (slot == "glasses" && roll > GlassesChance) continue;   // rolled and picked, not worn
             if (pick != null) chosen.Add(pick);
         }
 

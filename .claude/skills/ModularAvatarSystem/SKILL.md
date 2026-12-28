@@ -361,3 +361,7 @@ The preset file must be UTF-8 without a BOM (PowerShell 5.1 `Set-Content -Encodi
 - **One-piece staff ("FixedAvatar", polyperfect models):** their rig rests exactly like ours, so the same garments fit. `ColdWardrobe.WearStaff` puts them on plus the model's own pieces `<Gender>_Staff<Key>_{Head|HeadKnit|Face|Hat|Hands}` from `Resources/ColdGear/<Gender>_Staff.fbx` (key = `ColdGearRules.StaffKey(mesh name)`). A model without pieces never changes. Rebuild: `staff_src.py` (cuts the 12 models out of `_MainRig.fbx`), `staff_save.py`, `export.py` with that path as last argument. FBX import: Generic, no avatar, no materials (the model's own material is used).
 - **Never switch off the renderer an avatar's Animator started with:** with `CullUpdateTransforms` it then counts as off screen and the person freezes in a T-pose, although the added renderers are in view. That is why the everyday renderer stays on and draws the head (mesh and bones swapped, put back in `TakeOff`).
 - After an EditMode test run Unity can be left in an empty untitled scene: open Main.unity before Play.
+
+## Sunglasses share (2026-12-27)
+
+`ModularAvatarAssembler.GlassesChance` = 0.08: share of the floor crew in shades (Mr Savage wants 5 to 10%). Glasses are still rolled and picked at 30% (`OptionalSlotChance`) and only kept under 0.08, so the random sequence, and everybody's other parts, stay as they were.
