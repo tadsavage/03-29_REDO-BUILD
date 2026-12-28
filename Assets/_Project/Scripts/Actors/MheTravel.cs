@@ -83,7 +83,9 @@ namespace GameCore.Actors
             return 44 + (int)(unchecked((uint)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(c.gameObject) * 2654435761u) % 13u);
         }
 
-        private static readonly HashSet<Transform> s_active = new HashSet<Transform>();
+        /// <summary>One running leg: who drives, and the machine's own settings to put back when it ends.</summary>
+        private sealed class Run { public Component Driver; public bool NavWas, Ended; public float Speed, Stopping, Radius; }
+        private static readonly Dictionary<Transform, Run> s_active = new Dictionary<Transform, Run>();
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() { s_active.Clear(); s_heldBy.Clear(); s_lastHeld.Clear(); s_obstacleCache = System.Array.Empty<NavMeshObstacle>(); s_obstacleCacheAt = -10f; }
 
@@ -115,7 +117,7 @@ namespace GameCore.Actors
         public static bool IsHoldingUp(Component who, float minHeldReal)
         {
             if (who == null || !s_heldBy.TryGetValue(who.transform, out var h)) return false;
-            if (h.waiter == null || !s_active.Contains(h.waiter)) { s_heldBy.Remove(who.transform); return false; }
+            if (h.waiter == null || !s_active.ContainsKey(h.waiter)) { s_heldBy.Remove(who.transform); return false; }
             return Time.realtimeSinceStartup - h.since >= minHeldReal;
         }
 
@@ -238,9 +240,43 @@ namespace GameCore.Actors
         }
 
         /// <summary>True while a <see cref="Leg"/> owns this machine's agent: anything that parks / idles / disables the agent must wait.</summary>
-        public static bool IsTravelling(Component c) => c != null && s_active.Contains(c.transform);
+        public static bool IsTravelling(Component c) => c != null && s_active.ContainsKey(c.transform);
 
-        public static IEnumerator Leg(Transform machine, Vector3 target, string phase, Action<bool> onDone, float arrive = DefaultArrive, Func<bool> abort = null)
+        /// <summary>Whoever stops its own driving coroutine by force (StopCoroutine, StopAllCoroutines, switched off) MUST call this right after:
+        /// Unity then never runs the leg's own cleanup, so the machine counted as "travelling" until its next leg ended and kept that leg's settings
+        /// (2026-12-27: 19 false "two legs at once" in block 46, and a selector waiting 3 s for a drive that no longer existed). Only ends a leg that
+        /// <paramref name="driver"/> itself started. True = there was one.</summary>
+        public static bool ForceEnd(Component machine, Component driver)
+        {
+            if (machine == null || !s_active.TryGetValue(machine.transform, out var run) || !ReferenceEquals(run.Driver, driver)) return false;
+            Release(machine.transform, run);
+            return true;
+        }
+
+        /// <summary>The end of a leg: flag down, the machine's own settings back. Does nothing for a leg that a newer one took the machine from.</summary>
+        private static void Release(Transform machine, Run run)
+        {
+            if (run.Ended) return;
+            run.Ended = true;
+            if (!s_active.TryGetValue(machine, out var now) || now != run) return;
+            s_active.Remove(machine);
+            ClearHeldBy(machine);
+            if (machine == null) return;
+            var agent = machine.GetComponent<NavMeshAgent>();
+            var nav = machine.GetComponent<AiNavigation>();
+            if (agent != null)
+            {
+                agent.speed = run.Speed;
+                agent.stoppingDistance = run.Stopping;
+                agent.radius = run.Radius;
+                if (agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
+                agent.enabled = false;
+            }
+            if (nav != null) { nav.DriverOwnsMovement = false; nav.enabled = run.NavWas; }
+        }
+
+        /// <param name="driver">The component whose coroutine this leg runs in; needed for <see cref="ForceEnd"/>.</param>
+        public static IEnumerator Leg(Transform machine, Vector3 target, string phase, Action<bool> onDone, float arrive = DefaultArrive, Func<bool> abort = null, Component driver = null)
         {
             if (machine == null) { onDone?.Invoke(false); yield break; }
             var agent = machine.GetComponent<NavMeshAgent>();
@@ -265,24 +301,25 @@ namespace GameCore.Actors
 
             // Two legs steering one agent re-issue each other's destinations every few metres and the machine shuttles back and forth (block 45:
             // a battery trip and a pick run on one jack, OG3500). Each caller must end its leg before another starts; this says when one did not.
-            if (!s_active.Add(machine))
+            if (s_active.TryGetValue(machine, out var other))
                 Debug.LogWarning($"[MheTravel] '{machine.name}' {phase}: another travel leg is already driving this machine - two legs at once.");
-            bool navWas = nav != null && nav.enabled;
+            // With two legs the machine wears the other one's settings: its own ones are what that leg noted down.
+            var run = other != null
+                ? new Run { Driver = driver, NavWas = other.NavWas, Speed = other.Speed, Stopping = other.Stopping, Radius = other.Radius }
+                : new Run { Driver = driver, NavWas = nav != null && nav.enabled, Speed = agent.speed, Stopping = agent.stoppingDistance, Radius = agent.radius };
+            s_active[machine] = run;
             if (nav != null) { nav.CancelSeekPosition(); nav.DriverOwnsMovement = true; nav.enabled = false; }
-            float speedWas = agent.speed;
             agent.updatePosition = false;
             agent.updateRotation = false;
             agent.avoidancePriority = PriorityFor(machine);
             agent.areaMask = NavMesh.AllAreas;
             // Prefab stoppingDistance is 0.8-1.0 m: the agent halted that far short of every goal while the leg wanted 0.4 m, so legs
             // "stalled 0.9 m short" and failed (2026-11-22). The leg judges arrival itself.
-            float stopWas = agent.stoppingDistance;
             agent.stoppingDistance = 0f;
             // Pallet jack: a narrower avoidance disc so it can pass a parked jack in a 4 m aisle (see the switches above). Restored in the finally.
             var jackSlot = machine.GetComponent<MHEOperatorSlot>();
             bool jack = jackSlot != null && jackSlot.IsPalletJack;
-            float radiusWas = agent.radius;
-            if (jack && ShrinkJackRadius) agent.radius = Mathf.Min(radiusWas, JackAvoidanceRadius);
+            if (jack && ShrinkJackRadius) agent.radius = Mathf.Min(run.Radius, JackAvoidanceRadius);
             MheStandingObstacle.Suspend(machine);
             agent.enabled = true;
 
@@ -296,12 +333,12 @@ namespace GameCore.Actors
                 float zoneWaitFrom = Time.time;
                 bool zoneLogged = false;
                 while (machine != null && MheLaneZone.IsInsideForeign(new Vector3(target.x, machine.position.y, target.z), machine)
-                       && Time.time - zoneWaitFrom < ZoneWaitMax && !(abort != null && abort()))
+                       && Time.time - zoneWaitFrom < ZoneWaitMax && !run.Ended && !(abort != null && abort()))
                 {
                     if (!zoneLogged) { zoneLogged = true; Debug.Log($"[MheTravel] '{machine.name}' {phase}: goal is in a lane mouth another machine is working - waiting."); }
                     yield return null;
                 }
-                if (machine == null) { onDone?.Invoke(false); yield break; }
+                if (machine == null || run.Ended) { onDone?.Invoke(false); yield break; }
 
                 agent.Warp(machine.position);
                 if (!agent.isOnNavMesh)
@@ -347,7 +384,7 @@ namespace GameCore.Actors
                         while (machine != null && ran < TimeoutReal)
                         {
                             yield return null;
-                            if (machine == null) break;
+                            if (machine == null || run.Ended) break;
                             if (abort != null && abort()) break;
                             if (Time.timeScale <= 0f) continue;   // paused: nothing moves and no path is worked out, so nothing is late either
                             ran += Time.unscaledDeltaTime;
@@ -434,7 +471,7 @@ namespace GameCore.Actors
                             }
 
                             float mult = EquipmentBattery.SpeedMultiplierFor(machine);
-                            agent.speed = speedWas * mult;
+                            agent.speed = run.Speed * mult;
                             Vector3 next = agent.nextPosition;
                             Vector3 pos = machine.position;
                             Vector3 stepTo = new Vector3(next.x, pos.y, next.z);
@@ -515,7 +552,7 @@ namespace GameCore.Actors
                                 agent.SetDestination(steerGoal);
                             }
                         }
-                        if (!ok && machine != null)
+                        if (!ok && machine != null && !run.Ended)
                         {
                             var diag = new NavMeshPath();
                             var filt = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = NavMesh.AllAreas };
@@ -529,20 +566,7 @@ namespace GameCore.Actors
             }
             finally
             {
-                s_active.Remove(machine);
-                ClearHeldBy(machine);
-                if (machine != null)
-                {
-                    if (agent != null)
-                    {
-                        agent.speed = speedWas;
-                        agent.stoppingDistance = stopWas;
-                        agent.radius = radiusWas;
-                        if (agent.enabled && agent.isOnNavMesh) { agent.isStopped = true; agent.ResetPath(); }
-                        agent.enabled = false;
-                    }
-                    if (nav != null) { nav.DriverOwnsMovement = false; nav.enabled = navWas; }
-                }
+                Release(machine, run);
             }
             onDone?.Invoke(ok);
         }

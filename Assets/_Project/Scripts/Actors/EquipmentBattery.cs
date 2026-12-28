@@ -206,9 +206,23 @@ public class EquipmentBattery : MonoBehaviour
     private void OnDisable()
     {
         s_all.Remove(this);
+        if (GameCore.Actors.MheTravel.ForceEnd(this, this)) ParkNav();
         if (_reserved != null) { _reserved.Release(Slot); _reserved = null; }
         _trip = _vacate = _idle = _lap = _yield = null;   // switching it off ended them all: one left behind and it counted as "on its own trip" for good
         VacatingBay = false;
+    }
+
+    /// <summary>Real work takes the machine over: parking / plugging in while waiting ends here and now. Called BEFORE a job starts driving (reach truck
+    /// job, dock stocker commandeered), otherwise the job's first drive began while the parking drive still counted as running.</summary>
+    public void EndIdleWork()
+    {
+        if (_idle == null) return;
+        StopCoroutine(_idle); _idle = null;
+        if (_idleCharge && _trip != null) { StopCoroutine(_trip); _trip = null; }
+        if (GameCore.Actors.MheTravel.ForceEnd(this, this)) ParkNav();
+        _idleCharge = false; _wantPark = false; WaitingForCharger = false; _inNavTo = false;
+        if (_reserved != null) { _reserved.Release(Slot); _reserved = null; }
+        _idleWait = 0f;
     }
 
     private void Start()
@@ -613,14 +627,7 @@ public class EquipmentBattery : MonoBehaviour
         // routines move the transform directly (Face/MoveStraight), so they fought the putaway: the truck started its grab
         // off the lane and was dragged metres sideways mid-grab, missing every pallet ("Stephen is stuck on the dock").
         // Idle work must stop the instant real work arrives.
-        if (_idle != null && IsBusy)
-        {
-            StopCoroutine(_idle); _idle = null;
-            if (_idleCharge && _trip != null) { StopCoroutine(_trip); _trip = null; }
-            _idleCharge = false; _wantPark = false; WaitingForCharger = false; _inNavTo = false;
-            if (_reserved != null) { _reserved.Release(Slot); _reserved = null; }
-            _idleWait = 0f;
-        }
+        if (_idle != null && IsBusy) EndIdleWork();
 
         // Wrong person aboard (e.g. an order selector who only came to pull the truck off a charger and was never sent
         // away): a reach truck / dock stocker does no putaways with them. After a grace period, step them off and call
@@ -1369,7 +1376,7 @@ public class EquipmentBattery : MonoBehaviour
         bool ok = false;
         // A selector's pick run that claims this jack mid-trip owns it from then on: the leg ends at once (see YieldToPickRun).
         System.Func<bool> stop = () => (abort != null && abort()) || PickRunHasJack();
-        yield return GameCore.Actors.MheTravel.Leg(transform, target, "battery trip", r => ok = r, 1.8f, stop);
+        yield return GameCore.Actors.MheTravel.Leg(transform, target, "battery trip", r => ok = r, 1.8f, stop, this);
         _inNavTo = false;
         if (this == null) { done(false); yield break; }
         if (_nav != null) _nav.SetTaskBusy(false);

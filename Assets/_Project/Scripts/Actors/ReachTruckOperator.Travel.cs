@@ -10,6 +10,9 @@ namespace GameCore.Actors
         /// <summary>True while <see cref="MheTravel"/> owns the truck's agent: the Manual-phase enforcement in Update must not switch it off.</summary>
         private bool _inTravelLeg;
 
+        /// <summary>After StopAllCoroutines: the drive it cut off never cleans up after itself.</summary>
+        private void EndOwnLeg() { MheTravel.ForceEnd(this, this); _inTravelLeg = false; }
+
         private IEnumerator RtLeg(Vector3 target, string phase, System.Action<bool> onDone)
         {
             if (_heldLaneLock.HasValue) ReleaseLaneLock();   // an open-floor leg never runs inside a lane
@@ -17,7 +20,7 @@ namespace GameCore.Actors
             if (_vehicleNav != null) _vehicleNav.SetTaskBusy(true);
             bool ok = false;
             _inTravelLeg = true;
-            yield return MheTravel.Leg(transform, target, phase, r => ok = r, 0.5f);
+            yield return MheTravel.Leg(transform, target, phase, r => ok = r, 0.5f, driver: this);
             _inTravelLeg = false;
             if (_vehicleNav != null) _vehicleNav.SetTaskBusy(false);
             onDone?.Invoke(ok);

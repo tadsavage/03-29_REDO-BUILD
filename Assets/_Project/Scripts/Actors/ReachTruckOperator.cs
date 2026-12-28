@@ -152,6 +152,8 @@ namespace GameCore.Actors
 
         private void BeginActiveTask(WorkTask t)
         {
+            if (_battery == null) _battery = GetComponent<EquipmentBattery>();
+            _battery?.EndIdleWork();   // parking while it had nothing to do stops before the job's first drive
             _activeTask = t;
             _activeTaskStart = Time.time;
             _activeReservedAddress = null;
@@ -208,6 +210,7 @@ namespace GameCore.Actors
             {
                 Debug.LogWarning($"[ReachTruckOperator] '{name}' finished {stuck.Type} task {stuck.TaskId} but was still winding down after {StuckTaskSeconds:F0}s - finishing the wind-down without touching the slot.");
                 StopAllCoroutines();
+                EndOwnLeg();
                 BackInSeat();
                 ReleaseLaneLock();
                 ReleaseStagingReservation();
@@ -218,6 +221,7 @@ namespace GameCore.Actors
             }
             Debug.LogWarning($"[ReachTruckOperator] '{name}' has been on {stuck.Type} task {stuck.TaskId} for over {StuckTaskSeconds:F0}s without finishing — releasing it and re-evaluating the queue.");
             StopAllCoroutines();
+            EndOwnLeg();
             BackInSeat();
             // StopAllCoroutines never runs the routine's own cleanup, so hand back the lane entry lock and any staging
             // slot here. Missing this left lane 1A locked for the rest of the session: every later delivery into that
@@ -2775,7 +2779,7 @@ namespace GameCore.Actors
             {
                 bool legOk = false;
                 _inTravelLeg = true;
-                yield return MheTravel.Leg(t, flat, "reach truck drive", r => legOk = r, Mathf.Max(threshold, 0.5f));
+                yield return MheTravel.Leg(t, flat, "reach truck drive", r => legOk = r, Mathf.Max(threshold, 0.5f), driver: this);
                 _inTravelLeg = false;
                 to = flat - t.position; to.y = 0f;
                 if (to.magnitude <= threshold) { t.position = flat; yield break; }

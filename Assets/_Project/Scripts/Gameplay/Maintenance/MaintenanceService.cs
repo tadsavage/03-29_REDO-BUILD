@@ -66,7 +66,7 @@ public partial class MaintenanceService : MonoBehaviour
     public static void Restore(MaintenanceState saved)
     {
         if (s_instance != null) s_instance.StopAllCoroutines();
-        foreach (var j in s_jobs.ToArray()) { if (j.props != null) Destroy(j.props); if (j.bay != null) j.bay.In = null; if (j.e != null) ToolHands.For(j.e).Done(); }
+        foreach (var j in s_jobs.ToArray()) { MheTravel.ForceEnd(j.m, s_instance); if (j.props != null) Destroy(j.props); if (j.bay != null) j.bay.In = null; if (j.e != null) ToolHands.For(j.e).Done(); }
         s_jobs.Clear(); Forget(); OutsideGone(true);
         s_state = saved ?? new MaintenanceState();
     }
@@ -343,7 +343,7 @@ public partial class MaintenanceService : MonoBehaviour
         var m = j.m; var t = m.transform; var bay = j.bay;
         m.SetState(MachineState.Limping);
         bool ok = false;
-        yield return MheTravel.Leg(t, bay.Approach, "shop", r => ok = r, abort: () => j.over);
+        yield return MheTravel.Leg(t, bay.Approach, "shop", r => ok = r, abort: () => j.over, driver: s_instance);
         if (!ok || j.over || Off(t, bay.Approach) > 1.2f) { done(false); yield break; }
         yield return MheTravel.Turn(t, bay.Route[0] - t.position);
         foreach (var p in bay.Route)
@@ -375,7 +375,7 @@ public partial class MaintenanceService : MonoBehaviour
         if (j.over || Off(t, j.bay.Approach) > MaxOff) yield break;
         if (!MheParking.TryFindIdleSpot(j.m.Battery, out var spot) && !MheParking.TryFindIdleSpotNear(j.m.Battery, j.bay.Approach, MheParking.ParkRadius, out spot, true)) yield break;
         bool there = false;
-        yield return MheTravel.Leg(t, spot.Pos, "shop", r => there = r, abort: () => j.over);
+        yield return MheTravel.Leg(t, spot.Pos, "shop", r => there = r, abort: () => j.over, driver: s_instance);
         if (there && !j.over && t != null) yield return MheTravel.Turn(t, spot.Forward);
     }
 

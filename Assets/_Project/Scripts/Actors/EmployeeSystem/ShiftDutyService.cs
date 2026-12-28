@@ -60,8 +60,7 @@ public class ShiftDutyService : MonoBehaviour
     }
 
     // A load wipes and respawns every employee: the shift rules stand still until the saved duty states are back (RestoreDuty).
-    private static bool s_loadHold;
-    private static float s_loadHoldUntil;
+    private static readonly LoadHold s_loadHold = new();
 
     private static ShiftDutyService s_instance;
     private static readonly Dictionary<EmployeeIdentity, DutyState> s_states = new();
@@ -84,7 +83,7 @@ public class ShiftDutyService : MonoBehaviour
         ServiceLocator.TryGet(out SimulationTimeService c) && c != null && c.TotalMinutesElapsed <= GameStartMinute;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_instance = null; s_states.Clear(); s_cameIn.Clear(); s_loadHold = false; }
+    private static void ResetStatics() { s_instance = null; s_states.Clear(); s_cameIn.Clear(); s_loadHold.End(); }
 
     // ── save / load (2026-12-15) ──────────────────────────────────────────────────────────────────────────
 
@@ -114,14 +113,24 @@ public class ShiftDutyService : MonoBehaviour
     public static void BeginLoad()
     {
         s_states.Clear(); s_cameIn.Clear();
-        s_loadHold = true;
-        s_loadHoldUntil = Time.unscaledTime + 20f;   // never hold for ever (a load that fails half way)
+        s_loadHold.Begin();   // not for ever: a load can fail half way
     }
 
     /// <summary>Puts every saved worker back at their step: at home and in their car hidden, in line at the clock, waiting for the shift.
     /// Run after the employees are respawned and before the cars (which need the Arriving drivers).</summary>
     public static void RestoreDuty(List<DutySnapshot> saved)
     {
+        // Anybody sent home before the saved states were back is switched on again first: hiding them a second time forgot that they had ever been
+        // on, and they stayed invisible and frozen for good (block 47, 2026-12-27).
+        foreach (var kv in s_states)
+        {
+            if (kv.Key == null) continue;
+            kv.Value.clock?.Leave(kv.Key);
+            kv.Value.room?.Release(kv.Key);
+            Unhide(kv.Key, kv.Value);
+            var early = kv.Key.GetComponent<AiNavigation>();
+            if (early != null) early.SetTaskBusy(false);
+        }
         s_states.Clear(); s_cameIn.Clear();
         if (saved != null && saved.Count > 0 && EmployeeRegistry.Instance != null)
         {
@@ -145,7 +154,7 @@ public class ShiftDutyService : MonoBehaviour
                 }
             }
         }
-        s_loadHold = false;
+        s_loadHold.End();
         if (s_instance != null) s_instance._lastMinute = -1;
     }
 
@@ -218,7 +227,7 @@ public class ShiftDutyService : MonoBehaviour
         EmployeeCarService.TryGetParkedCar(e, out var car) || (RomanceService.RidesWith(e, out var driver) && IsOffDuty(driver) && EmployeeCarService.TryGetParkedCar(driver, out car)) ? car.DoorPoint() : s_instance != null ? s_instance.Exit() : e.transform.position;
 
     /// <summary>A load is putting everyone back: nobody else may move them.</summary>
-    public static bool Loading => s_loadHold;
+    public static bool Loading => s_loadHold.Holding;
 
     /// <summary>An injured worker leaves for home at once (picked up by the ambulance). They stay hidden there until they have recovered;
     /// then the normal shift start drives them in. Their own car, if it is in the lot, goes home too.</summary>
@@ -307,14 +316,11 @@ public class ShiftDutyService : MonoBehaviour
 
     private void Update()
     {
+        s_loadHold.Step(Time.unscaledDeltaTime);
         _tick -= Time.unscaledDeltaTime;
         if (_tick > 0f) return;
         _tick = TickSeconds;
-        if (s_loadHold)
-        {
-            if (Time.unscaledTime < s_loadHoldUntil) return;
-            s_loadHold = false;
-        }
+        if (s_loadHold.Holding) return;
 
         ServiceLocator.TryGet(out _clock);
         if (_clock == null || EmployeeRegistry.Instance == null) return;

@@ -386,6 +386,9 @@ public class WallVisibilityManager : MonoBehaviour
             if (hit.gameObject == wallCollider.gameObject || hit.transform.IsChildOf(wallCollider.transform)) continue;
             // A wall never hides the building it belongs to (e.g. the break room's room-sized click trigger).
             if (wallCollider.transform.IsChildOf(hit.transform)) continue;
+            // A rack stands on the floor, however close to the wall: its upper levels used to vanish and left their labels in the air (2026-12-27).
+            var placed = hit.GetComponentInParent<PlacedObject>();
+            if (placed != null && placed.data != null && placed.data.category == "Racking") continue;
             Renderer r = hit.GetComponent<Renderer>() ?? hit.GetComponentInChildren<Renderer>();
             if (r == null || !r.enabled || IsLightFixtureRenderer(r)) continue;
 

@@ -563,20 +563,20 @@ namespace GameCore.Diagnostics
         // machines sat empty, so nothing was received or put away). Re-issue it every tick for anyone not aboard or already walking.
         void EnsureOperatorsBoarded()
         {
-            MHEOperatorSlot[] slots = null;
             foreach (var id in FindObjectsByType<EmployeeIdentity>())
             {
                 if (id == null || id.Record == null) continue;
                 var role = id.Record.role;
                 if (role != EmployeeRole.DockStockerOperator && role != EmployeeRole.ReachTruckOperator) continue;
                 var nav = id.GetComponent<AiNavigation>();
-                if (nav == null || !nav.enabled || nav.IsSeekingEquipment || id.GetComponentInParent<MHEOperatorSlot>() != null) continue;
-                slots ??= FindObjectsByType<MHEOperatorSlot>();
-                string kind = role == EmployeeRole.DockStockerOperator ? "Dockstocker" : "ReachTruck";
-                var slot = slots.FirstOrDefault(m => m != null && m.name.StartsWith(kind) && !m.IsOccupied && m.AcceptsOperator);
+                if (nav == null || !nav.enabled || nav.IsSeekingEquipment || id.AssignedSlot != null) continue;
+                if (BreakService.IsOnBreak(id) || !BreakService.IsBetweenJobs(id)) continue;   // never out of a break, a scene, a job or their way home
+                // By kind of machine, never by object name: it looked for "Dockstocker" / "ReachTruck", they are called DS_FULL / RT_Full, so it never found one.
+                var slot = BreakService.FindMachineFor(id);
                 if (slot == null) continue;
+                HangoutService.StopFor(id);
                 nav.SeekEquipment(slot);
-                if (nav.IsSeekingEquipment) Act($"sent {id.Record.employeeName} to the {kind}");
+                if (nav.IsSeekingEquipment) Act($"sent {id.Record.employeeName} to a {(role == EmployeeRole.DockStockerOperator ? "dock stocker" : "reach truck")}");
             }
         }
 

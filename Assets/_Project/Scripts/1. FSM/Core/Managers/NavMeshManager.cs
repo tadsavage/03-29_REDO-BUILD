@@ -45,6 +45,7 @@ public class NavMeshManager : MonoBehaviour
     // of rescanning everything each time.
     private readonly List<BuildingData> _stairBuildingDataCache = new();
     private readonly List<PlacedObject> _rackingCache = new();
+    private readonly List<PlacedObject> _peopleDoorCache = new();
 
     /// <summary>How much route finding all walkers and machines together get per frame. Unity's own 100 is far too little for this map: with 31
     /// people a route took up to 8 real seconds and people gave their jobs back before they had one (measured 2026-12-27: 1 in 10 routes over
@@ -76,6 +77,7 @@ public class NavMeshManager : MonoBehaviour
             TryAddFloorToCache(placed);
             TryAddStairToCache(placed);
             TryAddRackingToCache(placed);
+            TryAddPeopleDoorToCache(placed);
         }
 
         PlacedObjectRegistry.OnRegistered   += OnPlacedObjectRegistered;
@@ -88,6 +90,7 @@ public class NavMeshManager : MonoBehaviour
         _floorTopCache.Clear();
         _stairBuildingDataCache.Clear();
         _rackingCache.Clear();
+        _peopleDoorCache.Clear();
     }
 
     private void OnPlacedObjectRegistered(PlacedObject placed)
@@ -95,6 +98,7 @@ public class NavMeshManager : MonoBehaviour
         TryAddFloorToCache(placed);
         TryAddStairToCache(placed);
         TryAddRackingToCache(placed);
+        TryAddPeopleDoorToCache(placed);
     }
 
     private void TryAddStairToCache(PlacedObject placed)
@@ -110,6 +114,28 @@ public class NavMeshManager : MonoBehaviour
         if (placed == null || placed.data == null || placed.data.category != RackingCategory) return;
         if (!_rackingCache.Contains(placed))
             _rackingCache.Add(placed);
+    }
+
+    private void TryAddPeopleDoorToCache(PlacedObject placed)
+    {
+        if (placed == null || placed.data == null || placed.data.category != "Walls") return;   // every door is a wall piece
+        bool door = placed.GetComponentInChildren<EntranceDoorController>(true) != null || placed.GetComponentInChildren<ManDoorController>(true) != null;
+        if (PeopleDoor.KeepsMachinesOut(placed.data.id, door, placed.data.allowedAgents) && !_peopleDoorCache.Contains(placed)) _peopleDoorCache.Add(placed);
+    }
+
+    /// <summary>Doors for people only are no floor for machines, whatever the blockers in their frames do.</summary>
+    private void AddPeopleDoorSources(List<NavMeshBuildSource> sources, int agentTypeID)
+    {
+        if (NavMesh.GetSettingsNameFromID(agentTypeID) != "MHE") return;
+        foreach (var door in _peopleDoorCache)
+        {
+            if (door == null || !door.gameObject.activeInHierarchy) continue;
+            sources.Add(new NavMeshBuildSource
+            {
+                transform = Matrix4x4.TRS(door.transform.position + Vector3.up, door.transform.rotation, Vector3.one),
+                shape = NavMeshBuildSourceShape.ModifierBox, area = 1, size = new Vector3(1.33f, 3f, 1f)
+            });
+        }
     }
 
     // OnEnable registers a piece before its level is set, so its height counts too.
@@ -129,6 +155,7 @@ public class NavMeshManager : MonoBehaviour
     private void OnPlacedObjectUnregistered(PlacedObject placed)
     {
         _rackingCache.Remove(placed);
+        _peopleDoorCache.Remove(placed);
         if (placed != null)
         {
             var bd = placed.GetComponent<BuildingData>();
@@ -190,6 +217,7 @@ public class NavMeshManager : MonoBehaviour
             AddShackDeckSources(sources, surface.defaultArea);
             AddConcreteStepsSources(sources, surface.defaultArea);
             AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
+            AddPeopleDoorSources(sources, surface.agentTypeID);
 
             var settings = surface.GetBuildSettings();
             var newData = NavMeshBuilder.BuildNavMeshData(settings, sources, worldBounds, surface.transform.position, surface.transform.rotation);
@@ -883,6 +911,7 @@ public class NavMeshManager : MonoBehaviour
                 AddShackDeckSources(sources, surface.defaultArea);
                 AddConcreteStepsSources(sources, surface.defaultArea);
                 AddSecondFloorSources(sources, surface.defaultArea, surface.agentTypeID);
+                AddPeopleDoorSources(sources, surface.agentTypeID);
 
                 AsyncOperation op = NavMeshBuilder.UpdateNavMeshDataAsync(surface.navMeshData, settings, sources, worldBounds);
                 while (!op.isDone) yield return null;

@@ -1491,6 +1491,7 @@ namespace GameCore.Actors
                 var done = _currentTask;
                 ReleaseChepClaim();
                 StopAllCoroutines();
+                MheTravel.ForceEnd(_jack, this);
                 _nav.CancelSeekPosition();
                 ReleaseJack();
                 FinishOrderCleanup(done);
@@ -1514,6 +1515,7 @@ namespace GameCore.Actors
 
             ReleaseChepClaim();
             StopAllCoroutines();
+            MheTravel.ForceEnd(_jack, this);
             _nav.CancelSeekPosition();
             DestroyHeldCase();
             SetLean(0f);
@@ -1558,7 +1560,8 @@ namespace GameCore.Actors
 
         private void OnDisable()
         {
-            // Assignment changed / fired / destroyed mid-run: never leave a lane locked or a jack claimed.
+            // Assignment changed / fired / destroyed mid-run: never leave a lane locked, a jack claimed or a drive running.
+            MheTravel.ForceEnd(_jack, this);
             ReleaseJackLaneLock();
             DestroyHeldCase();
             if (_jackNav != null) _jackNav.HeldInQueue = false;
@@ -1949,13 +1952,13 @@ namespace GameCore.Actors
             {
                 Debug.Log($"[AisleFlow] '{name}' {phase}: {why}.");
                 bool viaOk = false;
-                yield return MheTravel.Leg(_jack.transform, via, phase + " (round the one-way aisles)", r => viaOk = r, abort: () => StopBayLeg);
+                yield return MheTravel.Leg(_jack.transform, via, phase + " (round the one-way aisles)", r => viaOk = r, abort: () => StopBayLeg, driver: this);
                 if (_jack == null) yield break;
                 if (StopBayLeg) yield break;
                 if (!viaOk) Debug.LogWarning($"[AisleFlow] '{name}': could not reach the aisle entry for '{phase}' - trying the direct route.");
             }
             bool ok = false;
-            yield return MheTravel.Leg(_jack.transform, goal, phase, r => ok = r, abort: () => StopBayLeg);
+            yield return MheTravel.Leg(_jack.transform, goal, phase, r => ok = r, abort: () => StopBayLeg, driver: this);
             _safeLegOk = ok;
         }
 
