@@ -93,6 +93,14 @@ public static class MoodClipLibraryBuilder
         { "Sad Walk", new[] { MoodClipKind.Hurt } },
     };
 
+    // Clips that stay on one spot keep the hips' sway IN the pose, so the feet stay planted (2026-12-27, measured foot by foot: the feet
+    // slide less with it). Never a clip that travels or turns (walks, falls, Running): that is the "moonwalking" below.
+    private static readonly HashSet<string> KeepSway = new HashSet<string>
+    {
+        "Angry", "Bouncing Fight Idle", "Cheering", "Defeat", "Defeated", "Dizzy Idle", "Entering Code", "Hip Hop Dancing", "Laughing",
+        "Listening To Music", "Silly Dancing", "Standing Arguing", "Surprised", "Talking", "Talking At Watercooler", "Waving", "Yelling",
+    };
+
     // Played once, not looped.
     private static readonly HashSet<string> OneShot = new HashSet<string>
     {
@@ -155,6 +163,7 @@ public static class MoodClipLibraryBuilder
         var mi = AssetImporter.GetAtPath(path) as ModelImporter;
         if (mi == null) return;
         bool loop = !OneShot.Contains(name.Replace(" (1)", ""));
+        bool sway = KeepSway.Contains(name.Replace(" (1)", ""));
         bool changed = mi.animationType != ModelImporterAnimationType.Human || mi.avatarSetup != ModelImporterAvatarSetup.CopyFromOther || mi.sourceAvatar != avatar;
         mi.animationType = ModelImporterAnimationType.Human;
         mi.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
@@ -167,9 +176,9 @@ public static class MoodClipLibraryBuilder
             // Turning and sideways travel are NOT baked into the pose (Mr Savage, 2026-12-15: smokers "moonwalked"): they go to root
             // motion, which the avatar Animator never applies (applyRootMotion off), so a clip plays on the spot, facing where the
             // worker faces. Height stays baked so sitting / lying clips keep their level.
-            if (c.name != name || c.loopTime != loop || c.lockRootRotation || c.lockRootPositionXZ) changed = true;
+            if (c.name != name || c.loopTime != loop || c.lockRootRotation || c.lockRootPositionXZ != sway) changed = true;
             c.name = name; c.loopTime = loop;
-            c.lockRootRotation = false; c.lockRootHeightY = true; c.lockRootPositionXZ = false;
+            c.lockRootRotation = false; c.lockRootHeightY = true; c.lockRootPositionXZ = sway;
             c.keepOriginalOrientation = true; c.keepOriginalPositionY = true; c.keepOriginalPositionXZ = true;
         }
         mi.clipAnimations = clips;
