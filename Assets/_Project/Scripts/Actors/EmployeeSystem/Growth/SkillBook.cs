@@ -120,5 +120,15 @@ public static class SkillBook
 
     public static void Retrain(EmployeeGrowth g) => g.skills.Clear();
 
+    /// <summary>What is learned now, to go back to later with <see cref="Restore"/>.</summary>
+    public static List<SkillRank> Copy(EmployeeGrowth g)
+    {
+        var l = new List<SkillRank>();
+        if (g?.skills != null) foreach (var x in g.skills) l.Add(new SkillRank { id = x.id, n = x.n });
+        return l;
+    }
+    /// <summary>Back to an earlier <see cref="Copy"/>: points placed since then are free again.</summary>
+    public static void Restore(EmployeeGrowth g, List<SkillRank> then) { g.skills.Clear(); foreach (var x in then) g.skills.Add(new SkillRank { id = x.id, n = x.n }); }
+
     public static string Describe(Skill s, int ranks) => Regex.Replace(s.text, @"\{(\d+)\}", m => (int.Parse(m.Groups[1].Value) * ranks).ToString());
 }

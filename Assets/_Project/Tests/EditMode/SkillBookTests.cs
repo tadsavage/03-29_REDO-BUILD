@@ -33,6 +33,18 @@ public class SkillBookTests
         Assert.AreEqual(2, SkillBook.Rank(g, "sel.pedal_down")); Assert.IsFalse(SkillBook.TakeBack(g, "sel.wrap_star"));
     }
 
+    [Test] public void BankedPointsAreFreeAgain()
+    {
+        var g = new EmployeeGrowth();
+        SkillBook.Spend(g, 6, "sel.pedal_down");
+        var then = SkillBook.Copy(g);
+        for (int i = 0; i < 2; i++) SkillBook.Spend(g, 6, "sel.pedal_down");
+        SkillBook.Spend(g, 6, "sel.eagle_eye"); Assert.AreEqual(1, SkillBook.Left(g, 6));
+        SkillBook.Restore(g, then);
+        Assert.AreEqual(1, SkillBook.Rank(g, "sel.pedal_down")); Assert.AreEqual(0, SkillBook.Rank(g, "sel.eagle_eye")); Assert.AreEqual(4, SkillBook.Left(g, 6));
+        SkillBook.Spend(g, 6, "sel.pedal_down"); Assert.AreEqual(1, then[0].n);   // the copy is its own
+    }
+
     [Test] public void SelfStarterWaitsForTheSecondJob()
     {
         var g = new EmployeeGrowth();

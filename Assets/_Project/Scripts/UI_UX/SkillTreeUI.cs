@@ -10,7 +10,7 @@ using static JobTalkUI;
 
 /// <summary>
 /// Staff > Skills (2026-12-25): one person, their trees and their free points. Yellow line = what opens what: a skill has to be full before the one below it opens.
-/// Points go into the person at once; until the window closes the ones spent in it can be taken back with the right mouse button. The game keeps running behind it.
+/// Points placed here are kept only with SUBMIT. BANK 'EM, the X and every other way out give them back, for everybody looked at since the window opened. The game keeps running behind it.
 /// </summary>
 public class SkillTreeUI : MonoBehaviour, IUIPanel
 {
@@ -24,9 +24,11 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
     private EmployeeRecord _r;
     private SkillTree _tree;
     private Skill _sel;
-    private List<SkillRank> _before = new();                 // what was learned when the window opened on this person
+    private readonly Dictionary<EmployeeRecord, List<SkillRank>> _before = new();   // what each person looked at had learned before this window; gone = submitted
     private string _filling, _sure;                          // the skill whose line lights up now; the button that asks "sure?"
     private float _tick;
+    private bool _closing;                                  // SUBMIT was pressed: the slam is playing
+    private AudioSource _audio;
     private int _shownXp = -1, _shownLevel;
     private string _shownWho;
 
@@ -60,6 +62,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
             s_instance._doc.sortingOrder = UILayers.WindowAboveHud + 2f;
             go.SetActive(true);
         }
+        if (s_instance._closing) s_instance.Hide();
         s_instance.Person(r);
         s_instance.Show();
     }
@@ -147,11 +150,66 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         _card.style.marginRight = Mathf.Max(0f, 2f * (380f - (w - card) * 0.5f));
     }
 
+    /// <summary>Keeps the points placed since the window opened, slams the window down with the new skills in gold, then closes.</summary>
+    private void Submit()
+    {
+        if (_closing) return;
+        var then = new EmployeeGrowth { skills = _before[_r] };
+        bool New(Skill s) => SkillBook.Rank(_r.growth, s.id) > SkillBook.Rank(then, s.id);
+        if (!_tree.skills.Any(New)) { var other = SkillBook.For(_r.role).FirstOrDefault(t => t.skills.Any(New)); if (other != null) { _tree = other; _sel = other.skills.First(New); Draw(); } }
+        var chosen = _tree.skills.Where(New).ToList();
+        _before.Clear();   // from here on the points are spent, however the window goes away
+        _closing = true;
+        var card = _card;
+        card.Add(new VisualElement { style = { position = Position.Absolute, left = 0f, right = 0f, top = 0f, bottom = 0f } });   // no more clicks
+        const float Hit = 0.22f;   // share of the time in which it lifts and comes down
+        bool hit = false;
+        card.experimental.animation.Start(0f, 1f, 600, (e, t) =>
+        {
+            float size, down = 0f;
+            if (t < Hit) { float k = t / Hit; size = k < 0.6f ? Mathf.Lerp(1f, 1.07f, k / 0.6f) : Mathf.Lerp(1.07f, 0.96f, (k - 0.6f) / 0.4f); }
+            else
+            {
+                if (!hit) { hit = true; Slam(); foreach (var s in chosen) Shine(s); }
+                float k = (t - Hit) / (1f - Hit), swing = Mathf.Cos(k * Mathf.PI * 5f) * (1f - k) * (1f - k);
+                size = 1f - 0.04f * swing; down = 16f * swing;
+            }
+            e.style.scale = new Scale(new Vector3(size, size, 1f));
+            e.style.translate = new Translate(0f, down);
+        });
+        card.schedule.Execute(() => { if (_card == card) Hide(); }).StartingIn(1050);
+    }
+
+    private void Slam()
+    {
+        if (!HudFx.SoundsOn) return;
+        if (_audio == null) { _audio = gameObject.AddComponent<AudioSource>(); _audio.playOnAwake = false; _audio.spatialBlend = 0f; }
+        foreach (var (clip, loud) in new[] { ("ThudHeavy1", 1f), ("ThudMetal1", 0.5f) }) { var c = Resources.Load<AudioClip>("Placement/" + clip); if (c != null) _audio.PlayOneShot(c, loud * AudioManager.GameVolumeLevel); }
+    }
+
+    /// <summary>A chosen skill in gold for a moment.</summary>
+    private void Shine(Skill s)
+    {
+        var node = _body.Q("node_" + s.id); var tile = _body.Q("tile_" + s.id);
+        if (node == null || tile == null) return;
+        Color plain = Color.Lerp(s.tree.color, Color.black, 0.22f);
+        Box(tile, new Color32(255, 240, 170, 255), 4f, Icon * 0.18f); Box(node, Gold, 2f, 12f);
+        HudFx.Pop(tile, 1.3f, 420);
+        node.experimental.animation.Start(0f, 1f, 800, (e, t) =>
+        {
+            float k = t < 0.5f ? 1f : 1f - (t - 0.5f) / 0.5f;
+            e.style.backgroundColor = new Color(Gold.r, Gold.g, Gold.b, 0.5f * k);
+            tile.style.backgroundColor = Color.Lerp(plain, Gold, k);
+        });
+    }
+
+    /// <summary>Closes. Points that were not submitted go back into the bank.</summary>
     public void Hide()
     {
         if (!IsOpen) return;
+        foreach (var p in _before) SkillBook.Restore(GrowthService.Of(p.Key), p.Value);
         _card.RemoveFromHierarchy();
-        _card = _body = _points = null; _r = null; _before.Clear();
+        _closing = false; _card = _body = _points = null; _r = null; _before.Clear();
     }
 
     private void Update()
@@ -163,13 +221,14 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         _tick = 0.5f;
         var e = EmployeeRegistry.Instance != null && _r != null ? EmployeeRegistry.Instance.GetByGuid(_r.employeeGuid) : null;
         if (e == null || e.Record != _r) { Hide(); return; }   // let go, or another game was loaded
+        if (_closing) return;   // a redraw would wipe the gold
         if (_shownXp != _r.growth.xp || _shownLevel != _r.skillLevel || _shownWho != TraitUI.Key(_r)) Draw();
     }
 
     private void Person(EmployeeRecord r)
     {
         _r = r; _sure = null; _filling = null;
-        _before = GrowthService.Of(r).skills.Select(x => new SkillRank { id = x.id, n = x.n }).ToList();
+        if (!_before.ContainsKey(r)) _before[r] = SkillBook.Copy(GrowthService.Of(r));
         var trees = SkillBook.For(r.role);
         _tree = trees[trees.Count - 1];
         _sel = _tree.skills[0];
@@ -185,7 +244,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
 
     private bool CanTakeBack(Skill s)
     {
-        int then = 0; foreach (var b in _before) if (b.id == s.id) then = b.n;
+        int then = 0; foreach (var b in _before[_r]) if (b.id == s.id) then = b.n;
         var under = SkillBook.Below(s);
         return SkillBook.Rank(_r.growth, s.id) > then && (under == null || SkillBook.Rank(_r.growth, under.id) == 0);
     }
@@ -311,7 +370,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         e.Add(cols);
         e.Add(new VisualElement { style = { flexGrow = 1f } });
         var foot = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, paddingLeft = 18f, paddingRight = 14f, marginTop = 12f } };
-        var hint = Text("Fill a skill to light the yellow line and open the next one. Right-click takes a point back until you close this window.", 14, Dim);
+        var hint = Text("Fill a skill to light the yellow line and open the next one. Right-click takes a point back. Nothing is final until you press SUBMIT.", 14, Dim);
         hint.style.flexShrink = 1f; hint.style.flexGrow = 1f; hint.style.flexBasis = 0f; hint.style.marginRight = 12f;
         foot.Add(hint);
         if (SkillBook.Spent(_r.growth) > 0)
@@ -322,7 +381,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
                 Click();
                 if (!sure) { _sure = _r.employeeGuid; Draw(); return; }
                 _sure = null;
-                if (GrowthService.Retrain(_r)) { _before.Clear(); HudFx.Sound("UI_Open"); } else UIToast.Show("Not enough money for that.");
+                if (GrowthService.Retrain(_r)) { _before[_r].Clear(); HudFx.Sound("UI_Open"); } else UIToast.Show("Not enough money for that.");
                 Draw();
             });
             again.style.marginTop = 0f; again.style.height = 38f; again.style.width = 200f; ReadableFont.Apply(again, true, 14);
@@ -339,6 +398,7 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         var node = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, flexShrink = 0f, paddingTop = 4f, paddingBottom = 4f, paddingLeft = 4f, paddingRight = 4f } };
         Box(node, s == _sel ? new Color(1f, 1f, 1f, 0.55f) : Color.clear, 2f, 12f);
         node.style.marginLeft = -2f;
+        node.name = "node_" + s.id;
         node.RegisterCallback<PointerEnterEvent>(_ => node.style.backgroundColor = new Color(1f, 1f, 1f, 0.07f));
         node.RegisterCallback<PointerLeaveEvent>(_ => node.style.backgroundColor = Color.clear);
         node.RegisterCallback<PointerDownEvent>(ev =>
@@ -367,7 +427,11 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
 
     private VisualElement Right()
     {
+        var side = new VisualElement { style = { width = 272f, flexShrink = 0f } };
         var e = Side(272f);
+        e.style.flexGrow = 1f;
+        Box(e, new Color32(0, 162, 200, 255), 3f, 8f);
+        side.Add(e);
         var s = _sel; int n = SkillBook.Rank(_r.growth, s.id);
         e.Add(Tile(s, 76f, n == 0));
         var name = Text(s.name, 21, Ink, true); name.style.marginTop = 10f; e.Add(name);
@@ -385,7 +449,14 @@ public class SkillTreeUI : MonoBehaviour, IUIPanel
         put.SetEnabled(no == null);
         if (no == null) put.style.color = new Color(0.17f, 0.13f, 0f);
         e.Add(put);
-        return e;
+        var bank = Btn("BANK 'EM", new Color32(200, 32, 38, 255), () => { HudFx.Sound("UI_Close"); Hide(); });
+        bank.name = "bank"; bank.style.marginTop = 14f;
+        RuntimeTooltip.Attach(bank, "Closes without spending. The points stay saved up for later.");
+        var ok = Btn("SUBMIT", new Color32(30, 140, 62, 255), Submit);
+        ok.name = "submit";
+        RuntimeTooltip.Attach(ok, "Keeps the points you placed and closes.");
+        foreach (var b in new[] { bank, ok }) { Box(b, Gold, 2f, 6f); b.style.color = Color.white; side.Add(b); }
+        return side;
     }
 
     private static void Click() => AudioManager.Play("UIClick");
