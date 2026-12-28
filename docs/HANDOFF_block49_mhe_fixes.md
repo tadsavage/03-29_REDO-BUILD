@@ -1,5 +1,7 @@
 # Handoff: HAL block 49 and the machine / crew fixes (2026-12-27)
 
+**DONE 2026-12-27 19:50.** Block 49 = 83.2, fixes confirmed and committed (3ce1eab92); result in CLAUDE.md, section 2026-12-05 NIGHT. The rest of this file is how it stood during the block.
+
 ## State
 - Block 49 started 18:42:58, 3x, 3 days, from save window Slot 2 (`slot_1_data.json`), planner off. Expected end about 20:00; Play stops by itself.
 - NO script edits and nobody in Unity until it is over. Waiting for it: "GAME THEORY" (reputation change) and "Game design progress" (Uncle Tug's warehouse). Tell both when it is done.
