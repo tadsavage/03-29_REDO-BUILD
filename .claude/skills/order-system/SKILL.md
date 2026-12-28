@@ -59,7 +59,7 @@ Code lives in `Assets/_Project/Scripts/1. FSM/Core/Inventory/` (services, data) 
 - No Guard Shack: `ShipmentService` warns once per in-game day (toast) instead of erroring hourly.
 
 ## Reputation (one number, two consumers)
-`ReputationService`: score 0–1000, bands Unknown/Known/Respected/Preferred/Untouchable at 0/100/300/600/850, saved in `SaveData.reputation`. Inputs wired: shipped, fined, cancelled, off-slot moves. NOT wired: dock wait time, contamination. Toast only on BAND change. It gates BOTH vendors and customers; never build a second score. Partnership/satisfaction is per counterparty (`SignedContract.SatisfactionPercent`, `PartnershipTier`).
+`ReputationService`: score 0–1000, bands Unknown/Known/Respected/Preferred/Untouchable at 0/100/300/600/850, saved in `SaveData.reputation`. Inputs wired: shipped, fined, cancelled, off-slot moves, and a supplier's partnership going DOWN (half of it). Buying stock raises the partnership but earns NO reputation (DECIDED by Mr Savage, 2026-12-27: only good work earns it. NOT in the code yet, see `docs/HANDOFF_game_theory.md` 9b: until then buying still adds half the partnership gain). NOT wired: dock wait time, contamination. Toast only on BAND change. It gates BOTH vendors and customers; never build a second score. Partnership/satisfaction is per counterparty (`SignedContract.SatisfactionPercent`, `PartnershipTier`).
 
 ## Money rules
 - One-time costs go through `MoneyService.Deduct(amount, category)`; recurring through `RecordHourlySpend`. Restoring a saved balance uses `RestoreCapital`, never `SetMoney` (it books the delta as an expense).
@@ -138,4 +138,3 @@ Loads of 12 pallets or less (and at most 10 floor positions) arrive / leave on `
 ## Door times and which door a delivery takes (2026-12-27)
 - `DockTimes` holds every number. SLOT (room on the calendar) = 30 + 7 min a pallet, rounded up to 30; ALLOWANCE (late or not) = 19 a pallet, never less than the slot. Ask `DockScheduleService.PromisedEndMinute(appt)` for "is it late", `appt.EndMinute` only for "is the calendar taken".
 - Deliveries and pickups leave `ArrivalLeadMinutes` (45) before their slot. Deliveries take the door on the schedule: `TruckYardManager.DoorForDelivery` with the tested rule `DoorPick`. Never pick a door for a delivery any other way.
-

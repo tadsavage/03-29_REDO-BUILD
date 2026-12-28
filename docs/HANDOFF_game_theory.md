@@ -82,12 +82,17 @@ One reputation score, 0 to 1,000 (`ReputationService.cs`):
 | Shipped with less than 90% | -8 |
 | Late | -10 |
 | Order cancelled | -25, unless the order carries its own cost |
-| A supplier's opinion moves | half of the change |
+| Buying goods | about +1 per $2,000 spent, per purchase order (`ShipmentService`: +1 supplier level per $1,000, half of it counts) |
+| A supplier's opinion moves for another reason | half of the change |
 
 - A customer contract can require reputation (`ContractData.ReputationRequired`). Locked ones show on the Contracts window with the points still missing, and are announced when they open (`OrderArrivalService`).
 - Moving up a rung only gives a line in the message log ("You're now Known in this business!").
 - Each signed customer also has a trust number: +1 on time, -5 per missed deadline.
 - Each supplier has a partnership level that opens rarer goods and better prices.
+
+**Money buys reputation (found 2026-12-27).** In Mr Savage's recorded 3-day runs most points cannot have come from orders: block 1001 went 0 to 164 with 9 orders shipped, 3 of them late. Orders can give 45 at most. The supplier level stops at 100, but the reputation points keep coming after that. This worked against his rule that money is only the means.
+
+**DECIDED 2026-12-27: only good work earns reputation.** Buying still raises that supplier's own level (better prices, rarer goods), but adds nothing to reputation. Letting a supplier down still costs reputation. Code: `ReputationService.FromPartnership`. The climb gets slower, so he wants a new playtest, and the demo's length has to be looked at again afterwards.
 
 **What is missing (the full game's list; see the demo rule below before treating it as work):**
 
@@ -147,6 +152,7 @@ Already built for this: cooling, room temperatures, ice, freezer clothes, code d
 - The payoff has to land: the waiting truck pulls straight in, both doors run, the phone rings with "I see you've expanded".
 - The first warehouse ships dry grocery only. No cooling, temperatures or code dates.
 - Menus start small. The build menu has 129 items, day one needs about 18. Hidden, not greyed out. The shipping door is there from day one with its price, and nobody points at it.
+- Tug's place gets asphalt and parking spots for the employees: they must not drive over the grass (his wish, 2026-12-27, built the same evening with six bays, says the session that builds it; the worn look comes in its step 2).
 - Uncle Tug coaches the whole tutorial by text message, with loudspeaker clips recorded by Mr Savage. No supervisors during the tutorial.
 - Fixed door times first. Later a buyer measures and offers to tighten them, and never changes them without a yes.
 - No AI in the finished game: all messages are written beforehand.
@@ -172,10 +178,11 @@ Not covered by the existing pages, worth raising with Mr Savage:
 2. **Climbing a rung is only a log line.** It is the biggest moment in the game and deserves a show like payday or a level-up.
 3. **The crew and the ladder are separate.** Tie them: a rung could ask for people, not only doors and percentages, and the awards show could name who got you there.
 4. **There is no ending.** PARKED by Mr Savage, 2026-12-27: not a worry yet. "Untouchable" at 850 is a status, not a finish. Options: beating the rival, Tug coming back to see the place, or a last customer nobody has ever kept.
-5. **Demo players never climb far.** At +5 an order, Known (100) takes at least 20 perfect orders and 250 takes at least 50, more with every mistake. One door handles about 5 trucks a shift. Check how many hours of play that is before fixing the demo's length.
+5. **Demo players never climb far.** Orders alone: 250 takes at least 50 perfect ones, about 10 game days at 5 outbound trucks a day (a game day is 72 real minutes at 1x). Real runs, made while buying still earned points, were faster: 41, 102, 164 and 168 points in 3 days (a fifth run earned nothing), in warehouses bigger than Tug's. How long it takes in Tug's one-door building is not measured. Mr Savage thinks 70 to 75 minutes is a good demo length.
 
 ## 8. Open questions for Mr Savage
 
+0. **The demo's length, after the playtest.** PROPOSAL: big moments pay big points (first truck out on time, cleaning the place, winning over the grumpy customer), and the demo runs over about three short game days, so the player gets a "tomorrow".
 1. **Asked, not answered yet:** "When did you last keep playing past the point you meant to stop, and what were you waiting to see happen?" The answer probably names the hook the game already has.
 2. Does the goal in section 3 feel right in his own words?
 3. The demo's finish: door two, 250 reputation, or both? For example, 250 earns the right to door two, and opening it is the finale. (PROPOSAL)
@@ -187,8 +194,16 @@ Not covered by the existing pages, worth raising with Mr Savage:
 - **This chat built nothing in the game.** It made this document and gave the chat its own reading voice (a setting outside the project).
 - The files `docs/Customer_Ladder/`, `docs/Campaign/` and the notes were made on 2026-12-27 in other work, and are committed in `7149d3ec7`. This file is committed and pushed on `polyperfect-men`.
 - **Other sessions were working in the same folder on 2026-12-27 around 17:50:** "Game design progress and March demo feasibility" and "Pallet jack dual-driver fix verification". Uncommitted code in the folder may be theirs. Do not revert it, and do not edit the same files.
-- Tug's warehouse is being built: `Assets/_Project/Scripts/Gameplay/Campaign/` appeared uncommitted that evening. The design `docs/superpowers/specs/2026-12-27-tug-warehouse-design.md` still says "waiting for OK" and "nothing is built", so ask which is right.
+- Tug's warehouse is being built in the session "Game design progress and March demo feasibility". Its plan is APPROVED; step 1 (it works) is built, the looks and Furgy come after he has seen it.
 - The `roadmap` skill still names step 1 as current. `CLAUDE.md` says the step 1 gate closed on 2026-12-04, and block 45 failed after it. The next roadmap step is the tutorial.
+
+## 9b. Agreed small fixes, waiting for Unity
+
+Three sessions share one Unity. Agreed order: Tug's warehouse (done), then a HAL block, a bit over an hour, about to start on the evening of 2026-12-27 (session "Pallet jack dual-driver fix verification"), then these. **No script or asset edits before that session writes that its block is done.** Not started in the project yet:
+
+1. **Only good work earns reputation.** `ReputationService.HandleVendorPartnershipChanged`: pass on losses only, through a new tested function `FromPartnership`. `PurchasingPanel`: the text "+N REPUTATION GAIN" becomes "+N PARTNERSHIP". Test: a gain of 1, 12 or 300 gives 0; a loss of 10 gives -5, of 20 gives -10. Playtest in a NEW company afterwards. The `order-system` skill already describes this rule and says that the code is still to come: correct that line when it is in.
+2. **Feet slide while people stand (his wish: feet planted, hips move).** Read in the files, not yet proven in Unity: the standing clip (`Animations/Anims/Idle.anim`), `Carry_Case`, `ReceivingBasic` and all mood clips have "bake sideways movement into the pose" (Root Transform Position XZ) OFF, and the avatars do not apply root motion. So the hips' sway is thrown away and the feet slide instead. Foot IK is also off in `MaleStaff` / `FemaleStaff`. `Waving.anim` already has it ON and is the one to compare with. Walking speed (1.4 m/s) was matched to the walking clips on purpose. Fix to try: bake XZ ON for clips that stay on the spot, one clip first, measure the feet before and after. Keep it OFF for clips that travel (`Running`, `Standing`, `Smoking`): baking those made people "moonwalk" on 2026-12-15 (`MoodClipLibraryBuilder`, which resets this setting on every rebuild and needs a list of exceptions). Walking is a separate check: step speed against walking speed.
+3. **Fewer sunglasses: about 5%.** `ModularAvatarAssembler.OptionalSlotChance["glasses"]` is 0.30 and black shades are the only pair with a weight. He sees about 75%: count real employees first, something else may add to it. Trap: skipping the glasses also skips a dice roll, which would change the later clothes of people who already work there. Keep the number of rolls the same, or roll glasses on a separate dice.
 
 ## 10. Where things are
 
@@ -208,3 +223,6 @@ Not covered by the existing pages, worth raising with Mr Savage:
 
 - 2026-12-27: first version. Goal and hook proposed, existing ladder and campaign plans pulled together, code checked.
 - 2026-12-27, later: demo stops at 250 reputation, ending parked, day-end screen described from the code.
+- 2026-12-27, evening: buying goods turned out to be a main source of reputation; time to 250 corrected.
+- 2026-12-27, night: decided that only good work earns reputation.
+- 2026-12-27, night: three small fixes noted in 9b (reputation, sliding feet, sunglasses).
