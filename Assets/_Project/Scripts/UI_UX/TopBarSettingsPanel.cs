@@ -167,6 +167,9 @@ public class TopBarSettingsPanel : MonoBehaviour
     public void Open()
     {
         RefreshWarehouseMaterialButton();
+        // The profile may have been changed outside this menu (the FPS box, the dev card).
+        var gfx = GraphicsPresetManager.Instance;
+        if (gfx != null) HighlightPreset(gfx.CurrentPreset.ToString());
         if (_igSettingsOverlay != null)
         {
             _igSettingsOverlay.style.display = DisplayStyle.Flex;
@@ -232,6 +235,12 @@ public class TopBarSettingsPanel : MonoBehaviour
             mgr.ApplyPreset((GraphicsPresetManager.Preset)System.Enum.Parse(
                 typeof(GraphicsPresetManager.Preset), preset), notify);
 
+        HighlightPreset(preset);
+        PlayerPrefs.SetString("GraphicsPresetName", preset);
+    }
+
+    private void HighlightPreset(string preset)
+    {
         _igBtnScreamin?.RemoveFromClassList("gfx-btn--active");
         _igBtnGood?.RemoveFromClassList("gfx-btn--active");
         _igBtnToaster?.RemoveFromClassList("gfx-btn--active");
@@ -241,7 +250,6 @@ public class TopBarSettingsPanel : MonoBehaviour
             case "Good":    _igBtnGood?.AddToClassList("gfx-btn--active");     break;
             case "Toaster": _igBtnToaster?.AddToClassList("gfx-btn--active");  break;
         }
-        PlayerPrefs.SetString("GraphicsPresetName", preset);
     }
 
     private void ApplyDifficulty(int level)

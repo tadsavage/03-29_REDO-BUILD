@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## 2026-12-28: GRAPHICS PROFILE UNDER THE FPS - compiled, seen in Play at 16:9 and 4:3, committed
+
+- The FPS box on the top bar shows the profile in small text; a click cycles Good -> Ultra -> Toaster (`GraphicsPresetManager.CycleByPlayer`, also used by the dev card). Locked while a HAL block runs.
+- **Rule:** a player's profile choice is saved twice: PlayerPrefs `GraphicsPreset` (int, written by `ApplyPreset`) and `GraphicsPresetName` (read by the HUD at startup). Write both, or the old one comes back.
+- NOT seen: a real mouse, a real HAL block, a restart of the game.
+
 ## 2026-12-28: SANITATION PORTER, rebuilt on main - compiled 0 errors, EditMode 965/965, one short run in Play, committed
 
 - Built 12-24 on `feat/sanitation-porter`, never merged, so the sanitation worker only had mop and toilet jobs. Rebuilt on `feat/sanitation-porter-on-main`; do NOT merge the old branch (older code, a second skylight system). Handoff with the full to-do list: `docs/HANDOFF_2026-12-24_sanitation_porter.md`.
