@@ -7,6 +7,15 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-28: RUST ON DOORS AND WINDOW WALLS, DIRTY MACHINES, RAINWATER ON THE ROOF - compiled 0 errors, EditMode 971/971, seen in Play, committed
+
+- Every wall and door piece wears the same rust and dirt, inside and out, and cleans up with reputation. What a part gets = `TugLook.PartLook`; dirt along the foot = `WarehouseDirt.Feet(id)` (both tested): a new wall or door item needs its id there. Rust picture `Look/TugWear.png` + `Look/Wear.hlsl`, shared by doors and machines.
+- FIXED: Tug's sign showed backwards on the inside. FIXED: a shipping door got a cobweb "window" beside it ("DoorPanel" contains "Pane").
+- Machines: dirt and rust from damage 15 on, full at 85, at least half when the PM is late; smoke + glowing ash over the battery from 60 on (`MaintenanceRules.Grime / SmokeRate`, tested). Dirt = `MachineGrime`, drawn with `Graphics.RenderMesh`, never child objects (machine outlines are measured from renderers). Gone after a repair.
+- Roof pools: `RoofPools` (where, shape; tested), `WarehouseDirt.Pools`, `Look/RoofWater.shader`. One per about 110 squares, never under accessories, units, skylights or ladders (`RoofDecor.Taken`). They dry up as reputation grows; at most two tyres a roof, gone at 60% clean. Hidden with the roof.
+- Same day, his next wish: roof fixtures and floor lines too. Cooling units, skylights, roof ladders, vents and the caps on the roof's edge = `WarehouseDirt.Fixtures.cs` (drawn over their own meshes with `Look/Wear.shader`, `_Fades` 1; strengths `MetalWorn / GlassWorn / CapWorn`). Floor: `TugLook.FloorLook(id)` = which items (lanes 32, 33, 35 dusty with rubbed paint, tiles like the floor, barriers / fences / stairs / charger rusty; tested): a new floor or barrier item needs its id there. Lane names, lamps and pipe labels stay readable; spotless at reputation 300. EditMode 971/971. Seen in Play (test pieces by command): dirty, clean, roof see-through and hidden. About 1 ms a frame in the Editor (one run). NOT seen: a roof ladder, stairs, concrete steps. Left clean: racks (cobwebs only), the second floor deck, lights.
+- NOT seen: a machine with only its PM late, a real repair by a mechanic (cleaned by command), pools beside a skylight or cooling unit, frame time, night, a standalone build.
+
 ## 2026-12-27: LEVELS SLOWER WITH CATCH-UP, FEWER SUNGLASSES - compiled 0 errors, EditMode 942/942, leveling NOT seen in Play, committed
 
 - His aim: everybody reaches level 2 within a three day demo, later levels take longer. Cost 70, 120, 150, 180, then +30. Everybody gets 3 per full hour on the clock (12 h a day at most), work adds up to 12 a day, below the crew average x1.5 (`GrowthRules`, `GrowthService`, tested).

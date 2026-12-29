@@ -3,6 +3,7 @@
 // _Generic 1 = not Tug's building: outside or inside is asked of _WhIndoor, the squares under a roof.
 // _Mode 0 = wall: painted by its place in the building (front / other sides / inside), height from the piece's own foot, so it sinks with the wall.
 // _Mode 1 = ground: the piece keeps its own colours, a grey picture (128 = unchanged) makes them dirtier.
+// _Mode 2 = door leaves, frames, rails: own colours with rust and grime on the piece itself (Wear.hlsl), so it moves along with a door.
 Shader "Warehouse/TugOld"
 {
     Properties
@@ -15,8 +16,11 @@ Shader "Warehouse/TugOld"
         _Tint ("Tint", Color) = (1,1,1,1)
         _Rect ("Wall middle lines (xmin, zmin, xmax, zmax)", Vector) = (0,0,1,1)
         _Size ("Metres: side, inside, dirt, wall height", Vector) = (16,8,12,9)
-        _Mode ("0 wall, 1 ground", Float) = 0
+        _Mode ("0 wall, 1 ground, 2 door leaf or frame", Float) = 0
+        _Foot ("How high this part's middle sits above the wall's foot", Float) = 0
+        _Generic ("1 = not Tug's building", Float) = 0
         _Keyed ("Paint only the wall's own colours (doors)", Float) = 0
+        _Painted ("1 = floor with lines on it: rubbed and dusty too", Float) = 0
         _Smoothness ("Smoothness", Range(0,1)) = 0.12
     }
     SubShader
@@ -25,7 +29,7 @@ Shader "Warehouse/TugOld"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseMap_ST, _Rect, _Size; half4 _Tint; half _Mode, _Keyed, _Smoothness, _Generic;
+            float4 _BaseMap_ST, _Rect, _Size; half4 _Tint; half _Mode, _Keyed, _Smoothness, _Generic, _Painted; float _Foot;
         CBUFFER_END
         struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
         ENDHLSL
@@ -46,6 +50,7 @@ Shader "Warehouse/TugOld"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Wear.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Front); SAMPLER(sampler_Front);
             TEXTURE2D(_Side); SAMPLER(sampler_Side);
@@ -53,14 +58,18 @@ Shader "Warehouse/TugOld"
             TEXTURE2D(_Dirt); SAMPLER(sampler_Dirt);
             TEXTURE2D(_WhIndoor); SAMPLER(sampler_WhIndoor);
             float4 _WhGrid; half _WhClean;   // global: grid origin x, z, one over its width and depth; 0 = as dirty as it gets
-            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
+            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; float3 at : TEXCOORD4; float3 an : TEXCOORD5; };
 
             V vert(A i)
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 V o; o.ws = TransformObjectToWorld(i.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.n = TransformObjectToWorldNormal(i.n);
-                o.uv = TRANSFORM_TEX(i.uv, _BaseMap); o.fog = ComputeFogFactor(o.cs.z); return o;
+                o.uv = TRANSFORM_TEX(i.uv, _BaseMap); o.fog = ComputeFogFactor(o.cs.z);
+                if (_Mode > 1.5h) WearSpace(i.p.xyz, i.n, o.at, o.an); else { o.at = o.ws; o.an = o.n; }
+                return o;
             }
+
+            half3 Worn(half3 own, float3 at, half3 n) { half4 w = WearAt(at, n, 0.85h); return lerp(own, w.rgb, w.a); }
 
             half Near(half3 c, half3 k) { return step(max(abs(c.r - k.r), max(abs(c.g - k.g), abs(c.b - k.b))), 0.025h); }
 
@@ -69,10 +78,10 @@ Shader "Warehouse/TugOld"
                 if (_Keyed > 0.5h)
                 {
                     half3 g = LinearToSRGB(own);
-                    half on = Near(g, half3(.882, .875, .851)) + Near(g, half3(.902, .898, .878)) + Near(g, half3(.949, .945, .937)) + Near(g, half3(.992, .996, 1)) + Near(g, half3(.243, .243, .243)) + Near(g, half3(.537, .702, .765));
-                    if (on < 0.5h) return own;
+                    half on = Near(g, half3(.882, .875, .851)) + Near(g, half3(.902, .898, .878)) + Near(g, half3(.949, .945, .937)) + Near(g, half3(.992, .996, 1)) + Near(g, half3(.243, .243, .243)) + Near(g, half3(.537, .702, .765)) + Near(g, half3(.418, .418, .418));   // the last one: the beam under the roof
+                    if (on < 0.5h) return Worn(own, ws, n);
                 }
-                float v = saturate((ws.y - UNITY_MATRIX_M._m13) / _Size.w) * 0.998 + 0.001;
+                float v = saturate((ws.y - UNITY_MATRIX_M._m13 + _Foot) / _Size.w) * 0.998 + 0.001;
                 if (_Generic > 0.5h)
                 {
                     if (abs(n.y) > 0.7h) return own;                                  // the top of a wall
@@ -81,9 +90,10 @@ Shader "Warehouse/TugOld"
                     if (indoor > 0.5) return SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(at / _Size.y, v)).rgb;
                     return SAMPLE_TEXTURE2D(_Side, sampler_Side, float2(at / _Size.x, v)).rgb;
                 }
-                bool front = ws.z < _Rect.y, back = ws.z > _Rect.w, side = ws.x < _Rect.x || ws.x > _Rect.z;
+                bool front = ws.z < _Rect.y && n.z < 0.5h, back = ws.z > _Rect.w, side = ws.x < _Rect.x || ws.x > _Rect.z;
                 float2 q = min(abs(ws.xz - _Rect.xy), abs(ws.xz - _Rect.zw));
                 float along = q.y < q.x ? ws.x : ws.z;                              // which wall this is, not which way the face looks
+                // the sign is on the outside only: a face that looks into the building would show it backwards
                 if (front && !side) return SAMPLE_TEXTURE2D(_Front, sampler_Front, float2((ws.x - _Rect.x + 0.6625) / (_Rect.z - _Rect.x + 1.325), v)).rgb;
                 if (front || back || side) return SAMPLE_TEXTURE2D(_Side, sampler_Side, float2(along / _Size.x, v)).rgb;
                 return SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(along / _Size.y, v)).rgb;
@@ -93,14 +103,21 @@ Shader "Warehouse/TugOld"
             {
                 float2 uv = abs(n.y) > 0.5h ? ws.xz : abs(n.x) > 0.5h ? ws.zy : ws.xy;
                 half d = SAMPLE_TEXTURE2D(_Dirt, sampler_Dirt, uv / _Size.z).r;     // linear picture: 0.5 = unchanged
-                return own * _Tint.rgb * (d * 2.0h);
+                half3 c = own * _Tint.rgb * (d * 2.0h);
+                if (_Painted > 0.5h)
+                {
+                    half worn = SAMPLE_TEXTURE2D(_WhWear, sampler_WhWear, uv / 2.7).a;
+                    c = lerp(c, half3(0.10h, 0.08h, 0.055h), smoothstep(0.5h, 0.62h, worn) * 0.6h);      // the paint is gone, or something was spilt
+                    c = lerp(c, half3(0.13h, 0.095h, 0.055h), 0.2h + 0.3h * worn);                        // years of dust
+                }
+                return c;
             }
 
             half4 frag(V i) : SV_Target
             {
                 half3 own = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, n = normalize(i.n);
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = lerp(_Mode < 0.5h ? Wall(own, i.ws, n) : Ground(own, i.ws, n), own, _WhClean);
+                s.albedo = lerp(_Mode < 0.5h ? Wall(own, i.ws, n) : _Mode < 1.5h ? Ground(own, i.ws, n) : Worn(own * _Tint.rgb, i.at, i.an), _Mode > 1.5h ? own * _Tint.rgb : own, _WhClean);
                 s.smoothness = _Smoothness; s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);
                 InputData d = (InputData)0;
                 d.positionWS = i.ws; d.positionCS = i.cs; d.normalWS = n; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);

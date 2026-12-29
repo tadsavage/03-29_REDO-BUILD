@@ -19,6 +19,12 @@ public static class MaintenanceRules
 
     public static float Wear(float damage, float drivenMinutes) => Mathf.Clamp(damage + WearPerHour * drivenMinutes / 60f, 0f, Broken);
 
+    /// <summary>How dirty and rusty a machine looks, 0 to 1. Clean again the moment it is fixed; one that is late for its PM looks neglected.</summary>
+    public static float Grime(float damage, bool pmDue) => Mathf.Max(Mathf.Clamp01((damage - 15f) / (Red - 15f)), pmDue ? 0.5f : 0f);
+
+    /// <summary>Puffs of smoke a second off the battery: thin from Worn on, thick once it is dead.</summary>
+    public static float SmokeRate(float damage) => damage >= Broken ? 22f : damage >= Red ? 13f : damage >= Amber ? 5f : 0f;
+
     public static int Parts(MachineKind k, FixJob job) => job == FixJob.Pm
         ? k switch { MachineKind.PalletJack => 50, MachineKind.DockStocker => 100, _ => 150 }
         : k switch { MachineKind.PalletJack => 150, MachineKind.DockStocker => 600, _ => 1200 };

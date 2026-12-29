@@ -21,6 +21,14 @@ public class MaintenanceRulesTests
         Assert.AreEqual(60, MaintenanceRules.BayMinutes(k, FixJob.Pm, 5, false));
     }
 
+    [Test] public void WornMachinesLookDirtyAndSmoke_FixedOnesDoNot()
+    {
+        Assert.AreEqual(0f, MaintenanceRules.Grime(0f, false)); Assert.AreEqual(0f, MaintenanceRules.SmokeRate(0f)); Assert.AreEqual(0f, MaintenanceRules.SmokeRate(59f));
+        Assert.Less(MaintenanceRules.Grime(40f, false), MaintenanceRules.Grime(70f, false)); Assert.AreEqual(1f, MaintenanceRules.Grime(MaintenanceRules.Red, false), 0.001f);
+        Assert.AreEqual(0.5f, MaintenanceRules.Grime(0f, true)); Assert.AreEqual(1f, MaintenanceRules.Grime(100f, true));
+        Assert.Greater(MaintenanceRules.SmokeRate(60f), 0f); Assert.Greater(MaintenanceRules.SmokeRate(100f), MaintenanceRules.SmokeRate(85f));
+    }
+
     [Test] public void SkilledMechanic_IsFaster() => Assert.Less(
         MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 18, false),
         MaintenanceRules.BayMinutes(MachineKind.ReachTruck, FixJob.Repair, 2, false));

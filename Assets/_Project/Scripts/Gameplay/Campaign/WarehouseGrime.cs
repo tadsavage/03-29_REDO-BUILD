@@ -24,6 +24,7 @@ public class WarehouseGrime : MonoBehaviour
     private static void Make()
     {
         Shader.SetGlobalFloat("_WhClean", 0f);
+        Shader.SetGlobalTexture("_WhWear", Resources.Load<Texture2D>("Campaign/Look/TugWear"));
         var go = new GameObject("WarehouseGrime") { hideFlags = HideFlags.HideInHierarchy };
         DontDestroyOnLoad(go);
         go.AddComponent<WarehouseGrime>();

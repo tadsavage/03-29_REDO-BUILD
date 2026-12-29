@@ -157,4 +157,19 @@ for _ in range(16):
     pts = blob(r, r.uniform(0, N), r.uniform(0, N), r.uniform(40, 220), r.uniform(40, 180), 11, .35); v = r.choice([98, 106, 112, 148, 152]); nine(lambda ox, oy: d.polygon([(x + ox, y + oy) for x, y in pts], fill=v))
 for _ in range(4): crack(r.uniform(0, N), r.uniform(0, N), r.uniform(0, 6.3), r.randint(6, 12), 3)
 big.crop((N, N, 2 * N, 2 * N)).filter(ImageFilter.GaussianBlur(.8)).save(f"{OUT}/TugFloor.png")
+
+# ── wear, 3 m: rust and grime for door leaves, frames and machines. Alpha = how early a spot shows (white first), so one number grows the dirt ──
+N = 768; r = random.Random(41)
+g = np.clip(.42 * tile_noise(N, 6, 11) + .30 * tile_noise(N, 26, 12) + .12 * tile_noise(N, 120, 13), 0, .72)
+al = Image.fromarray((g * 255).astype(np.uint8)); col = Image.new("RGB", (N, N), (86, 66, 44)); da, dc = ImageDraw.Draw(al), ImageDraw.Draw(col)
+def both(pts, c, a):
+    for ox in (-N, 0, N):
+        for oy in (-N, 0, N): q = [(x + ox, y + oy) for x, y in pts]; dc.polygon(q, fill=c); da.polygon(q, fill=a)
+for i in range(34):                                                    # the last ones drawn show first
+    a = int(120 + 130 * i / 33); x, y = r.uniform(0, N), r.uniform(0, N); w, h = r.uniform(26, 92), r.uniform(34, 130)
+    if i % 3 == 1: both(blob(r, x, y, w * 1.3, h * .8, 9), r.choice([(74, 62, 48), (58, 50, 42), (96, 78, 54)]), a); continue
+    for _ in range(r.choice([1, 2, 2])):                               # a run of rusty water below it
+        q = r.uniform(x - w * .3, x + w * .3); l = r.uniform(50, 150); both([(q - 5, y), (q + 6, y), (q + 3, y + h * .3 + l), (q, y + h * .3 + l + 14)], (112, 72, 46), max(a - 24, 90))
+    pts = blob(r, x, y, w, h, 9); both([(px + 3, py + 6) for px, py in pts], RUST2, a); both(pts, RUST if r.random() < .7 else mix(RUST, RUST2, .5), a); both(blob(r, x, y, w * .4, h * .35, 7), mix(RUST, (206, 124, 82), .55), a)
+im = grain(col, 12, 5); im.putalpha(al); im.save(f"{OUT}/TugWear.png")
 print("ok")

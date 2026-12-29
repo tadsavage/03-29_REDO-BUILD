@@ -10,8 +10,38 @@ using UnityEngine.Rendering;
 /// </summary>
 public partial class WarehouseDirt : MonoBehaviour
 {
-    // The plain and window walls: they run along their own x, their face 16 cm off the middle line, a sloped ledge out to 86 cm at the foot.
-    private static readonly HashSet<int> Walls = new() { 82, 102, 103, 104, 105 };
+    /// <summary>A stretch of a wall's foot: turned by <see cref="Turn"/> degrees, on its + or - side, from one place along it to another.</summary>
+    public readonly struct Foot
+    {
+        public readonly float Turn, From, To; public readonly int Side;
+        public Foot(float turn, int side, float from, float to) { Turn = turn; Side = side; From = from; To = to; }
+    }
+    private const float H = 0.6625f;   // half a square
+
+    /// <summary>Where dirt gathers along the foot of a wall piece. Walls run along their own x, face 16 cm off the middle line, a ledge out to
+    /// 86 cm. Never in a door's opening. Empty = no ledge (office and room fronts are glass down to the floor).</summary>
+    public static Foot[] Feet(int id)
+    {
+        switch (id)
+        {
+            case 82: case 102: case 104: case 986: return Both(-H, H);
+            case 103: case 105: return Both(-H, 3f * H);
+            case 49: return Doorway(H, 0.48f);
+            case 106: return Doorway(H, 0.52f);
+            case 63: return Doorway(5f * H, 1.46f);
+            case 17: case 987:   // one arm along +x, one along -z
+                return new[] { new Foot(0, 1, -0.86f, H), new Foot(0, -1, 0.32f, H), new Foot(90, -1, -0.86f, H), new Foot(90, 1, 0.32f, H) };
+            case 66: case 988:   // the leg along -z
+                return new[] { new Foot(0, 1, -H, H), new Foot(0, -1, -H, -0.32f), new Foot(0, -1, 0.32f, H), new Foot(90, 1, 0.32f, H), new Foot(90, -1, 0.32f, H) };
+            case 919:
+                return new[] { new Foot(0, 1, -H, -0.32f), new Foot(0, 1, 0.32f, H), new Foot(0, -1, -H, -0.32f), new Foot(0, -1, 0.32f, H),
+                               new Foot(90, 1, -H, -0.32f), new Foot(90, 1, 0.32f, H), new Foot(90, -1, -H, -0.32f), new Foot(90, -1, 0.32f, H) };
+            default: return System.Array.Empty<Foot>();
+        }
+    }
+    private static Foot[] Both(float a, float b) => new[] { new Foot(0, 1, a, b), new Foot(0, -1, a, b) };
+    private static Foot[] Doorway(float half, float open) =>
+        new[] { new Foot(0, 1, -half, -open), new Foot(0, 1, open, half), new Foot(0, -1, -half, -open), new Foot(0, -1, open, half) };
 
     private class Piece
     {
@@ -30,12 +60,14 @@ public partial class WarehouseDirt : MonoBehaviour
     private void LateUpdate()
     {
         foreach (var kv in _pieces) Follow(kv.Key, kv.Value);
-        FollowRoof();
+        FollowRoof(); FollowPools(); DrawFixtures();
         if (Time.unscaledTime < _next || PlacementSystem.IsLoading) return;
         _next = Time.unscaledTime + 0.5f;
         if (!Ready()) return;
+        FindFixtures();
         var roof = RoofService.Instance;
         if (roof != null && roof.Built && roof.Version != _roofVersion) { _roofVersion = roof.Version; Clear(); MakeRoof(roof); }   // what is indoors may have changed
+        if (roof != null && roof.Built && RoofDecor.Version != _decorVersion) { _decorVersion = RoofDecor.Version; MakePools(roof); }   // the last touch: rainwater goes where nothing stands
 
         _gone.Clear();
         foreach (var kv in _pieces)
@@ -54,7 +86,7 @@ public partial class WarehouseDirt : MonoBehaviour
                 var key = new Vector3Int(po.gridX, po.gridY, po.level);
                 if (!tops.TryGetValue(key, out var t) || r.bounds.max.y > t.y) tops[key] = (po, r.bounds.max.y);
             }
-            else if (Walls.Contains(po.data.id) && !_pieces.ContainsKey(po)) MakeWall(po);
+            else if (po.data.category == "Walls" && !_pieces.ContainsKey(po)) MakeWall(po);
         }
         var high = new HashSet<PlacedObject>();
         foreach (var t in tops.Values) { high.Add(t.po); if (!_pieces.ContainsKey(t.po)) MakeRack(t.po); }
@@ -83,29 +115,34 @@ public partial class WarehouseDirt : MonoBehaviour
         Bounds pane = default; bool window = false;
         foreach (var r in po.GetComponentsInChildren<MeshRenderer>())
         {
-            if (!r.name.Contains("Pane")) continue;
+            if (!r.name.Contains("Pane") || r.name.Contains("Panel")) continue;   // a DoorPanel is no window
             var f = r.GetComponent<MeshFilter>(); if (f == null || f.sharedMesh == null) continue;
             var b = f.sharedMesh.bounds;
             var a = t.InverseTransformPoint(r.transform.TransformPoint(b.min)); var c = t.InverseTransformPoint(r.transform.TransformPoint(b.max));
             pane = new Bounds((a + c) / 2f, new Vector3(Mathf.Abs(c.x - a.x), Mathf.Abs(c.y - a.y), Mathf.Abs(c.z - a.z))); window = true;
         }
-        float x0 = -0.6625f, x1 = window ? Mathf.Max(0.6625f, pane.max.x + 0.16f) : 0.6625f;
         float along = Vector3.Dot(t.position, t.right);                      // so that neighbours do not repeat each other
         var rng = new System.Random(po.gridX * 7919 + po.gridY * 131);
 
         var ledge = new Sheet(); var floor = new Sheet(); var drips = new Sheet(); var webs = new Sheet();
-        float u0 = (along + x0) / 3f, u1 = (along + x1) / 3f;
         var roof = RoofService.Instance;
-        foreach (int s in new[] { 1, -1 })
+        foreach (var foot in Feet(po.data.id))
         {
+            int s = foot.Side; float x0 = foot.From, x1 = foot.To;
+            var turn = Quaternion.Euler(0f, foot.Turn, 0f);
+            ledge.Turn = floor.Turn = turn;
+            float at = Vector3.Dot(t.position, t.rotation * turn * Vector3.right), u0 = (at + x0) / 3f, u1 = (at + x1) / 3f;
             // dirt on the ledge: thickest in the corner under the wall face and along the floor
             ledge.Strip(x0, x1, new Vector2(0.73f, 0.325f * s), new Vector2(0.30f, 0.66f * s), u0, u1);
             ledge.Strip(x0, x1, new Vector2(0.03f, 0.87f * s), new Vector2(0.34f, 0.64f * s), u0 + 0.37f, u1 + 0.37f);
             // drifted against the foot of the ledge, indoors only (outside it would hang over the edge of the foundation)
-            var beside = t.TransformPoint(new Vector3(0f, 0f, 1f * s));
+            var beside = t.TransformPoint(turn * new Vector3((x0 + x1) / 2f, 0f, 1f * s));
             if (roof != null && roof.Grid != null && roof.HasRoofAt(Cell(roof, beside)))
                 floor.Strip(x0, x1, new Vector2(0.012f, 0.84f * s), new Vector2(0.012f, 1.9f * s), u0 + 0.71f, u1 + 0.71f);
-            if (!window) continue;
+        }
+        if (window) foreach (int s in new[] { 1, -1 })
+        {
+            float u0 = (along - H) / 3f, u1 = (along + pane.max.x + 0.16f) / 3f;
             float left = pane.min.x, right = pane.max.x, low = pane.min.y, high = pane.max.y;
             drips.Strip(left - 0.08f, right + 0.08f, new Vector2(low, 0.29f * s), new Vector2(low + 0.75f, 0.29f * s), u0, u1);          // on the glass, up from the sill
             drips.Strip(left - 0.1f, right + 0.1f, new Vector2(low, 0.175f * s), new Vector2(low - 1.4f, 0.175f * s), u0 + 0.5f, u1 + 0.5f);   // running down the wall
@@ -113,6 +150,19 @@ public partial class WarehouseDirt : MonoBehaviour
             webs.Web(new Vector3(left, high, z), Vector3.right, Vector3.down, size);
             if (rng.Next(3) > 0) webs.Web(new Vector3(right, high, z), Vector3.left, Vector3.down, size * 0.8f);
             if (rng.Next(3) == 0) webs.Web(new Vector3(right, low, z), Vector3.left, Vector3.up, size * 0.55f);
+        }
+
+        // the big panes of offices and room fronts: a grubby edge at the foot of each, on both faces. The open door leaf turns, so not that one.
+        foreach (var r in po.GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!r.name.StartsWith("Glass")) continue;
+            Vector3 mid = t.InverseTransformPoint(r.transform.position), size = r.transform.localScale;   // unit cubes, never turned
+            bool runsZ = size.z > size.x || r.name == "GlassSouth";
+            drips.Turn = runsZ ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
+            float half = (runsZ ? size.z : size.x) / 2f, face = (runsZ ? size.x : size.z) / 2f + 0.012f, low = mid.y - size.y / 2f + 0.02f;
+            float middle = runsZ ? -mid.z : mid.x, across = runsZ ? mid.x : mid.z, u = along / 3f;
+            foreach (int s in new[] { 1, -1 })
+                drips.Strip(middle - half, middle + half, new Vector2(low, across + face * s), new Vector2(low + 0.9f, across + face * s), u + (middle - half) / 3f, u + (middle + half) / 3f);
         }
 
         var p = new Piece { body = body, at = t.position, turn = t.rotation };
@@ -181,6 +231,9 @@ public partial class WarehouseDirt : MonoBehaviour
     {
         private readonly List<Vector3> _v = new(); private readonly List<Vector2> _uv = new(); private readonly List<int> _t = new();
 
+        /// <summary>Turns what is added next round the middle of the piece.</summary>
+        public Quaternion Turn = Quaternion.identity;
+
         /// <summary>A band along x between two lines given as (height, sideways). The picture's thick edge is at <paramref name="from"/>.</summary>
         public void Strip(float x0, float x1, Vector2 from, Vector2 to, float u0, float u1) =>
             Quad(new Vector3(x0, from.x, from.y), new Vector3(x1, from.x, from.y), new Vector3(x1, to.x, to.y), new Vector3(x0, to.x, to.y),
@@ -192,7 +245,7 @@ public partial class WarehouseDirt : MonoBehaviour
         private void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 ua, Vector2 ub, Vector2 uc, Vector2 ud)
         {
             int n = _v.Count;
-            _v.Add(a); _v.Add(b); _v.Add(c); _v.Add(d); _uv.Add(ua); _uv.Add(ub); _uv.Add(uc); _uv.Add(ud);
+            _v.Add(Turn * a); _v.Add(Turn * b); _v.Add(Turn * c); _v.Add(Turn * d); _uv.Add(ua); _uv.Add(ub); _uv.Add(uc); _uv.Add(ud);
             _t.Add(n); _t.Add(n + 1); _t.Add(n + 2); _t.Add(n); _t.Add(n + 2); _t.Add(n + 3);
         }
 

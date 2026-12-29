@@ -13,6 +13,13 @@ namespace GameCore.Building.Roof
         int _roofVersion = -1, _obstaclesHash;
         bool _shown;
 
+        /// <summary>The squares of the roof that are spoken for (accessories, cooling units, skylights, ladders); goes with <see cref="Version"/>.</summary>
+        public static readonly List<RectInt> Taken = new();
+        public static int Version { get; private set; }
+
+        /// <summary>What it put on the roof, a set of renderers for each cluster.</summary>
+        public IEnumerable<Renderer[]> Pieces { get { foreach (var c in _clusters) yield return c.renderers; } }
+
         void LateUpdate()
         {
             var roof = RoofService.Instance;
@@ -45,6 +52,7 @@ namespace GameCore.Building.Roof
         {
             if (_root != null) { _root.SetActive(false); Destroy(_root); }
             _clusters.Clear();
+            Taken.Clear(); Version++;
             _prefab = _prefab != null ? _prefab : Resources.Load<GameObject>(PrefabPath);
             if (_prefab == null)
             {
@@ -78,6 +86,7 @@ namespace GameCore.Building.Roof
                 blocked.Add(new RectInt(cell.x - 2, cell.y - 2, 5, 5));
             }
 
+            Taken.AddRange(blocked);
             var models = new List<RoofDecorProp>();
             var props = new List<RoofDecorLayout.Prop>();
             foreach (Transform child in _prefab.transform)
@@ -107,6 +116,7 @@ namespace GameCore.Building.Roof
                     renderers.AddRange(go.GetComponentsInChildren<Renderer>(true));
                 }
                 _clusters.Add((cluster.cells, renderers.ToArray()));
+                Taken.Add(cluster.cells);
             }
             _shown = roof.Visible && !TugRoof.Covers;
             _root.SetActive(_shown);

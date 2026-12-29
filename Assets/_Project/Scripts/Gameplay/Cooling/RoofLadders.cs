@@ -211,6 +211,7 @@ public class RoofLadder : MonoBehaviour
     public bool Stands = true;
     Renderer[] _renderers; Bounds _box; bool _shown = true, _hot; int _hotFrame = -10;
     MaterialPropertyBlock _tint;
+    public Renderer[] Renderers => _renderers;
 
     public static RoofLadder Create(RoofLadderRecord l)
     {

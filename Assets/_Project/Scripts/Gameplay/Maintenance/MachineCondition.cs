@@ -40,13 +40,14 @@ public class MachineCondition : MonoBehaviour
 
     private bool _stranded, _dirty, _paid;
     private float _strandedFor, _squeakIn;
-    private ParticleSystem _smoke;
+    private ParticleSystem _smoke, _ash;
 
     public static MachineCondition Attach(EquipmentBattery b)
     {
         var c = b.GetComponent<MachineCondition>();
         if (c == null) c = b.gameObject.AddComponent<MachineCondition>();
         c.Battery = b;
+        if (b.GetComponent<MachineGrime>() == null) b.gameObject.AddComponent<MachineGrime>();
         return c;
     }
 
@@ -97,7 +98,7 @@ public class MachineCondition : MonoBehaviour
         }
         if (InTheWay && Battery.Slot != null && Battery.Slot.IsOccupied && Battery.Slot.CurrentOperator != Mechanic) Battery.StepOffBroken();   // also after a load
         bool worn = Damage >= MaintenanceRules.Red;
-        Smoke(worn && State is not (MachineState.InBay or MachineState.FixedOnSite));
+        Smoke(Damage >= MaintenanceRules.Amber && State is not (MachineState.InBay or MachineState.FixedOnSite));
         if (!worn || !moving) return;
         _squeakIn -= Time.deltaTime;
         if (_squeakIn > 0f) return;
@@ -150,28 +151,77 @@ public class MachineCondition : MonoBehaviour
         if (State == MachineState.Broken && Damage < MaintenanceRules.Broken) State = MachineState.Working;   // it was only in for a PM
     }
 
-    // ── smoke ─────────────────────────────────────────────────────────────────────────────────────────────
+    // ── smoke and ashes, off the battery ──────────────────────────────────────────────────────────────────
+
+    /// <summary>The lid of the battery, on the machine itself.</summary>
+    public static Vector3 BatteryLid(MachineKind k) => k switch
+    {
+        MachineKind.ReachTruck => new Vector3(0f, 1.35f, -0.3f),
+        MachineKind.DockStocker => new Vector3(0f, 1.3f, -0.3f),
+        _ => new Vector3(0f, 0.95f, 0.75f)
+    };
 
     private void Smoke(bool on)
     {
-        if (!on) { if (_smoke != null && _smoke.isEmitting) _smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting); return; }
+        if (!on)
+        {
+            foreach (var p in new[] { _smoke, _ash }) if (p != null && p.isEmitting) p.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            return;
+        }
         if (_smoke == null)
         {
-            _smoke = DustPuff.Make("MachineSmoke", transform);
-            if (_smoke == null) return;
-            _smoke.transform.localPosition = new Vector3(0f, 1.4f, 0f);
-            var main = _smoke.main;
-            main.useUnscaledTime = false; main.loop = true; main.maxParticles = 60;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(2f, 3.6f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.4f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.7f, 1.3f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.74f, 0.72f, 1f), new Color(0.95f, 0.94f, 0.92f, 1f));   // dark smoke was lost against the black masts
-            main.gravityModifier = -0.06f;
-            var shape = _smoke.shape; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(1f, 0.2f, 1f); shape.rotation = Vector3.zero;
-            _smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial.SetColor("_BaseColor", new Color(1.6f, 1.6f, 1.6f, 1f));   // its own material
-            var n = _smoke.noise; n.enabled = true; n.strength = 0.25f; n.frequency = 0.6f;
+            _smoke = Puffs("MachineSmoke", 90, new Vector2(1.8f, 3.2f), new Vector2(0.45f, 0.8f), new Vector2(0.2f, 0.4f), new Color(0.22f, 0.21f, 0.2f, 0.85f), new Color(0.62f, 0.6f, 0.57f, 0.85f), 1.6f, -0.06f);
+            _ash = Puffs("MachineAsh", 60, new Vector2(1.2f, 2.6f), new Vector2(0.4f, 1.0f), new Vector2(0.05f, 0.1f), Color.white, Color.white, 2.5f, 0.02f);
+            if (_smoke == null || _ash == null) return;
+            var grow = _smoke.sizeOverLifetime; grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.6f));
+            var glow = _ash.colorOverLifetime;   // flakes leave glowing and go out on the way up
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.45f, 0.1f), 0f), new GradientColorKey(new Color(1f, 0.35f, 0.08f), 0.18f), new GradientColorKey(new Color(0.12f, 0.11f, 0.1f), 0.4f), new GradientColorKey(new Color(0.12f, 0.11f, 0.1f), 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.7f), new GradientAlphaKey(0f, 1f) });
+            glow.color = g;
         }
-        var e = _smoke.emission; e.enabled = true; e.rateOverTime = Damage >= MaintenanceRules.Broken ? 16f : 6f;
-        if (!_smoke.isEmitting) _smoke.Play();
+        float rate = MaintenanceRules.SmokeRate(Damage);
+        foreach (var (p, r) in new[] { (_smoke, rate), (_ash, rate * 0.9f) })
+        {
+            var e = p.emission; e.enabled = true; e.rateOverTime = r;
+            if (!p.isEmitting) p.Play();
+        }
+    }
+
+    private static Texture2D s_puff;
+    /// <summary>A lumpy puff with a clear edge, lighter on top: soft dark smoke was only a smudge on the picture.</summary>
+    private static Texture2D Puff()
+    {
+        if (s_puff != null) return s_puff;
+        const int n = 64;
+        s_puff = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+        {
+            var at = new Vector2(x - 31.5f, y - 31.5f);
+            float rim = 0.8f + 0.09f * Mathf.Abs(Mathf.Sin(Mathf.Atan2(at.y, at.x) * 3.5f)), light = Mathf.Lerp(0.72f, 1f, 0.5f + (at.y - at.x * 0.4f) / 50f);
+            s_puff.SetPixel(x, y, new Color(light, light, light, Mathf.Clamp01((rim - at.magnitude / 31.5f) * 6f)));
+        }
+        s_puff.Apply(true);
+        return s_puff;
+    }
+
+    private ParticleSystem Puffs(string name, int most, Vector2 life, Vector2 speed, Vector2 size, Color dark, Color light, float bright, float gravity)
+    {
+        var p = DustPuff.Make(name, transform);
+        if (p == null) return null;
+        p.transform.localPosition = BatteryLid(Kind);
+        var main = p.main;
+        main.useUnscaledTime = false; main.loop = true; main.maxParticles = most;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+        main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+        main.startColor = new ParticleSystem.MinMaxGradient(dark, light);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, 2f * Mathf.PI);
+        main.gravityModifier = gravity;
+        var mat = p.GetComponent<ParticleSystemRenderer>().sharedMaterial;   // its own
+        mat.SetTexture("_BaseMap", Puff()); mat.SetColor("_BaseColor", new Color(bright, bright, bright, 1f));
+        var shape = p.shape; shape.shapeType = ParticleSystemShapeType.Cone; shape.angle = 14f; shape.radius = 0.22f; shape.rotation = new Vector3(-90f, 0f, 0f);
+        var n = p.noise; n.enabled = true; n.strength = 0.3f; n.frequency = 0.7f;
+        return p;
     }
 }
