@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_700787
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 700787
+  _itemDescription: Truffle Oil
+  _caseLength: 0.29972
+  _caseWidth: 0.22352
+  _caseHeight: 0.2794
+  _csWeight: 20
+  _storageArea: 0
+  _commodity: 4
+  _buyValue: 165
+  _sellValue: 240
+  _ti: 12
+  _hi: 2
+  _prefab: {fileID: 6418023626883271412, guid: a8f6a5ffae08b854690342cbf8afab71, type: 3}
+  _icon: {fileID: 21300000, guid: c394bedb8cb7be249bd60d464dcd4852, type: 3}
+  _shelfLifeDays: -1

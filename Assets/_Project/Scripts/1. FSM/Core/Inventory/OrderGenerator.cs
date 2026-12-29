@@ -38,7 +38,7 @@ namespace GameCore.Inventory
                 return orders;
             }
 
-            var eligible = inventoryService.AllSkus.Where(s => s != null && s.SellValue > 0f).ToList();
+            var eligible = inventoryService.AllSkus.Grocery().Where(s => s.SellValue > 0f).ToList();
             if (eligible.Count == 0)
             {
                 Debug.LogWarning("[OrderGenerator] No eligible SKUs found.");

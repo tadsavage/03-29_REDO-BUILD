@@ -76,6 +76,17 @@ public class WallConnectivityManager : MonoBehaviour
         Recompute(grid, finalizer, money, cell + South);
         Recompute(grid, finalizer, money, cell + East);
         Recompute(grid, finalizer, money, cell + West);
+
+        // Also reshape adjacent drag-out room walls/corners into T-junctions (and back) when warehouse walls change next to them.
+        if (RoomService.All.Count > 0)
+        {
+            var registry = Object.FindAnyObjectByType<BuildMenuUI>()?.registry;
+            if (registry != null)
+            {
+                RoomService.ReshapeShared(new RectInt(cell.x - 1, cell.y - 1, 3, 3), grid, finalizer, money, registry);
+                RoomService.Changed(walls: true);
+            }
+        }
     }
 
     public bool IsStraight(PlacementGrid grid, Vector2Int cell) => TryGetAutoShapeEntry(grid, cell, AutoShapeNames, out _, out _);

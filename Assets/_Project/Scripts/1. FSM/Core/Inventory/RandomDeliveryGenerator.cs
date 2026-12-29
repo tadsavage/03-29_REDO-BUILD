@@ -36,7 +36,7 @@ namespace GameCore.Inventory
 
             // Only SKUs that have actually been run through the Pallet Optimizer — a SKU with no
             // committed Ti/Hi has no real pallet to build, so it can't be part of a real delivery.
-            var eligible = inventoryService.AllSkus.Where(s => s != null && s.Ti > 0 && s.Hi > 0).ToList();
+            var eligible = inventoryService.AllSkus.Grocery().Where(s => s.Ti > 0 && s.Hi > 0).ToList();
             if (eligible.Count == 0)
             {
                 Debug.LogWarning("[RandomDeliveryGenerator] No SKUs with committed Ti/Hi found — run the Pallet Optimizer batch tool first.");

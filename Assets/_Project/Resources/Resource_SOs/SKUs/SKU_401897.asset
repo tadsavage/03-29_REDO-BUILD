@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_401897
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 401897
+  _itemDescription: Bell Peppers
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.254
+  _csWeight: 25
+  _storageArea: 1
+  _commodity: 1
+  _buyValue: 28
+  _sellValue: 43
+  _ti: 6
+  _hi: 4
+  _prefab: {fileID: 1151463034255735862, guid: 6ceb192c68d6d6f4ea051399f6ebf70e, type: 3}
+  _icon: {fileID: 21300000, guid: a34cfb2585548a341b7c07773649e5c6, type: 3}
+  _shelfLifeDays: -1

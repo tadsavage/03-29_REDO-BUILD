@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HUD Button Hierarchy Map</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Button Hierarchy Map</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          All department buttons, child window cards, and dock tool quads from <span class="font-mono text-[var(--code-foreground)]">HudCatalog.cs</span> &amp; <span class="font-mono text-[var(--code-foreground)]">DepartmentDockLayout.cs</span> (excluding <strong>Build</strong>).
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <input id="search" type="text" placeholder="Filter buttons..." class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] placeholder-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)] w-44" />
+        <button id="toggleAll" class="px-2.5 py-1.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Collapse all</button>
+      </div>
+    </div>
+
+    <div id="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs"></div>
+
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+        <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-mono">HudDockRow</span>
+        <span>Department Dock Hierarchy (Root → Department → Child Cards)</span>
+      </div>
+      <div id="tree" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+    </div>
+
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+        <span class="px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-mono">Tool Quads</span>
+        <span>Quick Action Quads Beside the Dock</span>
+      </div>
+      <div id="tools" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </div>
+
+    <div id="inspector" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 text-xs flex flex-wrap items-center justify-between gap-2 min-h-[44px]">
+      <span class="text-[var(--muted-foreground)]">Click any department or child button to inspect its action ID, subtitle, hotkey, and icon file.</span>
+    </div>
+  </div>
+
+  <script>
+    // Sourced directly from HudCatalog.cs (Build intentionally omitted)
+    const DEPARTMENTS = [
+      {
+        id: "sales", label: "Sales", key: "1", color: "var(--chart-1)", icon: "Hud/bar_outbound_orders",
+        actions: [
+          { id: "contracts", label: "Customer offers", sub: "contracts and open orders", icon: "Hud/bar_outbound_orders" }
+        ]
+      },
+      {
+        id: "purchasing", label: "Purchasing", key: "2", color: "var(--chart-2)", icon: "Hud/bar_inbound_orders",
+        actions: [
+          { id: "purchasing", label: "Buy stock", sub: "purchase orders and vendors", icon: "Hud/bar_inbound_orders" }
+        ]
+      },
+      {
+        id: "dock", label: "Dock", key: "3", color: "var(--chart-3)", icon: "Hud/bar_order_scheduler",
+        actions: [
+          { id: "scheduler", label: "Appointments", sub: "book doors, release orders", icon: "Hud/bar_order_scheduler" },
+          { id: "dumpster", label: "Dumpster", sub: "throw out rotten stock", icon: "Hud/bar_dumpster" }
+        ]
+      },
+      {
+        id: "inventory", label: "Inventory", key: "4", color: "var(--chart-4)", icon: "Hud/bar_item_listing",
+        actions: [
+          { id: "item_listing", label: "Item listing", sub: "every item and its stock", icon: "Hud/bar_item_listing" },
+          { id: "new_item", label: "New item & slots", sub: "pick faces", icon: "Hud/bar_new_item" },
+          { id: "capacity", label: "Capacity", sub: "space used", icon: "Hud/bar_report_capacity" },
+          { id: "pallet_builder", label: "Pallet builder", sub: "how pallets stack", icon: "Hud/bar_pallet_builder" }
+        ]
+      },
+      {
+        id: "work", label: "Work", key: "5", color: "var(--chart-5)", icon: "Hud/bar_work_queue",
+        actions: [
+          { id: "work_queue", label: "Work queue", sub: "every open task", icon: "Hud/bar_work_queue" }
+        ]
+      },
+      {
+        id: "staff", label: "Staff", key: "6", color: "var(--chart-1)", icon: "Hud/bar_roster",
+        actions: [
+          { id: "roster", label: "On the floor", sub: "who is working now", icon: "Hud/bar_roster" },
+          { id: "hiring", label: "Hiring", sub: "applicants", icon: "Hud/bar_hiring_board" },
+          { id: "staff_files", label: "Staff files", sub: "everyone ever hired", icon: "Hud/bar_employees" },
+          { id: "shifts", label: "Shifts", sub: "schedules", icon: "Hud/bar_shifts" },
+          { id: "skills", label: "Skills", sub: "levels and skill points", icon: "Hud/bar_skills" },
+          { id: "treats", label: "Treats", sub: "donuts, pizza, family day", icon: "Hud/bar_treats" },
+          { id: "vending", label: "Vending", sub: "snacks: order, profit, mood", icon: "Hud/bar_vending" },
+          { id: "maintenance", label: "Maintenance", sub: "machines, PMs and repairs", icon: "Hud/bar_maintenance" },
+          { id: "awards", label: "Records & awards", sub: "best days, daily winners", icon: "Hud/bar_awards" },
+          { id: "survey", label: "Survey", sub: "what they really think", icon: "Hud/bar_survey" },
+          { id: "pests", label: "Pest control", sub: "rats and the exterminator", icon: "Hud/bar_pests" },
+          { id: "aod", label: "Wardrobe", sub: "outfits", icon: "Hud/bar_aod" }
+        ]
+      },
+      {
+        id: "reports", label: "Reports", key: "7", color: "var(--chart-3)", icon: "Hud/bar_report_financial",
+        actions: [
+          { id: "report_money", label: "Money", sub: "profit and costs", icon: "Hud/bar_report_financial" },
+          { id: "report_ops", label: "Operations", sub: "speed and accuracy", icon: "Hud/bar_report_operational" }
+        ]
+      },
+      {
+        id: "dev", label: "Dev", key: "9", devOnly: true, color: "var(--chart-6)", icon: "Hud/tab_devtools",
+        actions: [
+          { id: "dev_console", label: "Dev console", sub: "developer command console", icon: "Tools/dev_console" },
+          { id: "dev_settings", label: "Dev settings", sub: "developer configuration", icon: "Tools/dev_settings" },
+          { id: "hal", label: "HAL 9000", sub: "diagnostic assistant", icon: "Tools/dev_hal" },
+          { id: "balance", label: "Balance", sub: "game balance tuning", icon: "Tools/dev_balance" },
+          { id: "item_creator", label: "Item creator", sub: "create/edit SKU cases & pallets", icon: "Hud/bar_item_creator" },
+          { id: "objectives", label: "Objectives", sub: "show or hide", icon: "Hud/bar_objectives" },
+          { id: "warehouse_material", label: "Warehouse material", sub: "material toggle", icon: "Hud/bar_warehouse_material" }
+        ]
+      }
+    ];
+
+    const TOOL_QUADS = [
+      {
+        name: "HudRecentBuilds", title: "Recent Builds Quad", note: "Last 4 placed items",
+        cells: ["Slot 0 (newest)", "Slot 1", "Slot 2", "Slot 3"]
+      },
+      {
+        name: "HudEditTools", title: "Edit Tools Quad", note: "World editing shortcuts",
+        cells: ["Move", "Delete", "Undo", "Redo"]
+      },
+      {
+        name: "HudViewTools", title: "View Tools Quad", note: "Walls, roof & dev toggle",
+        cells: ["Raise walls", "Lower walls", "Roof mode (Off/Reg/On)", "Corgi (Dev tools)"]
+      },
+      {
+        name: "HudFloorTool", title: "Floor Switch", note: "Shown only with a 2nd floor",
+        cells: ["Ground floor / 2nd floor"]
+      }
+    ];
+
+    const collapsed = new Set();
+    let query = "";
+
+    function inspect(payload) {
+      const el = document.getElementById("inspector");
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2 py-0.5 rounded font-mono font-bold text-[var(--background)]" style="background:${payload.color}">${payload.id}</span>
+          <span class="font-semibold text-sm">${payload.label}</span>
+          ${payload.key ? `<span class="px-1.5 py-0.5 rounded border border-[var(--border)] font-mono">Key: ${payload.key}</span>` : ""}
+          ${payload.defaultTag ? `<span class="px-1.5 py-0.5 rounded bg-[var(--success)] text-[var(--background)] font-semibold">Default on hotkey</span>` : ""}
+          ${payload.devOnly ? `<span class="px-1.5 py-0.5 rounded bg-[var(--warning)] text-[var(--background)] font-semibold">DevOnly</span>` : ""}
+          <span class="text-[var(--muted-foreground)]">${payload.sub || ""}</span>
+        </div>
+        <span class="font-mono text-[var(--muted-foreground)]">${payload.icon || ""}</span>
+      `;
+    }
+
+    function renderStats() {
+      const totalActions = DEPARTMENTS.reduce((s, d) => s + d.actions.length, 0);
+      const totalTools = TOOL_QUADS.reduce((s, q) => s + q.cells.length, 0);
+      const cards = [
+        ["Departments", DEPARTMENTS.length, "Build excluded"],
+        ["Child Windows", totalActions, "Across all trays"],
+        ["Tool Buttons", totalTools, "3 quads + floor switch"],
+        ["Largest Menu", "Staff (12)", "Sub-windows in tray"]
+      ];
+      document.getElementById("stats").innerHTML = cards.map(([k, v, s]) => `
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2">
+          <div class="text-[var(--muted-foreground)]">${k}</div>
+          <div class="text-base font-bold leading-tight">${v}</div>
+          <div class="text-[var(--muted-foreground)]">${s}</div>
+        </div>
+      `).join("");
+    }
+
+    function renderTree() {
+      const el = document.getElementById("tree");
+      el.innerHTML = "";
+      const q = query.trim().toLowerCase();
+
+      DEPARTMENTS.forEach(d => {
+        const deptMatches = !q || d.label.toLowerCase().includes(q) || d.id.toLowerCase().includes(q);
+        const visibleActions = q && !deptMatches
+          ? d.actions.filter(a => a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q) || a.id.toLowerCase().includes(q))
+          : d.actions;
+        if (q && !deptMatches && visibleActions.length === 0) return;
+
+        const isShut = collapsed.has(d.id) && !q;
+        const card = document.createElement("div");
+        card.className = "rounded-xl border border-[var(--border)] bg-[var(--content)] overflow-hidden flex flex-col";
+
+        const header = document.createElement("button");
+        header.className = "w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left border-b border-[var(--card-border)] hover:opacity-90 cursor-pointer";
+        header.style.background = `color-mix(in srgb, ${d.color} 16%, var(--card))`;
+        header.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-6 h-6 rounded-md font-mono font-bold text-xs flex items-center justify-center shrink-0 text-[var(--background)]" style="background:${d.color}">${d.key}</span>
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate flex items-center gap-1.5">
+                ${d.label}
+                ${d.devOnly ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--warning)] text-[var(--background)]">DEV</span>` : ""}
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] font-mono">HudDept_${d.id} · ${d.actions.length} item${d.actions.length > 1 ? "s" : ""}</div>
+            </div>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)] font-mono">${isShut ? "+" : "−"}</span>
+        `;
+        header.onclick = () => {
+          if (collapsed.has(d.id)) collapsed.delete(d.id); else collapsed.add(d.id);
+          inspect({ id: "dept:" + d.id, label: d.label + " Department", key: d.key, devOnly: d.devOnly, sub: `Opens ${d.actions[0].label} on hotkey`, icon: d.icon, color: d.color });
+          renderTree();
+        };
+        card.appendChild(header);
+
+        if (!isShut) {
+          const list = document.createElement("div");
+          list.className = "p-2.5 pl-4 space-y-1.5 relative";
+          visibleActions.forEach((a, idx) => {
+            const isDefault = d.actions[0].id === a.id;
+            const row = document.createElement("button");
+            row.className = "w-full text-left flex items-start gap-2 px-2 py-1.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--primary)] transition cursor-pointer";
+            row.innerHTML = `
+              <span class="font-mono text-[var(--muted-foreground)] select-none mt-0.5">${idx === visibleActions.length - 1 ? "└" : "├"}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-semibold flex items-center gap-1.5 flex-wrap">
+                  <span>${a.label}</span>
+                  ${isDefault ? `<span class="text-[10px] px-1 rounded border border-[var(--border)] text-[var(--muted-foreground)] font-mono">default</span>` : ""}
+                </div>
+                ${a.sub ? `<div class="text-[11px] text-[var(--muted-foreground)] truncate">${a.sub}</div>` : ""}
+              </div>
+            `;
+            row.onclick = () => inspect({ ...a, color: d.color, key: isDefault ? d.key : "", defaultTag: isDefault, devOnly: d.devOnly });
+            list.appendChild(row);
+          });
+          card.appendChild(list);
+        }
+        el.appendChild(card);
+      });
+    }
+
+    function renderTools() {
+      const el = document.getElementById("tools");
+      el.innerHTML = TOOL_QUADS.map(q => `
+        <div class="rounded-xl border border-[var(--border)] bg-[var(--content)] p-3 space-y-2">
+          <div>
+            <div class="text-xs font-bold">${q.title}</div>
+            <div class="text-[11px] text-[var(--muted-foreground)] font-mono">${q.name} · ${q.note}</div>
+          </div>
+          <div class="grid ${q.cells.length === 1 ? "grid-cols-1" : "grid-cols-2"} gap-1.5">
+            ${q.cells.map(c => `<div class="text-[11px] font-medium px-2 py-1.5 rounded-md border border-[var(--card-border)] bg-[var(--background)] text-center">${c}</div>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("search").addEventListener("input", e => { query = e.target.value; renderTree(); });
+    document.getElementById("toggleAll").addEventListener("click", e => {
+      if (collapsed.size === DEPARTMENTS.length) {
+        collapsed.clear();
+        e.target.textContent = "Collapse all";
+      } else {
+        DEPARTMENTS.forEach(d => collapsed.add(d.id));
+        e.target.textContent = "Expand all";
+      }
+      renderTree();
+    });
+
+    renderStats();
+    renderTree();
+    renderTools();
+  </script>
+</body>
+</html>

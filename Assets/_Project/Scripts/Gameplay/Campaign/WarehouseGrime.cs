@@ -54,7 +54,7 @@ public class WarehouseGrime : MonoBehaviour
         var px = new byte[w * h];
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
-                if (roof.HasRoofAt(new Vector2Int(x, y))) px[y * w + x] = 255;
+                px[y * w + x] = roof.HasRoofAt(new Vector2Int(x, y)) ? (byte)255 : roof.Walls[x, y] ? (byte)128 : (byte)0;
         _indoor.SetPixelData(px, 0); _indoor.Apply(false);
         var o = roof.Grid.Origin; float cell = roof.Grid.CellSize;
         Shader.SetGlobalTexture("_WhIndoor", _indoor);

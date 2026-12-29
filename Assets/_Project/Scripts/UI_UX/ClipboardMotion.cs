@@ -63,6 +63,34 @@ public static class ClipboardMotion
     /// on a slant, like a right-handed person does; a long note has to be nearly level to fit.</summary>
     public static float WritingAngle(int letters) => letters <= 32 ? -11f : letters <= 70 ? -7f : -2f;
 
+    // Clicked: it comes off the nail like a grape off the stalk, a little hop and then straight down.
+    const float PluckUp = 260f;              // pixels a second
+    const float PluckGravity = 3200f;
+    const float PluckSpin = 95f;             // degrees a second
+    const float PluckDrift = 70f;            // pixels a second, to the side
+
+    /// <summary>Panel pixels below where it was, t seconds after it was clicked off the nail.</summary>
+    public static float Pluck(float t) => t <= 0f ? 0f : -PluckUp * t + 0.5f * PluckGravity * t * t;
+
+    public static float PluckTilt(float t, float side) => side * PluckSpin * Mathf.Max(0f, t);
+    public static float PluckSlide(float t, float side) => side * PluckDrift * Mathf.Max(0f, t);
+
+    /// <summary>A loose sheet of paper, t seconds after it came free: where it is (panel pixels from where it started, y down) and
+    /// how it is turned (degrees). side = -1 or 1, the way the draught takes it; seed 0..1 makes each sheet its own.</summary>
+    public static void Flutter(float t, float side, float seed, out Vector2 at, out float roll, out float pitch, out float yaw)
+    {
+        t = Mathf.Max(0f, t);
+        float up = Mathf.Lerp(220f, 420f, seed), sink = Mathf.Lerp(300f, 230f, seed), wind = Mathf.Lerp(55f, 150f, seed);
+        float w = Mathf.Lerp(4.2f, 5.6f, seed), phase = seed * 6.28f, ease = Mathf.Min(1f, t * 2f);
+        const float k = 2.6f;                   // how fast the air stops the upward kick
+        float x = side * (110f * (1f - Mathf.Exp(-3f * t)) + wind * t) + 55f * ease * Mathf.Sin(w * t + phase);
+        float y = sink * t - (sink + up) * (1f - Mathf.Exp(-k * t)) / k + 16f * ease * Mathf.Sin(2f * w * t + phase);
+        at = new Vector2(x, y);
+        roll = ease * 30f * Mathf.Sin(w * t + phase) + side * 18f * t;
+        pitch = ease * 62f * Mathf.Sin(w * 1.3f * t + phase * 2f);
+        yaw = ease * 38f * Mathf.Sin(w * 0.8f * t + phase * 3f);
+    }
+
     /// <summary>Panel pixels below where it hangs while it is pulled away again.</summary>
     public static float Leave(float s, float height) { float x = Mathf.Clamp01(s / LeaveTime); return -height * x * x; }
 }

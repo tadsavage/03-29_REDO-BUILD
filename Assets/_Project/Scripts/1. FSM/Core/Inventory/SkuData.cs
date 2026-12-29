@@ -19,6 +19,7 @@ namespace GameCore.Inventory
         [SerializeField] private float _csWeight;   // lbs
 
         [SerializeField] private PalletData.AreaCategory _storageArea;
+        [SerializeField] private Commodity _commodity;   // 0 = Grocery, so items made before it stay groceries
 
         [SerializeField] private float _buyValue;  // cost per case
         [SerializeField] private float _sellValue; // revenue per case
@@ -42,6 +43,7 @@ namespace GameCore.Inventory
         public float CaseWeight => _csWeight;
 
         public PalletData.AreaCategory StorageArea => _storageArea;
+        public Commodity Commodity => _commodity;
 
         public float BuyValue => _buyValue;
         public float SellValue => _sellValue;

@@ -1,5 +1,30 @@
 # CLAUDE.md
 
+## 2026-12-29: CLIPBOARD: 7 SECONDS, PLUCKED BY A CLICK, LOOSE SHEETS, RED AND BLACK MARKER - compiled, EditMode 1031/1031, seen in Play, committed
+
+- Every toast hangs 7 s (`UIToast.Stay`); the `duration` argument of `Show` is ignored now. A click drops it off the screen and 3 sheets flutter away (`ClipboardMotion.Pluck / Flutter`, tested). A message that comes while it falls gets a new drop afterwards.
+- Red = bold / coloured parts, money, order and PO numbers, numbers, SHOUTED words, trouble words; with none, the last word (`ClipboardInk`, tested). To make something red from a caller: put it in <b>.
+- While it hangs it blocks world clicks under it; the click that drops it does not go through.
+- Seen in Play (click by command): hanging, falling, sheets. NOT seen: a real mouse, the sheets at full frame rate, 4:3, V, a standalone build.
+
+## 2026-12-29: ZACH, THE BATHROOM ATTENDANT - compiled outside Unity 0 errors, NOT run in Play, committed
+
+- Executive bathroom. He fiddles at his shelf, waves at everybody who comes or goes, and with the boss on foot keeps moving while paused (`BathroomStand`). FIXED: the polyperfect controllers start on a T-pose and only leave it as time passes: play the `Idle` state at once on anybody spawned with them.
+- Sounds by Mr Savage (`Audio/peepee.wav`, `sink_running.wav`, `zach_humming.ogg` -> `python Assets/_Project/Audio/Tools/bathroom_recordings.py`): pee loops at full volume while at the urinal or sitting (loud on purpose, he wants it annoying), the tap softer, Zach starts humming 3.7 s into a visit until the boss leaves. Compiled, not heard.
+- F near him (V) = 4 fresheners, keys 1-4 or click; the first time also "Do you actually work here?", whose answer leaves one reply only ("Uh, OK. Never mind."), then he carries on. `Gameplay/Sanitation/ScentRules.cs` = names, lines, numbers (tested). Every day one bottle is good and one bad: **never show which anywhere**; only what people say near the boss tells (8 h), +2 / -2 Appreciated once a person (`BossHands.Sniff`). Saved in `SanitationState.scent`.
+
+## 2026-12-29: COMMODITIES (grocery, produce, frozen, meat, luxury) - compiled 0 errors, EditMode 1026/1026, seen in Play, committed
+
+- 45 new items (`CommodityCatalog` = every number; item numbers 40.... produce, 50.... frozen, 60.... meat, 70.... luxury: never change one, saves use it) and 9 vendors (`CommodityItemBuilder.Houses`). **A vendor deals in ONE commodity, an order asks for ONE commodity** (tested).
+- Buttons instead of dropdowns: `UI_UX/CommodityBar.cs` = the strip (Purchasing, Vendors, Item Listing, Slotting; choice kept per screen in PlayerPrefs `Commodity.<screen>`; red number = items short) and `Tag` / `Named` for item lines. **A new list of items shows the commodity with one of those two.** Purchasing has no ALL on purpose.
+- Customers ask for a commodity only while the building has it or it is on order (`CommodityDemand`, nothing saved); luxury only in small orders, never bulk. HAL blocks, broker, spot deals, test pallets: grocery only (`AllSkus.Grocery()`): **new code that picks random items must use that or `CommodityDemand.ForOrder`.**
+- Shelf life in the warm (`CommodityRules.Life`): grocery 3-7 days, produce 3-5, meat 2-4, frozen 2-3, luxury 6-10; a cold room makes it longer as before. Putaway does not choose a cold room by itself: slot the item in one.
+- Rebuild: pictures `python Art/Tools/commodity_icons.py [name]`, then `Tools > Commodities > Build Items` (about 40 s). Own picture sheet `Resources/Cases/CaseAtlasFresh`; grocery cases untouched. Open cases = `CaseOpenModel` (box first, then goods), skins `FreshSkinPaint`. `PalletLoadBatcher` leaves out goods with a case on top (blueberry pallet 53,000 -> 7,900 triangles).
+- Pallet for packing: 1.0 across x 1.25 along, gap 0.02 (dock), 1.22 and 0.05 (build menu): `CommodityCatalog.Ti` fits both. A gaylord is one case, Ti 1 Hi 1, whole pallet picks only. FIXED: the test pallet tool and an old load path did not set `linkedSku` and packed a made-up case size.
+- Right after a rebuild the preview may show the old sheet on new models for a moment: not a fault.
+- Seen in Play (empty warehouse, by command): Purchasing, Vendors, Item Listing, Slotting, Work Queue, 16 pallets on the dock, 400 rolled bulk offers (none mixed). Then one real delivery followed from start to finish (10 pallets, LTL truck): gaylords stacked two high in trailer and lane, in a pick slot and a reserve slot, one pulled whole, case picks 3 at a time, mixed pallets, 55 of 55 cases shipped; save + load in memory with the order staged (stock, dates, pallets the same); a gaylord made to expire went to the dumpster by itself and the reserve one replaced it; a thief took a case of carrots. NOT seen: a real mouse, a natural customer order for new goods, the rotten look close up, frame time, 4:3, a HAL block, a standalone build.
+- FIXED on that run (any goods): an order could ship before the loader reported its pallets, so 0 pallets were counted and the pallet fee was lost (`OrderService.PalletsThatShipped`, tested). The run's order was fined $580: every dock stocker on that save starts at 09:00, the pickup was 08:00 to 09:00.
+
 ## 2026-12-28: GRAPHICS PROFILE UNDER THE FPS - compiled, seen in Play at 16:9 and 4:3, committed
 
 - The FPS box on the top bar shows the profile in small text; a click cycles Good -> Ultra -> Toaster (`GraphicsPresetManager.CycleByPlayer`, also used by the dev card). Locked while a HAL block runs.
@@ -54,6 +79,7 @@
 
 ## 2026-12-28: V MODE WALKS, SHIFT RUNS, CONTROLS CARD (H) - compiled 0 errors, EditMode 985/985, seen in Play, committed
 
+- 2026-12-29 (his words, "a 4th as fast"): A / D turn 45 degrees a second, was 180 (`WoWCharacterMovement.turnSpeed`; the component is added at runtime, so the code value counts). Not yet tried in Play.
 - Walk 2.5 m/s, left Shift held = 5 m/s (`JumpInMotion.WalkSpeed / RunSpeed`; the two clips in `JumpInPlayer.controller` are set to the same speeds: change both). Numpad / still switches the normal pace. This replaces "Run 7 m/s, no Shift" in the WoW controls section.
 - `UI_UX/JumpInHelp.cs` = the card over the head; a new control = one line in `Move` or `Mouse`. Where it goes = `Spot` (tested): over the head, beside it without room, top middle in first person. Key `GameAction.WalkHelp`, open or not = PlayerPrefs `JumpIn.Help` (open the first time). Under the HUD, never takes the mouse.
 - Seen with simulated keys: both speeds, H open and closed, five views, under a rack, leaving V. NOT seen: a real keyboard and mouse, the card beside the head, 4:3, with a window open, in the bathroom.

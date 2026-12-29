@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_700891
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 700891
+  _itemDescription: Vintage Balsamic
+  _caseLength: 0.29972
+  _caseWidth: 0.22352
+  _caseHeight: 0.2794
+  _csWeight: 26
+  _storageArea: 0
+  _commodity: 4
+  _buyValue: 190
+  _sellValue: 275
+  _ti: 12
+  _hi: 2
+  _prefab: {fileID: 8961534877661207234, guid: 8b90145c6b5af7046b8c3c41c0e89b31, type: 3}
+  _icon: {fileID: 21300000, guid: ccd94e0a092339d46be42546bdc26d6a, type: 3}
+  _shelfLifeDays: -1

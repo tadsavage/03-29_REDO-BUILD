@@ -133,6 +133,13 @@ public static class RoomService
         if (windows != null) Windows.AddRange(windows);
         if (saved == null) return;
         foreach (var r in saved) Add(r, r.level == 0 ? grid : SceneLookup.On(r.level));
+        if (saved.Count > 0 && grid != null)
+        {
+            var finalizer = Object.FindAnyObjectByType<PlacementFinalizer>();
+            var registry = Object.FindAnyObjectByType<BuildMenuUI>()?.registry;
+            if (finalizer != null && registry != null)
+                ReshapeShared(new RectInt(0, 0, grid.Width, grid.Height), grid, finalizer, null, registry);
+        }
         SecondFloor.WallsChanged();
         FitHeights();
     }
@@ -202,6 +209,59 @@ public static class RoomService
         }
     }
 
+    /// <summary>Splits a 2-cell window wall (103/105) occupying <paramref name="c"/> into a 1-cell window wall (102/104) on the other cell
+    /// and a plain 1-cell Wall (82) on <paramref name="c"/> so <see cref="WallConnectivityManager.Reshape"/> can turn it into a T-junction.</summary>
+    public static bool SplitTwoCellWindowWall(PlacementGrid grid, PlacementFinalizer finalizer, ObjDataRegistry registry, Vector2Int c)
+    {
+        if (grid == null || finalizer == null || registry == null) return false;
+        var list = grid.GetObjectsInCell(c);
+        if (list == null) return false;
+        GameObject oldGo = null;
+        ObjDataSO oldData = null;
+        foreach (var e in list)
+        {
+            if (e.instance != null && e.instance.activeSelf && e.data != null && (e.data.id == 103 || e.data.id == 105))
+            {
+                oldGo = e.instance;
+                oldData = e.data;
+                break;
+            }
+        }
+        if (oldGo == null) return false;
+        var bd = oldGo.GetComponent<BuildingData>();
+        var po = oldGo.GetComponent<PlacedObject>();
+        if (bd == null || po == null) return false;
+
+        int singleId = oldData.id == 103 ? 102 : 104;
+        var singleData = registry.GetByID(singleId);
+        var wallData = registry.GetByID(TugWarehousePlan.Wall);
+        if (singleData == null || wallData == null) return false;
+
+        var root = bd.RootCell;
+        int rot = po.rotation;
+        float deg = rot * 90f;
+        var offsets = oldData.GetFootprintOffsets(deg);
+        Vector2Int? other = null;
+        foreach (var o in offsets)
+        {
+            var cell = root + o;
+            if (cell != c) other = cell;
+        }
+        if (other == null) return false;
+
+        foreach (var o in offsets) grid.RemoveStackObject(root + o, oldGo, oldData);
+        oldGo.SetActive(false);
+        Object.Destroy(oldGo);
+
+        var singleGo = finalizer.FinalizePlacement(other.Value, new[] { Vector2Int.zero }, singleData, deg, null, true);
+        if (singleGo != null) { TugLook.Inherit(po, singleGo); singleGo.SetActive(true); grid.UpdateStackPositions(other.Value); }
+
+        var wallGo = finalizer.FinalizePlacement(c, new[] { Vector2Int.zero }, wallData, deg, null, true);
+        if (wallGo != null) { TugLook.Inherit(po, wallGo); wallGo.SetActive(true); grid.UpdateStackPositions(c); }
+
+        return true;
+    }
+
     /// <summary>Building walls the room leans on get a T or cross where its walls meet them. Never charged: the room is why they change.</summary>
     public static void JoinSharedWalls(RoomRecord room, PlacementGrid grid, PlacementFinalizer finalizer, ObjDataRegistry registry)
     {
@@ -217,6 +277,8 @@ public static class RoomService
                 if (!RoomRules.IsWall(room.Rect, c) || own.Contains(c)) continue;
                 // Another office's window where this one's corner lands: solid wall again first, so it can become a T.
                 if (RoomRules.IsCorner(room.Rect, c)) CloseWindow(c, grid, finalizer, registry);
+                // Split any 2-cell window wall at this room corner so it can become a proper T-junction.
+                if (RoomRules.IsCorner(room.Rect, c)) SplitTwoCellWindowWall(grid, finalizer, registry, c);
                 // A corner or T the player put there is theirs: only a straight wall, or one another room already turned, may change.
                 if (!walls.IsStraight(grid, c) && !s_rooms.Exists(r => r != room && r.level == room.level && r.joined.Contains(c))) continue;
                 walls.Reshape(grid, finalizer, c);

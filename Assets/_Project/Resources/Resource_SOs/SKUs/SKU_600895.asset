@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_600895
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 600895
+  _itemDescription: Smoked Ham
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.2032
+  _csWeight: 44
+  _storageArea: 1
+  _commodity: 3
+  _buyValue: 92
+  _sellValue: 138
+  _ti: 6
+  _hi: 4
+  _prefab: {fileID: 8034058228026747833, guid: e76746b6f312ef94a9dfd338a114f5e3, type: 3}
+  _icon: {fileID: 21300000, guid: 601c1e1dd7088ee4ba72307ed47a0a9e, type: 3}
+  _shelfLifeDays: -1

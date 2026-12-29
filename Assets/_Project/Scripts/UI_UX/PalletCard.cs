@@ -125,7 +125,7 @@ public class PalletCard : MonoBehaviour
         int full = sku != null && sku.Ti > 0 && sku.Hi > 0 ? sku.Ti * sku.Hi : 0;
 
         _name.text = sku != null && !string.IsNullOrEmpty(sku.ItemDescription) ? sku.ItemDescription : cases > 0 ? "Unknown item" : "Empty pallet";
-        _item.text = string.IsNullOrEmpty(skuId) ? "No item number" : $"Item {skuId}";
+        _item.text = string.IsNullOrEmpty(skuId) ? "No item number" : sku != null ? $"Item {skuId} · {CommodityRules.Name(sku.Commodity)}" : $"Item {skuId}";
         var icon = sku != null ? sku.Icon : null;
         Picture(_art, icon);
         _box.style.display = icon == null ? DisplayStyle.Flex : DisplayStyle.None;

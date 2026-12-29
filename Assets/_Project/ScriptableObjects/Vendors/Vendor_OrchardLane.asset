@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0859a5a4a9d173f4d9caa858be09c7ac, type: 3}
+  m_Name: Vendor_OrchardLane
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.VendorData
+  _displayName: Orchard Lane Fruit
+  _pitch: Fruit only. We do not speak of vegetables.
+  _icon: {fileID: 21300000, guid: 5d0f0ef07cf327c46b4003265a2a2b59, type: 3}
+  _tier: 1
+  _minimumOrderCases: 0
+  _minimumOrderDollars: 1500
+  _catalogue:
+  - sku: {fileID: 11400000, guid: 1b77d4da6c9d35546ad35d9132aeef20, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 1baee1e086e40074691eca92e0d9b841, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 73f661885c031bc479a7c07d8d0da095, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 8e460ca2230bd3f46bd708663714ef7f, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 9e9b6cdfe55c1fe49a0b7631bfa289fd, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 8f738f3d6716304439adbb29e97f5b3b, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: f547a60e1041da84faeec6aa3f6b39dd, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 45ab9848b8b8a0445bd6f108a59468ab, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 3f3df714c4c2be34f9f9de25fdf678bd, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 853c0673c12eef1498c77db73ad1ae72, type: 2}
+    rarity: 0

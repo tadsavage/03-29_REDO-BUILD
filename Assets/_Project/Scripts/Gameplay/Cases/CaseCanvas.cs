@@ -215,6 +215,13 @@ namespace GameCore.Gameplay.Cases
                 }
         }
 
+        /// <summary>Every pixel from a rule: 0..1 across, 0..1 up; the colour's alpha is how shiny it is.</summary>
+        public void Fill(Func<float, float, Color> rule)
+        {
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) { var c = rule((x + .5f) / W, (y + .5f) / H); _p[y * W + x] = new Px { R = c.r, G = c.g, B = c.b, S = c.a }; }
+        }
+
         // ── shapes ───────────────────────────────────────────────────────────────────────────────────────
         /// <param name="ink">0 = solid, up to 1 = thin, patchy print.</param>
         public void Box(float cx, float cy, float w, float h, float r, Color col, float alpha, float smooth, float ink = 0f, float soft = 0f)

@@ -43,12 +43,18 @@ public static class TugLook
         if (po != null) { po.customData = Tag; Dress(po); }
     }
 
+    /// <summary>Solid wall/corner/T/cross pieces (warehouse, office, bathroom) that should all share the same tan wall material instead of the door shader.</summary>
+    public static bool IsSolidWallPiece(int id) =>
+        id == TugWarehousePlan.Wall || id == TugWarehousePlan.Corner || id == 66 || id == 919 ||
+        id == RoomRules.WallId || id == RoomRules.CornerId || id == RoomRules.TeeId ||
+        id == RoomRules.BathWallId || id == RoomRules.BathCornerId || id == RoomRules.BathTeeId;
+
     /// <summary>Called for every piece a save puts back; does nothing to pieces without the mark.</summary>
     public static void Dress(PlacedObject po)
     {
         if (!IsOld(po) || po.data == null) return;
         s_old.Add(po);
-        if (po.data.category == "Walls") Paint(po, po.data.id == TugWarehousePlan.Wall || po.data.id == TugWarehousePlan.Corner ? Wall : Door);
+        if (po.data.category == "Walls") Paint(po, IsSolidWallPiece(po.data.id) ? Wall : Door);
         else Paint(po, po.data.category == "Parking" ? Road : Floor);
     }
 
@@ -70,7 +76,7 @@ public static class TugLook
         if (d.category == "Walls")
         {
             if (d.id == TugWarehousePlan.DockDoor && OldWalls > 0 && po.level == 0 && po.gridX == TugWarehousePlan.DoorX && po.gridY == TugWarehousePlan.Front) return;   // Tug's own: DressDoor
-            Paint(po, d.id == TugWarehousePlan.Wall || d.id == TugWarehousePlan.Corner ? Wall : Door, true);
+            Paint(po, IsSolidWallPiece(d.id) ? Wall : Door, true);
         }
         else if (d.category == "Parking") Paint(po, Road, true);
         else if (floor) Paint(po, Floor, true);
@@ -107,6 +113,7 @@ public static class TugLook
     {
         foreach (var r in po.GetComponentsInChildren<MeshRenderer>(true))
         {
+            if (kind == Wall && r.transform != po.transform) continue;   // keep office window sills/rails/mullions in their own frame material
             var mats = r.sharedMaterials;
             for (int i = 0; i < mats.Length; i++)
             {

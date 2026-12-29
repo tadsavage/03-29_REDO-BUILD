@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using GameCore.Gameplay.Cases;
 using UnityEngine;
 
 /// <summary>
@@ -98,6 +99,12 @@ public class PalletLoadBatcher : MonoBehaviour
         Matrix4x4 world2local = transform.worldToLocalMatrix;
         UnityEngine.Rendering.ShadowCastingMode shadow = UnityEngine.Rendering.ShadowCastingMode.On;
         bool shadowSet = false;
+        var tops = new HashSet<Vector3Int>();       // where cases stand, a little generous: they are never laid quite straight
+        foreach (var mf in GetComponentsInChildren<MeshFilter>(false))
+        {
+            var p = world2local.MultiplyPoint3x4(mf.transform.position);
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) tops.Add(Spot(p) + new Vector3Int(x, y, z));
+        }
 
         foreach (var mr in GetComponentsInChildren<MeshRenderer>(false))
         {
@@ -110,7 +117,10 @@ public class PalletLoadBatcher : MonoBehaviour
             {
                 if (mats[s] == null) continue;
                 if (!byMaterial.TryGetValue(mats[s], out var list)) byMaterial[mats[s]] = list = new List<CombineInstance>();
-                list.Add(new CombineInstance { mesh = mesh, subMeshIndex = s, transform = world2local * mf.transform.localToWorldMatrix });
+                var at = world2local * mf.transform.localToWorldMatrix;
+                // an open case of produce with a case on top: nobody sees the goods, so only its box is drawn (53,000 -> 9,000 triangles)
+                bool buried = CaseOpenModel.IsOpenCase(mesh, mats[s]) && tops.Contains(Spot(at.GetPosition() + Vector3.up * mesh.bounds.size.y));
+                list.Add(new CombineInstance { mesh = buried ? CaseOpenModel.BoxOnly(mesh) : mesh, subMeshIndex = s, transform = at });
             }
             if (!shadowSet) { shadow = mr.shadowCastingMode; shadowSet = true; }
             toHide.Add(mr);
@@ -149,6 +159,8 @@ public class PalletLoadBatcher : MonoBehaviour
         _merged = true;
         _signature = ComputeSignature();   // the extra child must not read as a change
     }
+
+    private static Vector3Int Spot(Vector3 p) => Vector3Int.RoundToInt(p / .03f);
 
     private void Unmerge()
     {

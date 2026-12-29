@@ -5,7 +5,7 @@ using UnityEngine;
 /// <see cref="Bathroom.Bind"/>, never saved, no price. For the boss on foot. Stands like every wall piece: back on the wall, facing +Z.</summary>
 public class BathroomUrinal : MonoBehaviour
 {
-    public const float WallAt = -1.165f, Deep = 0.36f;      // the wall's face, from the middle of the square
+    public const float WallAt = -1.005f, Deep = 0.36f;      // clear of the bathroom wall's protruding lower ledge (-1.006m)
     public bool NeedsFlush { get; set; }
     public Vector3 Bowl => transform.TransformPoint(0f, 0.72f, WallAt + 0.16f);
     public Vector3 Valve => transform.TransformPoint(0f, 1.36f, WallAt + 0.06f);

@@ -227,7 +227,7 @@ public static class LoadProgressCard
             icon.style.width = 22; icon.style.height = 22; icon.style.marginRight = 6; icon.style.flexShrink = 0;
             if (r.Sku?.Icon != null) icon.style.backgroundImage = new StyleBackground(r.Sku.Icon);
             row.Add(icon);
-            string name = r.Sku != null ? r.Sku.ItemDescription : "Unknown item";
+            string name = r.Sku != null ? CommodityBar.Named(r.Sku) : "Unknown item";
             string plt = r.FullCases > 0 ? $" ({Fmt(need / (float)r.FullCases)} plt)" : "";
             var label = MakeLabel($"{name}: ordered {need} cs{plt}, shipped {sent} cs", 13, full ? ColText : ColShort, !full);
             label.style.flexShrink = 1;
@@ -310,7 +310,7 @@ public static class LoadProgressCard
         foreach (var line in po.LineItems.OrderBy(l => inv?.GetSkuData(l.SkuId)?.ItemNumber ?? int.MaxValue))
         {
             var sku = inv?.GetSkuData(line.SkuId);
-            string name = sku != null ? sku.ItemDescription : line.SkuId;
+            string name = sku != null ? CommodityBar.Named(sku) : line.SkuId;
             int fullCs = orders != null ? orders.FullPalletCases(line.SkuId) : 0;
             string plt = fullCs > 0 ? $" ({Fmt(line.Quantity / (float)fullCs)} plt)" : "";
             int received = pending ? 0 : line.ReceivedQuantity;
@@ -383,7 +383,7 @@ public static class LoadProgressCard
         row.Add(icon);
         row.Add(MakeBar(fraction, 70, 10, 8));
 
-        string name = r.Sku != null ? r.Sku.ItemDescription : "Unknown item";
+        string name = r.Sku != null ? CommodityBar.Named(r.Sku) : "Unknown item";
         string text = r.FullCases > 0
             ? $"{name} ({Fmt(stagedCases / (float)r.FullCases)}/{Fmt(r.NeedCases / (float)r.FullCases)}) plts. staged"
             : $"{name} ({stagedCases}/{r.NeedCases}) cs. staged";

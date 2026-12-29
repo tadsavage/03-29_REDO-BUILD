@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0859a5a4a9d173f4d9caa858be09c7ac, type: 3}
+  m_Name: Vendor_GreenGate
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.VendorData
+  _displayName: Green Gate Growers
+  _pitch: Greens, roots and the odd very large melon.
+  _icon: {fileID: 21300000, guid: e8b066a726c3ae44dbbf28f493325e06, type: 3}
+  _tier: 1
+  _minimumOrderCases: 0
+  _minimumOrderDollars: 1500
+  _catalogue:
+  - sku: {fileID: 11400000, guid: 4a86e8871213a994a87e048f6fe67545, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 1b77d4da6c9d35546ad35d9132aeef20, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: c169f977f62e8e645b0e5824922a5615, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: f1eeb3d6ce18f604f85dd996bf4e4163, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 1baee1e086e40074691eca92e0d9b841, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 255b58852afd7ff438f8b5bcf895ccf2, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: e0356fa6670bac142b4d062ad5e97305, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 365d65eb7031daa49af8f46cba231633, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: bc735131e6c352d4d8034346b2ca753a, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 6b80430f9a4bbd94dafb07ad92a24dbf, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 853c0673c12eef1498c77db73ad1ae72, type: 2}
+    rarity: 0

@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_600567
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 600567
+  _itemDescription: Pork Chops
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.1778
+  _csWeight: 40
+  _storageArea: 1
+  _commodity: 3
+  _buyValue: 98
+  _sellValue: 145
+  _ti: 6
+  _hi: 5
+  _prefab: {fileID: 688626711133940082, guid: 7eb26a6f800f24540a61e7a9a19d113c, type: 3}
+  _icon: {fileID: 21300000, guid: ecfebfdbf4030ff47a22a0eaf0071078, type: 3}
+  _shelfLifeDays: -1

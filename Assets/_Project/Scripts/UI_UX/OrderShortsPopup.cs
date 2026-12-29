@@ -204,7 +204,7 @@ public class OrderShortsPopup : IUIPanel
 
         var sku = inv != null ? inv.GetSkuData(li.SkuId) : null;
         string description = sku != null && !string.IsNullOrWhiteSpace(sku.ItemDescription)
-            ? sku.ItemDescription
+            ? CommodityBar.Named(sku)
             : "(no description)";
 
         var item = MakeText(li.SkuId, 12, ColTitleText, bold: true);

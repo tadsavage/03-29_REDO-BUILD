@@ -90,7 +90,7 @@ public class ItemCreatorPanel : IUIPanel
     private FloatField _lengthField, _widthField, _heightField; // values are INCHES — the fields users edit; converted to meters wherever stored/consumed
     private Label _lengthMetric, _widthMetric, _heightMetric; // read-only "0.306m" readouts beside each field
     private FloatField _weightField;
-    private EnumField _storageAreaField;
+    private EnumField _storageAreaField, _commodityField;
     private FloatField _buyValueField, _sellValueField;
     private IntegerField _shelfLifeField;
 
@@ -188,6 +188,10 @@ public class ItemCreatorPanel : IUIPanel
 
     private GameObject _rigRoot;      // parent for everything, positioned far from the playfield
     private Transform _pivot;         // rotates — what the user drags
+    private DepthOfField _previewDof;
+    private const int PreviewVolumeLayer = 31;       // only used as a volume mask, nothing is rendered on it
+    private const float PreviewDofFocalLength = 55f; // subtle portrait/product depth of field (URP default Ultra_Volume uses 200mm focused at 20m)
+    private const float PreviewDofAperture = 3.5f;   // keeps the pallet and case crisp with slight falloff on the backdrop/far edges
     private GameObject _chepInstance;
     private GameObject _caseTemplate; // inactive clone source — either an existing prefab or our procedurally-built one
     private Vector3 _existingPrefabNativeSizeMeters = Vector3.one; // the selected existing prefab's own mesh size — the "1x scale" reference for ApplyDimensionScaleToPreview
@@ -465,6 +469,11 @@ public class ItemCreatorPanel : IUIPanel
 
         _weightField = MakeLabeledFloat("Case Weight (lbs)", 0f, _ => { });
         content.Add(_weightField);
+
+        _commodityField = new EnumField("Commodity", Commodity.Grocery);
+        StyleLabeled(_commodityField);
+        _commodityField.RegisterValueChangedCallback(e => _storageAreaField.value = CommodityRules.Area((Commodity)e.newValue));
+        content.Add(_commodityField);
 
         _storageAreaField = new EnumField("Storage Area", PalletData.AreaCategory.Grocery);
         StyleLabeled(_storageAreaField);
@@ -934,6 +943,7 @@ public class ItemCreatorPanel : IUIPanel
         _widthMetric.text = ToMetersLabel(sku.CaseWidth);
         _heightMetric.text = ToMetersLabel(sku.CaseHeight);
         _weightField.value = sku.CaseWeight;
+        _commodityField.SetValueWithoutNotify(sku.Commodity);
         _storageAreaField.value = sku.StorageArea;
         UpdateShelfLifeVisibility();
         _buyValueField.value = sku.BuyValue;
@@ -971,6 +981,7 @@ public class ItemCreatorPanel : IUIPanel
         _lengthField.value = 0f; _widthField.value = 0f; _heightField.value = 0f;
         _lengthMetric.text = "0.0m"; _widthMetric.text = "0.0m"; _heightMetric.text = "0.0m";
         _weightField.value = 0f;
+        _commodityField.SetValueWithoutNotify(Commodity.Grocery);
         _storageAreaField.value = PalletData.AreaCategory.Grocery;
         UpdateShelfLifeVisibility();
         _buyValueField.value = 0f; _sellValueField.value = 0f;
@@ -1309,23 +1320,23 @@ public class ItemCreatorPanel : IUIPanel
         _previewCamera.farClipPlane = 20f;
         _previewCamera.allowMSAA = true;
 
-        // Blocky/aliased edges are the RT's own MSAA sample count defaulting to 1 — bump it, and also
-        // add FXAA on top via the URP camera data so edges stay smooth even where MSAA alone misses
-        // (shader-based edges, the RenderTexture's blit into the Image control, etc.).
-        _previewRT = new RenderTexture(480, 360, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        // Bump RT from 480x360 to 1280x960 (same 4:3 aspect) and use SMAA High so case labels and edges stay crisp.
+        _previewRT = new RenderTexture(1280, 960, 24, RenderTextureFormat.ARGB32) { name = "ItemCreatorPreviewRT", antiAliasing = 4 };
         _previewRT.Create();
         _previewCamera.targetTexture = _previewRT;
         _previewImage.image = _previewRT;
 
         var camData = _previewCamera.GetUniversalAdditionalCameraData();
         camData.renderPostProcessing = true;
-        camData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
-        // Blurry image = the scene's global Depth of Field (and any other Volume override — bloom, color
-        // grading, etc.) riding along now that renderPostProcessing is on. FXAA itself is a fixed camera
-        // setting, not a Volume component, so it isn't affected by this — an empty volume mask means no
-        // Volume in the scene can ever match this camera, which keeps FXAA crisp while dropping DOF/bloom/
-        // grading entirely for the preview.
-        camData.volumeLayerMask = 0;
+        camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+        camData.antialiasingQuality = AntialiasingQuality.High;
+        // URP always layers the pipeline asset's default VolumeProfile (Ultra_Volume) underneath every
+        // camera regardless of volumeLayerMask. Ultra_Volume has Bokeh DoF focused at 20m/200mm, which
+        // blurred this close-up pallet rig into mush even with volumeLayerMask = 0. Use a local volume on
+        // PreviewVolumeLayer that overrides DepthOfField and tracks the camera-to-pivot focus distance.
+        camData.volumeLayerMask = 1 << PreviewVolumeLayer;
+        BuildPreviewGradeVolume();
+        UpdatePreviewFocus();
 
         // Key light: back to Directional (see the "Preview quality override" field comment for why —
         // additional-light shadows are unsupported project-wide, so only a Directional light standing in
@@ -1407,6 +1418,35 @@ public class ItemCreatorPanel : IUIPanel
         Debug.Log($"[ItemCreatorPanel] PreviewWall built: shader={wallMat.shader?.name ?? "NULL"}, " +
             $"worldPos={wall.transform.position}, scale={wall.transform.lossyScale}, " +
             $"rendererEnabled={wallRenderer.enabled}, layer={wall.layer}");
+    }
+
+    private void BuildPreviewGradeVolume()
+    {
+        var go = new GameObject("PreviewGradeVolume") { layer = PreviewVolumeLayer };
+        go.transform.SetParent(_rigRoot.transform, false);
+        go.transform.localPosition = Vector3.zero;
+        var box = go.AddComponent<BoxCollider>();
+        box.isTrigger = true;
+        box.size = new Vector3(20f, 20f, 20f);
+
+        var vol = go.AddComponent<Volume>();
+        vol.isGlobal = false;
+        vol.priority = 100f;
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        _previewDof = profile.Add<DepthOfField>(true);
+        _previewDof.active = true;
+        _previewDof.mode.Override(DepthOfFieldMode.Bokeh);
+        _previewDof.focusDistance.Override(3.6f);
+        _previewDof.focalLength.Override(PreviewDofFocalLength);
+        _previewDof.aperture.Override(PreviewDofAperture);
+        vol.sharedProfile = profile;
+    }
+
+    private void UpdatePreviewFocus()
+    {
+        if (_previewDof == null || _previewCamera == null || _pivot == null) return;
+        float dist = Vector3.Distance(_previewCamera.transform.position, _pivot.position);
+        _previewDof.focusDistance.Override(Mathf.Max(0.1f, dist));
     }
 
     private void ClearPreview()
@@ -1592,6 +1632,7 @@ public class ItemCreatorPanel : IUIPanel
         _previewZoomT = Mathf.Clamp01(_previewZoomT + direction * PreviewZoomStep);
         _previewCamera.transform.localPosition =
             Vector3.Lerp(PreviewCamZoomOutLocalPos, PreviewCamZoomInLocalPos, _previewZoomT);
+        UpdatePreviewFocus();
         evt.StopPropagation();
     }
 
@@ -1671,6 +1712,7 @@ public class ItemCreatorPanel : IUIPanel
         so.FindProperty("_caseHeight").floatValue = _heightField.value * InchesToMeters;
         so.FindProperty("_csWeight").floatValue = _weightField.value;
         so.FindProperty("_storageArea").enumValueIndex = (int)(PalletData.AreaCategory)_storageAreaField.value;
+        so.FindProperty("_commodity").enumValueIndex = (int)(Commodity)_commodityField.value;
         so.FindProperty("_buyValue").floatValue = _buyValueField.value;
         so.FindProperty("_sellValue").floatValue = _sellValueField.value;
         so.FindProperty("_ti").intValue = Mathf.Max(1, _tiValue);

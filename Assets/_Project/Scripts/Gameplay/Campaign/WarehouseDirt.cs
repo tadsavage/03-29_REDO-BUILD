@@ -60,11 +60,11 @@ public partial class WarehouseDirt : MonoBehaviour
     private void LateUpdate()
     {
         foreach (var kv in _pieces) Follow(kv.Key, kv.Value);
-        FollowRoof(); FollowPools(); DrawFixtures();
+        FollowRoof(); FollowPools(); DrawFixtures(); DrawRacks();
         if (Time.unscaledTime < _next || PlacementSystem.IsLoading) return;
         _next = Time.unscaledTime + 0.5f;
         if (!Ready()) return;
-        FindFixtures();
+        FindFixtures(); FindRacks();
         var roof = RoofService.Instance;
         if (roof != null && roof.Built && roof.Version != _roofVersion) { _roofVersion = roof.Version; Clear(); MakeRoof(roof); }   // what is indoors may have changed
         if (roof != null && roof.Built && RoofDecor.Version != _decorVersion) { _decorVersion = RoofDecor.Version; MakePools(roof); }   // the last touch: rainwater goes where nothing stands
@@ -148,8 +148,7 @@ public partial class WarehouseDirt : MonoBehaviour
             drips.Strip(left - 0.1f, right + 0.1f, new Vector2(low, 0.175f * s), new Vector2(low - 1.4f, 0.175f * s), u0 + 0.5f, u1 + 0.5f);   // running down the wall
             float z = 0.295f * s, size = Mathf.Min(0.95f, (right - left) * 0.75f);
             webs.Web(new Vector3(left, high, z), Vector3.right, Vector3.down, size);
-            if (rng.Next(3) > 0) webs.Web(new Vector3(right, high, z), Vector3.left, Vector3.down, size * 0.8f);
-            if (rng.Next(3) == 0) webs.Web(new Vector3(right, low, z), Vector3.left, Vector3.up, size * 0.55f);
+            webs.Web(new Vector3(right, high, z), Vector3.left, Vector3.down, size * 0.88f);
         }
 
         // the big panes of offices and room fronts: a grubby edge at the foot of each, on both faces. The open door leaf turns, so not that one.
@@ -159,10 +158,17 @@ public partial class WarehouseDirt : MonoBehaviour
             Vector3 mid = t.InverseTransformPoint(r.transform.position), size = r.transform.localScale;   // unit cubes, never turned
             bool runsZ = size.z > size.x || r.name == "GlassSouth";
             drips.Turn = runsZ ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
-            float half = (runsZ ? size.z : size.x) / 2f, face = (runsZ ? size.x : size.z) / 2f + 0.012f, low = mid.y - size.y / 2f + 0.02f;
+            float half = (runsZ ? size.z : size.x) / 2f, face = (runsZ ? size.x : size.z) / 2f + 0.012f, low = mid.y - size.y / 2f + 0.02f, high = mid.y + size.y / 2f;
             float middle = runsZ ? -mid.z : mid.x, across = runsZ ? mid.x : mid.z, u = along / 3f;
+            float webSize = Mathf.Min(0.85f, Mathf.Min(half * 0.75f, size.y * 0.45f));
+            webs.Turn = drips.Turn;
             foreach (int s in new[] { 1, -1 })
+            {
                 drips.Strip(middle - half, middle + half, new Vector2(low, across + face * s), new Vector2(low + 0.9f, across + face * s), u + (middle - half) / 3f, u + (middle + half) / 3f);
+                webs.Web(new Vector3(middle - half, high, across + (face + 0.008f) * s), Vector3.right, Vector3.down, webSize);
+                webs.Web(new Vector3(middle + half, high, across + (face + 0.008f) * s), Vector3.left, Vector3.down, webSize * 0.88f);
+            }
+            webs.Turn = Quaternion.identity;
         }
 
         var p = new Piece { body = body, at = t.position, turn = t.rotation };
@@ -185,15 +191,14 @@ public partial class WarehouseDirt : MonoBehaviour
         var webs = new Sheet();
         foreach (float z in new[] { min.z + 0.07f, max.z - 0.07f })
         {
-            if (rng.Next(2) == 0) webs.Web(new Vector3(min.x + 0.08f, max.y, z), Vector3.right, Vector3.down, 0.55f + 0.35f * (float)rng.NextDouble());
-            if (rng.Next(2) == 0) webs.Web(new Vector3(max.x - 0.08f, max.y, z), Vector3.left, Vector3.down, 0.55f + 0.35f * (float)rng.NextDouble());
-            if (rng.Next(3) == 0) webs.Web(new Vector3(min.x + 0.08f, max.y, z), Vector3.right, Vector3.up, 0.45f);     // and one standing on top
+            if (rng.Next(2) == 0) webs.Web(new Vector3(min.x + 0.08f, max.y, z), Vector3.right, Vector3.down, 0.62f + 0.35f * (float)rng.NextDouble());
+            if (rng.Next(2) == 0) webs.Web(new Vector3(max.x - 0.08f, max.y, z), Vector3.left, Vector3.down, 0.62f + 0.35f * (float)rng.NextDouble());
         }
         // and across the end frames, which is what shows from the end of an aisle
         foreach (float x in new[] { min.x + 0.03f, max.x - 0.03f })
         {
-            webs.Web(new Vector3(x, max.y, min.z + 0.08f), Vector3.forward, Vector3.down, 0.7f + 0.3f * (float)rng.NextDouble());
-            if (rng.Next(2) == 0) webs.Web(new Vector3(x, max.y, max.z - 0.08f), Vector3.back, Vector3.down, 0.55f);
+            webs.Web(new Vector3(x, max.y, min.z + 0.08f), Vector3.forward, Vector3.down, 0.75f + 0.3f * (float)rng.NextDouble());
+            if (rng.Next(2) == 0) webs.Web(new Vector3(x, max.y, max.z - 0.08f), Vector3.back, Vector3.down, 0.6f);
         }
         var p = new Piece { body = body, at = t.position, turn = t.rotation, on = Root(t) };
         webs.Into(p.on, _web);
@@ -271,7 +276,7 @@ public partial class WarehouseDirt : MonoBehaviour
         if (shader == null) return false;
         _drift = new Material(shader); _drift.SetTexture("_BaseMap", Drift());
         _drip = new Material(shader); _drip.SetTexture("_BaseMap", Drips());
-        _web = new Material(shader); _web.SetTexture("_BaseMap", Cobweb());
+        _web = new Material(shader); _web.SetTexture("_BaseMap", Cobweb()); _web.SetFloat("_MinLight", 0.85f);
         _root = new GameObject("WarehouseDirtPieces").transform;
         _root.SetParent(transform, false);
         CoolingUnit.NotFloor(_root.gameObject);   // the walkable floor is baked from drawn meshes
@@ -319,21 +324,30 @@ public partial class WarehouseDirt : MonoBehaviour
 
     private static Texture2D Cobweb()
     {
-        const int N = 128;
+        const int N = 256;
         var alpha = new float[N * N];
         var rng = new System.Random(3);
         void Line(Vector2 a, Vector2 b, float strength)
         {
-            int steps = Mathf.CeilToInt(Vector2.Distance(a, b) * 2f) + 1;
+            float dist = Vector2.Distance(a, b);
+            int steps = Mathf.CeilToInt(dist * 2.5f) + 1;
+            const float radius = 1.45f; // delicate thin strands that still survive mipmapping
             for (int i = 0; i <= steps; i++)
             {
                 var p = Vector2.Lerp(a, b, i / (float)steps);
-                int x = Mathf.RoundToInt(p.x), y = Mathf.RoundToInt(p.y);
-                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++)
-                {
-                    int px = x + dx, py = y + dy;
-                    if (px >= 0 && py >= 0 && px < N && py < N) alpha[py * N + px] = Mathf.Max(alpha[py * N + px], dx == 0 && dy == 0 ? strength : strength * 0.55f);
-                }
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(p.x - radius));
+                int x1 = Mathf.Min(N - 1, Mathf.CeilToInt(p.x + radius));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(p.y - radius));
+                int y1 = Mathf.Min(N - 1, Mathf.CeilToInt(p.y + radius));
+                for (int py = y0; py <= y1; py++)
+                    for (int px = x0; px <= x1; px++)
+                    {
+                        float d = Vector2.Distance(p, new Vector2(px, py));
+                        if (d > radius) continue;
+                        float cov = Mathf.Clamp01((1f - d / radius) * 2.2f) * strength;
+                        int idx = py * N + px;
+                        if (cov > alpha[idx]) alpha[idx] = cov;
+                    }
             }
         }
         var spokes = new List<(Vector2 dir, float len)>();
@@ -341,21 +355,26 @@ public partial class WarehouseDirt : MonoBehaviour
         {
             float angle = i / 5f * Mathf.PI / 2f;
             var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-            float len = (i == 0 || i == 5 ? 126f : 90f + rng.Next(36));
+            float len = (i == 0 || i == 5 ? 252f : 180f + rng.Next(72));
             spokes.Add((dir, len));
             Line(Vector2.zero, dir * len, 1f);
         }
-        for (float d = 16f; d < 118f; d += 10f + rng.Next(6))
+        for (float d = 32f; d < 236f; d += 20f + rng.Next(12))
             for (int i = 0; i < spokes.Count - 1; i++)
             {
                 if (d > Mathf.Min(spokes[i].len, spokes[i + 1].len) || rng.Next(9) == 0) continue;
                 Vector2 a = spokes[i].dir * d, b = spokes[i + 1].dir * d, sag = (a + b) * 0.5f * 0.9f;   // the thread sags toward the corner
-                Line(a, sag, 0.85f); Line(sag, b, 0.85f);
+                Line(a, sag, 0.95f); Line(sag, b, 0.95f);
             }
         return Paint(N, N, TextureWrapMode.Clamp, (x, y) =>
         {
-            float veil = Mathf.Clamp01(1f - new Vector2(x, y).magnitude / 90f) * 0.7f * Mathf.PerlinNoise(x * 0.09f, y * 0.09f);   // dust caught in the corner
-            return new Color32(255, 253, 242, (byte)(Mathf.Clamp01(alpha[y * N + x] + veil) * 255));
+            float dust = Mathf.PerlinNoise(x * 0.055f + 7f, y * 0.055f + 13f);
+            float veil = Mathf.Clamp01(1f - new Vector2(x, y).magnitude / 195f) * 0.58f * Mathf.PerlinNoise(x * 0.045f, y * 0.045f);   // dusty haze caught in the corner
+            float strand = alpha[y * N + x];
+            // Old, dusty light grayish-brown (clearly visible without turning stark white)
+            var c = Color32.Lerp(new Color32(168, 155, 138, 255), new Color32(204, 192, 175, 255), dust * 0.6f + strand * 0.4f);
+            c.a = (byte)(Mathf.Clamp01(strand + veil) * 255);
+            return c;
         });
     }
 }

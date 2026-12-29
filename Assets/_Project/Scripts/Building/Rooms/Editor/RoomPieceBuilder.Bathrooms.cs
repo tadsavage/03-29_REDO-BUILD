@@ -95,49 +95,51 @@ public static partial class RoomPieceBuilder
     static GameObject Part(Transform to, string name, Vector3 at, Vector3 size, Material m) { Box(to, name, at, size, m); return to.Find(name).gameObject; }
 
     // ── pieces ───────────────────────────────────────────────────────────────────────────────────────────
-    // Like every wall piece: it faces +Z with its back on the wall behind it (z = Back).
+    // BathWall's lower wainscot ledge protrudes to z=-1.006m (0.16m past the upper wall face Back=-1.165m).
+    // Floor-standing and low parts sit at BathBack so they never clip the ledge; high wall-mounted parts (mirror, soap, button, shelves) stay at Back.
+    const float BathBack = -1.005f;
 
     static void Stall(Transform r, int tier)
     {
         var fix = Fixture(tier); var panel = Panel(tier);
-        var cabin = Prop("Toilet_Stall_01", r, new Vector3(-0.625f, 0f, Back), panel);
+        var cabin = Prop("Toilet_Stall_01", r, new Vector3(-0.625f, 0f, BathBack), panel);
         var stall = r.gameObject.AddComponent<BathroomStall>();
         stall.hinge = cabin.GetComponentsInChildren<Transform>().First(t => t.name.Contains("Door"));
         stall.openAngle = -82f;   // outward
         if (tier == 0) { stall.openAngle = -60f; }
-        var bowl = Prop("Toilet_Seat_01", r, new Vector3(0f, 0f, Back), fix);
-        Prop("Toilet_Paper_01", r, new Vector3(0.6f, 0.85f, Back + 0.55f), fix, -90f);
+        var bowl = Prop("Toilet_Seat_01", r, new Vector3(0f, 0f, BathBack), fix);
+        Prop("Toilet_Paper_01", r, new Vector3(0.6f, 0.85f, BathBack + 0.55f), fix, -90f);
         Prop("Toilet_Button_01", r, new Vector3(0f, 1.15f, Back + 0.04f), tier == 2 ? Brass : fix);
         // both sides are solid, the way in is free
         foreach (float x in new[] { -0.6f, 0.6f })
         {
-            var side = Point(r, "Side", new Vector3(x, 1f, Back + 0.75f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+            var side = Point(r, "Side", new Vector3(x, 1f, BathBack + 0.75f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
             side.shape = UnityEngine.AI.NavMeshObstacleShape.Box; side.size = new Vector3(0.04f, 2f, 1.4f); side.carving = true; side.carveOnlyStationary = true;
         }
-        stall.seat = Point(r, "Seat", new Vector3(0f, 0.02f, Back + 0.42f), 0f).gameObject.AddComponent<Seat>();
+        stall.seat = Point(r, "Seat", new Vector3(0f, 0.02f, BathBack + 0.42f), 0f).gameObject.AddComponent<Seat>();
         stall.seat.SetBaked(new Vector3(0f, 0.49f, 0f), Vector3.forward);
-        stall.stand = Point(r, "Stand", new Vector3(0f, 0f, Back + 1.08f), 180f);
-        stall.overflow = Part(r, "Overflow", new Vector3(0f, 0.475f, Back + 0.42f), new Vector3(0.34f, 0.05f, 0.4f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Sewage.mat"));
-        stall.sign = Part(r, "OutOfOrder", new Vector3(-0.05f, 2.02f, Back + 1.56f), new Vector3(0.62f, 0.26f, 0.015f), Shiny("Sign", new Color(0.95f, 0.75f, 0.1f), 0.2f));
+        stall.stand = Point(r, "Stand", new Vector3(0f, 0f, BathBack + 1.08f), 180f);
+        stall.overflow = Part(r, "Overflow", new Vector3(0f, 0.475f, BathBack + 0.42f), new Vector3(0.34f, 0.05f, 0.4f), AssetDatabase.LoadAssetAtPath<Material>(BathDir + "Sewage.mat"));
+        stall.sign = Part(r, "OutOfOrder", new Vector3(-0.05f, 2.02f, BathBack + 1.56f), new Vector3(0.62f, 0.26f, 0.015f), Shiny("Sign", new Color(0.95f, 0.75f, 0.1f), 0.2f));
         if (tier == 0)
         {
-            Part(r, "Rust", new Vector3(0.1f, 0.07f, Back + 0.3f), new Vector3(0.3f, 0.02f, 0.2f), Shiny("Rust", new Color(0.36f, 0.20f, 0.09f), 0.1f));
+            Part(r, "Rust", new Vector3(0.1f, 0.07f, BathBack + 0.3f), new Vector3(0.3f, 0.02f, 0.2f), Shiny("Rust", new Color(0.36f, 0.20f, 0.09f), 0.1f));
             var paper = Shiny("Litter", new Color(0.80f, 0.77f, 0.66f), 0f);
-            Part(r, "Litter1", new Vector3(0.35f, 0.02f, Back + 0.95f), new Vector3(0.12f, 0.03f, 0.1f), paper); Part(r, "Litter2", new Vector3(-0.38f, 0.015f, Back + 0.7f), new Vector3(0.16f, 0.02f, 0.11f), paper);
+            Part(r, "Litter1", new Vector3(0.35f, 0.02f, BathBack + 0.95f), new Vector3(0.12f, 0.03f, 0.1f), paper); Part(r, "Litter2", new Vector3(-0.38f, 0.015f, BathBack + 0.7f), new Vector3(0.16f, 0.02f, 0.11f), paper);
         }
         if (tier == 2)   // the bidet: a wand, its panel and a towel
         {
-            Part(r, "Wand", new Vector3(0.2f, 0.53f, Back + 0.24f), new Vector3(0.05f, 0.05f, 0.3f), Brass);
-            Part(r, "Controls", new Vector3(0.31f, 0.52f, Back + 0.42f), new Vector3(0.1f, 0.07f, 0.34f), Shiny("Black", new Color(0.05f, 0.05f, 0.06f), 0.8f));
-            for (int i = 0; i < 3; i++) Part(r, "Knob" + i, new Vector3(0.31f, 0.565f, Back + 0.32f + i * 0.1f), new Vector3(0.05f, 0.03f, 0.05f), i == 1 ? Water : Brass);
-            Part(r, "Towel", new Vector3(-0.55f, 1.1f, Back + 0.5f), new Vector3(0.05f, 0.45f, 0.3f), Shiny("Towel", new Color(0.93f, 0.90f, 0.82f), 0f));
+            Part(r, "Wand", new Vector3(0.2f, 0.53f, BathBack + 0.24f), new Vector3(0.05f, 0.05f, 0.3f), Brass);
+            Part(r, "Controls", new Vector3(0.31f, 0.52f, BathBack + 0.42f), new Vector3(0.1f, 0.07f, 0.34f), Shiny("Black", new Color(0.05f, 0.05f, 0.06f), 0.8f));
+            for (int i = 0; i < 3; i++) Part(r, "Knob" + i, new Vector3(0.31f, 0.565f, BathBack + 0.32f + i * 0.1f), new Vector3(0.05f, 0.03f, 0.05f), i == 1 ? Water : Brass);
+            Part(r, "Towel", new Vector3(-0.55f, 1.1f, BathBack + 0.5f), new Vector3(0.05f, 0.45f, 0.3f), Shiny("Towel", new Color(0.93f, 0.90f, 0.82f), 0f));
         }
     }
 
     static void Sink(Transform r, int tier)
     {
         var fix = Fixture(tier);
-        Prop("Toilet_Sink_Single_01", r, new Vector3(0f, 0.82f, Back), fix);
+        Prop("Toilet_Sink_Single_01", r, new Vector3(0f, 0.82f, BathBack), fix);
         Prop("Soap_Dispenser_01", r, new Vector3(0.48f, 1.15f, Back), fix);
         var glass = tier == 0 ? Shiny("MirrorDingy", new Color(0.42f, 0.45f, 0.40f), 0.45f) : Shiny("Mirror", new Color(0.72f, 0.82f, 0.88f), 0.95f, 0.5f);
         Part(r, "Mirror", new Vector3(0f, 1.68f, Back + 0.02f), new Vector3(0.7f, 0.8f, 0.02f), glass);
@@ -146,10 +148,10 @@ public static partial class RoomPieceBuilder
                      (new Vector3(-0.37f, 1.68f, 0.02f), new Vector3(0.05f, 0.84f, 0.04f), "Left"), (new Vector3(0.37f, 1.68f, 0.02f), new Vector3(0.05f, 0.84f, 0.04f), "Right") })
             Part(r, "Rim" + n, at + Vector3.forward * Back, size, rim);
         var sink = r.gameObject.AddComponent<BathroomSink>();
-        sink.stand = Point(r, "Stand", new Vector3(0f, 0f, Back + 0.80f), 180f);   // hands reach the tap from here
-        sink.tap = Point(r, "Tap", new Vector3(0f, 1.02f, Back + 0.33f), 0f);
-        sink.water = Part(r, "Running", new Vector3(0f, 0.98f, Back + 0.27f), new Vector3(0.035f, 0.26f, 0.035f), Water);
-        var block = Point(r, "Block", new Vector3(0f, 0.6f, Back + 0.26f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+        sink.stand = Point(r, "Stand", new Vector3(0f, 0f, BathBack + 0.80f), 180f);   // hands reach the tap from here
+        sink.tap = Point(r, "Tap", new Vector3(0f, 1.02f, BathBack + 0.33f), 0f);
+        sink.water = Part(r, "Running", new Vector3(0f, 0.98f, BathBack + 0.27f), new Vector3(0.035f, 0.26f, 0.035f), Water);
+        var block = Point(r, "Block", new Vector3(0f, 0.6f, BathBack + 0.26f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
         block.shape = UnityEngine.AI.NavMeshObstacleShape.Box; block.size = new Vector3(0.7f, 1.1f, 0.5f); block.carving = true; block.carveOnlyStationary = true;
     }
 
@@ -159,11 +161,11 @@ public static partial class RoomPieceBuilder
     static void AttendantStand(Transform r)
     {
         var wood = Panel(2); var red = Shiny("Leather", new Color(0.45f, 0.06f, 0.07f), 0.55f);
-        Part(r, "Step", new Vector3(-0.28f, 0.08f, Back + 0.5f), new Vector3(0.72f, 0.16f, 1f), wood);
-        Part(r, "Base", new Vector3(-0.28f, 0.36f, Back + 0.3f), new Vector3(0.62f, 0.42f, 0.56f), wood);
-        Part(r, "Cushion", new Vector3(-0.28f, 0.60f, Back + 0.32f), new Vector3(0.52f, 0.07f, 0.52f), red);
-        Part(r, "Back", new Vector3(-0.28f, 1.02f, Back + 0.06f), new Vector3(0.56f, 0.82f, 0.1f), red);
-        foreach (float x in new[] { -0.57f, 0.01f }) Part(r, "Arm" + x, new Vector3(x, 0.80f, Back + 0.3f), new Vector3(0.07f, 0.06f, 0.5f), Brass);
+        Part(r, "Step", new Vector3(-0.28f, 0.08f, BathBack + 0.5f), new Vector3(0.72f, 0.16f, 1f), wood);
+        Part(r, "Base", new Vector3(-0.28f, 0.36f, BathBack + 0.3f), new Vector3(0.62f, 0.42f, 0.56f), wood);
+        Part(r, "Cushion", new Vector3(-0.28f, 0.60f, BathBack + 0.32f), new Vector3(0.52f, 0.07f, 0.52f), red);
+        Part(r, "Back", new Vector3(-0.28f, 1.02f, BathBack + 0.06f), new Vector3(0.56f, 0.82f, 0.1f), red);
+        foreach (float x in new[] { -0.57f, 0.01f }) Part(r, "Arm" + x, new Vector3(x, 0.80f, BathBack + 0.3f), new Vector3(0.07f, 0.06f, 0.5f), Brass);
         Part(r, "Shelf", new Vector3(0.36f, 1.35f, Back + 0.1f), new Vector3(0.52f, 0.03f, 0.2f), wood); Part(r, "Shelf2", new Vector3(0.36f, 1.68f, Back + 0.1f), new Vector3(0.52f, 0.03f, 0.2f), wood);
         var cans = new[] { new Color(0.2f, 0.65f, 0.35f), new Color(0.6f, 0.4f, 0.8f), new Color(0.2f, 0.55f, 0.85f), new Color(0.95f, 0.75f, 0.2f), new Color(0.9f, 0.35f, 0.45f) };
         for (int i = 0; i < 10; i++)
@@ -172,16 +174,16 @@ public static partial class RoomPieceBuilder
             Part(r, "Can" + i, at, new Vector3(0.06f, 0.19f, 0.06f), Shiny("Can" + i % 5, cans[i % 5], 0.6f)); Part(r, "Cap" + i, at + Vector3.up * 0.115f, new Vector3(0.04f, 0.04f, 0.04f), Brass);
         }
         var s = r.gameObject.AddComponent<BathroomStand>();
-        s.chair = Point(r, "Seat", new Vector3(-0.28f, 0f, Back + 0.36f), 0f).gameObject.AddComponent<Seat>();
+        s.chair = Point(r, "Seat", new Vector3(-0.28f, 0f, BathBack + 0.36f), 0f).gameObject.AddComponent<Seat>();
         s.chair.SetBaked(new Vector3(0f, 0.64f, 0f), Vector3.forward);
-        s.customer = Point(r, "Customer", new Vector3(-0.28f, 0f, 0.05f), 0f);
-        s.attendant = Point(r, "Attendant", new Vector3(0.36f, 0f, Back + 0.5f), 0f);
-        s.shine = Point(r, "Shine", new Vector3(-0.28f, 0f, Back + 1.62f), 180f);
-        s.shoes = Point(r, "Shoes", new Vector3(-0.28f, 0.28f, Back + 0.92f), 0f);
+        s.customer = Point(r, "Customer", new Vector3(-0.28f, 0f, 0.05f + (BathBack - Back)), 0f);
+        s.attendant = Point(r, "Attendant", new Vector3(0.36f, 0f, BathBack + 0.5f), 0f);
+        s.shine = Point(r, "Shine", new Vector3(-0.28f, 0f, BathBack + 1.62f), 180f);
+        s.shoes = Point(r, "Shoes", new Vector3(-0.28f, 0.28f, BathBack + 0.92f), 0f);
         s.person = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/polyperfect/Low Poly Animated People/- Prefabs/man_butler.prefab");
         s.upright = Upright; s.crouched = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(Controllers + "Controller Overide 3.overrideController");
         if (s.person == null || s.upright == null || s.crouched == null) Debug.LogError("[RoomPieceBuilder] No attendant.");
-        var block = Point(r, "Block", new Vector3(0f, 0.6f, Back + 0.4f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+        var block = Point(r, "Block", new Vector3(0f, 0.6f, BathBack + 0.4f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
         block.shape = UnityEngine.AI.NavMeshObstacleShape.Box; block.size = new Vector3(1.25f, 1.2f, 0.75f); block.carving = true; block.carveOnlyStationary = true;
     }
 

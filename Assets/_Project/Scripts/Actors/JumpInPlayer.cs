@@ -624,7 +624,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (_active && !_intro) DrawPrompt();
+        if (_active && !_intro) { DrawPrompt(); DrawScents(); }
         if (!_active || _intro || _view == null || _view.Distance >= FirstPerson) return;
         var old = GUI.color;
         GUI.color = Color.white;

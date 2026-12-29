@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_400231
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 400231
+  _itemDescription: Watermelons
+  _caseLength: 1.21666
+  _caseWidth: 0.99568003
+  _caseHeight: 0.8128
+  _csWeight: 1100
+  _storageArea: 1
+  _commodity: 1
+  _buyValue: 240
+  _sellValue: 360
+  _ti: 1
+  _hi: 1
+  _prefab: {fileID: 1181651647282398525, guid: ddbbf0127441b824fb2f095ef71ea72f, type: 3}
+  _icon: {fileID: 21300000, guid: 7966631347bcf404cb75f08bb111b842, type: 3}
+  _shelfLifeDays: -1

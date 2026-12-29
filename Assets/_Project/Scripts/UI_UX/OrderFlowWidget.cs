@@ -725,7 +725,7 @@ public class OrderFlowWidget : MonoBehaviour
 
         foreach (var l in st.lines)
         {
-            string name = l.sku != null ? l.sku.ItemDescription : l.skuId;
+            string name = l.sku != null ? CommodityBar.Named(l.sku) : l.skuId;
             Color finalInk = l.Final < 0 ? BadColor : (l.onHand - l.committed >= l.qty ? OkColor : WarnColor);
             body.Add(Row(l.sku != null ? l.sku.Icon : null, name,
                          l.onHand.ToString("N0"), l.committed > 0 ? "-" + l.committed.ToString("N0") : "0",

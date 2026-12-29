@@ -335,7 +335,7 @@ public class OrderPalletCard : MonoBehaviour
         foreach (var l in lines)
         {
             var sku = inv?.GetSkuData(l.sku);
-            string desc = sku != null ? sku.ItemDescription : l.sku;
+            string desc = sku != null ? CommodityBar.Named(sku) : l.sku;
             int have = Mathf.Min(l.picked, l.planned);
             bool done = l.planned > 0 && have >= l.planned;
             float frac = l.planned > 0 ? Mathf.Clamp01(have / (float)l.planned) : 1f;

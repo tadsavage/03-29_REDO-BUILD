@@ -12,14 +12,14 @@ namespace GameCore.Tests
         public void Departments_AreInLoopOrder()
         {
             var ids = HudCatalog.Departments.Select(d => d.Id).ToArray();
-            CollectionAssert.AreEqual(new[] { "sales", "purchasing", "dock", "inventory", "work", "staff", "reports", "build", "dev" }, ids);
+            CollectionAssert.AreEqual(new[] { "purchasing", "staff", "work", "inventory", "dock", "reports", "build", "dev" }, ids);
         }
 
         [Test]
         public void Hotkeys_AreUnique()
         {
             var keys = HudCatalog.Departments.Select(d => d.HotkeyName).ToArray();
-            CollectionAssert.AreEqual(new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "B", "Digit9" }, keys);
+            CollectionAssert.AreEqual(new[] { "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "B", "Digit7" }, keys);
             Assert.AreEqual(keys.Length, keys.Distinct().Count());
         }
 
@@ -61,9 +61,9 @@ namespace GameCore.Tests
         {
             var map = new (GameAction a, string dept)[]
             {
-                (GameAction.DeptSales, "sales"), (GameAction.DeptPurchasing, "purchasing"), (GameAction.DeptDock, "dock"),
-                (GameAction.DeptInventory, "inventory"), (GameAction.DeptWork, "work"), (GameAction.DeptStaff, "staff"),
-                (GameAction.DeptReports, "reports"), (GameAction.BuildMode, "build"), (GameAction.DevOverlay, "dev"),
+                (GameAction.DeptPurchasing, "purchasing"), (GameAction.DeptStaff, "staff"), (GameAction.DeptWork, "work"),
+                (GameAction.DeptInventory, "inventory"), (GameAction.DeptDock, "dock"), (GameAction.DeptReports, "reports"),
+                (GameAction.BuildMode, "build"), (GameAction.DevOverlay, "dev"),
             };
             foreach (var (a, dept) in map)
                 Assert.AreEqual(HudCatalog.Find(dept).HotkeyName, KeyBindings.DefaultKeyName(a), a.ToString());

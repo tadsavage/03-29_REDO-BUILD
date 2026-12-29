@@ -233,6 +233,9 @@ public class PurchasingPanel : IUIPanel
     /// here from ContractsPanel: vendors are suppliers, so browsing them belongs on the inbound
     /// (purchasing) side, not the outbound (contracts) side.</summary>
     private VendorsTabView _vendorsTabView;
+
+    /// <summary>One click = only that commodity's vendors and items; the others are not on the screen at all (Mr Savage, 2026-12-28).</summary>
+    private CommodityBar _goods;
     private VisualElement _vendorsTabRoot;
     private VisualElement _vendorsPane;
 
@@ -380,6 +383,8 @@ public class PurchasingPanel : IUIPanel
         _multiVendorFilterVendorIds.Clear();
         _multiVendorFilterVendorIds.Add(vendorId);
         _multiVendorFilterCriticalOnly = false;
+        var house = VendorRegistry.Load()?.GetById(vendorId);
+        if (house != null) _goods.Pick(house.Commodity, tell: false);
         _expandedMultiVendors.Add(vendorId);
         _tab = Tab.MultiVendor;
         Show();
@@ -694,6 +699,10 @@ public class PurchasingPanel : IUIPanel
         tabHeader.style.flexShrink = 0;
         modal.Add(tabHeader);
 
+        _goods = new CommodityBar("Buying", withAll: false);
+        _goods.Changed += OnCommodityPicked;
+        modal.Add(_goods);
+
         var content = new ScrollView(ScrollViewMode.Vertical);
         content.style.flexGrow = 1;
         modal.Add(content);
@@ -721,6 +730,7 @@ public class PurchasingPanel : IUIPanel
         multiVendorPane.style.display = DisplayStyle.None;
         modal.Add(multiVendorPane);
         _multiVendorPane = multiVendorPane;
+        multiVendorPane.style.flexBasis = 0;      // a long list must not squeeze the header (it jumped between commodities)
 
         var footer = MakeText(string.Empty, 14, ColSubtleText);
         footer.style.marginTop = 6;
@@ -783,8 +793,11 @@ public class PurchasingPanel : IUIPanel
         _multiVendorPane.style.display = _tab == Tab.MultiVendor ? DisplayStyle.Flex : DisplayStyle.None;
         _multiVendorBarHost.style.display = _tab == Tab.MultiVendor ? DisplayStyle.Flex : DisplayStyle.None;
 
+        _goods.style.display = _tab == Tab.PoList ? DisplayStyle.None : DisplayStyle.Flex;
+
         if (_tab == Tab.Vendors)
         {
+            _vendorsTabView.Shows = v => _goods.Shows(v.Commodity);
             // Built once and cached rather than torn down and rebuilt on every Rebuild() — its own
             // rows already know how to refresh themselves.
             if (_vendorsTabRoot == null)
@@ -803,6 +816,15 @@ public class PurchasingPanel : IUIPanel
         }
 
         BuildShipmentList(shipments?.PendingShipments, live: true);
+    }
+
+    private void OnCommodityPicked()
+    {
+        // a vendor or item filter from the other commodity would leave an empty list
+        _multiVendorFilterVendorIds.Clear();
+        ApplyItemFilterSelection(null, false);
+        Rebuild();
+        _multiVendorPane.scrollOffset = Vector2.zero;
     }
 
     private static string TitleFor(Tab tab) => tab switch
@@ -1271,7 +1293,7 @@ public class PurchasingPanel : IUIPanel
             itemNo.style.whiteSpace = WhiteSpace.NoWrap;
             line.Add(itemNo);
 
-            var desc = MakeText(sku != null ? sku.ItemDescription : "(unknown item)", 13,
+            var desc = MakeText(sku != null ? CommodityBar.Named(sku) : "(unknown item)", 13,
                 lineNetDemand > 0 ? ColDanger : ColTitleText);
             desc.style.flexGrow = 1;
             desc.style.whiteSpace = WhiteSpace.NoWrap;
@@ -1883,10 +1905,10 @@ public class PurchasingPanel : IUIPanel
         // used to sit here too is gone per Tad's explicit request.
         _multiVendorBarHost.Clear();
         _multiVendorBarHost.Add(BuildMultiVendorFilterBar());
-        _multiVendorPane.Add(BuildSalvageStrip());
+        if (_goods.Shows(Commodity.Grocery)) _multiVendorPane.Add(BuildSalvageStrip());   // the broker only finds dry goods
 
         var registry = VendorRegistry.Load();
-        var vendors = registry?.AllVendors ?? new List<VendorData>();
+        var vendors = (registry?.AllVendors ?? new List<VendorData>()).Where(v => v != null && _goods.Shows(v.Commodity)).ToList();
         if (_multiVendorFilterVendorIds.Count > 0)
             vendors = vendors.Where(v => v != null && _multiVendorFilterVendorIds.Contains(v.VendorId)).ToList();
         if (_multiVendorFilterCriticalOnly)
@@ -2042,7 +2064,7 @@ public class PurchasingPanel : IUIPanel
         // BuildMultiVendorItemFilter) per Tad's request, since "critical" is a property of items, not
         // vendors. _multiVendorFilterCriticalOnly still gates this vendor list below; only the widget
         // that sets it moved.
-        var vendors = VendorRegistry.Load()?.AllVendors ?? new List<VendorData>();
+        var vendors = (VendorRegistry.Load()?.AllVendors ?? new List<VendorData>()).Where(v => v != null && _goods.Shows(v.Commodity)).ToList();
 
         // Select All: ticks every vendor at once, and unticks them all when everything is already ticked.
         var allVendorIds = vendors.Where(v => v != null).Select(v => v.VendorId).ToList();
@@ -2408,7 +2430,7 @@ public class PurchasingPanel : IUIPanel
             foreach (var entry in catalogue)
             {
                 var sku = entry?.Sku;
-                if (sku == null || seen.ContainsKey(sku.SkuId)) continue;
+                if (sku == null || !_goods.Shows(sku) || seen.ContainsKey(sku.SkuId)) continue;
                 seen[sku.SkuId] = string.IsNullOrEmpty(sku.ItemDescription) ? sku.SkuId : sku.ItemDescription;
             }
         }
@@ -2903,6 +2925,7 @@ public class PurchasingPanel : IUIPanel
         desc.style.whiteSpace = WhiteSpace.Normal;
         desc.style.marginTop = 0;
         idCol.Add(desc);
+        idCol.Add(CommodityBar.Tag(sku, 10));
         row.Add(idCol);
 
         int buy = UnitPriceForVendor(vendorId, sku);
@@ -3145,6 +3168,7 @@ public class PurchasingPanel : IUIPanel
         if (_scratchTotalLabel == null) return;
         var seen = new HashSet<string>();
         int items = 0, cases = 0;
+        var shortOf = new Dictionary<Commodity, int>();
         foreach (var v in VendorRegistry.Load()?.AllVendors ?? new List<VendorData>())
         {
             if (v == null) continue;
@@ -3152,9 +3176,12 @@ public class PurchasingPanel : IUIPanel
             {
                 if (e?.Sku == null || !seen.Add(e.Sku.SkuId)) continue;
                 int c = ScratchCases(e.Sku.SkuId);
-                if (c > 0) { items++; cases += c; }
+                if (c <= 0) continue;
+                shortOf[e.Sku.Commodity] = (shortOf.TryGetValue(e.Sku.Commodity, out int k) ? k : 0) + 1;
+                if (_goods.Shows(e.Sku)) { items++; cases += c; }
             }
         }
+        _goods.SetShort(g => shortOf.TryGetValue(g, out int k) ? k : 0);
         _scratchTotalLabel.text = $"POTENTIAL SCRATCHES: {items} item(s) · {cases:N0} case(s)";
         _scratchTotalLabel.style.color = new StyleColor(new Color(1f, 0.85f, 0.2f, 1f));
     }

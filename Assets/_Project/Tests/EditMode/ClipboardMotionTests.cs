@@ -31,6 +31,40 @@ public class ClipboardMotionTests
         }
     }
 
+    [Test] public void PluckedItHopsAndDropsOffTheScreen()
+    {
+        Assert.AreEqual(0f, ClipboardMotion.Pluck(0f));
+        Assert.Less(ClipboardMotion.Pluck(0.05f), 0f, "a little hop first");
+        Assert.Greater(ClipboardMotion.Pluck(1.1f), 1100f);
+    }
+
+    [Test] public void LoosePaperFloatsUpThenDownAndOutWithoutAJump()
+    {
+        foreach (float seed in new[] { 0.1f, 0.5f, 0.9f })
+        {
+            ClipboardMotion.Flutter(0.2f, 1f, seed, out var early, out _, out _, out _);
+            ClipboardMotion.Flutter(6f, 1f, seed, out var late, out _, out _, out _);
+            Assert.Less(early.y, 0f); Assert.Greater(late.y, 1000f); Assert.Greater(late.x, 300f);
+            var last = Vector2.zero;
+            for (float t = 0.002f; t < 6f; t += 0.002f)
+            {
+                ClipboardMotion.Flutter(t, 1f, seed, out var at, out _, out _, out _);
+                Assert.Less((at - last).magnitude, 4f, $"at {t}");
+                last = at;
+            }
+        }
+    }
+
+    [Test] public void RedInkOnWhatMattersAndAlwaysSomeOfBoth()
+    {
+        Assert.AreEqual("Quick-save [successful]", Show("Quick-save successful"));
+        Assert.AreEqual("[PO IG2544] is [$1,200] short.", Show("<b>PO IG2544</b> is <color=#ff0000>$1,200</color> short."));
+        Assert.AreEqual("[No] door free for [PO IG2007]", Show("No door free for PO IG2007"));
+    }
+
+    static string Show(string message) =>
+        ClipboardInk.Write(message, out _).Replace("<color=" + ClipboardInk.Red + ">", "[").Replace("</color>", "]");
+
     [Test] public void SwingsBothWaysLessEveryTimeThenStops()
     {
         float left = 0f, right = 0f, late = 0f;

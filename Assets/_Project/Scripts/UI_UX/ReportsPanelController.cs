@@ -562,11 +562,12 @@ public class ReportsPanelController
 
     // ── Item Listing ─────────────────────────────────────────────────────────
     private enum ItemFilter { All, Ok, Scratch, Insufficient }
-    private enum ItemSort { Item, Description, OnHand, Inbound, Pending, Net, Cost, Sale, Vendor }
+    private enum ItemSort { Item, Description, Kind, OnHand, Inbound, Pending, Net, Cost, Sale, Vendor }
     private ItemFilter _ilFilter = ItemFilter.All;
     private ItemSort _ilSort = ItemSort.Item;
     private bool _ilAscending = true;
     private ScrollView _ilRows;
+    private CommodityBar _ilCommodity;
     private VisualElement _ilChipRow, _ilHeaderRow;
     private float _ilRefreshAt;
 
@@ -577,7 +578,7 @@ public class ReportsPanelController
     private static readonly Color ColPriceForestGreen = new Color(0.16f, 0.58f, 0.22f, 1f); // sale price
     private static readonly Color ColVendorBlue = new Color(0.27f, 0.62f, 1f, 1f);
 
-    private const float IlIconW = 46f, IlItemW = 84f, IlNumW = 118f, IlPriceW = 92f, IlVendorW = 210f, IlDescMin = 220f, IlRushW = 132f;
+    private const float IlIconW = 46f, IlItemW = 84f, IlNumW = 118f, IlPriceW = 92f, IlVendorW = 210f, IlDescMin = 190f, IlKindW = 100f, IlRushW = 132f;
 
     // ── Rush orders ──────────────────────────────────────────────────────────
     // "Rush Order" on a row QUEUES that item (enough whole pallets to cover what's short, minimum one) with its cheapest vendor.
@@ -744,6 +745,10 @@ public class ReportsPanelController
         legend.Add(LegendItem(ColStatusRed,    "Insufficient balance - short, with nothing arriving in time"));
         parent.Add(legend);
 
+        _ilCommodity = new CommodityBar("ItemListing", withAll: true);
+        _ilCommodity.Changed += () => { _ilRows.scrollOffset = Vector2.zero; RenderItemListing(); };
+        parent.Add(_ilCommodity);
+
         _ilTopRow = new VisualElement();
         _ilTopRow.style.flexDirection = FlexDirection.Row; _ilTopRow.style.alignItems = Align.Center; _ilTopRow.style.flexShrink = 0; _ilTopRow.style.marginBottom = 8;
         parent.Add(_ilTopRow);
@@ -807,6 +812,8 @@ public class ReportsPanelController
     {
         if (_ilRows == null) return;
         var rows = ItemAvailability.Build();
+        _ilCommodity.SetShort(c => rows.Count(r => r.Sku != null && r.Sku.Commodity == c && r.Status != AvailabilityStatus.Ok));
+        rows = rows.Where(r => _ilCommodity.Shows(r.Sku)).ToList();
 
         int nAll = rows.Count;
         int nOk = rows.Count(r => r.Status == AvailabilityStatus.Ok);
@@ -825,6 +832,7 @@ public class ReportsPanelController
         _ilHeaderRow.Add(HeaderCell("", IlIconW, null));
         _ilHeaderRow.Add(HeaderCell("Item #", IlItemW, ItemSort.Item));
         _ilHeaderRow.Add(HeaderCell("Description", IlDescMin, ItemSort.Description, grow: true));
+        _ilHeaderRow.Add(HeaderCell("Commodity", IlKindW, ItemSort.Kind));
         _ilHeaderRow.Add(HeaderCell("Balance On Hand", IlNumW, ItemSort.OnHand, right: true));
         _ilHeaderRow.Add(HeaderCell("On Inbound Order", IlNumW, ItemSort.Inbound, right: true));
         _ilHeaderRow.Add(HeaderCell("Pending Shipment", IlNumW, ItemSort.Pending, right: true));
@@ -849,6 +857,7 @@ public class ReportsPanelController
         Func<ItemAvailabilityRow, IComparable> key = _ilSort switch
         {
             ItemSort.Description => r => r.Description ?? "",
+            ItemSort.Kind => r => r.Sku != null ? (int)r.Sku.Commodity : 0,
             ItemSort.OnHand => r => r.OnHand,
             ItemSort.Inbound => r => r.Inbound,
             ItemSort.Pending => r => r.Pending,
@@ -930,6 +939,10 @@ public class ReportsPanelController
 
         row.Add(Cell(r.Sku != null ? r.Sku.ItemNumber.ToString() : r.SkuId, IlItemW, false, ColBlueTint));
         row.Add(Cell(r.Description, IlDescMin, false, Color.white, grow: true));
+        var kind = new VisualElement();
+        kind.style.width = IlKindW; kind.style.flexShrink = 0; kind.style.paddingLeft = 6;
+        kind.Add(CommodityBar.Tag(r.Sku, 12));
+        row.Add(kind);
         row.Add(Cell(r.OnHand.ToString("N0"), IlNumW, true, Color.white, bold: true));
         row.Add(Cell(r.Inbound.ToString("N0"), IlNumW, true, Color.white));
         row.Add(Cell(r.Pending.ToString("N0"), IlNumW, true, Color.white));

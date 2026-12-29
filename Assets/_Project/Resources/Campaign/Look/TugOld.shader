@@ -87,6 +87,13 @@ Shader "Warehouse/TugOld"
                     if (abs(n.y) > 0.7h) return own;                                  // the top of a wall
                     float at = abs(n.x) > abs(n.z) ? ws.z : ws.x;
                     float indoor = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz - _WhGrid.xy) * _WhGrid.zw, 0).r;   // a metre out from this face
+                    if (indoor > 0.25 && indoor < 0.75)   // landed on a wall cell at a T-junction or corner: check the cells on either side
+                    {
+                        float2 perp = float2(-n.z, n.x) * 1.325;
+                        float s1 = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz + perp - _WhGrid.xy) * _WhGrid.zw, 0).r;
+                        float s2 = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz - perp - _WhGrid.xy) * _WhGrid.zw, 0).r;
+                        indoor = (s1 > 0.75 || s2 > 0.75) ? 1.0 : 0.0;
+                    }
                     if (indoor > 0.5) return SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(at / _Size.y, v)).rgb;
                     return SAMPLE_TEXTURE2D(_Side, sampler_Side, float2(at / _Size.x, v)).rgb;
                 }

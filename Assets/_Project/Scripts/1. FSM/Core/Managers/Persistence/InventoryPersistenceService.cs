@@ -152,6 +152,7 @@ namespace GameCore.Persistence
                 if (builder != null && sku != null)
                 {
                     builder.casePrefab = sku.Prefab;
+                    builder.linkedSku = sku;      // or it packs a made-up case size
                     if (sku.Ti > 0 && sku.Hi > 0)
                     {
                         builder.useTiHiOverride = true;

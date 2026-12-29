@@ -3991,6 +3991,10 @@ namespace GameCore.Inventory
                              $"status {order.Status}, fined={order.HasBeenFined}, {slot}, {timeline}, held Loaded by: {holds}, live tasks: {tasks}.");
         }
 
+        /// <summary>Pallets to bill: what the loaders reported, never less than what stands on the trailer now. (More can have been reported:
+        /// an order too big for one trailer goes out in two.)</summary>
+        public static int PalletsThatShipped(int reported, int aboard) => Mathf.Max(reported, aboard);
+
         public int ShipOrder(string orderId)
         {
             var order = _activeOrders.FirstOrDefault(o => o.OrderId == orderId);
@@ -4014,11 +4018,13 @@ namespace GameCore.Inventory
             // BILLING = SHIPPED PALLETS ONLY (Tad, 2026-10-17). A pallet of this order that is not in the trailer (still
             // staged, on the loader's forks, riding a selector) did not ship: its cases come off QuantityPicked so they are
             // not billed, and it stays tagged so ReclaimOrphanedFreight returns it to stock once the order is archived.
+            int aboard = 0;
             foreach (var p in SceneRegistry<OutboundPalletBuilder>.Active())
             {
                 if (p == null || p.OrderId != orderId) continue;
                 if (p.Lifecycle == PalletLifecycle.Shipped)
                 {
+                    aboard++;
                     p.Stage = OutboundPalletBuilder.PalletStage.Shipped;
                     continue;
                 }
@@ -4040,6 +4046,10 @@ namespace GameCore.Inventory
                     if (_shippingFullTrailer) Debug.Log(cut); else Debug.LogWarning(cut);
                 }
             }
+
+            // An order can ship in the moment between its last pallet landing on the trailer and the loader reporting how many it
+            // carried (RepairStrandedLoading, OP2451: 4 pallets went, 0 were counted, no pallet fee). What is aboard is the least that shipped.
+            order.PalletsShipped = PalletsThatShipped(order.PalletsShipped, aboard);
 
             int revenue = Mathf.RoundToInt(order.LineItems.Sum(li => li.QuantityPicked * li.SellingPrice) * order.GoodsRevenueMultiplier);
 

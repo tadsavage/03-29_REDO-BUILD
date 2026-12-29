@@ -245,6 +245,19 @@ public class MessService : MonoBehaviour
     /// <summary>A sound at a spot. With the boss on foot the camera is a few metres behind the ears: full volume reaches that far then.</summary>
     public static AudioSource Sound(string clip, Vector3 at) => Sound(Resources.Load<AudioClip>("Bathrooms/" + clip), at, 0.7f);
 
+    /// <summary>A sound that goes round and round: whoever starts it destroys its object.</summary>
+    public static AudioSource Loop(string clip, Vector3 at, float volume, float near = 1f)
+    {
+        var c = Resources.Load<AudioClip>("Bathrooms/" + clip);
+        if (c == null) return null;
+        var go = new GameObject("Bathroom loop " + clip);
+        go.transform.position = at;
+        var s = go.AddComponent<AudioSource>();
+        s.clip = c; s.volume = volume; s.loop = true; s.spatialBlend = 1f; s.minDistance = JumpInPlayer.IsActive ? Mathf.Max(4f, near) : near;
+        s.Play();
+        return s;
+    }
+
     public static AudioSource Sound(AudioClip c, Vector3 at, float volume, float near = 1f)
     {
         if (c == null) return null;

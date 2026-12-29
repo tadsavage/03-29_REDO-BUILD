@@ -35,6 +35,7 @@ public class SanitationState
     public int warnedDay;                // the day the crew started asking for a bathroom, 0 = they have one
     public int crewMinutes;              // game minutes the floor crew has been on site without one, until they start asking
     public BossGossip boss = new();      // the boss's unwashed hands
+    public BossScent scent = new();      // what the attendant sprayed on them
 }
 
 /// <summary>Bathrooms (2026-12-24): every number, and how a puddle spreads and looks. No scene access.

@@ -7,8 +7,8 @@ namespace GameCore.Hud
 {
     /// <summary>
     /// Layout A of the HUD (Mr Savage, 2026-12-20): the department dock. One big labelled button per <see cref="HudCatalog"/>
-    /// department along the bottom, a card tray above the active one. Pressing a department shows its cards and opens its
-    /// first window (unless one of its windows is already up); pressing it again closes them. BUILD raises
+    /// department along the bottom, a card tray above the active one. Pressing a department shows its cards without
+    /// auto-opening any window; pressing it again closes the tray and any open window belonging to it. BUILD raises
     /// <see cref="DepartmentChanged"/> and hosts the build bar in <see cref="BuildSlot"/> instead of cards.
     /// Draws only: every open / is-open / badge question goes through <see cref="IHudActions"/>.
     /// Styles: Resources/UI/HudDock.uss.
@@ -448,9 +448,6 @@ namespace GameCore.Hud
             _tray.AddToClassList("hud-dock-tray--shut");
             _tray.schedule.Execute(() => { if (ActiveDepartment == id) _tray.RemoveFromClassList("hud-dock-tray--shut"); }).StartingIn(60);
 
-            bool anyOpen = false;
-            foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) { anyOpen = true; break; }
-            if (!anyOpen && (!dept.DevOnly || viaCorgi) && dept.Actions.Count > 0) _actions.Open(dept.Actions[0].Id);
             _hadOpenWindow = false;   // set by Tick once a window of this department is seen open
             _pressedAt = Time.unscaledTime;
 
@@ -555,10 +552,9 @@ namespace GameCore.Hud
                 var dept = HudCatalog.Find(ActiveDepartment);
                 bool anyOpen = false;
                 if (dept != null) foreach (var a in dept.Actions) if (_actions.IsOpen(a.Id)) { anyOpen = true; break; }
-                // Its windows were all closed elsewhere (Tab, the X): fold the tray away too. Dev's tray stays (its tools are toggles).
-                // Also fold once the grace after the press is over (a window closed in the same frame it opened was never seen).
-                bool settled = _hadOpenWindow || Time.unscaledTime > _pressedAt + 0.75f;
-                if (settled && !anyOpen && dept != null && !dept.DevOnly) { CloseTray(); return; }
+                // Once a window of this department has been opened, closing all of them elsewhere (Tab, Esc, X) folds the tray away too.
+                // While browsing cards with no window opened yet, leave the tray open.
+                if (_hadOpenWindow && !anyOpen && dept != null && !dept.DevOnly) { CloseTray(); return; }
                 if (anyOpen) _hadOpenWindow = true;
             }
             SyncLit();

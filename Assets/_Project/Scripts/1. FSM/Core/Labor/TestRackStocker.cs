@@ -29,7 +29,7 @@ namespace GameCore.Labor
             var prefab = ResolvePalletPrefab();
             if (prefab == null) { Debug.LogError("[TestRackStocker] Could not resolve the Inventory pallet prefab (ChepEmpty)."); return r; }
 
-            var skus = inv.AllSkus.Where(s => s != null && s.Ti > 0 && s.Hi > 0 && s.Prefab != null)
+            var skus = inv.AllSkus.Grocery().Where(s => s.Ti > 0 && s.Hi > 0 && s.Prefab != null)
                                   .OrderBy(s => s.SkuId, System.StringComparer.OrdinalIgnoreCase).ToList();
             if (skus.Count == 0) { Debug.LogError("[TestRackStocker] No SKU with committed Ti/Hi + case prefab."); return r; }
 

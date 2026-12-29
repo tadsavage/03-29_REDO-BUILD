@@ -223,7 +223,7 @@ public static class BuyerShow
                 var row = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, marginTop = 6 * Z } };
                 var itemIcon = MakeIcon(l.Row.Icon, 28 * Z);
                 itemIcon.style.marginRight = 8 * Z;
-                var name = K.Text(l.Row.Description, 13 * Z, K.Subtle);
+                var name = K.Text(l.Row.Sku != null ? CommodityBar.Named(l.Row.Sku) : l.Row.Description, 13 * Z, K.Subtle);
                 name.style.flexGrow = 1; name.style.flexShrink = 1; name.style.overflow = Overflow.Hidden;
                 var lineBar = MakeBar(out var lineFill, 10 * Z, K.Good);
                 lineBar.style.width = 70 * Z;

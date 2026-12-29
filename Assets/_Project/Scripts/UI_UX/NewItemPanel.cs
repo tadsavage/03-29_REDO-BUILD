@@ -408,6 +408,7 @@ public class NewItemPanel : IUIPanel
         ApplyFont(itemNum, size: 12);
         itemNum.style.color = new StyleColor(ColSubtleText);
         itemInfo.Add(itemNum);
+        itemInfo.Add(CommodityBar.Tag(sku));
 
         topRow.Add(itemInfo);
 
@@ -482,7 +483,7 @@ public class NewItemPanel : IUIPanel
 
         var palletHeight = sku != null ? $"{sku.PltHeight:F2}m" : "—";
         var caseWeight = sku?.CaseWeight > 0 ? $"{sku.CaseWeight}lbs" : "—";
-        var area = sku?.StorageArea.ToString() ?? "—";
+        var area = sku != null ? CommodityRules.Name(sku.Commodity) : "—";
 
         var detailLabel1 = new Label($"Pallet Height: {palletHeight}");
         ApplyFont(detailLabel1, size: 12);
@@ -494,7 +495,7 @@ public class NewItemPanel : IUIPanel
         detailLabel2.style.color = new StyleColor(ColSubtleText);
         detailsRow.Add(detailLabel2);
 
-        var detailLabel3 = new Label($"Area: {area}");
+        var detailLabel3 = new Label($"Commodity: {area}");
         ApplyFont(detailLabel3, size: 12);
         detailLabel3.style.color = new StyleColor(ColSubtleText);
         detailsRow.Add(detailLabel3);
@@ -658,7 +659,7 @@ public class NewItemPanel : IUIPanel
 
         var palletHeight = sku != null ? $"{sku.PltHeight:F2}m" : "—";
         var caseWeight = sku?.CaseWeight > 0 ? $"{sku.CaseWeight}lbs" : "—";
-        var area = sku?.StorageArea.ToString() ?? "—";
+        var area = sku != null ? CommodityRules.Name(sku.Commodity) : "—";
 
         var detailLabel1 = new Label($"Pallet Height: {palletHeight}");
         ApplyFont(detailLabel1, size: 12);
@@ -670,7 +671,7 @@ public class NewItemPanel : IUIPanel
         detailLabel2.style.color = new StyleColor(ColSubtleText);
         detailsRow.Add(detailLabel2);
 
-        var detailLabel3 = new Label($"Area: {area}");
+        var detailLabel3 = new Label($"Commodity: {area}");
         ApplyFont(detailLabel3, size: 12);
         detailLabel3.style.color = new StyleColor(ColSubtleText);
         detailsRow.Add(detailLabel3);

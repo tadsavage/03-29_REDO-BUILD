@@ -356,6 +356,9 @@ public class PalletBuilder : MonoBehaviour
         loadObj.transform.localPosition = Vector3.zero;
         loadObj.transform.localRotation = Quaternion.identity;
 
+        // a gaylord is as big as the pallet: it stands straight
+        bool snug = caseDim.x > palletDim.x * .8f && caseDim.z > palletDim.z * .8f;
+
         for (int h = 0; h < layers; h++)
         {
             // Position the case so its base is at the calculated Y.
@@ -374,7 +377,7 @@ public class PalletBuilder : MonoBehaviour
 
                 Vector3 pos = placement.position;
                 pos.y = yPos;
-                if (positionJitter > 0f)
+                if (positionJitter > 0f && !snug)
                 {
                     pos.x += Random.Range(-positionJitter, positionJitter);
                     pos.z += Random.Range(-positionJitter, positionJitter);
@@ -420,7 +423,7 @@ public class PalletBuilder : MonoBehaviour
                 // Add "Crooked" rotation — at least 1° whenever jitter is enabled at all, rather than a
                 // range spanning 0, which kept landing cases dead straight (see field tooltip).
                 float randomRot = 0f;
-                if (crookedCase > 0f)
+                if (crookedCase > 0f && !snug)
                 {
                     float minDeg = Mathf.Min(1f, crookedCase);
                     float magnitude = Random.Range(minDeg, Mathf.Max(minDeg, crookedCase));

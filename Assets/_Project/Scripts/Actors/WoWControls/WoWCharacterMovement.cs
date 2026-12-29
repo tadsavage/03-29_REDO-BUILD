@@ -15,7 +15,7 @@ namespace WoWControls
 
         [Header("Turning")]
         [Tooltip("A / D without the right mouse button, degrees a second.")]
-        [SerializeField, Min(0f)] private float turnSpeed = 180f;
+        [SerializeField, Min(0f)] private float turnSpeed = 45f;
 
         [Header("Jump")]
         [SerializeField, Min(0f)] private float jumpHeight = 1.6f;

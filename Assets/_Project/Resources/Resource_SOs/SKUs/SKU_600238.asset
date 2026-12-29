@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_600238
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 600238
+  _itemDescription: Ribeye Steaks
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.1778
+  _csWeight: 45
+  _storageArea: 1
+  _commodity: 3
+  _buyValue: 320
+  _sellValue: 450
+  _ti: 6
+  _hi: 4
+  _prefab: {fileID: 7126841563827356824, guid: 43044104e50ae0945b83d2bc225db1c0, type: 3}
+  _icon: {fileID: 21300000, guid: b37677e44ffad6345ae2da01ae229a04, type: 3}
+  _shelfLifeDays: -1

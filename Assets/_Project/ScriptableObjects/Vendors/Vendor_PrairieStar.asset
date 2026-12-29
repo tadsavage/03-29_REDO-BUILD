@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0859a5a4a9d173f4d9caa858be09c7ac, type: 3}
+  m_Name: Vendor_PrairieStar
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.VendorData
+  _displayName: Prairie Star Meats
+  _pitch: Beef, pork and very few questions.
+  _icon: {fileID: 21300000, guid: 33e98a4850dce944691fd9394e5d4172, type: 3}
+  _tier: 1
+  _minimumOrderCases: 0
+  _minimumOrderDollars: 4000
+  _catalogue:
+  - sku: {fileID: 11400000, guid: 169021d795036e24ebf76da9fb1bd169, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 131647cbc7cf4c54fb9bac1a264b3a01, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: b5921eff15853e340a447376888d150b, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: f7667a0718f542c4f8fa5f4d464c5b37, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 2aa6d55b18bafe74b87adbc7392f940f, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: ccdcf4e99ad8d2d4e93f9b0832fe3bb1, type: 2}
+    rarity: 0

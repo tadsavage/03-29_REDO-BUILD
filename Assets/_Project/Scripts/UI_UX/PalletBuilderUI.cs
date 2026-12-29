@@ -94,7 +94,7 @@ public class PalletBuilderUI : MonoBehaviour
             if (sku != null && sku.Prefab != null)
             {
                 _availableSkus.Add(sku);
-                string label = $"{sku.ItemNumber} - {sku.ItemDescription}";
+                string label = $"{sku.ItemNumber} - {CommodityBar.Named(sku)}";
                 _skuNames.Add(label);
 
                 // Match against current case prefab to set selected index

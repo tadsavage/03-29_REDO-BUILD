@@ -116,5 +116,8 @@ is per bot and is not tripled.
 ## Case art (2026-12-24)
 Case prefabs are painted by code into one shared atlas and material (`Resources/Cases/CaseAtlas`); the look follows from the item number. New item or picture: `Tools > Cases > Rebuild All Cases`. Never edit the case meshes or materials by hand, and never give a case its own material (it breaks batching). Item Creator cases are `_Own` and are skipped by the rebuild. Code: `Scripts/Gameplay/Cases/`, `Gameplay/Editor/CaseArtBuilder.cs`.
 
+## Commodities (2026-12-29)
+`SkuData.Commodity` (Grocery 0, Produce, Frozen, Meat, Luxury; append only) is what the goods ARE; `StorageArea` only says how cold they want it. Rules `CommodityRules` (tested), items `CommodityCatalog` + `Tools > Commodities > Build Items`. Every list of items shows it: `CommodityBar.Tag` or `CommodityBar.Named`. A gaylord (pumpkins, watermelons) is a pallet of ONE case: never case-picked. Code that builds a pallet must set `PalletBuilder.linkedSku`, or it packs a made-up case size.
+
 ## Cold storage (2026-12-24)
 `CoolingService` saves up cold time per pallet and pushes `ExpirationDayNumber` back one day for each full day earned (36 F = one extra day per day, nothing from 60 F up). Rotten and undated stock gets nothing. `CoolingService.IsCold(position)` tells whether a spot is in a cold room.

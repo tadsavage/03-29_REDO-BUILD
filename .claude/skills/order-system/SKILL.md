@@ -135,6 +135,12 @@ One shared answer to "who is on the dock at that time?", read by the Scheduler, 
 ## LTL trucks (2026-12-24)
 Loads of 12 pallets or less (and at most 10 floor positions) arrive / leave on `Truck_LTL`, a truck with a short trailer. `LtlRules.ForShipment` / `ForAppointment` decide at spawn in `TruckYardManager` (`PrefabFor`). Count a truck's positions with `truck.FloorSlots`, not `PalletSlotCount`, and map a loading sequence with `LtlRules.DeckSlot` / `CargoSlotForSequence`; slots 0 and 6 do not exist on it (`truck.RearSlot`).
 
+## Pallets on the bill (2026-12-29)
+`ShipOrder` bills `PalletsThatShipped(reported by the loaders, standing on the trailer now)`, the larger one. An order can ship before the loader reports its count (`RepairStrandedLoading` runs in between); before this the pallet fee was lost.
+
 ## Door times and which door a delivery takes (2026-12-27)
 - `DockTimes` holds every number. SLOT (room on the calendar) = 30 + 7 min a pallet, rounded up to 30; ALLOWANCE (late or not) = 19 a pallet, never less than the slot. Ask `DockScheduleService.PromisedEndMinute(appt)` for "is it late", `appt.EndMinute` only for "is the calendar taken".
 - Deliveries and pickups leave `ArrivalLeadMinutes` (45) before their slot. Deliveries take the door on the schedule: `TruckYardManager.DoorForDelivery` with the tested rule `DoorPick`. Never pick a door for a delivery any other way.
+
+## Commodities (2026-12-29)
+One vendor = one commodity (`VendorData.Commodity`, read off its catalogue), one customer order or bulk offer = one commodity (`CommodityDemand.ForOrder`). Customers ask for something other than grocery only while the warehouse has it or a live PO carries it. Luxury: small orders only, never bulk. Random pickers that must stay dry goods use `AllSkus.Grocery()`. Purchasing shows one commodity at a time (`CommodityBar`, no ALL on purpose); `OnOrderFromVendorRequested` switches it to that vendor's commodity.

@@ -37,14 +37,16 @@ public class CaseArtTests
     public void EveryItemsCaseIsOneMeshWithOneMaterial_StandingOnItsOrigin()
     {
         var shared = Resources.Load<Material>(CaseModel.MaterialPath);
-        Assert.IsNotNull(shared);
+        var fresh = Resources.Load<Material>(CaseModel.MaterialPath + "Fresh");      // every commodity but grocery
+        Assert.IsNotNull(shared); Assert.IsNotNull(fresh);
         foreach (var s in Items)
         {
+            var sheet = s.Commodity == Commodity.Grocery ? shared : fresh;
             Assert.IsNotNull(s.Prefab, s.name);
             var all = s.Prefab.GetComponentsInChildren<Renderer>(true);
             Assert.AreEqual(1, all.Length, s.name);
             Assert.AreEqual(1, all[0].sharedMaterials.Length, s.name);
-            Assert.IsTrue(all[0].sharedMaterial == shared || all[0].sharedMaterial.name.EndsWith("_Own"), s.name);
+            Assert.IsTrue(all[0].sharedMaterial == sheet || all[0].sharedMaterial.name.EndsWith("_Own"), s.name);
             var mesh = s.Prefab.GetComponent<MeshFilter>().sharedMesh;
             Assert.IsTrue(mesh.isReadable, s.name + ": PalletLoadBatcher needs a readable mesh");
             Assert.AreEqual(0f, mesh.bounds.min.y, .0005f, s.name);

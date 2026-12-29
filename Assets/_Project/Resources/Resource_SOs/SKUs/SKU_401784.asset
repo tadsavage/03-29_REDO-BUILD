@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_401784
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 401784
+  _itemDescription: Peaches
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.1524
+  _csWeight: 25
+  _storageArea: 1
+  _commodity: 1
+  _buyValue: 30
+  _sellValue: 46
+  _ti: 6
+  _hi: 7
+  _prefab: {fileID: 5286852760976010248, guid: 46b99d132124b3b4a918c7c5384e39c6, type: 3}
+  _icon: {fileID: 21300000, guid: 5cd5463e202b38347acfe7208545fd81, type: 3}
+  _shelfLifeDays: -1

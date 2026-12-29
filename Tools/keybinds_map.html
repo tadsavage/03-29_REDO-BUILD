@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warehouse Keybinds Map</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6">
+  <div class="max-w-6xl mx-auto space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">Keybinds Map</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          All default controls sourced from <span class="font-mono text-[var(--code-foreground)]">KeyBindings.cs</span>, <span class="font-mono text-[var(--code-foreground)]">TopBarUI.cs</span>, <span class="font-mono text-[var(--code-foreground)]">PlacementStateMachine.cs</span>, and <span class="font-mono text-[var(--code-foreground)]">JumpInPlayer.cs</span>. Click any highlighted key for details.
+        </p>
+      </div>
+      <div id="filters" class="flex flex-wrap gap-1.5 text-xs"></div>
+    </div>
+
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Keyboard Layout</span>
+        <div id="legend" class="flex flex-wrap gap-3 text-xs"></div>
+      </div>
+
+      <div class="overflow-x-auto pb-1">
+        <div id="keyboard" class="min-w-[820px] space-y-1.5 select-none"></div>
+      </div>
+
+      <div id="detail" class="pt-3 border-t border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs min-h-[38px]">
+        <span class="text-[var(--muted-foreground)]">Click or hover a colored key above to inspect what it controls.</span>
+      </div>
+    </div>
+
+    <div id="cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+  </div>
+
+  <script>
+    const CATEGORIES = {
+      dept:    { label: "Departments",      color: "var(--chart-1)" },
+      build:   { label: "Build & Edit",     color: "var(--chart-2)" },
+      camera:  { label: "Camera / Move",    color: "var(--chart-3)" },
+      system:  { label: "Menus & Save",     color: "var(--chart-4)" },
+      walk:    { label: "On Foot (Jump In)",color: "var(--chart-5)" },
+      dev:     { label: "Dev / Debug",      color: "var(--chart-6)" },
+      fixed:   { label: "Mouse / Fixed",    color: "var(--muted-foreground)" }
+    };
+
+    // Exact defaults verified from live project scripts
+    const BINDS = {
+      "ESC":   { cat: "system", title: "Back / Pause", desc: "Dismisses popups/panels, cancels tools, or opens the Pause menu.", src: "TopBarUI.cs / PlacementStateMachine.cs" },
+      "F1":    { cat: "dev",    title: "Top Bar Toggle / Help", desc: "F1 shortcut (when no modal captures input).", src: "TopBarUI.cs:305" },
+      "F5":    { cat: "system", title: "Quicksave", desc: "Rebindable. Saves the current game immediately.", src: "KeyBindings.cs / PlacementSystem.cs" },
+      "F6":    { cat: "system", title: "Save / Load Window", desc: "Rebindable. Opens the Save / Load panel.", src: "KeyBindings.cs / PlacementSystem.cs" },
+      "F7":    { cat: "dev",    title: "Systems Log", desc: "Toggles the Systems Log diagnostic window.", src: "SystemsLogWindow.cs:193" },
+      "F9":    { cat: "system", title: "Quickload", desc: "Rebindable. Loads the most recent quicksave.", src: "KeyBindings.cs / PlacementSystem.cs" },
+
+      "1": { cat: "dept", title: "Sales Department", desc: "Rebindable (DeptSales). Opens Sales department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "2": { cat: "dept", title: "Purchasing Dept.", desc: "Rebindable (DeptPurchasing). Opens Purchasing department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "3": { cat: "dept", title: "Dock Department", desc: "Rebindable (DeptDock). Opens Dock department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "4": { cat: "dept", title: "Inventory Dept.", desc: "Rebindable (DeptInventory). Opens Inventory department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "5": { cat: "dept", title: "Work Department", desc: "Rebindable (DeptWork). Opens Work department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "6": { cat: "dept", title: "Staff Department", desc: "Rebindable (DeptStaff). Opens Staff department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "7": { cat: "dept", title: "Reports Dept.", desc: "Rebindable (DeptReports). Opens Reports department dock.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+      "9": { cat: "dev",  title: "Dev Tools Overlay", desc: "Rebindable (DevOverlay). Toggles the dev overlay.", src: "KeyBindings.cs / BuildMenuUI.cs" },
+
+      "TAB":   { cat: "system", title: "Close Every Panel", desc: "Rebindable (CloseAllPanels). Calls CloseAll() on UIKeyBindingManager.", src: "KeyBindings.cs / PlacementStateMachine.cs" },
+      "Q":     { cat: "camera", title: "Rotate Camera Left", desc: "Orbits camera (why SideWidgets defaults to unbound).", src: "KeyBindings.cs comment / FreeLookCamera" },
+      "W":     { cat: "camera", title: "Pan / Move Forward", desc: "Camera forward in overhead view; walk / stand up in Jump In.", src: "FreeLookCamera / JumpInPlayer" },
+      "E":     { cat: "camera", title: "Rotate / Interact (Proto)", desc: "Camera orbit in overhead; interact in FirstPerson prototype.", src: "FreeLookCamera / FirstPersonInteract" },
+      "A":     { cat: "camera", title: "Pan / Move Left", desc: "Camera left in overhead view; strafe left in Jump In.", src: "FreeLookCamera / JumpInPlayer" },
+      "S":     { cat: "camera", title: "Pan / Move Back", desc: "Camera back in overhead view; walk back / stand up in Jump In.", src: "FreeLookCamera / JumpInPlayer" },
+      "D":     { cat: "camera", title: "Pan / Move Right", desc: "Camera right in overhead view; strafe right in Jump In.", src: "FreeLookCamera / JumpInPlayer" },
+      "F":     { cat: "walk",   title: "Interact / Use", desc: "On foot: interact with objects or use bathroom fixtures. (AvatarCreator: focus face)", src: "JumpInPlayer.cs:120" },
+      "H":     { cat: "walk",   title: "On Foot: Show Controls", desc: "Rebindable (WalkHelp). Toggles controls help card over the boss.", src: "KeyBindings.cs / JumpInPlayer.cs" },
+      "B":     { cat: "build",  title: "Build Mode", desc: "Rebindable (BuildMode). Toggles Build Mode.", src: "KeyBindings.cs" },
+      "V":     { cat: "walk",   title: "Jump In (On Foot)", desc: "Toggles walking around the warehouse as the boss.", src: "JumpInPlayer.cs:106" },
+      "Z":     { cat: "build",  title: "Undo (with Ctrl)", desc: "Ctrl+Z undoes the last build/edit command.", src: "PlacementStateMachine.cs:338" },
+      "Y":     { cat: "build",  title: "Redo (with Ctrl)", desc: "Ctrl+Y redoes the last undone command.", src: "PlacementStateMachine.cs:342" },
+      "SHIFT": { cat: "build",  title: "Modifier (Hold)", desc: "Held modifier for placement / employee highlighting.", src: "PlacementStateMachine / EmployeeHighlighter" },
+      "CTRL":  { cat: "build",  title: "Modifier (Hold)", desc: "Held with Z (Undo), Y (Redo), or PalletBuilder debug.", src: "PlacementStateMachine.cs" },
+      "SPACE": { cat: "system", title: "Pause / Play Time", desc: "Overhead: toggles game pause. On foot: gets up from seat/stall. Podium: Next.", src: "TopBarUI.cs:295 / JumpInPlayer" },
+      "ENTER": { cat: "system", title: "Confirm", desc: "Confirms dialogs / title menu / name inputs.", src: "MainMenuManager / TitleMenuController" }
+    };
+
+    const EXTRA_CARDS = [
+      {
+        cat: "fixed",
+        title: "Mouse Controls",
+        items: [
+          { k: "LMB", v: "Select / Place / Delete / Move" },
+          { k: "RMB", v: "Cancel tool / Drag camera orbit / Dismiss card" },
+          { k: "MMB", v: "Drag camera pan" },
+          { k: "Wheel", v: "Zoom camera / Preview zoom" }
+        ]
+      },
+      {
+        cat: "system",
+        title: "Unbound (Rebindable in Settings)",
+        items: [
+          { k: "—", v: "Dev Console, Hiring Board, Employee Roster, Staff List" },
+          { k: "—", v: "Shift Manager, Orders (Contracts), Work Queue" },
+          { k: "—", v: "New Item, Purchasing, Scheduler, Side Widgets" }
+        ]
+      }
+    ];
+
+    const ROWS = [
+      [{ l: "ESC", w: 1.15 }, { gap: 0.45 }, { l: "F1" }, { l: "F2" }, { l: "F3" }, { l: "F4" }, { gap: 0.25 }, { l: "F5" }, { l: "F6" }, { l: "F7" }, { l: "F8" }, { gap: 0.25 }, { l: "F9" }, { l: "F10" }, { l: "F11" }, { l: "F12" }],
+      [{ l: "`" }, { l: "1" }, { l: "2" }, { l: "3" }, { l: "4" }, { l: "5" }, { l: "6" }, { l: "7" }, { l: "8" }, { l: "9" }, { l: "0" }, { l: "-" }, { l: "=" }, { l: "BKSP", w: 1.9 }],
+      [{ l: "TAB", w: 1.45 }, { l: "Q" }, { l: "W" }, { l: "E" }, { l: "R" }, { l: "T" }, { l: "Y" }, { l: "U" }, { l: "I" }, { l: "O" }, { l: "P" }, { l: "[" }, { l: "]" }, { l: "\\", w: 1.45 }],
+      [{ l: "CAPS", w: 1.75 }, { l: "A" }, { l: "S" }, { l: "D" }, { l: "F" }, { l: "G" }, { l: "H" }, { l: "J" }, { l: "K" }, { l: "L" }, { l: ";" }, { l: "'" }, { l: "ENTER", w: 2.15 }],
+      [{ l: "SHIFT", w: 2.2 }, { l: "Z" }, { l: "X" }, { l: "C" }, { l: "V" }, { l: "B" }, { l: "N" }, { l: "M" }, { l: "," }, { l: "." }, { l: "/" }, { l: "SHIFT", w: 2.7 }],
+      [{ l: "CTRL", w: 1.4 }, { l: "WIN", w: 1.2 }, { l: "ALT", w: 1.2 }, { l: "SPACE", w: 6.3 }, { l: "ALT", w: 1.2 }, { l: "CTRL", w: 1.4 }, { l: "←" }, { l: "↑↓" }, { l: "→" }]
+    ];
+
+    let activeCat = "all";
+    let selectedKey = "1";
+
+    function renderFilters() {
+      const f = document.getElementById("filters");
+      f.innerHTML = "";
+      const makeBtn = (id, label) => {
+        const b = document.createElement("button");
+        const on = activeCat === id;
+        b.className = `px-2.5 py-1 rounded-full border transition cursor-pointer ${
+          on ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold"
+             : "bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]"
+        }`;
+        b.textContent = label;
+        b.onclick = () => { activeCat = id; renderAll(); };
+        f.appendChild(b);
+      };
+      makeBtn("all", "All");
+      Object.entries(CATEGORIES).forEach(([k, v]) => {
+        if (k === "fixed") return;
+        makeBtn(k, v.label);
+      });
+    }
+
+    function renderLegend() {
+      const el = document.getElementById("legend");
+      el.innerHTML = Object.entries(CATEGORIES).filter(([k]) => k !== "fixed").map(([, v]) =>
+        `<span class="inline-flex items-center gap-1.5 text-[var(--muted-foreground)]">
+          <span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:${v.color}"></span>${v.label}
+        </span>`
+      ).join("");
+    }
+
+    function showDetail(label) {
+      const d = document.getElementById("detail");
+      const info = BINDS[label];
+      if (!info) {
+        d.innerHTML = `<span class="text-[var(--muted-foreground)]"><span class="font-mono font-semibold text-[var(--foreground)]">${label}</span> — Unbound by default (can be bound in Settings &gt; Controls if not reserved).</span>`;
+        return;
+      }
+      const cat = CATEGORIES[info.cat];
+      d.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="px-2 py-0.5 rounded font-mono font-bold text-xs text-[var(--background)]" style="background:${cat.color}">${label}</span>
+          <span class="font-semibold text-sm text-[var(--foreground)]">${info.title}</span>
+          <span class="text-[var(--muted-foreground)]">${info.desc}</span>
+        </div>
+        <span class="font-mono text-xs text-[var(--muted-foreground)]">${info.src}</span>
+      `;
+    }
+
+    function renderKeyboard() {
+      const kb = document.getElementById("keyboard");
+      kb.innerHTML = "";
+      ROWS.forEach(row => {
+        const rowEl = document.createElement("div");
+        rowEl.className = "flex gap-1.5";
+        row.forEach(key => {
+          if (key.gap) {
+            const sp = document.createElement("div");
+            sp.style.flex = key.gap;
+            rowEl.appendChild(sp);
+            return;
+          }
+          const info = BINDS[key.l];
+          const matches = info && (activeCat === "all" || info.cat === activeCat);
+          const el = document.createElement("button");
+          el.style.flex = key.w || 1;
+          el.className = "h-12 rounded-md border text-xs flex flex-col items-center justify-center px-1 transition relative cursor-pointer overflow-hidden";
+
+          if (matches) {
+            const c = CATEGORIES[info.cat].color;
+            el.style.borderColor = c;
+            el.style.boxShadow = selectedKey === key.l ? `0 0 0 2px ${c}` : "none";
+            el.style.background = `color-mix(in srgb, ${c} 18%, var(--content))`;
+            el.innerHTML = `
+              <span class="font-mono font-bold leading-none text-[var(--foreground)]">${key.l}</span>
+              <span class="text-[10px] leading-tight mt-0.5 truncate max-w-full text-[var(--muted-foreground)]">${info.title.split(" ")[0]}</span>
+            `;
+          } else {
+            el.className += " bg-[var(--background)] border-[var(--card-border)] text-[var(--muted-foreground)] opacity-45 hover:opacity-80";
+            el.innerHTML = `<span class="font-mono font-medium leading-none">${key.l}</span>`;
+          }
+
+          el.onmouseenter = () => showDetail(key.l);
+          el.onclick = () => { selectedKey = key.l; showDetail(key.l); renderKeyboard(); };
+          rowEl.appendChild(el);
+        });
+        kb.appendChild(rowEl);
+      });
+    }
+
+    function renderCards() {
+      const wrap = document.getElementById("cards");
+      wrap.innerHTML = "";
+      const grouped = {};
+      Object.entries(BINDS).forEach(([k, info]) => {
+        if (activeCat !== "all" && info.cat !== activeCat) return;
+        (grouped[info.cat] ||= []).push({ k, ...info });
+      });
+
+      Object.entries(grouped).forEach(([catKey, items]) => {
+        const cat = CATEGORIES[catKey];
+        const card = document.createElement("div");
+        card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2";
+        card.innerHTML = `
+          <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--card-border)]">
+            <span class="w-2.5 h-2.5 rounded-sm" style="background:${cat.color}"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider">${cat.label}</h2>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            ${items.map(it => `
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <span class="font-semibold text-[var(--foreground)]">${it.title}</span>
+                  <div class="text-[var(--muted-foreground)]">${it.desc}</div>
+                </div>
+                <span class="font-mono font-bold px-1.5 py-0.5 rounded shrink-0 text-[var(--background)]" style="background:${cat.color}">${it.k}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        wrap.appendChild(card);
+      });
+
+      if (activeCat === "all") {
+        EXTRA_CARDS.forEach(ec => {
+          const card = document.createElement("div");
+          card.className = "bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2";
+          card.innerHTML = `
+            <div class="flex items-center gap-2 pb-1.5 border-b border-[var(--card-border)]">
+              <span class="w-2.5 h-2.5 rounded-sm bg-[var(--muted-foreground)]"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider">${ec.title}</h2>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              ${ec.items.map(it => `
+                <div class="flex items-start justify-between gap-2">
+                  <span class="text-[var(--muted-foreground)]">${it.v}</span>
+                  <span class="font-mono font-semibold px-1.5 py-0.5 rounded shrink-0 border border-[var(--border)] text-[var(--foreground)]">${it.k}</span>
+                </div>
+              `).join("")}
+            </div>
+          `;
+          wrap.appendChild(card);
+        });
+      }
+    }
+
+    function renderAll() {
+      renderFilters();
+      renderLegend();
+      renderKeyboard();
+      renderCards();
+      showDetail(selectedKey);
+    }
+    renderAll();
+  </script>
+</body>
+</html>

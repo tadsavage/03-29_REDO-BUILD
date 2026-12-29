@@ -47,8 +47,8 @@ namespace GameCore.Labor
             { Debug.LogError("[TestPalletSpawner] Could not resolve the Inventory pallet prefab (ChepEmpty) from ObjDataRegistry."); return 0; }
 
             // All eligible SKUs with committed Ti/Hi and a real case prefab.
-            var validSkus = inv.AllSkus
-                .Where(s => s != null && s.Ti > 0 && s.Hi > 0 && s.Prefab != null)
+            var validSkus = inv.AllSkus.Grocery()
+                .Where(s => s.Ti > 0 && s.Hi > 0 && s.Prefab != null)
                 .ToList();
 
             if (validSkus.Count == 0)
@@ -149,6 +149,7 @@ namespace GameCore.Labor
             if (builder != null)
             {
                 builder.casePrefab = sku.Prefab;
+                builder.linkedSku = sku;          // or it packs a made-up case size
                 builder.useTiHiOverride = true;
                 builder.manualTi = sku.Ti;
                 builder.manualHi = sku.Hi;

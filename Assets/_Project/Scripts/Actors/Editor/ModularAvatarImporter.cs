@@ -464,6 +464,11 @@ public static class ModularAvatarImporter
                     var latex = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Resources/Resource_AvatarSystemAssets/" + matName + ".mat");
                     if (latex != null) return latex;
                 }
+                if (string.Equals(matName, "Female_Head_Betty", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    var bettyMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/__Avatar_System2.0/Textures/Betty/Female_Head_Betty.mat");
+                    if (bettyMat != null) return bettyMat;
+                }
                 return sharedMat;
             }
 

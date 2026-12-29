@@ -1346,7 +1346,7 @@ public class SchedulerPanel : IUIPanel
             idBlock.Add(num);
             if (sku != null && !string.IsNullOrEmpty(sku.ItemDescription))
             {
-                var desc = MakeText(sku.ItemDescription, 26, ColSubtleText);
+                var desc = MakeText(CommodityBar.Named(sku), 26, ColSubtleText);
                 desc.style.whiteSpace = WhiteSpace.NoWrap;
                 idBlock.Add(desc);
             }
@@ -1808,7 +1808,7 @@ public class SchedulerPanel : IUIPanel
                     bySku.TryGetValue(li.SkuId, out int existing);
                     bySku[li.SkuId] = existing + li.Quantity;
                 }
-                var lines = bySku.Select(kv => (kv.Key, inv?.GetSkuData(kv.Key)?.ItemDescription, kv.Value)).ToList();
+                var lines = bySku.Select(kv => (kv.Key, CommodityBar.Named(inv?.GetSkuData(kv.Key)), kv.Value)).ToList();
                 return ($"PO {appt.ShipmentPoNumber} — {appt.CustomerName}", lines);
             }
 
@@ -1848,7 +1848,7 @@ public class SchedulerPanel : IUIPanel
 
         if (bySku.Count == 0) return ($"{customerName} — no items generated yet", new List<(string, string, int)>());
 
-        var lines = bySku.Select(kv => (kv.Key, inv?.GetSkuData(kv.Key)?.ItemDescription, kv.Value)).ToList();
+        var lines = bySku.Select(kv => (kv.Key, CommodityBar.Named(inv?.GetSkuData(kv.Key)), kv.Value)).ToList();
         return (customerName, lines);
     }
 
@@ -6177,7 +6177,7 @@ private VisualElement BuildInboundTooltipContent(DockAppointment appt)
         // tall and loose to begin with.
         // Item number + description also takes the highlight color (red = short-shipped, orange =
         // still needed for pending orders) -- per Tad, not just the detail line below it.
-        var nameLabel = MakeText(sku != null ? $"#{sku.ItemNumber} — {sku.ItemDescription}" : "Unknown item",
+        var nameLabel = MakeText(sku != null ? $"#{sku.ItemNumber} — {CommodityBar.Named(sku)}" : "Unknown item",
                                  24, highlightColor ?? ColTitleText, bold: true);
         nameLabel.style.paddingTop = 0; nameLabel.style.paddingBottom = 0;
         nameLabel.style.marginTop = 0; nameLabel.style.marginBottom = 0;

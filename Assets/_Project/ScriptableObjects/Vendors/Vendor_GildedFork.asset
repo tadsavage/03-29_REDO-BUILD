@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0859a5a4a9d173f4d9caa858be09c7ac, type: 3}
+  m_Name: Vendor_GildedFork
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.VendorData
+  _displayName: Gilded Fork Imports
+  _pitch: Things you cannot pronounce at prices you cannot repeat.
+  _icon: {fileID: 21300000, guid: 7be0d10b67a24ec428143055fb91495f, type: 3}
+  _tier: 2
+  _minimumOrderCases: 0
+  _minimumOrderDollars: 5000
+  _catalogue:
+  - sku: {fileID: 11400000, guid: aa7eef019558f6948ae7d2cf4d738dc7, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: adecffc592110b1489c739b1056a6e50, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: d5fe08b01d8c75b44be60f78d6f39f8c, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: fbcf39b3ef419a54184654c49425cfe9, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 2550ce721f873334b9f2a4a6120b96d2, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 8e86656ae5fb011459d1a7ff56e4c36b, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 161bac65f3d573b499b1cba93dca09c1, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 0d1301466180e7249b2a0601ad8aa81e, type: 2}
+    rarity: 0

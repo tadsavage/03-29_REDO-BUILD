@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0859a5a4a9d173f4d9caa858be09c7ac, type: 3}
+  m_Name: Vendor_SunnyAcres
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.VendorData
+  _displayName: Sunny Acres Produce
+  _pitch: Out of the ground this morning, on your dock tomorrow. Mind the dirt.
+  _icon: {fileID: 21300000, guid: b2baae7067a70fe4b92e76af6177bb1e, type: 3}
+  _tier: 0
+  _minimumOrderCases: 0
+  _minimumOrderDollars: 1000
+  _catalogue:
+  - sku: {fileID: 11400000, guid: 4a86e8871213a994a87e048f6fe67545, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 1b77d4da6c9d35546ad35d9132aeef20, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: c169f977f62e8e645b0e5824922a5615, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: f1eeb3d6ce18f604f85dd996bf4e4163, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 73f661885c031bc479a7c07d8d0da095, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 8e460ca2230bd3f46bd708663714ef7f, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 9e9b6cdfe55c1fe49a0b7631bfa289fd, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 8f738f3d6716304439adbb29e97f5b3b, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 255b58852afd7ff438f8b5bcf895ccf2, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: e0356fa6670bac142b4d062ad5e97305, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 365d65eb7031daa49af8f46cba231633, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: f547a60e1041da84faeec6aa3f6b39dd, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: bc735131e6c352d4d8034346b2ca753a, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 6b80430f9a4bbd94dafb07ad92a24dbf, type: 2}
+    rarity: 0
+  - sku: {fileID: 11400000, guid: 853c0673c12eef1498c77db73ad1ae72, type: 2}
+    rarity: 0

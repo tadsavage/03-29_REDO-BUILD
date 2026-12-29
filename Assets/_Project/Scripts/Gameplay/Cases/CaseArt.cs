@@ -23,9 +23,9 @@ namespace GameCore.Gameplay.Cases
             Mathf.Min((look.Run == CaseLook.TapeRun.Wide ? .066f : .048f), Mathf.Min(size.x, size.z) * .3f);
 
         public static CaseCanvas PaintXSide(CaseLook look, CaseRaster icon, CaseStamps kit, Vector3 size, float ppm) =>
-            PaintSide(look, icon, kit, size.z, size.y, size, !TapeRunsAlongZ(size), ppm, 1);
+            PaintSide(look, icon, kit, size.z, size.y, size, !look.Open && !TapeRunsAlongZ(size), ppm, 1);
         public static CaseCanvas PaintZSide(CaseLook look, CaseRaster icon, CaseStamps kit, Vector3 size, float ppm) =>
-            PaintSide(look, icon, kit, size.x, size.y, size, TapeRunsAlongZ(size), ppm, 2);
+            PaintSide(look, icon, kit, size.x, size.y, size, !look.Open && TapeRunsAlongZ(size), ppm, 2);
 
         private static CaseCanvas PaintSide(CaseLook look, CaseRaster icon, CaseStamps kit, float w, float h, Vector3 size, bool taped, float ppm, int panel)
         {
@@ -174,7 +174,7 @@ namespace GameCore.Gameplay.Cases
                     Filler(c, look, rnd, 0f, -y, run * .8f, d * .72f);
                     break;
                 case 1:
-                    c.Block("stencil", Pick(rnd, Slogans), 0f, y, run * .8f, d * .42f, look.Ink, .92f, .55f, .034f);
+                    c.Block("stencil", Pick(rnd, look.Slogans ?? Slogans), 0f, y, run * .8f, d * .42f, look.Ink, .92f, .55f, .034f);
                     Picture(c, look, icon, iconX, -y, pic);
                     c.Block("block", look.Name, textX, -y, run - pic.x - m * 2f, d * .42f, look.Ink, .92f, .5f, .03f);
                     break;
@@ -248,7 +248,7 @@ namespace GameCore.Gameplay.Cases
             }
             if (roll < 72)
             {
-                string words = k.Weight >= 16f && rnd.Next(2) == 0 ? "HEAVY" : Pick(rnd, Slogans);
+                string words = k.Weight >= 16f && rnd.Next(2) == 0 ? "HEAVY" : Pick(rnd, k.Slogans ?? Slogans);
                 string font = Pick(rnd, "stencil", "stencil", "block", "hand");
                 if (font != "hand" && words.Length < 9 && w > .09f)       // short word in a printed frame
                 {

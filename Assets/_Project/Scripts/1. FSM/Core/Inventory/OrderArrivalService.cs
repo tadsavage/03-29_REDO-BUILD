@@ -287,7 +287,7 @@ namespace GameCore.Inventory
             avgCostPerCase = 20f; avgCasesPerPallet = 40f;
             if (_inventoryService == null) return;
             float cost = 0f, cases = 0f; int n = 0;
-            foreach (var s in _inventoryService.AllSkus)
+            foreach (var s in _inventoryService.AllSkus.Grocery())
             {
                 if (s == null || s.SellValue <= 0f) continue;
                 cost += s.BuyValue; cases += Mathf.Max(1, s.Ti * s.Hi); n++;
@@ -1119,6 +1119,7 @@ namespace GameCore.Inventory
             var eligible = _inventoryService.AllSkus
                 .Where(s => s != null && s.BuyValue > 0f && s.Ti > 0 && s.Hi > 0)
                 .ToList();
+            eligible = CommodityDemand.ForOrder(_inventoryService, eligible, rand, bulk: true, out _);   // one offer = one commodity
             if (eligible.Count == 0) return new List<BulkPreviewLine>();
 
             int lineCount = Mathf.Min(eligible.Count,
@@ -1343,6 +1344,7 @@ namespace GameCore.Inventory
             }
 
             var rand = new System.Random();
+            eligible = CommodityDemand.ForOrder(_inventoryService, eligible, rand, bulk: false, out var commodity);   // one order = one commodity
 
             // One accepted order = one order number (Tad). Its size comes from the tier roll below.
 
@@ -1384,7 +1386,7 @@ namespace GameCore.Inventory
             var palletable = eligible.Where(sk => FullCases(sk) > 0).ToList();
             if (palletable.Count == 0) palletable = eligible;
 
-            int tierRoll = rand.Next(100);
+            int tierRoll = CommodityRules.SmallOrdersOnly(commodity) ? 0 : rand.Next(100);
             OrderSizeTier tier = tierRoll < 35 ? OrderSizeTier.Small : tierRoll < 80 ? OrderSizeTier.Medium : OrderSizeTier.Large;
             int fullPallets, casePickPallets;
             switch (tier)

@@ -640,7 +640,7 @@ public class WorkQueuePanel : IUIPanel
         header.style.paddingLeft = RowPaddingLeft;
         header.Add(HeaderCell("Del. Date", DelDateWidth, SortColumn.DelDate));
         header.Add(BuildFilterHeader("Item#", ItemNumberWidth, SortColumn.ItemNumber));
-        header.Add(BuildFilterHeader("Area", AreaWidth, SortColumn.Area, marginLeft: 12f));
+        header.Add(BuildFilterHeader("Goods", AreaWidth, SortColumn.Area, marginLeft: 12f));
         header.Add(BuildFilterHeader("Priority", PriorityWidth, SortColumn.Priority));
         header.Add(BuildFilterHeader("Role", RoleWidth, SortColumn.Role, marginLeft: PriorityStepperWidth));
         header.Add(BuildFilterHeader("Task", TaskWidth - TaskIndent, SortColumn.Task, marginLeft: RoleTaskGap + TaskIndent));
@@ -1331,7 +1331,7 @@ public class WorkQueuePanel : IUIPanel
         {
             SortColumn.PaletteId => tasks.OrderBy(t => t.PalletId),
             SortColumn.ItemNumber => tasks.OrderBy(GetTaskItemNumber),
-            SortColumn.Area => tasks.OrderBy(t => AreaLabel(t.Area)),
+            SortColumn.Area => tasks.OrderBy(TaskGoods),
             SortColumn.Priority => tasks.OrderBy(t => t.Priority),
             SortColumn.Role => tasks.OrderBy(t => t.RoleLabel),
             SortColumn.Task => tasks.OrderBy(t => t.Type.ToString()),
@@ -1397,12 +1397,12 @@ public class WorkQueuePanel : IUIPanel
         var areas = order.LineItems
             .Select(li => inv.AllSkus.FirstOrDefault(s => s.SkuId == li.SkuId))
             .Where(s => s != null)
-            .Select(s => s.StorageArea)
+            .Select(s => s.Commodity)
             .Distinct()
             .ToList();
 
         if (areas.Count == 0) return "\u2014";
-        return areas.Count > 1 ? "Mixed" : AreaLabel(areas[0]);
+        return areas.Count > 1 ? "Mixed" : CommodityRules.Code(areas[0]);
     }
 
     /// <summary>Pallet ID for a Staged/Loading/Loaded order row once its picking task is gone (that
@@ -1683,7 +1683,7 @@ public class WorkQueuePanel : IUIPanel
         // Del. Date column rather than reading as missing data, per Tad's explicit call.
         AddRowCell(row, "ZZZZZ", DelDateWidth, ColSubtleText);
         AddRowCell(row, itemNumber, ItemNumberWidth, ColTitleText);
-        AddRowCell(row, AreaLabel(task.Area), AreaWidth, ColSubtleText, marginLeft: 12f);
+        AddRowCell(row, TaskGoods(task), AreaWidth, ColSubtleText, marginLeft: 12f);
         // Right-aligned (not the usual MiddleCenter) with a small paddingRight buffer -- per Tad's
         // explicit call to tighten the gap to the stepper's arrows without the number touching them.
         AddRowCell(row, task.Priority.ToString(), PriorityWidth, ColTitleText, align: TextAnchor.MiddleRight, paddingRight: 6f);
@@ -1829,6 +1829,18 @@ public class WorkQueuePanel : IUIPanel
         return string.IsNullOrEmpty(task?.ToLocation) ? "—" : task.ToLocation;
     }
 
+    /// <summary>The commodity of the pallet a task is about; the storage area when it names no pallet.</summary>
+    private static string TaskGoods(WorkTask task)
+    {
+        if (!string.IsNullOrEmpty(task.PalletId) && ServiceLocator.TryGet<InventoryService>(out var inv) && inv != null)
+        {
+            var pallet = inv.GetPallet(task.PalletId);
+            var sku = pallet != null && !string.IsNullOrEmpty(pallet.SkuId) ? inv.GetSkuData(pallet.SkuId) : null;
+            if (sku != null) return CommodityRules.Code(sku.Commodity);
+        }
+        return AreaLabel(task.Area);
+    }
+
     private static string AreaLabel(PalletData.AreaCategory area) => area switch
     {
         PalletData.AreaCategory.Grocery => "GRO",
@@ -1852,7 +1864,7 @@ public class WorkQueuePanel : IUIPanel
         return task.Type switch
         {
             WorkTaskType.PalletPick => "Pallet Pick",
-            WorkTaskType.OrderSelect => $"CasePick{AreaCodeShort(task.Area)}",
+            WorkTaskType.OrderSelect => $"CasePick{(order != null ? OrderAreaCode(order) : AreaCodeShort(task.Area))}",
             WorkTaskType.Load => "Load",
             _ => WorkTaskTypeDisplayName(task.Type)
         };
@@ -1875,9 +1887,11 @@ public class WorkQueuePanel : IUIPanel
     /// than each re-deriving it (and possibly disagreeing) from the order's line items.</summary>
     private static string OrderAreaCode(OrderData order) => GetOrderAreaLabel(order) switch
     {
-        "PER" => "Per",
+        "PRO" => "Pro",
         "FRO" => "Frz",
-        _ => "Gro" // GRO, Mixed, or unresolved all default to Gro until Perishable/Frozen exist
+        "MEAT" => "Meat",
+        "LUX" => "Lux",
+        _ => "Gro" // GRO, Mixed (orders from before the commodities) or unresolved
     };
 
     private static string AreaCodeShort(PalletData.AreaCategory area) => area switch
@@ -2360,7 +2374,7 @@ public class WorkQueuePanel : IUIPanel
         {
             SortColumn.PaletteId => GetPalletLoadId(task.PalletId),
             SortColumn.ItemNumber => GetTaskItemNumber(task),
-            SortColumn.Area => AreaLabel(task.Area),
+            SortColumn.Area => TaskGoods(task),
             SortColumn.Priority => task.Priority.ToString(),
             SortColumn.Role => task.RoleLabel,
             SortColumn.Task => task.Type.ToString(),

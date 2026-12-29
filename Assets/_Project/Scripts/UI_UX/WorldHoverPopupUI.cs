@@ -473,7 +473,7 @@ private void ShowBuilding(string name, int cost, int hourlyCost)
 
         // Set title to item description
         if (_title != null)
-            _title.text = sku?.ItemDescription ?? pallet.ItemNumber;
+            _title.text = sku != null ? CommodityBar.Named(sku) : pallet.ItemNumber;
 
         // Set icon (postage stamp, upper-right corner)
         if (_iconImage != null)
@@ -551,7 +551,7 @@ private void ShowLocation(LocationData location)
                 {
                     ServiceLocator.TryGet<InventoryService>(out var inventory);
                     var skuData = inventory?.GetSkuData(sku);
-                    string desc = skuData != null ? skuData.ItemDescription : "";
+                    string desc = CommodityBar.Named(skuData);
                     var itemLbl = new Label(string.IsNullOrEmpty(desc) ? sku : $"{sku} {desc}");
                     itemLbl.style.color = Color.white;
                     itemLbl.style.fontSize = 12;
@@ -818,7 +818,7 @@ private void ShowLocation(LocationData location)
 
         // Set title to item description
         if (_title != null)
-            _title.text = sku.ItemDescription;
+            _title.text = CommodityBar.Named(sku);
 
         // Set icon
         if (_iconImage != null)
@@ -1645,7 +1645,7 @@ private void ShowLocation(LocationData location)
                 {
                     if (li == null || li.Dropped) continue;
                     var sku = inventory?.GetSkuData(li.SkuId);
-                    string desc = sku != null ? sku.ItemDescription : li.SkuId;
+                    string desc = sku != null ? CommodityBar.Named(sku) : li.SkuId;
                     int ti = sku != null && sku.Ti > 0 ? sku.Ti : 1;
                     int hi = sku != null && sku.Hi > 0 ? sku.Hi : 1;
                     int casesPerPallet = ti * hi;
@@ -1740,7 +1740,7 @@ private void ShowLocation(LocationData location)
                     foreach (var li in order.LineItems)
                     {
                         var sku = inventory?.GetSkuData(li.SkuId);
-                        string desc = sku != null ? sku.ItemDescription : li.SkuId;
+                        string desc = sku != null ? CommodityBar.Named(sku) : li.SkuId;
                         int ti = sku != null && sku.Ti > 0 ? sku.Ti : 1;
                         int hi = sku != null && sku.Hi > 0 ? sku.Hi : 1;
                         int casesPerPallet = ti * hi;

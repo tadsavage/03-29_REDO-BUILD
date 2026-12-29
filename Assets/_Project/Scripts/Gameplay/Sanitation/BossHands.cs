@@ -7,7 +7,7 @@ public class BossHands : MonoBehaviour
 {
     private static BossHands s_instance;
     private Bathroom _in;
-    private float _watch, _spread, _nextToBoss = 4f, _nextAbout = 30f;
+    private float _watch, _spread, _nextToBoss = 4f, _nextAbout = 30f, _nextSniff;
 
     /// <summary>They went and have not washed since.</summary>
     public static bool Dirty { get; private set; }
@@ -43,8 +43,42 @@ public class BossHands : MonoBehaviour
     /// <summary>Back to the view from above.</summary>
     public static void LeftFoot() { Dirty = false; if (s_instance != null) { s_instance._in = null; s_instance._watch = 0f; } }
 
+    public static BossScent Scent { get { var s = MessService.Capture(); return s.scent ??= new BossScent(); } }
+
+    /// <summary>The attendant sprays the boss with one of the bottles.</summary>
+    public static void Spray(int scent)
+    {
+        if (!MessService.Active || GameWeek.Service() == null) return;
+        var worn = Scent;
+        if (worn.seed == 0) worn.seed = Random.Range(1, 1000000);
+        ScentRules.Spray(worn, scent, GameWeek.NowMinute);
+        if (s_instance != null) s_instance._nextSniff = 3f;
+    }
+
+    /// <summary>Whoever gets near the freshly sprayed boss says what they think, on foot, paused or not. It counts once for each person.</summary>
+    private void Sniff(float real)
+    {
+        if (!JumpInPlayer.IsActive || JumpInPlayer.IntroPlaying || !MessService.Active || GameWeek.Service() == null || EmployeeRegistry.Instance == null) return;
+        var worn = Scent;
+        if (!worn.Alive(GameWeek.NowMinute) || (_nextSniff -= real) > 0f) return;
+        _nextSniff = 1f;
+        EmployeeIdentity near = null; float least = ScentRules.SniffMetres;
+        foreach (var e in EmployeeRegistry.Instance.All)
+        {
+            if (e == null || e.Record == null || worn.smelled.Contains(e.Record.employeeGuid) || !CrewRemarks.CanSpeakUp(e)) continue;
+            float d = Vector3.Distance(e.transform.position, JumpInPlayer.Feet);
+            if (d < least) { least = d; near = e; }
+        }
+        if (near == null) return;
+        _nextSniff = Random.Range(9f, 16f);
+        worn.smelled.Add(near.Record.employeeGuid);
+        CrewRemarks.SayOneOf(near, ScentRules.Lines(worn.luck), Boss);
+        if (worn.luck != 0) EmployeeFeelings.Add(near, Feeling.Appreciated, worn.luck * ScentRules.Appreciated);
+    }
+
     private void Update()
     {
+        Sniff(Mathf.Min(Time.unscaledDeltaTime, 0.1f));
         if (Time.timeScale <= 0f || !MessService.Active || GameWeek.Service() == null || ShiftDutyService.Loading || EmployeeRegistry.Instance == null) return;
         float real = Mathf.Min(Time.unscaledDeltaTime, 0.1f);
         bool onFoot = JumpInPlayer.IsActive && !JumpInPlayer.IntroPlaying;

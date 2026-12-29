@@ -72,6 +72,16 @@ namespace GameCore.Inventory
         public int MinimumOrderDollars => Mathf.Max(0, _minimumOrderDollars);
         public IReadOnlyList<VendorCatalogueEntry> Catalogue => _catalogue;
 
+        /// <summary>What this vendor deals in: one commodity each (tested), read off the first item they carry.</summary>
+        public Commodity Commodity
+        {
+            get
+            {
+                foreach (var entry in _catalogue) if (entry?.Sku != null) return entry.Sku.Commodity;
+                return Commodity.Grocery;
+            }
+        }
+
         public bool Carries(string skuId)
         {
             foreach (var entry in _catalogue)

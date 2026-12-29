@@ -203,6 +203,10 @@ public class SlotAssignmentPanel
         tabRow.Add(bySkuBtn);
         modal.Add(tabRow);
 
+        _goods = new CommodityBar("Slotting", withAll: true);
+        _goods.Changed += () => { RebuildLocationView(); RebuildSkuDropdown(); RebuildSkuView(); };
+        modal.Add(_goods);
+
         // By Location tab content
         byLocationTab = new VisualElement();
         byLocationTab.style.flexGrow = 1;
@@ -245,6 +249,7 @@ public class SlotAssignmentPanel
         return overlay;
     }
 
+    private CommodityBar _goods;
     private Button _tabByLocationBtn;
     private Button _tabBySkuBtn;
 
@@ -338,9 +343,10 @@ public class SlotAssignmentPanel
         row.Add(skuLabel);
 
         var choices = new List<string> { "— none —" };
-        choices.AddRange(_skuChoices.Select(s => s.ItemDescription));
+        var offered = _skuChoices.Where(s => _goods.Shows(s) || s.SkuId == assignedSkuId).ToList();
+        choices.AddRange(offered.Select(ChoiceText));
         int selectedIndex = assignedSkuId == null ? 0
-            : Math.Max(0, _skuChoices.FindIndex(s => s.SkuId == assignedSkuId) + 1);
+            : Math.Max(0, offered.FindIndex(s => s.SkuId == assignedSkuId) + 1);
 
         var dropdown = new DropdownField(choices, selectedIndex);
         ApplyFont(dropdown, size: 12);
@@ -349,7 +355,7 @@ public class SlotAssignmentPanel
         {
             int idx = choices.IndexOf(evt.newValue);
             if (idx <= 0) SlotAssignmentService.Clear(slot.Address);
-            else SlotAssignmentService.Assign(slot.Address, _skuChoices[idx - 1].SkuId);
+            else SlotAssignmentService.Assign(slot.Address, offered[idx - 1].SkuId);
             RebuildLocationView();
         });
         row.Add(dropdown);
@@ -364,13 +370,16 @@ public class SlotAssignmentPanel
     }
 
     // ── By SKU ───────────────────────────────────────────────────────────────
+    private static string ChoiceText(SkuData s) => $"{CommodityBar.Named(s)} · {s.SkuId}";
+
     private void RebuildSkuDropdown()
     {
         InventoryService inv = null;
         GameCore.Services.ServiceLocator.TryGet(out inv);
         _skuChoices = inv != null ? inv.AllSkus.Where(s => s != null).OrderBy(s => s.ItemDescription).ToList() : new List<SkuData>();
 
-        var choices = _skuChoices.Count > 0 ? _skuChoices.Select(s => s.ItemDescription).ToList() : new List<string> { "— no SKUs loaded —" };
+        var shown = _skuChoices.Where(_goods.Shows).ToList();
+        var choices = shown.Count > 0 ? shown.Select(ChoiceText).ToList() : new List<string> { "— no SKUs loaded —" };
         int prevIndex = choices.IndexOf(_skuDropdown.value);
         _skuDropdown.choices = choices;
         _skuDropdown.SetValueWithoutNotify(choices[Mathf.Max(0, prevIndex)]);
@@ -378,7 +387,7 @@ public class SlotAssignmentPanel
 
     private SkuData SelectedSku()
     {
-        int idx = _skuChoices.FindIndex(s => s.ItemDescription == _skuDropdown.value);
+        int idx = _skuChoices.FindIndex(s => ChoiceText(s) == _skuDropdown.value);
         return idx >= 0 ? _skuChoices[idx] : null;
     }
 
@@ -453,6 +462,6 @@ public class SlotAssignmentPanel
     {
         if (skuId == null) return "— unassigned —";
         var sku = _skuChoices.FirstOrDefault(s => s.SkuId == skuId);
-        return sku != null ? sku.ItemDescription : skuId;
+        return sku != null ? CommodityBar.Named(sku) : skuId;
     }
 }

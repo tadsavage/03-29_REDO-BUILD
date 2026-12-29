@@ -992,7 +992,7 @@ public class ContractsPanel : IUIPanel
         foreach (var line in lines)
         {
             var sku = inv?.GetSkuData(line.SkuId);
-            string name = sku != null ? sku.ItemDescription : line.SkuId;
+            string name = sku != null ? CommodityBar.Named(sku) : line.SkuId;
             int onHand = inv != null ? inv.TotalOnHand(line.SkuId) : 0;
             bool have = onHand >= line.Quantity;
             if (!have) anyShort = true;
@@ -1597,7 +1597,7 @@ public class ContractsPanel : IUIPanel
     {
         if (inv == null) return $"x{c.PayRateMultiplier:0.00}";
 
-        var sellable = inv.AllSkus.Where(s => s != null && s.SellValue > 0f).ToList();
+        var sellable = inv.AllSkus.Grocery().Where(s => s.SellValue > 0f).ToList();
         if (sellable.Count == 0) return $"x{c.PayRateMultiplier:0.00}";
 
         if (c.IsBulk)
@@ -2378,7 +2378,7 @@ public class ContractsPanel : IUIPanel
             idBlock.Add(num);
             if (sku != null && !string.IsNullOrEmpty(sku.ItemDescription))
             {
-                var desc = MakeText(sku.ItemDescription, 26, ColSubtleText);
+                var desc = MakeText(CommodityBar.Named(sku), 26, ColSubtleText);
                 desc.style.whiteSpace = WhiteSpace.NoWrap;
                 idBlock.Add(desc);
             }

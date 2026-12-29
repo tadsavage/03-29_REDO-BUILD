@@ -240,7 +240,9 @@ public class BathroomService : MonoBehaviour
                 var sink = v.sink; sink.User = e;
                 yield return ArriveAt(v, sink.StandPoint, () => sink.transform.position - sink.transform.forward);
                 bool AtSink() { var g = sink.StandPoint - e.transform.position; g.y = 0f; return g.sqrMagnitude < 0.5f * 0.5f; }
-                if (AtSink()) { sink.Run(true); ToolHands.For(e).Wash(sink.tap); MessService.Sound("Water", sink.StandPoint); }
+                if (AtSink()) { sink.Run(true); ToolHands.For(e).Wash(sink.tap);
+                    var water = MessService.Sound(Resources.Load<AudioClip>("Bathrooms/SinkRun"), sink.StandPoint, 0.4f);
+                    if (water != null) Destroy(water.gameObject, BathroomRules.WashSeconds); }
                 for (float t = 0f; t < BathroomRules.WashSeconds && AtSink(); t += Time.deltaTime) yield return null;   // never washing in thin air
                 LeaveSink(v);
             }

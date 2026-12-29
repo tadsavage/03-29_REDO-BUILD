@@ -27,9 +27,9 @@ public static class KeyBindings
     {
         // The ten per-window actions lost their digits to the department dock (HUD phase 1, 2026-12-20): they default to no
         // key and stay rebindable. The digits now open departments (HudCatalog); a department's first window is its main one.
-        { GameAction.DeptSales, Key.Digit1 },      { GameAction.DeptPurchasing, Key.Digit2 }, { GameAction.DeptDock, Key.Digit3 },
-        { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptWork, Key.Digit5 },       { GameAction.DeptStaff, Key.Digit6 },
-        { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit9 },
+        { GameAction.DeptPurchasing, Key.Digit1 }, { GameAction.DeptStaff, Key.Digit2 },      { GameAction.DeptWork, Key.Digit3 },
+        { GameAction.DeptInventory, Key.Digit4 },  { GameAction.DeptDock, Key.Digit5 },       { GameAction.DeptReports, Key.Digit6 },
+        { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit7 },
         // SideWidgets has no key (Mr Savage, 2026-12-22): Q also turns the camera. The button on top of the strip does it; it can still be bound.
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
         { GameAction.Quickload, Key.F9 },          { GameAction.WalkHelp, Key.H },

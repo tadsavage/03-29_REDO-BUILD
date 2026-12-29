@@ -37,6 +37,9 @@ public class VendorsTabView
     private readonly VendorUiSfxConfig _sfx;
     private readonly ExcelHeaderSortController _sort = new();
 
+    /// <summary>The commodity chosen in the buttons above: only its vendors are listed.</summary>
+    public System.Func<VendorData, bool> Shows;
+
     private VisualElement _root;
     private VisualElement _headerRow;
     private ScrollView _bodyScroll;
@@ -184,6 +187,7 @@ public class VendorsTabView
         if (_body == null) return;
 
         var vendors = VendorRegistry.Load()?.AllVendors ?? new List<VendorData>();
+        if (Shows != null) vendors = vendors.Where(Shows).ToList();
         vendors = ApplySort(vendors);
 
         _body.Clear();

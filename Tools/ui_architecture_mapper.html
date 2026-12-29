@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UI Architecture Flow Mapper</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .canvas-grid {
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 65%, transparent) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .node-shadow {
+      box-shadow: 0 4px 14px color-mix(in srgb, black 20%, transparent);
+    }
+    .wire-path {
+      fill: none;
+      stroke-width: 2.2;
+      transition: stroke 0.15s, stroke-width 0.15s;
+    }
+    .wire-hit {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 14;
+      cursor: pointer;
+    }
+    .port {
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      border: 2px solid var(--background);
+      transition: transform 0.12s;
+    }
+    .port:hover {
+      transform: scale(1.35);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 overflow-hidden">
+  <div class="flex flex-col" style="height: 100vh;">
+    <!-- Top Toolbar -->
+    <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] shrink-0 z-20">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-bold text-xs">UI MAP</span>
+        <span class="font-bold text-sm truncate">Screen Hierarchy Planner</span>
+        <span id="saveBadge" class="text-[11px] text-[var(--muted-foreground)] hidden sm:inline">· Auto-saved</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="addParentBtn" class="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90 cursor-pointer">+ Parent</button>
+        <button id="addScreenBtn" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-semibold hover:opacity-90 cursor-pointer">+ Screen</button>
+        <button id="autoLayoutBtn" class="px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Auto-Layout</button>
+        <button id="fitBtn" class="px-2 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Fit</button>
+        <button id="undoBtn" class="px-2 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer" title="Undo (Ctrl+Z)">↶</button>
+        <button id="redoBtn" class="px-2 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer" title="Redo (Ctrl+Y)">↷</button>
+        <span class="w-px h-5 bg-[var(--border)] mx-0.5"></span>
+        <button id="exportBtn" class="px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Export JSON</button>
+        <button id="importBtn" class="px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Import</button>
+        <button id="resetBtn" class="px-2 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--error)] cursor-pointer" title="Reset to current game UI">Reset</button>
+      </div>
+    </header>
+
+    <!-- Main Area -->
+    <div class="flex flex-1 min-h-0 overflow-hidden relative">
+      <!-- Interactive Canvas -->
+      <div id="viewport" class="flex-1 relative overflow-hidden canvas-grid cursor-grab active:cursor-grabbing">
+        <div id="world" class="absolute top-0 left-0 origin-top-left" style="width: 4000px; height: 2600px;">
+          <svg id="wires" class="absolute top-0 left-0 pointer-events-none" width="4000" height="2600" style="overflow: visible;">
+            <defs>
+              <marker id="arrow" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+                <polygon points="0 0, 9 4.5, 0 9" fill="var(--muted-foreground)" />
+              </marker>
+              <marker id="arrow-active" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+                <polygon points="0 0, 9 4.5, 0 9" fill="var(--primary)" />
+              </marker>
+            </defs>
+            <g id="wireLayer" class="pointer-events-auto"></g>
+            <path id="tempWire" class="wire-path" stroke="var(--primary)" stroke-dasharray="6 4" marker-end="url(#arrow-active)" style="display:none;" />
+          </svg>
+          <div id="nodes" class="absolute top-0 left-0"></div>
+        </div>
+
+        <!-- Bottom-left hint & zoom readout -->
+        <div class="absolute bottom-3 left-3 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[var(--card)]/95 border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] pointer-events-none">
+          <span>Drag square to move</span>
+          <span>·</span>
+          <span>Drag bottom dot to parent</span>
+          <span>·</span>
+          <span>Click wire to unlink</span>
+          <span>·</span>
+          <span>Scroll to zoom</span>
+          <span id="zoomLabel" class="font-mono text-[var(--foreground)] ml-1">100%</span>
+        </div>
+      </div>
+
+      <!-- Right Inspector Sidebar -->
+      <aside id="inspector" class="w-72 shrink-0 bg-[var(--card)] border-l border-[var(--border)] p-3.5 overflow-y-auto flex flex-col gap-3 text-xs z-10">
+        <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+          <span class="font-bold uppercase tracking-wider text-[var(--muted-foreground)]">Inspector</span>
+          <span id="countBadge" class="font-mono text-[var(--muted-foreground)]"></span>
+        </div>
+
+        <div id="inspectorBody" class="space-y-3 flex-1">
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Select any square on the canvas to rename it, change its color, assign its <strong>Parent Square</strong>, or delete it.
+          </p>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+            <div class="font-semibold">Quick Tips</div>
+            <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
+              <li>Click <strong>+ Parent</strong> to create a new top-level group or menu square.</li>
+              <li>Drag a node's <strong>bottom dot</strong> down to another node's <strong>top dot</strong> to connect them.</li>
+              <li>Or just pick a <strong>Parent</strong> from the dropdown here.</li>
+              <li>When you're happy, click <strong>Export JSON</strong> and paste it back in chat to update your Unity code.</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Export/Import Modal -->
+  <div id="modal" class="fixed inset-0 bg-black/55 hidden items-center justify-center p-4 z-50">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 w-full max-w-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 id="modalTitle" class="font-bold text-sm">Export JSON</h2>
+        <button id="modalClose" class="px-2 py-0.5 rounded border border-[var(--border)] text-xs cursor-pointer">Close</button>
+      </div>
+      <textarea id="modalText" rows="14" class="w-full p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono text-xs text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]"></textarea>
+      <div class="flex items-center justify-between gap-2">
+        <span id="modalHint" class="text-xs text-[var(--muted-foreground)]"></span>
+        <div class="flex gap-2">
+          <button id="modalCopy" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Copy JSON</button>
+          <button id="modalApply" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hidden">Load JSON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ui_arch_mapper_v1";
+    const COLORS = [
+      "var(--chart-1)",
+      "var(--chart-2)",
+      "var(--chart-3)",
+      "var(--chart-4)",
+      "var(--chart-5)",
+      "var(--chart-6)"
+    ];
+
+    function buildDefaultState() {
+      const nodes = [];
+      const add = (id, label, kind, parentId, color, note = "", key = "") => {
+        nodes.push({ id, label, kind, parentId, color, note, key, x: 0, y: 0 });
+      };
+
+      // Root HUD node
+      add("root", "Main HUD Dock", "root", null, "var(--primary)", "Top-level bottom bar container");
+
+      // Current Departments (Parent Squares)
+      add("dept_sales", "Sales", "parent", "root", COLORS[0], "Department tray", "1");
+      add("dept_purchasing", "Purchasing", "parent", "root", COLORS[1], "Department tray", "2");
+      add("dept_dock", "Dock", "parent", "root", COLORS[2], "Department tray", "3");
+      add("dept_inventory", "Inventory", "parent", "root", COLORS[3], "Department tray", "4");
+      add("dept_work", "Work", "parent", "root", COLORS[4], "Department tray", "5");
+      add("dept_staff", "Staff", "parent", "root", COLORS[0], "Department tray (currently 12 items)", "6");
+      add("dept_reports", "Reports", "parent", "root", COLORS[2], "Department tray", "7");
+      add("dept_dev", "Dev Tools", "parent", "root", COLORS[5], "Dev-only department tray", "9");
+      add("dept_system", "System & Modals", "parent", "root", COLORS[4], "Global menus / overlays", "ESC/F6");
+
+      // Child Screens (from HudCatalog.cs + key panels)
+      add("contracts", "Customer Offers", "screen", "dept_sales", COLORS[0], "Contracts & open orders");
+      add("purchasing", "Buy Stock", "screen", "dept_purchasing", COLORS[1], "Purchase orders & vendors");
+
+      add("scheduler", "Appointments", "screen", "dept_dock", COLORS[2], "Book doors, release orders");
+      add("dumpster", "Dumpster", "screen", "dept_dock", COLORS[2], "Throw out rotten stock");
+
+      add("item_listing", "Item Listing", "screen", "dept_inventory", COLORS[3], "Every item and its stock");
+      add("new_item", "New Item & Slots", "screen", "dept_inventory", COLORS[3], "Pick faces / Item Setup");
+      add("capacity", "Capacity", "screen", "dept_inventory", COLORS[3], "Space used");
+      add("pallet_builder", "Pallet Builder", "screen", "dept_inventory", COLORS[3], "How pallets stack");
+
+      add("work_queue", "Work Queue", "screen", "dept_work", COLORS[4], "Every open task");
+
+      add("roster", "On the Floor (Roster)", "screen", "dept_staff", COLORS[0], "Who is working now");
+      add("hiring", "Hiring Board", "screen", "dept_staff", COLORS[0], "Applicants");
+      add("staff_files", "Staff Files", "screen", "dept_staff", COLORS[0], "Everyone ever hired");
+      add("shifts", "Shifts", "screen", "dept_staff", COLORS[0], "Schedules");
+      add("skills", "Skills", "screen", "dept_staff", COLORS[0], "Levels and skill points");
+      add("treats", "Treats", "screen", "dept_staff", COLORS[0], "Donuts, pizza, family day");
+      add("vending", "Vending", "screen", "dept_staff", COLORS[0], "Snacks: order, profit, mood");
+      add("maintenance", "Maintenance", "screen", "dept_staff", COLORS[0], "Machines, PMs & repairs");
+      add("awards", "Records & Awards", "screen", "dept_staff", COLORS[0], "Best days, daily winners");
+      add("survey", "Survey", "screen", "dept_staff", COLORS[0], "What they really think");
+      add("pests", "Pest Control", "screen", "dept_staff", COLORS[0], "Rats & exterminator");
+      add("aod", "Wardrobe (AOD)", "screen", "dept_staff", COLORS[0], "Outfits & Avatar Object DB");
+
+      add("report_money", "Money Report", "screen", "dept_reports", COLORS[2], "Profit and costs");
+      add("report_ops", "Operations Report", "screen", "dept_reports", COLORS[2], "Speed and accuracy");
+
+      add("dev_console", "Dev Console", "screen", "dept_dev", COLORS[5], "Developer commands");
+      add("dev_settings", "Dev Settings", "screen", "dept_dev", COLORS[5], "Developer config");
+      add("hal", "HAL 9000", "screen", "dept_dev", COLORS[5], "Diagnostics");
+      add("balance", "Balance", "screen", "dept_dev", COLORS[5], "Tuning values");
+      add("item_creator", "Item Creator", "screen", "dept_dev", COLORS[5], "Create/edit SKU cases & pallets");
+      add("objectives", "Objectives", "screen", "dept_dev", COLORS[5], "Show or hide");
+      add("warehouse_material", "Warehouse Material", "screen", "dept_dev", COLORS[5], "Grime/material toggle");
+
+      add("pause_menu", "Pause Menu", "screen", "dept_system", COLORS[4], "Game pause menu", "ESC");
+      add("save_load", "Save / Load Window", "screen", "dept_system", COLORS[4], "Save & load games", "F6");
+      add("settings", "Settings Panel", "screen", "dept_system", COLORS[4], "Audio, graphics, controls");
+      add("systems_log", "Systems Log", "screen", "dept_system", COLORS[4], "Live diagnostic log", "F7");
+
+      const state = { nodes };
+      autoLayoutState(state);
+      return state;
+    }
+
+    function nodeWidth(n) { return n.kind === "root" ? 210 : n.kind === "parent" ? 185 : 170; }
+    function nodeHeight(n) { return n.kind === "root" ? 66 : n.kind === "parent" ? 64 : 58; }
+
+    function autoLayoutState(st) {
+      const byParent = {};
+      st.nodes.forEach(n => {
+        const key = n.parentId || "__ROOT__";
+        (byParent[key] ||= []).push(n);
+      });
+
+      const roots = byParent["__ROOT__"] || [];
+      const hGap = 24;
+      const vGap = 92;
+
+      function measure(node) {
+        const kids = byParent[node.id] || [];
+        if (kids.length === 0) return nodeWidth(node);
+        // Stack large child groups (5+) into 2 columns so the canvas stays easy to read
+        if (kids.length >= 6 && kids.every(k => (byParent[k.id] || []).length === 0)) {
+          return Math.max(nodeWidth(node), 170 * 2 + 16);
+        }
+        let total = 0;
+        kids.forEach((k, i) => { total += measure(k) + (i > 0 ? hGap : 0); });
+        return Math.max(nodeWidth(node), total);
+      }
+
+      function place(node, left, top) {
+        const kids = byParent[node.id] || [];
+        const span = measure(node);
+        node.x = left + (span - nodeWidth(node)) / 2;
+        node.y = top;
+
+        if (kids.length >= 6 && kids.every(k => (byParent[k.id] || []).length === 0)) {
+          const cols = 2;
+          const colW = 170;
+          const colGap = 16;
+          const rowGap = 18;
+          const startX = left + (span - (cols * colW + colGap)) / 2;
+          kids.forEach((k, idx) => {
+            const c = idx % cols;
+            const r = Math.floor(idx / cols);
+            k.x = startX + c * (colW + colGap);
+            k.y = top + nodeHeight(node) + 64 + r * (nodeHeight(k) + rowGap);
+          });
+          return;
+        }
+
+        let cursor = left;
+        const totalKids = kids.reduce((s, k, i) => s + measure(k) + (i > 0 ? hGap : 0), 0);
+        if (totalKids < span) cursor += (span - totalKids) / 2;
+        kids.forEach(k => {
+          const kw = measure(k);
+          place(k, cursor, top + nodeHeight(node) + vGap);
+          cursor += kw + hGap;
+        });
+      }
+
+      let rx = 80;
+      roots.forEach(r => {
+        const rw = measure(r);
+        place(r, rx, 60);
+        rx += rw + 60;
+      });
+    }
+
+    let state = loadState();
+    let history = [JSON.stringify(state)];
+    let histIdx = 0;
+    let selectedId = null;
+    let panX = 20, panY = 20, zoom = 0.72;
+    let dragMode = null; // { type: 'pan'|'node'|'wire', ... }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.nodes) && parsed.nodes.length > 0) return parsed;
+        }
+      } catch {}
+      return buildDefaultState();
+    }
+
+    function commit() {
+      const snap = JSON.stringify(state);
+      if (snap !== history[histIdx]) {
+        history = history.slice(0, histIdx + 1);
+        history.push(snap);
+        if (history.length > 60) history.shift();
+        histIdx = history.length - 1;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY, snap);
+        document.getElementById("saveBadge").textContent = "· Saved";
+      } catch {}
+    }
+
+    function getNode(id) { return state.nodes.find(n => n.id === id); }
+
+    function wouldCycle(childId, newParentId) {
+      let cur = newParentId;
+      while (cur) {
+        if (cur === childId) return true;
+        const n = getNode(cur);
+        cur = n ? n.parentId : null;
+      }
+      return false;
+    }
+
+    function applyTransform() {
+      document.getElementById("world").style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+      document.getElementById("zoomLabel").textContent = `${Math.round(zoom * 100)}%`;
+    }
+
+    function renderWires() {
+      const layer = document.getElementById("wireLayer");
+      layer.innerHTML = "";
+      state.nodes.forEach(child => {
+        if (!child.parentId) return;
+        const parent = getNode(child.parentId);
+        if (!parent) return;
+
+        const x1 = parent.x + nodeWidth(parent) / 2;
+        const y1 = parent.y + nodeHeight(parent);
+        const x2 = child.x + nodeWidth(child) / 2;
+        const y2 = child.y;
+        const dy = Math.max(36, Math.abs(y2 - y1) * 0.48);
+        const d = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+
+        const active = selectedId === child.id || selectedId === parent.id;
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("class", "wire-path");
+        path.setAttribute("stroke", active ? "var(--primary)" : "var(--muted-foreground)");
+        path.setAttribute("stroke-opacity", active ? "1" : "0.55");
+        path.setAttribute("marker-end", active ? "url(#arrow-active)" : "url(#arrow)");
+
+        const hit = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        hit.setAttribute("d", d);
+        hit.setAttribute("class", "wire-hit");
+        hit.setAttribute("title", "Click to unlink");
+        hit.onclick = e => {
+          e.stopPropagation();
+          child.parentId = null;
+          commit();
+          renderAll();
+        };
+
+        layer.appendChild(path);
+        layer.appendChild(hit);
+      });
+    }
+
+    function renderNodes() {
+      const wrap = document.getElementById("nodes");
+      wrap.innerHTML = "";
+      state.nodes.forEach(n => {
+        const w = nodeWidth(n), h = nodeHeight(n);
+        const kidsCount = state.nodes.filter(x => x.parentId === n.id).length;
+        const isSel = selectedId === n.id;
+
+        const el = document.createElement("div");
+        el.dataset.id = n.id;
+        el.className = "absolute rounded-xl border node-shadow select-none cursor-move flex flex-col justify-center px-3 py-2 transition-shadow";
+        el.style.left = `${n.x}px`;
+        el.style.top = `${n.y}px`;
+        el.style.width = `${w}px`;
+        el.style.height = `${h}px`;
+        el.style.background = n.kind === "screen"
+          ? "var(--card)"
+          : `color-mix(in srgb, ${n.color} 20%, var(--card))`;
+        el.style.borderColor = isSel ? "var(--primary)" : n.color;
+        el.style.borderWidth = isSel ? "2.5px" : n.kind === "parent" || n.kind === "root" ? "2px" : "1.5px";
+        if (isSel) el.style.boxShadow = `0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent), 0 6px 18px color-mix(in srgb, black 25%, transparent)`;
+
+        el.innerHTML = `
+          <div class="flex items-center justify-between gap-1.5 min-w-0">
+            <span class="font-bold text-xs truncate">${escapeHtml(n.label)}</span>
+            ${n.key ? `<span class="font-mono text-[10px] px-1 rounded border border-[var(--border)] bg-[var(--background)] shrink-0">${escapeHtml(n.key)}</span>` : ""}
+          </div>
+          <div class="flex items-center justify-between gap-1 text-[10px] text-[var(--muted-foreground)] mt-0.5">
+            <span class="truncate">${n.kind === "root" ? "ROOT" : n.kind === "parent" ? `PARENT · ${kidsCount}` : "SCREEN"}</span>
+            ${n.note ? `<span class="truncate max-w-[95px]">${escapeHtml(n.note)}</span>` : ""}
+          </div>
+        `;
+
+        // Top input port (drop target for parenting)
+        const inPort = document.createElement("div");
+        inPort.className = "port absolute left-1/2 -top-[6px] -translate-x-1/2 cursor-crosshair";
+        inPort.style.background = n.color;
+        inPort.title = "Drop wire here to attach under this parent";
+        inPort.dataset.inPort = n.id;
+        el.appendChild(inPort);
+
+        // Bottom output port (drag from here to attach this node as child? Wait: dragging from Parent bottom -> Child top!)
+        const outPort = document.createElement("div");
+        outPort.className = "port absolute left-1/2 -bottom-[6px] -translate-x-1/2 cursor-crosshair";
+        outPort.style.background = n.color;
+        outPort.title = "Drag to a child square's top dot to make it a child";
+        outPort.addEventListener("pointerdown", e => {
+          e.stopPropagation();
+          dragMode = { type: "wire", parentId: n.id, startX: n.x + w / 2, startY: n.y + h };
+          document.getElementById("tempWire").style.display = "block";
+        });
+        el.appendChild(outPort);
+
+        el.addEventListener("pointerdown", e => {
+          if (e.target === outPort || e.target === inPort) return;
+          e.stopPropagation();
+          selectedId = n.id;
+          dragMode = {
+            type: "node",
+            id: n.id,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origX: n.x,
+            origY: n.y,
+            moved: false
+          };
+          renderAll();
+        });
+
+        wrap.appendChild(el);
+      });
+    }
+
+    function renderInspector() {
+      const counts = `${state.nodes.filter(n => n.kind === "parent").length} parents · ${state.nodes.filter(n => n.kind === "screen").length} screens`;
+      document.getElementById("countBadge").textContent = counts;
+
+      const body = document.getElementById("inspectorBody");
+      const n = getNode(selectedId);
+      if (!n) {
+        body.innerHTML = `
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Select any square on the canvas to rename it, change its color, assign its <strong>Parent Square</strong>, or delete it.
+          </p>
+          <div class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--card-border)] space-y-1.5">
+            <div class="font-semibold">Quick Tips</div>
+            <ul class="list-disc pl-4 space-y-1 text-[var(--muted-foreground)]">
+              <li>Click <strong>+ Parent</strong> to create a new group/menu square.</li>
+              <li>Drag a parent's <strong>bottom dot</strong> to a child's <strong>top dot</strong> to link them.</li>
+              <li>Or pick a <strong>Parent Square</strong> right here in the Inspector.</li>
+              <li>Click <strong>Export JSON</strong> when done so we can wire it into Unity.</li>
+            </ul>
+          </div>
+        `;
+        return;
+      }
+
+      const parentOptions = state.nodes
+        .filter(x => x.id !== n.id && !wouldCycle(n.id, x.id))
+        .map(x => `<option value="${x.id}" ${n.parentId === x.id ? "selected" : ""}>${escapeHtml(x.label)} (${x.kind})</option>`)
+        .join("");
+
+      const children = state.nodes.filter(x => x.parentId === n.id);
+
+      body.innerHTML = `
+        <div class="space-y-1">
+          <label class="text-[var(--muted-foreground)] font-semibold">Label</label>
+          <input id="inpLabel" type="text" value="${escapeAttr(n.label)}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="space-y-1">
+            <label class="text-[var(--muted-foreground)] font-semibold">Type</label>
+            <select id="inpKind" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <option value="root" ${n.kind === "root" ? "selected" : ""}>Root</option>
+              <option value="parent" ${n.kind === "parent" ? "selected" : ""}>Parent</option>
+              <option value="screen" ${n.kind === "screen" ? "selected" : ""}>Screen</option>
+            </select>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[var(--muted-foreground)] font-semibold">Hotkey</label>
+            <input id="inpKey" type="text" value="${escapeAttr(n.key || "")}" placeholder="e.g. 1" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] font-mono" />
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[var(--muted-foreground)] font-semibold">Parent Square</label>
+          <select id="inpParent" class="w-full px-2 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <option value="">(None — top level)</option>
+            ${parentOptions}
+          </select>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[var(--muted-foreground)] font-semibold">Note / Description</label>
+          <input id="inpNote" type="text" value="${escapeAttr(n.note || "")}" class="w-full px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-[var(--muted-foreground)] font-semibold">Color</label>
+          <div class="flex gap-1.5">
+            ${COLORS.map(c => `<button data-col="${c}" class="w-6 h-6 rounded-md border-2 cursor-pointer" style="background:${c}; border-color:${n.color === c ? "var(--foreground)" : "transparent"}"></button>`).join("")}
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+          <div class="font-semibold text-[var(--muted-foreground)]">Children (${children.length})</div>
+          ${children.length === 0
+            ? `<div class="text-[var(--muted-foreground)]">No child squares yet.</div>`
+            : `<div class="space-y-1">${children.map(c => `<div class="flex items-center justify-between px-2 py-1 rounded bg-[var(--content)] border border-[var(--card-border)]"><span class="truncate">${escapeHtml(c.label)}</span><button data-jump="${c.id}" class="text-[var(--primary)] cursor-pointer ml-2">Select</button></div>`).join("")}</div>`
+          }
+          <button id="addChildBtn" class="w-full mt-1 px-2.5 py-1.5 rounded-lg bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">+ Add Child Screen</button>
+        </div>
+
+        ${n.kind !== "root" ? `
+          <div class="pt-2 border-t border-[var(--card-border)]">
+            <button id="deleteBtn" class="w-full px-2.5 py-1.5 rounded-lg border border-[var(--error)] text-[var(--error)] hover:bg-[var(--error)] hover:text-white font-semibold cursor-pointer">Delete Square</button>
+          </div>
+        ` : ""}
+      `;
+
+      document.getElementById("inpLabel").oninput = e => { n.label = e.target.value; commit(); renderNodes(); };
+      document.getElementById("inpKind").onchange = e => { n.kind = e.target.value; commit(); renderAll(); };
+      document.getElementById("inpKey").oninput = e => { n.key = e.target.value; commit(); renderNodes(); };
+      document.getElementById("inpNote").oninput = e => { n.note = e.target.value; commit(); renderNodes(); };
+      document.getElementById("inpParent").onchange = e => {
+        n.parentId = e.target.value || null;
+        commit();
+        renderAll();
+      };
+      body.querySelectorAll("[data-col]").forEach(btn => {
+        btn.onclick = () => { n.color = btn.dataset.col; commit(); renderAll(); };
+      });
+      body.querySelectorAll("[data-jump]").forEach(btn => {
+        btn.onclick = () => { selectedId = btn.dataset.jump; renderAll(); };
+      });
+      document.getElementById("addChildBtn").onclick = () => {
+        const id = "scr_" + Date.now();
+        state.nodes.push({
+          id, label: "New Screen", kind: "screen", parentId: n.id, color: n.color,
+          note: "", key: "", x: n.x + 12, y: n.y + nodeHeight(n) + 75
+        });
+        selectedId = id;
+        commit();
+        renderAll();
+      };
+      const del = document.getElementById("deleteBtn");
+      if (del) del.onclick = () => {
+        state.nodes.forEach(x => { if (x.parentId === n.id) x.parentId = n.parentId; });
+        state.nodes = state.nodes.filter(x => x.id !== n.id);
+        selectedId = null;
+        commit();
+        renderAll();
+      };
+    }
+
+    function renderAll() {
+      applyTransform();
+      renderWires();
+      renderNodes();
+      renderInspector();
+    }
+
+    function fitView() {
+      const vp = document.getElementById("viewport").getBoundingClientRect();
+      if (state.nodes.length === 0) return;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      state.nodes.forEach(n => {
+        minX = Math.min(minX, n.x); minY = Math.min(minY, n.y);
+        maxX = Math.max(maxX, n.x + nodeWidth(n)); maxY = Math.max(maxY, n.y + nodeHeight(n));
+      });
+      const pad = 60;
+      const bw = maxX - minX + pad * 2;
+      const bh = maxY - minY + pad * 2;
+      zoom = Math.max(0.28, Math.min(1.15, Math.min(vp.width / bw, vp.height / bh)));
+      panX = (vp.width - (maxX - minX) * zoom) / 2 - minX * zoom;
+      panY = (vp.height - (maxY - minY) * zoom) / 2 - minY * zoom;
+      applyTransform();
+    }
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m])); }
+    function escapeAttr(s) { return escapeHtml(s); }
+
+    // Canvas pan & drag handlers
+    const viewport = document.getElementById("viewport");
+    viewport.addEventListener("pointerdown", e => {
+      if (e.target.closest("[data-id]")) return;
+      selectedId = null;
+      dragMode = { type: "pan", startX: e.clientX, startY: e.clientY, origPanX: panX, origPanY: panY };
+      renderInspector();
+      renderWires();
+      renderNodes();
+    });
+
+    window.addEventListener("pointermove", e => {
+      if (!dragMode) return;
+      if (dragMode.type === "pan") {
+        panX = dragMode.origPanX + (e.clientX - dragMode.startX);
+        panY = dragMode.origPanY + (e.clientY - dragMode.startY);
+        applyTransform();
+      } else if (dragMode.type === "node") {
+        const n = getNode(dragMode.id);
+        if (!n) return;
+        n.x = Math.round((dragMode.origX + (e.clientX - dragMode.startClientX) / zoom) / 8) * 8;
+        n.y = Math.round((dragMode.origY + (e.clientY - dragMode.startClientY) / zoom) / 8) * 8;
+        dragMode.moved = true;
+        const dom = document.querySelector(`[data-id="${n.id}"]`);
+        if (dom) { dom.style.left = `${n.x}px`; dom.style.top = `${n.y}px`; }
+        renderWires();
+      } else if (dragMode.type === "wire") {
+        const rect = viewport.getBoundingClientRect();
+        const tx = (e.clientX - rect.left - panX) / zoom;
+        const ty = (e.clientY - rect.top - panY) / zoom;
+        const dy = Math.max(36, Math.abs(ty - dragMode.startY) * 0.45);
+        const tw = document.getElementById("tempWire");
+        tw.setAttribute("d", `M ${dragMode.startX} ${dragMode.startY} C ${dragMode.startX} ${dragMode.startY + dy}, ${tx} ${ty - dy}, ${tx} ${ty}`);
+      }
+    });
+
+    window.addEventListener("pointerup", e => {
+      if (!dragMode) return;
+      if (dragMode.type === "node" && dragMode.moved) {
+        commit();
+      } else if (dragMode.type === "wire") {
+        document.getElementById("tempWire").style.display = "none";
+        const target = document.elementFromPoint(e.clientX, e.clientY);
+        const nodeEl = target && target.closest("[data-id]");
+        if (nodeEl) {
+          const childId = nodeEl.dataset.id;
+          if (childId !== dragMode.parentId && !wouldCycle(childId, dragMode.parentId)) {
+            const child = getNode(childId);
+            if (child) {
+              child.parentId = dragMode.parentId;
+              commit();
+              renderAll();
+            }
+          }
+        }
+      }
+      dragMode = null;
+    });
+
+    viewport.addEventListener("wheel", e => {
+      e.preventDefault();
+      const rect = viewport.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const prev = zoom;
+      zoom = Math.max(0.25, Math.min(1.6, zoom * (e.deltaY < 0 ? 1.1 : 0.91)));
+      panX = mx - ((mx - panX) / prev) * zoom;
+      panY = my - ((my - panY) / prev) * zoom;
+      applyTransform();
+    }, { passive: false });
+
+    // Toolbar buttons
+    document.getElementById("addParentBtn").onclick = () => {
+      const id = "grp_" + Date.now();
+      const vp = viewport.getBoundingClientRect();
+      const cx = (vp.width / 2 - panX) / zoom - 92;
+      const cy = (vp.height / 2 - panY) / zoom - 32;
+      state.nodes.push({
+        id, label: "New Parent Group", kind: "parent", parentId: "root",
+        color: COLORS[state.nodes.length % COLORS.length], note: "Custom group", key: "",
+        x: Math.round(cx), y: Math.round(cy)
+      });
+      selectedId = id;
+      commit();
+      renderAll();
+    };
+
+    document.getElementById("addScreenBtn").onclick = () => {
+      const id = "scr_" + Date.now();
+      const vp = viewport.getBoundingClientRect();
+      const cx = (vp.width / 2 - panX) / zoom - 85;
+      const cy = (vp.height / 2 - panY) / zoom - 29;
+      state.nodes.push({
+        id, label: "New Screen", kind: "screen", parentId: selectedId || null,
+        color: COLORS[state.nodes.length % COLORS.length], note: "", key: "",
+        x: Math.round(cx), y: Math.round(cy)
+      });
+      selectedId = id;
+      commit();
+      renderAll();
+    };
+
+    document.getElementById("autoLayoutBtn").onclick = () => {
+      autoLayoutState(state);
+      commit();
+      renderAll();
+      fitView();
+    };
+
+    document.getElementById("fitBtn").onclick = fitView;
+
+    document.getElementById("undoBtn").onclick = () => {
+      if (histIdx <= 0) return;
+      histIdx--;
+      state = JSON.parse(history[histIdx]);
+      localStorage.setItem(STORAGE_KEY, history[histIdx]);
+      renderAll();
+    };
+
+    document.getElementById("redoBtn").onclick = () => {
+      if (histIdx >= history.length - 1) return;
+      histIdx++;
+      state = JSON.parse(history[histIdx]);
+      localStorage.setItem(STORAGE_KEY, history[histIdx]);
+      renderAll();
+    };
+
+    document.getElementById("resetBtn").onclick = () => {
+      state = buildDefaultState();
+      selectedId = null;
+      commit();
+      renderAll();
+      fitView();
+    };
+
+    // Modal export / import
+    const modal = document.getElementById("modal");
+    const modalText = document.getElementById("modalText");
+    const modalCopy = document.getElementById("modalCopy");
+    const modalApply = document.getElementById("modalApply");
+    document.getElementById("modalClose").onclick = () => { modal.classList.add("hidden"); modal.classList.remove("flex"); };
+
+    document.getElementById("exportBtn").onclick = () => {
+      document.getElementById("modalTitle").textContent = "Export UI Hierarchy JSON";
+      document.getElementById("modalHint").textContent = "Copy this and paste it back in chat when you want me to wire it into Unity.";
+      modalText.value = JSON.stringify(state.nodes.map(({ id, label, kind, parentId, key, note }) => ({ id, label, kind, parentId, key, note })), null, 2);
+      modalCopy.classList.remove("hidden");
+      modalApply.classList.add("hidden");
+      modal.classList.remove("hidden"); modal.classList.add("flex");
+    };
+
+    document.getElementById("importBtn").onclick = () => {
+      document.getElementById("modalTitle").textContent = "Import UI Hierarchy JSON";
+      document.getElementById("modalHint").textContent = "Paste previously exported JSON and click Load JSON.";
+      modalText.value = "";
+      modalCopy.classList.add("hidden");
+      modalApply.classList.remove("hidden");
+      modal.classList.remove("hidden"); modal.classList.add("flex");
+    };
+
+    modalCopy.onclick = () => {
+      navigator.clipboard?.writeText(modalText.value);
+      modalCopy.textContent = "Copied!";
+      setTimeout(() => modalCopy.textContent = "Copy JSON", 1400);
+    };
+
+    modalApply.onclick = () => {
+      try {
+        const arr = JSON.parse(modalText.value);
+        if (!Array.isArray(arr)) throw new Error("Expected array");
+        state = {
+          nodes: arr.map((n, i) => ({
+            id: n.id || ("n_" + i),
+            label: n.label || "Untitled",
+            kind: n.kind || "screen",
+            parentId: n.parentId || null,
+            key: n.key || "",
+            note: n.note || "",
+            color: n.color || COLORS[i % COLORS.length],
+            x: 0, y: 0
+          }))
+        };
+        autoLayoutState(state);
+        commit();
+        renderAll();
+        fitView();
+        modal.classList.add("hidden"); modal.classList.remove("flex");
+      } catch (err) {
+        document.getElementById("modalHint").textContent = "Invalid JSON: " + err.message;
+      }
+    };
+
+    window.addEventListener("keydown", e => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); document.getElementById("undoBtn").click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") { e.preventDefault(); document.getElementById("redoBtn").click(); }
+    });
+
+    renderAll();
+    setTimeout(fitView, 40);
+  </script>
+</body>
+</html>

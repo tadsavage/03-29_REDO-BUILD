@@ -257,7 +257,7 @@ namespace GameCore.Inventory
             if (_dealsGeneratedForDay == today) return;
             if (_inventory == null) return;
 
-            var eligible = _inventory.AllSkus.Where(s => s != null && s.Ti > 0 && s.Hi > 0).ToList();
+            var eligible = _inventory.AllSkus.Grocery().Where(s => s.Ti > 0 && s.Hi > 0).ToList();
             if (eligible.Count == 0) return;
 
             ExpireDeals(today);

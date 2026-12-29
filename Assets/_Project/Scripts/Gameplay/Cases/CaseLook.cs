@@ -12,6 +12,8 @@ namespace GameCore.Gameplay.Cases
         public Color Board; public bool IsTan, IsWhite;
         public Color Tape; public float TapeShine = .6f; public string TapeText; public Color TapeInk; public TapeRun Run;
         public Color Ink, Accent;
+        /// <summary>No lid, so no tape. Slogans: what this commodity's boxes say (null = the usual jokes).</summary>
+        public bool Open; public string[] Slogans;
         public int SideLayout, EndLayout, TopLayout; public bool Flip;
 
         public const int SideLayouts = 5, EndLayouts = 5, TopLayouts = 4;
@@ -87,6 +89,32 @@ namespace GameCore.Gameplay.Cases
             look.Board = colour == "Wht" ? Softs[1] : colour == "DkBrn" ? new Color(.52f, .37f, .24f) : Tans[Hash(number, 2) % Tans.Length];
             look.Finish(1);
             return look;
+        }
+
+        private static readonly string[]
+            FreshWords = { "FRESH", "PRODUCE OF SOMEWHERE", "KEEP COOL", "THIS SIDE UP", "HANDLE LIKE EGGS", "PICKED BY HAND", "DO NOT SQUEEZE", "EAT YOUR GREENS" },
+            FrozenWords = { "KEEP FROZEN", "KEEP FROZEN", "PERISHABLE", "STORE AT -10 F", "DO NOT LICK", "STAY COLD", "THIS SIDE UP" },
+            MeatWords = { "KEEP REFRIGERATED", "PERISHABLE", "KEEP COLD 34 F", "KEEP AWAY FROM RATS", "KEEP AWAY FROM CORGI", "THIS SIDE UP" },
+            LuxuryWords = { "FRAGILE", "HANDLE WITH CARE", "VERY EXPENSIVE", "DO NOT TASTE", "NOT FOR THE BREAK ROOM", "RESERVE" };
+
+        /// <summary>The boxes of the other commodities: frozen pale and blue, meat pale and red, luxury black with gold print.</summary>
+        public CaseLook Dress(GameCore.Inventory.Commodity kind, bool open)
+        {
+            Open = open;
+            switch (kind)
+            {
+                case GameCore.Inventory.Commodity.Produce: Slogans = FreshWords; break;
+                case GameCore.Inventory.Commodity.Frozen: Paint(new[] { new Color(.86f, .90f, .93f), new Color(.77f, .85f, .90f), new Color(.88f, .89f, .88f) }, new Color(.36f, .58f, .76f), new Color(.10f, .24f, .42f), FrozenWords); break;
+                case GameCore.Inventory.Commodity.Meat: Paint(new[] { new Color(.89f, .87f, .83f), new Color(.82f, .67f, .47f), new Color(.84f, .80f, .74f) }, new Color(.68f, .20f, .17f), new Color(.42f, .09f, .08f), MeatWords); break;
+                case GameCore.Inventory.Commodity.Luxury: Paint(new[] { new Color(.13f, .12f, .14f), new Color(.12f, .15f, .24f), new Color(.25f, .10f, .13f) }, new Color(.74f, .58f, .26f), new Color(.86f, .70f, .36f), LuxuryWords); break;
+            }
+            return this;
+        }
+
+        private void Paint(Color[] boards, Color tape, Color ink, string[] words)
+        {
+            Board = boards[Hash(ItemNumber, 3) % boards.Length]; IsTan = false; IsWhite = Board.grayscale > .78f;
+            Tape = tape; TapeText = null; TapeShine = .62f; Ink = Accent = ink; Slogans = words;
         }
 
         private void Finish(int pick)

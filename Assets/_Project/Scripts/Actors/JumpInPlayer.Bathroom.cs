@@ -19,6 +19,8 @@ public sealed partial class JumpInPlayer
     private float _slide = 1f, _yawFrom, _yawTo, _doingFor, _pose, _nextNoise, _eyes = EyeHeight;
     private bool _turnCamera, _leaving, _went;
     private int _noises;
+    private bool _hummed, _askedOut;
+    private const float HumAfter = 3.7f;          // half of a go at the urinal
     private AudioSource _noise, _trickle;
     private AudioClip[] _farts;
     private float[] _fartLengths;
@@ -47,6 +49,7 @@ public sealed partial class JumpInPlayer
     {
         StallDoors();
         bool keys = !Blocked();
+        if (ScentUpdate(keyboard)) return false;
         if (!Busy)
         {
             FindUse();
@@ -97,6 +100,7 @@ public sealed partial class JumpInPlayer
     /// <summary>F. False = nothing of the bathroom's is in front.</summary>
     private bool UseBathroom()
     {
+        if (_scentUsed == Time.frameCount) return true;         // the F that shut the freshener list
         if (_use == null) return Busy;
         var use = _use;
         _use = null;
@@ -117,6 +121,9 @@ public sealed partial class JumpInPlayer
         {
             if (b == null || Mathf.Abs(b.Middle.y - me.y) > 1f || (b.Middle - me).sqrMagnitude > 20f * 20f) continue;
             foreach (var s in b.Stalls) if (s != null) Stall(b, s, s.transform.InverseTransformPoint(me));
+            var stand = b.Stand;
+            if (stand != null && stand.Man != null && (stand.Man.position - me).sqrMagnitude < 2.2f * 2.2f)
+                Try(stand.Man.position + Vector3.up * 1.4f, $"Ask {ScentRules.Name} for a freshener", () => OpenScents(stand));
             foreach (var s in b.Sinks)
             {
                 if (s == null || s.User != null) continue;
@@ -173,6 +180,87 @@ public sealed partial class JumpInPlayer
 
     // ── doing it ──────────────────────────────────────────────────────────────────────────────────────────
 
+    // ── the attendant's fresheners ────────────────────────────────────────────────────────────────────────
+
+    private BathroomStand _scentStand;
+    private int _scentPick = -1, _scentUsed;
+    private bool _scentClosing, _scentAnswered;          // answered = he has just said why he is here
+
+    private void OpenScents(BathroomStand stand)
+    {
+        _scentStand = stand; _scentPick = -1; _scentClosing = false; _scentAnswered = false;
+        UIModalGuard.PushBlocking(this, () => _scentStand != null);       // the number keys are the list's, not the departments'
+        stand.Offer();
+    }
+
+    private void CloseScents()
+    {
+        _scentStand = null;
+        UIModalGuard.Pop(this);
+    }
+
+    /// <summary>True while the list is up. It goes a frame after the key, so the same press does nothing else.</summary>
+    private bool ScentUpdate(Keyboard k)
+    {
+        if (_scentStand == null) return false;
+        _prompt = null; _use = null;
+        _scentUsed = Time.frameCount;
+        if (_scentClosing || Vector3.Distance(_body.transform.position, _scentStand.transform.position) > 5f) { CloseScents(); return true; }
+        if (!Application.isFocused) return true;
+        if (_scentAnswered)
+        {
+            // one thing to say, and then he carries straight on with the list
+            if (k.digit1Key.wasPressedThisFrame || k.numpad1Key.wasPressedThisFrame) _scentPick = 0;
+            if (_scentPick >= 0) { _scentPick = -1; _scentAnswered = false; _scentStand.CarriesOn(); }
+            else if (k.escapeKey.wasPressedThisFrame) _scentClosing = true;
+            return true;
+        }
+        if (k.digit1Key.wasPressedThisFrame || k.numpad1Key.wasPressedThisFrame) _scentPick = 0;
+        if (k.digit2Key.wasPressedThisFrame || k.numpad2Key.wasPressedThisFrame) _scentPick = 1;
+        if (k.digit3Key.wasPressedThisFrame || k.numpad3Key.wasPressedThisFrame) _scentPick = 2;
+        if (k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame) _scentPick = 3;
+        bool ask = !BossHands.Scent.askedZach && (k.digit5Key.wasPressedThisFrame || k.numpad5Key.wasPressedThisFrame);
+        if (ask || _scentPick == ScentRules.Names.Length)
+        {
+            BossHands.Scent.askedZach = true;                     // once: the first time you meet him
+            _scentPick = -1; _scentAnswered = true;
+            _scentStand.AskedIfHeWorksHere();
+        }
+        else if (_scentPick >= 0)
+        {
+            BossHands.Spray(_scentPick);
+            MessService.Sound("Water", _body.transform.position + Vector3.up * 1.5f);
+            _scentStand.Sprayed();
+            _scentPick = -1; _scentClosing = true;
+        }
+        else if (k.fKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) _scentClosing = true;
+        return true;
+    }
+
+    private void DrawScents()
+    {
+        if (_scentStand == null || _scentClosing) return;
+        float k = Screen.height / 1080f, wide = 460f * k, row = 56f * k, pad = 14f * k;
+        var back = new Color(0.05f, 0.08f, 0.15f, 0.9f);
+        var title = new GUIStyle { font = ReadableFont.Bold, fontSize = Mathf.RoundToInt(24 * k), alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(1f, 0.80f, 0.25f) } };
+        var line = new GUIStyle(title) { alignment = TextAnchor.MiddleLeft, normal = { textColor = Color.white }, hover = { textColor = new Color(1f, 0.80f, 0.25f) } };
+        if (_scentAnswered)
+        {
+            var one = new Rect((Screen.width - wide) * 0.5f, Screen.height * 0.62f, wide, row + 2 * pad);
+            GUI.DrawTexture(one, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, back, 0f, 12f * k);
+            if (GUI.Button(new Rect(one.x + 2 * pad, one.y + pad, wide - 4 * pad, row), $"1.  \"{ScentRules.Reply}\"", line)) _scentPick = 0;
+            return;
+        }
+        bool stranger = !BossHands.Scent.askedZach;
+        var box = new Rect((Screen.width - wide) * 0.5f, Screen.height * 0.52f, wide, row * (ScentRules.Names.Length + (stranger ? 2 : 1)) + 2 * pad);
+        GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, back, 0f, 12f * k);
+        GUI.Label(new Rect(box.x, box.y + pad, wide, row), $"{ScentRules.Name}'s fresheners  (F = no thanks)", title);
+        for (int i = 0; i < ScentRules.Names.Length; i++)
+            if (GUI.Button(new Rect(box.x + 2 * pad, box.y + pad + row * (i + 1), wide - 4 * pad, row), $"{i + 1}.  {ScentRules.Names[i]}", line)) _scentPick = i;
+        if (stranger && GUI.Button(new Rect(box.x + 2 * pad, box.y + pad + row * (ScentRules.Names.Length + 1), wide - 4 * pad, row), $"5.  \"{ScentRules.Question}\"", line))
+            _scentPick = ScentRules.Names.Length;
+    }
+
     private void Knock(BathroomStall s)
     {
         MessService.Sound("Knock", s.DoorPoint);
@@ -217,7 +305,7 @@ public sealed partial class JumpInPlayer
 
     private void Begin(Doing what, Vector3 to, Vector3 facing, bool turnCamera)
     {
-        _doing = what; _doingFor = 0f; _noises = 0; _leaving = false; _went = false;
+        _doing = what; _doingFor = 0f; _noises = 0; _leaving = false; _went = false; _hummed = false; _askedOut = false;
         _motor.enabled = false;
         _controller.enabled = false;
         Slide(to, facing, turnCamera);
@@ -234,8 +322,20 @@ public sealed partial class JumpInPlayer
     {
         if (_doing == Doing.Wash)
         {
-            if (_noises == 0 && _doingFor > _nextNoise) { _noises = 1; _sink.Run(true); _noise = MessService.Sound("Water", _sink.tap.position); }
+            if (_noises == 0 && _doingFor > _nextNoise) { _noises = 1; _sink.Run(true); _trickle = MessService.Loop("SinkRun", _sink.tap.position, 0.4f); }
             return;
+        }
+        if (!_askedOut && _doingFor >= BossHandsRules.DirtyAfter)
+        {
+            _askedOut = true;
+            var here = Bathroom.At(_body.transform.position);
+            if (here != null && here.Stand != null) here.Stand.AsksToHangOut();
+        }
+        if (!_hummed && _doingFor >= HumAfter)          // about halfway through, the attendant strikes up
+        {
+            _hummed = true;
+            var room = Bathroom.At(_body.transform.position);
+            if (room != null && room.Stand != null) room.Stand.Hum();
         }
         if (!_went && _doingFor >= BossHandsRules.DirtyAfter)
         {
@@ -245,16 +345,23 @@ public sealed partial class JumpInPlayer
             if (_urinal != null) _urinal.NeedsFlush = true;
         }
         if (_doingFor < _nextNoise) return;
-        if (_doing == Doing.Pee) { _nextNoise = float.MaxValue; _noise = MessService.Sound("PeeUrinal", _urinal.Bowl); return; }
+        if (_doing == Doing.Pee) { _nextNoise = float.MaxValue; _trickle = MessService.Loop("PeeLoop", _urinal.Bowl, 1f, 6f); return; }
         // it goes on for as long as they sit; now and then one lands
         if (_noises > 1 && Random.value < SeatNoises.PlopChance) MessService.Sound("Plop", _stall.Bowl);
         int fart = SeatNoises.Pick(_fartLengths, _noises, _lastFart, Random.value);
         if (fart < 0) { _nextNoise = float.MaxValue; return; }
         _noise = MessService.Sound(_farts[fart], _stall.Bowl, SeatNoises.Volume(_noises, Random.value));
         _nextNoise = _doingFor + _fartLengths[fart] + SeatNoises.Pause(_noises, Random.value);
-        if (_noises == 1) _trickle = MessService.Sound(Resources.Load<AudioClip>("Bathrooms/PeeBowl"), _stall.Bowl, 0.35f);
+        if (_noises == 1 && _trickle == null) _trickle = MessService.Loop("PeeLoop", _stall.Bowl, 1f, 6f);
         _lastFart = fart;
         _noises++;
+    }
+
+    /// <summary>The pee or the tap stops.</summary>
+    private void StopFlow()
+    {
+        if (_trickle != null) { _trickle.Stop(); Destroy(_trickle.gameObject); }
+        _trickle = null;
     }
 
     /// <summary>Up again, a step away from it. From the toilet they turn round to the button.</summary>
@@ -262,7 +369,7 @@ public sealed partial class JumpInPlayer
     {
         if (_leaving) return;
         if (_noise != null && _doing != Doing.Sit) _noise.Stop();         // the last one on the toilet is heard out
-        if (_trickle != null) _trickle.Stop();
+        StopFlow();
         Vector3 at = _controller.transform.position, facing = _controller.transform.forward;
         switch (_doing)
         {
@@ -281,7 +388,7 @@ public sealed partial class JumpInPlayer
         if (_stall != null) _stall.Boss = false;
         if (_sink != null) { _sink.Boss = false; _sink.Run(false); }
         if (atOnce && _noise != null) _noise.Stop();
-        if (_trickle != null) _trickle.Stop();
+        StopFlow();
         _stall = null; _urinal = null; _sink = null; _noise = _trickle = null;
         _doing = Doing.Nothing; _leaving = false; _slide = 1f; _pose = 0f; _eyes = EyeHeight;
         _prompt = null; _use = null;
@@ -294,6 +401,7 @@ public sealed partial class JumpInPlayer
     private void LeaveBathroom()
     {
         if (Busy) Finish(true);
+        if (_scentStand != null) CloseScents();
         foreach (var b in Bathroom.All) if (b != null) foreach (var s in b.Stalls) if (s != null) s.Boss = false;
         _doorBlocks.Clear();                 // they go with the walker's scene
         _prompt = null; _use = null;

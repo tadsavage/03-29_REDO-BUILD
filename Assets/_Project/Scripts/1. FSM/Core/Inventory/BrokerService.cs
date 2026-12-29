@@ -141,7 +141,7 @@ namespace GameCore.Inventory
         {
             if (_inventory == null) return null;
 
-            var eligible = _inventory.AllSkus.Where(s => s != null && s.Ti > 0 && s.Hi > 0).ToList();
+            var eligible = _inventory.AllSkus.Grocery().Where(s => s.Ti > 0 && s.Hi > 0).ToList();
             if (eligible.Count == 0) return null;
 
             // Jackpot pool = whatever the player can't simply go and buy: the SKUs no unlocked vendor

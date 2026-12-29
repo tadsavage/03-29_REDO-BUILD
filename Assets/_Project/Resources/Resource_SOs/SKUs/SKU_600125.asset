@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba327e20c5e0e034d9f35fd61e1985ca, type: 3}
+  m_Name: SKU_600125
+  m_EditorClassIdentifier: GameCore.Simulation::GameCore.Inventory.SkuData
+  _itemNumber: 600125
+  _itemDescription: Ground Beef
+  _caseLength: 0.47498003
+  _caseWidth: 0.37084
+  _caseHeight: 0.1778
+  _csWeight: 40
+  _storageArea: 1
+  _commodity: 3
+  _buyValue: 150
+  _sellValue: 215
+  _ti: 6
+  _hi: 5
+  _prefab: {fileID: 1631742128130610143, guid: 060ea9c794cfc3a499484b666a31b43a, type: 3}
+  _icon: {fileID: 21300000, guid: 27a33ba6a55b37e4786114cc9fc91c5b, type: 3}
+  _shelfLifeDays: -1

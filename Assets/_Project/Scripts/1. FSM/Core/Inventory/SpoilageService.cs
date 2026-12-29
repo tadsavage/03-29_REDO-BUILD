@@ -93,7 +93,8 @@ public class SpoilageService : MonoBehaviour
                 {
                     var sku = string.IsNullOrEmpty(r.SkuId) ? null : inv.GetSkuData(r.SkuId);
                     if (sku == null) continue;   // empty pallets are not food
-                    r.ExpirationDayNumber = SpoilageRules.LastGoodDay(today, Random.Range(SpoilageRules.MinDays, SpoilageRules.MaxDays + 1));
+                    var (least, most) = CommodityRules.Life(sku.Commodity);
+                    r.ExpirationDayNumber = SpoilageRules.LastGoodDay(today, Random.Range(least, most + 1));
                     continue;
                 }
                 int left = SpoilageRules.DaysLeft(r.ExpirationDayNumber, today);

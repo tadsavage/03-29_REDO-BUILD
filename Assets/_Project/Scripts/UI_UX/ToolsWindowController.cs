@@ -2166,7 +2166,7 @@ public class ToolsWindowController : MonoBehaviour, IUIPanel
         foreach (var g in groups)
         {
             var sku = inv != null ? inv.GetSkuData(g.Key) : null;
-            string desc = sku != null ? sku.ItemDescription : "—";
+            string desc = sku != null ? CommodityBar.Named(sku) : "—";
             string ti = sku != null ? sku.Ti.ToString() : "—";
             string hi = sku != null ? sku.Hi.ToString() : "—";
             int plts = g.Count();
