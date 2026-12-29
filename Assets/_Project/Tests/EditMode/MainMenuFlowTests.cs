@@ -9,15 +9,15 @@ public class MainMenuFlowTests
 
     [TestCase(false)]
     [TestCase(true)]   // old saves do not open anything before there is a manager
-    public void WithoutAManagerOnlyThreeThingsWork(bool save) =>
-        CollectionAssert.AreEquivalent(new[] { "btn-avatar", "btn-settings", "btn-quit" }, Open(false, save));
+    public void WithoutAManagerOnlyFourThingsWork(bool save) =>
+        CollectionAssert.AreEquivalent(new[] { "btn-avatar", "btn-settings", "btn-credits", "btn-quit" }, Open(false, save));
 
     [Test]
     public void WithoutSavesThereIsNothingToGoBackTo() => CollectionAssert.AreEquivalent(
-        new[] { "btn-new", "btn-sandbox", "btn-tutorial", "btn-avatar", "btn-settings", "btn-quit" }, Open(true, false));
+        new[] { "btn-new", "btn-sandbox", "btn-tutorial", "btn-avatar", "btn-settings", "btn-credits", "btn-quit" }, Open(true, false));
 
     [Test]
-    public void WithBothEverythingWorks() => Assert.AreEqual(8, Open(true, true).Length);
+    public void WithBothEverythingWorks() => Assert.AreEqual(9, Open(true, true).Length);
 
     [Test]
     public void PatrolCrossesWaitsAndComesBack()

@@ -21,6 +21,10 @@ public static class SanitationLines
         "Hurry up in there!", "I'm crossing my legs here.", "Is he reading a book?", "It's a code brown, people.", "Some of us had chili.", "I'm about to make a decision.",
         "Knock knock. Seriously.",
     };
+    public static readonly string[] Occupied =
+    {
+        "OCCUPIED!", "Somebody's in here!", "Give me a minute! Or ten!", "Boss? Is that you? Go away!", "Come back with a plunger!", "I'm on my break! Legally!",
+    };
     public static readonly string[] CannotWait = { "Forget it. I'll hold it.", "Too late to matter now.", "I'm going to sweat it out." };
     public static readonly string[] NoWash = { "{who} did NOT wash their hands.", "Dry hands, {who}? Really?", "Remind me not to shake hands with {who}.", "{who} just walked right past the sink." };
     public static readonly string[] Bush =

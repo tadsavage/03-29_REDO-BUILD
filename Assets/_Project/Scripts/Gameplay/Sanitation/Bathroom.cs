@@ -15,6 +15,7 @@ public class Bathroom : MonoBehaviour
     public BathroomTier Tier { get; private set; }
     public readonly List<BathroomStall> Stalls = new();
     public readonly List<BathroomSink> Sinks = new();
+    public readonly List<BathroomUrinal> Urinals = new();
     public BathroomStand Stand { get; private set; }
     public Vector3 Out { get; private set; }        // the way out through the door
     public Vector3 DoorOutside { get; private set; }
@@ -28,6 +29,15 @@ public class Bathroom : MonoBehaviour
 
     public static Bathroom Of(string room) { foreach (var b in All) if (b != null && b.RoomId == room) return b; return null; }
 
+    /// <summary>The bathroom somebody at this spot is in, or null.</summary>
+    public static Bathroom At(Vector3 at)
+    {
+        foreach (var b in All)
+            if (b != null && at.x > b._low.x && at.x < b._high.x && at.z > b._low.z && at.z < b._high.z && Mathf.Abs(at.y - b.Middle.y) < 1.5f) return b;
+        return null;
+    }
+    private Vector3 _low, _high;
+
     public BathroomStall StallAt(Vector2Int cell) { foreach (var s in Stalls) if (s != null && s.Cell == cell) return s; return null; }
 
     /// <summary>A toilet nobody is on and that works, nearest the door.</summary>
@@ -36,7 +46,7 @@ public class Bathroom : MonoBehaviour
         BathroomStall best = null; float least = float.MaxValue;
         foreach (var s in Stalls)
         {
-            if (s == null || s.Broken || s.User != null) continue;
+            if (s == null || s.Broken || s.User != null || s.Boss) continue;
             float d = (s.StandPoint - DoorOutside).sqrMagnitude;
             if (d < least) { least = d; best = s; }
         }
@@ -48,7 +58,7 @@ public class Bathroom : MonoBehaviour
         BathroomSink best = null; float least = float.MaxValue;
         foreach (var s in Sinks)
         {
-            if (s == null || s.User != null) continue;
+            if (s == null || s.User != null || s.Boss) continue;
             float d = (s.StandPoint - near).sqrMagnitude;
             if (d < least) { least = d; best = s; }
         }
@@ -79,6 +89,7 @@ public class Bathroom : MonoBehaviour
         DoorOutside = At(outside); Out = (At(outside) - At(inside)).normalized;
         Middle = (At(new Vector2Int(rect.xMin, rect.yMin)) + At(new Vector2Int(rect.xMax - 1, rect.yMax - 1))) * 0.5f;
         transform.position = Middle;
+        _low = At(new Vector2Int(rect.xMin, rect.yMin)); _high = At(new Vector2Int(rect.xMax - 1, rect.yMax - 1));   // the middle of the walls
 
         foreach (var p in room.pieces)
         {
@@ -89,7 +100,19 @@ public class Bathroom : MonoBehaviour
         }
         if (_shell != null) Destroy(_shell);
         _shell = Tiles(rect, door.Cell, grid, At, room.id);
+        HangUrinals(room, rect, door.Cell, grid, At);
         MessService.RoomBound(this);
+    }
+
+    /// <summary>Urinals come with the room, on wall squares that are still free: one in a dingy bathroom, two in the others.</summary>
+    private void HangUrinals(RoomRecord room, RectInt rect, Vector2Int door, PlacementGrid grid, System.Func<Vector2Int, Vector3> at)
+    {
+        foreach (var u in Urinals) if (u != null) { u.gameObject.SetActive(false); Destroy(u.gameObject); }
+        Urinals.Clear();
+        var taken = new HashSet<Vector2Int>();
+        foreach (var p in room.pieces) if (!RoomRules.IsStructure(p.id)) taken.UnionWith(RoomRules.Cells(p.id, p.Cell, p.rot));
+        foreach (var (cell, turns) in BathroomUrinal.Places(rect, door, (RoomType)room.type, taken.Contains, Tier == BathroomTier.Dingy ? 1 : 2))
+            Urinals.Add(BathroomUrinal.Make(transform, at(cell), turns, Tier));
     }
 
     // ── tiles ─────────────────────────────────────────────────────────────────────────────────────────────

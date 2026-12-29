@@ -146,7 +146,7 @@ public static partial class RoomPieceBuilder
                      (new Vector3(-0.37f, 1.68f, 0.02f), new Vector3(0.05f, 0.84f, 0.04f), "Left"), (new Vector3(0.37f, 1.68f, 0.02f), new Vector3(0.05f, 0.84f, 0.04f), "Right") })
             Part(r, "Rim" + n, at + Vector3.forward * Back, size, rim);
         var sink = r.gameObject.AddComponent<BathroomSink>();
-        sink.stand = Point(r, "Stand", new Vector3(0f, 0f, Back + 0.95f), 180f);
+        sink.stand = Point(r, "Stand", new Vector3(0f, 0f, Back + 0.80f), 180f);   // hands reach the tap from here
         sink.tap = Point(r, "Tap", new Vector3(0f, 1.02f, Back + 0.33f), 0f);
         sink.water = Part(r, "Running", new Vector3(0f, 0.98f, Back + 0.27f), new Vector3(0.035f, 0.26f, 0.035f), Water);
         var block = Point(r, "Block", new Vector3(0f, 0.6f, Back + 0.26f), 0f).gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();

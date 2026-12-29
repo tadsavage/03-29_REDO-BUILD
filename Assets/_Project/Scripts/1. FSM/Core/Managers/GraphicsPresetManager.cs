@@ -159,6 +159,14 @@ public class GraphicsPresetManager : MonoBehaviour
     }
 
     // notify=false for startup/load restores so the toast doesn't linger before the player does anything.
+    /// <summary>The click order of the top bar and the dev overlay: Toaster, Good, Ultra, Toaster.</summary>
+    public void CycleNext() => ApplyPreset(CurrentPreset switch
+    {
+        Preset.Toaster => Preset.Good,
+        Preset.Good => Preset.Ultra,
+        _ => Preset.Toaster,
+    });
+
     public void ApplyPreset(Preset preset, bool notify = true)
     {
         EnsureTables();

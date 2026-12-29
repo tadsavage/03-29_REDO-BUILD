@@ -114,9 +114,10 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _solids.Tick(_body.transform.position);
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
 
-        FollowWalker();
+        bool busy = BathroomUpdate(keyboard);
+        if (!busy) FollowWalker();
         if (KeyBindings.Pressed(GameAction.WalkHelp) && !Blocked()) _help?.Toggle();
-        if (keyboard.fKey.wasPressedThisFrame && !Blocked()) Interact();
+        if (keyboard.fKey.wasPressedThisFrame && !Blocked() && !UseBathroom()) Interact();
         UpdateDoors();
     }
 
@@ -283,7 +284,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         // Applying a graphics preset disables other scene DoF volumes.
         if (_active && _focusOverride != null && !_focusOverride.enabled) _focusOverride.enabled = true;
         if (_active) KeepClipDown();
-        if (_active && !_intro) Duck();
+        if (_active && !_intro && !Busy) Duck();
+        if (_active) BathroomPose();
         if (_active && _intro) IntroArms();
         FollowHelp();
     }
@@ -568,6 +570,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         ClearIntro();
         _help?.Close();
         _help = null;
+        LeaveBathroom();
         _vest?.Destroy();
         _vest = null;
         _active = false;
@@ -621,6 +624,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
 
     private void OnGUI()
     {
+        if (_active && !_intro) DrawPrompt();
         if (!_active || _intro || _view == null || _view.Distance >= FirstPerson) return;
         var old = GUI.color;
         GUI.color = Color.white;

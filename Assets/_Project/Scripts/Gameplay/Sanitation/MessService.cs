@@ -240,9 +240,18 @@ public class MessService : MonoBehaviour
         foreach (var m in s_state.messes) if (m.level == 1 && s_views.TryGetValue(m.id, out var v) && v != null) yield return v.gameObject;
     }
 
-    public static void Sound(string clip, Vector3 at)
+    /// <summary>A sound at a spot. With the boss on foot the camera is a few metres behind the ears: full volume reaches that far then.</summary>
+    public static AudioSource Sound(string clip, Vector3 at) => Sound(Resources.Load<AudioClip>("Bathrooms/" + clip), at, 0.7f);
+
+    public static AudioSource Sound(AudioClip c, Vector3 at, float volume, float near = 1f)
     {
-        var c = Resources.Load<AudioClip>("Bathrooms/" + clip);
-        if (c != null) AudioSource.PlayClipAtPoint(c, at, 0.7f);
+        if (c == null) return null;
+        var go = new GameObject("Bathroom sound " + c.name);
+        go.transform.position = at;
+        var s = go.AddComponent<AudioSource>();
+        s.clip = c; s.volume = volume; s.spatialBlend = 1f; s.minDistance = JumpInPlayer.IsActive ? Mathf.Max(4f, near) : near;
+        s.Play();
+        Destroy(go, c.length + 0.2f);
+        return s;
     }
 }

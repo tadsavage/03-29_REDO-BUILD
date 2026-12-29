@@ -685,14 +685,7 @@ public class DevHudWindow : MonoBehaviour
     private void CyclePreset()
     {
         var mgr = GraphicsPresetManager.Instance;
-        if (mgr == null) return;
-        var next = mgr.CurrentPreset switch
-        {
-            GraphicsPresetManager.Preset.Toaster => GraphicsPresetManager.Preset.Good,
-            GraphicsPresetManager.Preset.Good => GraphicsPresetManager.Preset.Ultra,
-            _ => GraphicsPresetManager.Preset.Toaster,
-        };
-        mgr.ApplyPreset(next);
+        if (mgr != null) mgr.CycleNext();
     }
 
     public void SetCell(int x, int y)

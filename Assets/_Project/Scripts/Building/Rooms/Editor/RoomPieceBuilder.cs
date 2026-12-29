@@ -253,16 +253,22 @@ public static partial class RoomPieceBuilder
             visual.SetParent(r, false);
             visual.localPosition = new Vector3(0, 0, Back + 0.004f);
             // The same placeholder box TimeClock draws on a fixed break room.
-            Box(visual, "ClockBody", new Vector3(0f, 1.18f, 0.07f), new Vector3(0.30f, 0.40f, 0.14f), body);
-            Box(visual, "ClockScreen", new Vector3(0f, 1.26f, 0.142f), new Vector3(0.20f, 0.09f, 0.01f), screen);
-            Box(visual, "ClockSlot", new Vector3(0f, 1.10f, 0.142f), new Vector3(0.16f, 0.025f, 0.01f), screen);
-            Box(visual, "ClockLight", new Vector3(0.10f, 1.34f, 0.15f), new Vector3(0.035f, 0.035f, 0.025f), red);
+            ClockPart(visual, "ClockBody", new Vector3(0f, 1.18f, 0.07f), new Vector3(0.30f, 0.40f, 0.14f), body);
+            ClockPart(visual, "ClockScreen", new Vector3(0f, 1.26f, 0.142f), new Vector3(0.20f, 0.09f, 0.01f), screen);
+            ClockPart(visual, "ClockSlot", new Vector3(0f, 1.10f, 0.142f), new Vector3(0.16f, 0.025f, 0.01f), screen);
+            ClockPart(visual, "ClockLight", new Vector3(0.10f, 1.34f, 0.15f), new Vector3(0.035f, 0.035f, 0.025f), red);
             var stand = new GameObject("Stand").transform;
             stand.SetParent(r, false);
             stand.localPosition = new Vector3(0, 0, Back + 0.65f);
             stand.localRotation = Quaternion.LookRotation(Vector3.right);   // the line runs along the wall
             r.gameObject.AddComponent<TimeClock>().mounts = new[] { new TimeClock.Mount { visual = visual, stand = stand } };
         }, fit: true);
+    }
+
+    static void ClockPart(Transform parent, string name, Vector3 pos, Vector3 size, Material material)
+    {
+        (pos, size) = TimeClock.Scaled(pos, size);
+        Box(parent, name, pos, size, material);
     }
 
     static Material Mat(string name, Color c)

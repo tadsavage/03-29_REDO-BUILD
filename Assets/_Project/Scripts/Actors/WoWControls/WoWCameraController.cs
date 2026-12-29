@@ -72,7 +72,7 @@ namespace WoWControls
         public Transform Target => target;
         /// <summary>How far back the player has zoomed, whether or not something is in the way.</summary>
         public float WantedDistance => _wanted;
-        public float PivotHeight => pivotHeight;
+        public float PivotHeight { get => pivotHeight; set => pivotHeight = value; }
         /// <summary>Metres the character's head is down now (ducking): what the camera looks at goes down with it.</summary>
         public float PivotDrop { get; set; }
         /// <summary>A mouse button is turning the camera now.</summary>

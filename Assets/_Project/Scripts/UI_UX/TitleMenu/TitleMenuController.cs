@@ -242,7 +242,7 @@ namespace GameCore.TitleMenu
             {
                 [MainMenuFlowController.Continue] = ContinueShift, [MainMenuFlowController.New] = OpenCareer, [MainMenuFlowController.Load] = OpenLoad,
                 [MainMenuFlowController.Sandbox] = OpenSandbox, [MainMenuFlowController.Tutorial] = OpenTutorial, [MainMenuFlowController.Avatar] = OpenAvatarCreator,
-                [MainMenuFlowController.Settings] = OpenSettings, [MainMenuFlowController.Quit] = OpenQuit,
+                [MainMenuFlowController.Settings] = OpenSettings, [MainMenuFlowController.Credits] = OpenCredits, [MainMenuFlowController.Quit] = OpenQuit,
             };
             bool hasManager = _manager != null;
             foreach (string id in MainMenuFlowController.Rows(hasManager))
@@ -275,6 +275,36 @@ namespace GameCore.TitleMenu
             AddBack(s);
             ShowPanel(s);
             Select(s, s.items.IndexOf(enter), false);
+        }
+
+        // ── Credits: a new line = one AddRow ──────────────────────────────────────────────
+        private void OpenCredits()
+        {
+            var s = OpenPanel("credits", "CREDITS", "TIME CARDS · ALL SHIFTS", null, null, "clipboard");
+            AddSection(s, "SOUND");
+            var star = AddRow(s, "Fart Noises by Mr Savage", "Performed live, by mouth. Click for a sample.", null, true);      // his words, exactly (2026-12-28)
+            star.activate = PlayFart;
+            AddRow(s, "Loudspeaker and Tug's voice", null, "Mr Savage");
+            AddSection(s, "THE GAME");
+            AddRow(s, "Idea and direction", null, "Mr Savage");
+            AddRow(s, "Concept, Game Design Consult", null, "Big Suze");
+            AddSection(s, "WITH ART AND SOUND FROM");
+            AddRow(s, "Synty Studios", null, "");
+            AddRow(s, "polyperfect", null, "");
+            AddRow(s, "Kenney", null, "kenney.nl");
+            AddRow(s, "Adobe Mixamo", null, "");
+            AddBack(s);
+            ShowPanel(s);
+            Select(s, s.items.IndexOf(star), false);
+        }
+
+        private void PlayFart()
+        {
+            var all = Resources.LoadAll<AudioClip>(SeatNoises.Folder);
+            if (_sfx == null || all.Length == 0) return;
+            _sfx.Stop();      // one at a time
+            _sfx.pitch = 1f;
+            _sfx.PlayOneShot(all[UnityEngine.Random.Range(0, all.Length)], SfxLevel);
         }
 
         private void EnterTugsWarehouse()

@@ -146,6 +146,33 @@ public class BathroomService : MonoBehaviour
         while (!v.part.There) yield return null;
     }
 
+    /// <summary>"There" is anywhere within a metre of the spot (<see cref="CrewStage"/>): too far for a sink. The last steps, onto the spot itself, then round to look.</summary>
+    private static IEnumerator ArriveAt(Visit v, Vector3 to, System.Func<Vector3> look)
+    {
+        yield return Arrive(v, to, null);
+        var agent = v.e.GetComponent<UnityEngine.AI.NavMeshAgent>();
+        var body = v.e.transform;
+        float stop = agent != null ? agent.stoppingDistance : 0f;
+        Vector3 Gap() { var g = to - body.position; g.y = 0f; return g; }
+        bool walks = agent != null && agent.isActiveAndEnabled && agent.isOnNavMesh;
+        if (walks) { agent.stoppingDistance = 0f; agent.SetDestination(to); }
+        for (float t = 0f; walks && t < 2.5f && Gap().sqrMagnitude > 0.12f * 0.12f; t += Time.deltaTime)
+        {
+            var way = agent.velocity; way.y = 0f;
+            if (way.sqrMagnitude > 0.04f) body.rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(way), 400f * Time.deltaTime);
+            yield return null;
+        }
+        if (agent != null) agent.stoppingDistance = stop;
+        CrewStage.StandStill(v.e);
+        v.part.look = look;
+        for (float t = 0f; walks && t < 0.6f && agent.isOnNavMesh && Gap().sqrMagnitude > 0.02f * 0.02f; t += Time.deltaTime)
+        {
+            agent.velocity = Vector3.zero;
+            agent.Move(Vector3.ClampMagnitude(Gap(), 0.7f * Time.deltaTime));
+            yield return null;
+        }
+    }
+
     private IEnumerator Go(Visit v)
     {
         var b = v.bath; var e = v.e;
@@ -180,13 +207,22 @@ public class BathroomService : MonoBehaviour
 
         var stall = v.stall;
         v.part.what = "In the bathroom";
-        yield return Arrive(v, stall.StandPoint, () => 2f * stall.StandPoint - stall.Bowl);   // back to the bowl
+        stall.Shut = false;                       // the boss may have left it shut
+        yield return ArriveAt(v, stall.StandPoint, () => 2f * stall.StandPoint - stall.Bowl);   // back to the bowl
         if (b.Tier == BathroomTier.Executive && b.Stand != null) b.Stand.Say(SanitationLines.Pick(SanitationLines.AttendantOffer));
         yield return new WaitForSeconds(0.6f);
         BreakActivity.For(e).SitAcross(stall.seat);
         yield return new WaitForSeconds(1.2f);
         stall.Shut = true;
         yield return new WaitForSeconds(Random.Range(BathroomRules.SitMin, BathroomRules.SitMax));
+        // the grand finale, then the flush
+        var farts = System.Array.FindAll(Resources.LoadAll<AudioClip>(SeatNoises.Folder), c => SeatNoises.ForCrew(c.name, c.length));
+        if (farts.Length > 0)
+        {
+            var fart = farts[Random.Range(0, farts.Length)];
+            MessService.Sound(fart, stall.Bowl, SeatNoises.Volume(2, Random.value), 5f);
+            for (float t = 0f; t < fart.length + 0.4f; t += Time.timeScale > 0f ? Time.unscaledDeltaTime : 0f) yield return null;   // sounds do not play faster at 5x
+        }
         bool clogs = Random.value < BathroomRules.ClogChance(b.Tier) * TraitEffects.Clogs(e.Record);
         MessService.Sound("Flush", stall.Bowl);
         stall.Shut = false;
@@ -202,9 +238,10 @@ public class BathroomService : MonoBehaviour
             if (v.sink != null)
             {
                 var sink = v.sink; sink.User = e;
-                yield return Arrive(v, sink.StandPoint, () => sink.transform.position - sink.transform.forward);
-                sink.Run(true); ToolHands.For(e).Wash(sink.tap); MessService.Sound("Water", sink.StandPoint);
-                yield return new WaitForSeconds(BathroomRules.WashSeconds);
+                yield return ArriveAt(v, sink.StandPoint, () => sink.transform.position - sink.transform.forward);
+                bool AtSink() { var g = sink.StandPoint - e.transform.position; g.y = 0f; return g.sqrMagnitude < 0.5f * 0.5f; }
+                if (AtSink()) { sink.Run(true); ToolHands.For(e).Wash(sink.tap); MessService.Sound("Water", sink.StandPoint); }
+                for (float t = 0f; t < BathroomRules.WashSeconds && AtSink(); t += Time.deltaTime) yield return null;   // never washing in thin air
                 LeaveSink(v);
             }
         }

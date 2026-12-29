@@ -81,6 +81,12 @@
                             <ui:Label text="SETTINGS" class="tm-item__label" picking-mode="Ignore" />
                         </ui:VisualElement>
                     </ui:VisualElement>
+                    <ui:VisualElement name="btn-credits" class="tm-item">
+                        <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
+                        <ui:VisualElement class="tm-item__content" picking-mode="Ignore">
+                            <ui:Label text="CREDITS" class="tm-item__label" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
                     <ui:VisualElement name="btn-quit" class="tm-item">
                         <ui:VisualElement class="tm-item__bar" picking-mode="Ignore" />
                         <ui:VisualElement class="tm-item__content" picking-mode="Ignore">

@@ -17,6 +17,19 @@ public class TimeClock : MonoBehaviour
 {
     public const float Spacing = 0.85f;        // metres between people in the line
     public const float PunchSeconds = 5f;      // REAL seconds at the clock (Mr Savage, 2026-12-15); the timer stands still while paused
+    public const float Size = 3f;              // depth: three times the first box (Mr Savage, 2026-12-28)
+    public const float Wide = 2.25f;           // width: a quarter narrower than Size (Mr Savage, same day)
+    public const float Tall = 1.5f;            // height: half of that, three times was too tall (Mr Savage, same day)
+    private const float SlotHeight = 1.10f;    // the box grows around the card slot, which stays at hand height
+    private const float FaceOut = 0.14f * Size;   // how far the clock's face stands out from the wall
+
+    /// <summary>Where a part of the clock goes and how big it is, from its numbers on the first, small box.</summary>
+    public static (Vector3 pos, Vector3 size) Scaled(Vector3 pos, Vector3 size)
+    {
+        bool square = Mathf.Approximately(size.x, size.y);   // the little lamp stays square
+        return (new Vector3(pos.x * Wide, SlotHeight + (pos.y - SlotHeight) * Tall, pos.z * Size),
+                new Vector3(size.x * Wide, square ? size.y * Wide : size.y * Tall, size.z * Size));
+    }
 
     [System.Serializable]
     public class Mount
@@ -69,6 +82,7 @@ public class TimeClock : MonoBehaviour
 
     private static Renderer Part(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
     {
+        (pos, size) = Scaled(pos, size);
         var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
         go.name = name;
         var col = go.GetComponent<Collider>();
@@ -285,8 +299,8 @@ public class TimeClock : MonoBehaviour
             if (d < 0.01f) return FrontSpot;
             toward /= d;
             Vector3 right = Vector3.Cross(Vector3.up, toward);
-            // wanted: the face of the clock (0.14 m out from the wall) 0.46 m in front of the hips
-            float step = Mathf.Clamp(d - 0.14f - 0.46f, -0.2f, 0.25f);
+            // wanted: the face of the clock 0.46 m in front of the hips
+            float step = Mathf.Clamp(d - FaceOut - 0.46f, -0.2f, 0.25f);
             return m.stand.position + toward * step + right * 0.12f;
         }
     }

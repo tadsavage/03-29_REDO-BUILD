@@ -7,6 +7,13 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-28: TIME CLOCK 3x DEEP, 2.25x WIDE, 1.5x TALL - compiled, seen in Play (drag-out break room), NOT committed
+
+- `TimeClock.Size` / `Wide` / `Tall` set the box; `TimeClock.Scaled` maps every part. `RoomClock.prefab` and its SO (`objHeight` 1.52) hold the baked numbers: change both together. Title menu clock is a separate prop, unchanged. NOT seen: somebody punching in at it, the old fixed break room.
+## 2026-12-28: FPS BOX SHOWS THE GRAPHICS PROFILE, CLICK SWITCHES IT - compiled, seen in Play, NOT committed
+
+- Profile name in small letters under the FPS number (`TopBarUI.BuildFps`). Click = Toaster -> Good -> Ultra (`GraphicsPresetManager.CycleNext`, the dev overlay uses it too). Clicked by command, not with a real mouse.
+
 ## 2026-12-28: THE TOAST IS A CLIPBOARD - compiled 0 errors, EditMode 994/994, seen in Play, committed
 
 - Drops from the top onto a nail under the top bar, jerks, swings 8 degrees and less each time, still after 2.8 s, is pulled up again. `UI_UX/Toast.cs` (same `UIToast.Show`), motion `ClipboardMotion` (tested), pictures `python Art/Tools/toast_clipboard.py` -> `Resources/Toast/`. A new message while it hangs changes the paper and knocks it. Size = `Big` in `Toast.cs`; it also turns faintly about its upright axis (`ClipboardMotion.Turn`, drawn in perspective by `DrawBoard`).
@@ -23,6 +30,17 @@
 - Roof pools: `RoofPools` (where, shape; tested), `WarehouseDirt.Pools`, `Look/RoofWater.shader`. One per about 110 squares, never under accessories, units, skylights or ladders (`RoofDecor.Taken`). They dry up as reputation grows; at most two tyres a roof, gone at 60% clean. Hidden with the roof.
 - Same day, his next wish: roof fixtures and floor lines too. Cooling units, skylights, roof ladders, vents and the caps on the roof's edge = `WarehouseDirt.Fixtures.cs` (drawn over their own meshes with `Look/Wear.shader`, `_Fades` 1; strengths `MetalWorn / GlassWorn / CapWorn`). Floor: `TugLook.FloorLook(id)` = which items (lanes 32, 33, 35 dusty with rubbed paint, tiles like the floor, barriers / fences / stairs / charger rusty; tested): a new floor or barrier item needs its id there. Lane names, lamps and pipe labels stay readable; spotless at reputation 300. EditMode 971/971. Seen in Play (test pieces by command): dirty, clean, roof see-through and hidden. About 1 ms a frame in the Editor (one run). NOT seen: a roof ladder, stairs, concrete steps. Left clean: racks (cobwebs only), the second floor deck, lights.
 - NOT seen: a machine with only its PM late, a real repair by a mechanic (cleaned by command), pools beside a skylight or cooling unit, frame time, night, a standalone build.
+
+## 2026-12-28: BATHROOMS IN V (doors, toilets, urinals, washing with F), GOSSIP ABOUT THE BOSS'S HANDS, CLOSER TO THE SINKS - compiled 0 errors, EditMode 993/993, seen in Play, NOT committed
+
+- Sinks: "there" in `CrewStage` means within 1.1 m, so people washed from afar. `BathroomService.ArriveAt` walks the last steps onto the spot; the spot is 15 cm nearer (prefabs and `RoomPieceBuilder`). Measured: 24 cm from the basin, facing it. Whoever is not at the sink does not wash.
+- V: `Actors/JumpInPlayer.Bathroom.cs` = the line on screen ("F Sit down"), sitting, peeing, washing, knocking on an occupied stall. Shut stall doors are solid (`StallDoors`). Works while paused. The crew does not take a stall or sink the boss is at (`Boss`).
+- Urinals: `BathroomUrinal`, made in code when a bathroom is bound: 1 in a dingy one, up to 2 in the others, on free wall squares, never saved, free of charge, old bathrooms too. Only the boss uses them.
+- Gossip: `BossHandsRules` (numbers, lines; tested; a new joke = one line), `BossHands` (who sees it, spreading, remarks), saved in `SanitationState.boss`. Lasts 2 game days or until somebody sees the boss wash. Talk only, no morale. Off in HAL blocks.
+- CREDITS: title menu > CREDITS (`TitleMenuController.OpenCredits`, a new line = one `AddRow`): his farts (click = a sample), Big Suze "Concept, Game Design Consult", the art and sound makers. Compiled, EditMode 993/993, the page not yet seen on screen.
+- FART NOISES BY MR SAVAGE (credit him with exactly these words): his four recordings `Audio/Fart_*.m4a`, cut, slowed and made louder by `Audio/Tools/fart_audio.py` -> `Resources/Bathrooms/Farts/`. The game plays whatever clips are in that folder; `Boss...` = with his voice, never the crew. `SeatNoises` (tested) = order, volume, pauses. The boss: from 0.7 s after sitting down until they get up. The crew: one right before the flush. Do not even out the volume faster than about 0.16 s in that script: it kills the flutter and leaves hiss.
+- Sounds: `python Art/Tools/bathroom_boss_sounds.py` -> `Resources/Bathrooms/`. The Synty stall, seat and sink models have Read/Write on now, or the whole stall is one solid box in V.
+- Seen in Play: Mr Savage used it himself with real keys (wash, sit, flush, doors; caught twice, 18 people knew within minutes, so `SpreadChance` went from 0.35 to 0.12, not watched since). NOT seen: forgiven after washing, knocking, the remarks on screen, a dingy or modern bathroom, upstairs, save + load of the gossip (tested as text only), 4:3, a standalone build; sounds not heard by ear.
 
 ## 2026-12-28: V MODE WALKS, SHIFT RUNS, CONTROLS CARD (H) - compiled 0 errors, EditMode 985/985, seen in Play, committed
 
