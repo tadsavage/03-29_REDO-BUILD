@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## 2026-12-29: PRODUCE KEEPS 32 TO 41 F - EditMode passed, a frozen pallet and its card seen in Play
+
+- `Core/Inventory/ColdChain.cs` = every number (tested): 36 ideal, 4 game hours outside on one side = lost. Time adds up per pallet (`PalletMasterRecord.WarmHours / ColdHours`, saved), never given back, counted every 10 game min in `SpoilageService.CheckColdChain`. Not on trucks. A spot with no cooled room is 75 F.
+- Too warm = the usual green rot. Too cold = blue cases and ice (`RotFx.Freeze`), no smell. Pallet card says why. Only Produce (`ColdChain.Needs`).
+- A tint on a pallet must be re-applied: `PalletLoadBatcher` builds a new combined mesh later (that also left burnt pallets untinted).
+- Not covered: cases picked onto a selector's pallet; a staged order's pallet turns only once it is no longer order freight. NOT seen: the clock running it for real, the warm case on a produce card, the alert before it is lost.
+
 ## 2026-12-29: CLIPBOARD: 7 SECONDS, PLUCKED BY A CLICK, LOOSE SHEETS, RED AND BLACK MARKER - compiled, EditMode 1031/1031, seen in Play, committed
 
 - Every toast hangs 7 s (`UIToast.Stay`); the `duration` argument of `Show` is ignored now. A click drops it off the screen and 3 sheets flutter away (`ClipboardMotion.Pluck / Flutter`, tested). A message that comes while it falls gets a new drop afterwards.

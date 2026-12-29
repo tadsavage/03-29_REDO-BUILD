@@ -121,3 +121,6 @@ Case prefabs are painted by code into one shared atlas and material (`Resources/
 
 ## Cold storage (2026-12-24)
 `CoolingService` saves up cold time per pallet and pushes `ExpirationDayNumber` back one day for each full day earned (36 F = one extra day per day, nothing from 60 F up). Rotten and undated stock gets nothing. `CoolingService.IsCold(position)` tells whether a spot is in a cold room.
+
+## Produce temperature (2026-12-29)
+`ColdChain` (32 to 41 F, 4 game hours outside = lost). Hours per pallet on the record and in the save; `SpoilageService.CheckColdChain` counts them from the cooling clock. Frozen = `SpoilageService.IsFrozen`. Off in HAL blocks.

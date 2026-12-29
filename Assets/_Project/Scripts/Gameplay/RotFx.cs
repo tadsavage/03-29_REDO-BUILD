@@ -20,6 +20,7 @@ public class RotFx : MonoBehaviour
     private GameObject _puddle;
     private float _next;
     private Mesh _mesh, _puddleMesh;
+    private MaterialPropertyBlock _tint;   // burnt black, or frozen blue
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_all.Clear(); s_slime = s_sludge = s_cloud = s_ice = null; s_root = null; }
@@ -44,6 +45,7 @@ public class RotFx : MonoBehaviour
         if (Time.unscaledTime < _next) return;
         _next = Time.unscaledTime + 1f;
         if (!SpoilageService.IsRotten(_palletId)) { Destroy(gameObject); return; }
+        Paint();                       // the load is combined into one new mesh after a while, and that one needs it too
         // A puddle belongs on a floor: not in the air under a rack beam or on forks.
         if (_puddle != null) _puddle.SetActive(_pallet.position.y < 1.5f && PalletLifecycleResolver.IsAtRest(_pallet));
     }
@@ -141,12 +143,23 @@ public class RotFx : MonoBehaviour
         flies.Play();
     }
 
+    private void Tint(Color colour)
+    {
+        _tint = new MaterialPropertyBlock();
+        _tint.SetColor("_BaseColor", colour);
+        Paint();
+    }
+
+    private void Paint()
+    {
+        if (_tint == null) return;
+        foreach (var r in _pallet.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(_tint);
+    }
+
     /// <summary>Burnt stock: everything on the pallet is black, and a thread of smoke still comes off it. No slime, no flies.</summary>
     private void Burn(Bounds box)
     {
-        var block = new MaterialPropertyBlock();
-        block.SetColor("_BaseColor", new Color(0.05f, 0.046f, 0.043f));
-        foreach (var r in _pallet.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(block);
+        Tint(new Color(0.05f, 0.046f, 0.043f));
         var smoke = DustPuff.Make("Smoulder", transform);
         if (smoke == null) return;
         if (s_cloud == null) s_cloud = smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial;
@@ -164,9 +177,7 @@ public class RotFx : MonoBehaviour
     /// <summary>Freezer rot: everything on the pallet turns blue, with a crust of ice on top and icicles off the sides. No slime, no smell.</summary>
     private void Freeze(Bounds box, System.Random rng)
     {
-        var block = new MaterialPropertyBlock();
-        block.SetColor("_BaseColor", new Color(0.22f, 0.45f, 1f));
-        foreach (var r in _pallet.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(block);
+        Tint(new Color(0.22f, 0.45f, 1f));
         if (s_ice == null)
         {
             s_ice = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "FreezerIce" };
