@@ -1147,8 +1147,13 @@ public class EmployeePhotoBooth : MonoBehaviour
             // the clear proved unreliable here (some renders kept the booth wall's colour whatever it was set to).
             cam.backgroundColor = bg;
             SetMatte(matte, null, bg);
-            cam.Render();
+            // Both shots go into the same target and URP does not clear its depth for a hand-made render (see
+            // LiveRender). Stale depth from the shot before punched dotted holes in the person in the built player.
             RenderTexture prevActive = RenderTexture.active;
+            RenderTexture.active = rt;
+            GL.Clear(true, true, bg);
+            RenderTexture.active = prevActive;
+            cam.Render();
             RenderTexture.active = rt;
             grab.ReadPixels(new Rect(0, 0, StillWork, StillWork), 0, 0);
             RenderTexture.active = prevActive;
