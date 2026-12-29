@@ -1,0 +1,39 @@
+using NUnit.Framework;
+using UnityEngine;
+
+public class ClipboardMotionTests
+{
+    const float Catch = ClipboardMotion.DropTime, Still = ClipboardMotion.DropTime + ClipboardMotion.SwingTime;
+
+    [Test] public void FallsFromTheTopAndIsCaught()
+    {
+        Assert.AreEqual(-500f, ClipboardMotion.Drop(0f, 500f), 0.01f);
+        Assert.Less(ClipboardMotion.Drop(Catch * 0.5f, 500f), -300f);
+        Assert.AreEqual(0f, ClipboardMotion.Drop(Catch, 500f), 0.01f);
+        Assert.Greater(ClipboardMotion.Drop(Catch + 0.04f, 500f), 8f, "jerks below the nail");
+    }
+
+    [Test] public void NoJumpAnywhere()
+    {
+        for (float t = 0f; t < Still + 0.2f; t += 0.002f)
+        {
+            Assert.Less(Mathf.Abs(ClipboardMotion.Tilt(t + 0.002f) - ClipboardMotion.Tilt(t)), 0.3f, $"tilt at {t}");
+            Assert.Less(Mathf.Abs(ClipboardMotion.Drop(t + 0.002f, 500f) - ClipboardMotion.Drop(t, 500f)), 7f, $"drop at {t}");
+            Assert.Less(Mathf.Abs(ClipboardMotion.Turn(t + 0.002f) - ClipboardMotion.Turn(t)), 0.3f, $"turn at {t}");
+            Assert.Less(Mathf.Abs(ClipboardMotion.Turn(t)), 17f, "only faintly");
+        }
+    }
+
+    [Test] public void SwingsBothWaysLessEveryTimeThenStops()
+    {
+        float left = 0f, right = 0f, late = 0f;
+        for (float s = 0f; s < ClipboardMotion.SwingTime; s += 0.01f)
+        {
+            float a = ClipboardMotion.Swing(s);
+            left = Mathf.Min(left, a); right = Mathf.Max(right, a);
+            if (s > 1.9f) late = Mathf.Max(late, Mathf.Abs(a));
+        }
+        Assert.Less(left, -5f); Assert.Greater(right, 3f); Assert.Less(late, 1.5f);
+        Assert.AreEqual(0f, ClipboardMotion.Tilt(Still)); Assert.AreEqual(0f, ClipboardMotion.Drop(Still, 500f)); Assert.AreEqual(0f, ClipboardMotion.Turn(Still));
+    }
+}

@@ -7,6 +7,12 @@
 - **On hold (his call):** real physics (ragdolls, blood, hitting racks and product, equipment damage, maintenance shop). A month-size project of its own. After the people systems the next big job is the tutorial.
 - First ask him for his bug list from the block he meant to play tonight; anything that stops orders from shipping comes first.
 
+## 2026-12-28: THE TOAST IS A CLIPBOARD - compiled 0 errors, EditMode 993/993, seen in Play, committed
+
+- Drops from the top onto a nail under the top bar, jerks, swings 8 degrees and less each time, still after 2.8 s, is pulled up again. `UI_UX/Toast.cs` (same `UIToast.Show`), motion `ClipboardMotion` (tested), pictures `python Art/Tools/toast_clipboard.py` -> `Resources/Toast/`. A new message while it hangs changes the paper and knocks it. Size = `Big` in `Toast.cs`; it also turns faintly about its upright axis (`ClipboardMotion.Turn`, drawn in perspective by `DrawBoard`).
+- Font = `MarkerFont` in `Toast.cs` (Permanent Marker, Google Fonts, Apache 2.0, license in `Fonts/PermanentMarker/`); writing shrinks from 45 to 17 px until it fits. Colour tags are stripped. Its document is a ROOT object now, so it is above every window.
+- `TopHUD/Toast.uss / .uxml` are unused. NOT seen: a real F5, 4:3, with somebody in V, a standalone build.
+
 ## 2026-12-28: RUST ON DOORS AND WINDOW WALLS, DIRTY MACHINES, RAINWATER ON THE ROOF - compiled 0 errors, EditMode 971/971, seen in Play, committed
 
 - Every wall and door piece wears the same rust and dirt, inside and out, and cleans up with reputation. What a part gets = `TugLook.PartLook`; dirt along the foot = `WarehouseDirt.Feet(id)` (both tested): a new wall or door item needs its id there. Rust picture `Look/TugWear.png` + `Look/Wear.hlsl`, shared by doors and machines.
