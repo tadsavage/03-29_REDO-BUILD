@@ -59,6 +59,10 @@ public static class ClipboardMotion
     // The last bit is eased out, so it never stops with a snap.
     static float Rest(float s) { float r = Mathf.InverseLerp(SwingTime, SwingTime * 0.6f, s); return r * r * (3f - 2f * r); }
 
+    /// <summary>Degrees the writing runs, by how many letters there are; below 0 = uphill to the right. A few words get dashed off
+    /// on a slant, like a right-handed person does; a long note has to be nearly level to fit.</summary>
+    public static float WritingAngle(int letters) => letters <= 32 ? -11f : letters <= 70 ? -7f : -2f;
+
     /// <summary>Panel pixels below where it hangs while it is pulled away again.</summary>
     public static float Leave(float s, float height) { float x = Mathf.Clamp01(s / LeaveTime); return -height * x * x; }
 }

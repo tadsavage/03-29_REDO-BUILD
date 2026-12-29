@@ -13,6 +13,13 @@ public class ClipboardMotionTests
         Assert.Greater(ClipboardMotion.Drop(Catch + 0.04f, 500f), 8f, "jerks below the nail");
     }
 
+    [Test] public void ShortNotesRunUphill()
+    {
+        Assert.Less(ClipboardMotion.WritingAngle("Quick-save successful".Length), -8f);
+        Assert.Less(ClipboardMotion.WritingAngle(200), 0f);
+        Assert.Greater(ClipboardMotion.WritingAngle(200), -4f);
+    }
+
     [Test] public void NoJumpAnywhere()
     {
         for (float t = 0f; t < Still + 0.2f; t += 0.002f)

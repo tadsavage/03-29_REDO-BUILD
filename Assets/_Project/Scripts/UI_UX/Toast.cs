@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.UIElements;
+using GameCore.TitleMenu;
 
 /// <summary>
 /// The toast: a clipboard with the message written on it in marker. It drops in from the top under the top bar, the nail catches it
@@ -17,9 +18,12 @@ public class UIToast : MonoBehaviour
     private const float Big = 1.25f;                        // the one number for its size (Mr Savage: 25% bigger than the first one)
     private const float BoardW = 280f * Big, BoardH = 380f * Big;
     private const float HoleX = 140f * Big, HoleY = 22f * Big;          // the hole it hangs by
-    private const float PaperX = 32f * Big, PaperY = 78f * Big, PaperW = 216f * Big, PaperH = 262f * Big;   // where there is room to write
+    private const float PaperX = 48f * Big, PaperY = 82f * Big, PaperW = 184f * Big, PaperH = 240f * Big;   // the paper: where there is room to write
     private const float NailSize = 24f * Big, NailGap = 24f * Big;      // the nail sits this far under the top bar
-    private const int MaxFont = 45, MinFont = 17;
+    private const int MaxFont = 45, MinFont = 15;
+    // the strip of masking tape on the clip, drawn into the picture: its middle, and the room to write the owner's name
+    private const float TapeX = 140f * Big, TapeY = 54f * Big, TapeW = 52f * Big, TapeH = 28f * Big;
+    private const int MaxNameFont = 30;
     private const float EyeDistance = 1000f;                // nearer = more perspective when it turns
     private const float Thick = 12f;                        // of the board, seen from the side
     private const string MarkerFont = "Resource_Fonts/PermanentMarker-Regular";
@@ -28,7 +32,7 @@ public class UIToast : MonoBehaviour
     private enum Phase { Gone, Hanging, Leaving }
 
     private static VisualElement _board, _nail, _topBar;
-    private static Label _text, _ruler;     // _ruler is never seen: it stays at MaxFont and is only there to measure with
+    private static Label _text, _name, _ruler;     // _ruler is never seen: it stays at MaxFont and is only there to measure with
     private static GameObject _layer;
     private static Phase _phase;
     private static float _timer;            // seconds left on screen
@@ -78,7 +82,11 @@ public class UIToast : MonoBehaviour
 
         _text = Writing(_board);
         _text.style.left = PaperX; _text.style.top = PaperY; _text.style.width = PaperW; _text.style.height = PaperH;
-        _text.style.rotate = new Rotate(-1.5f);     // nobody writes dead straight
+
+        _name = Writing(_board);        // whose clipboard it is
+        _name.style.left = TapeX - TapeW * 0.5f; _name.style.top = TapeY - TapeH * 0.5f; _name.style.width = TapeW; _name.style.height = TapeH;
+        _name.style.whiteSpace = WhiteSpace.NoWrap;
+        _name.style.rotate = new Rotate(-2f);   // as crooked as the tape
 
         _nail = Box(root, NailSize, NailSize);
         _nail.style.backgroundImage = Resources.Load<Texture2D>("Toast/ClipboardNail");
@@ -163,7 +171,7 @@ public class UIToast : MonoBehaviour
     private void OnDestroy()
     {
         if (_layer != null) Destroy(_layer);
-        _layer = null; _board = _nail = _topBar = null; _text = _ruler = null;
+        _layer = null; _board = _nail = _topBar = null; _text = _name = _ruler = null;
         _phase = Phase.Gone;
     }
 
@@ -177,7 +185,16 @@ public class UIToast : MonoBehaviour
 
         string plain = Regex.Replace(msg, "</?(color|b|i|u|s|size|link|a|mark|alpha)\\b[^>]*>", "", RegexOptions.IgnoreCase);   // colours are for dark windows, not for paper
         _text.text = plain;
-        _text.style.fontSize = FontFor(plain);
+        // Written uphill (nobody writes like a robot), so the block of writing is kept small enough to stay on the paper when turned.
+        float angle = ClipboardMotion.WritingAngle(plain.Length);
+        float tilted = Mathf.Abs(Mathf.Sin(angle * Mathf.Deg2Rad));
+        float wide = PaperW * (1f - tilted * 0.7f), high = PaperH - wide * tilted;
+        _text.style.left = PaperX + (PaperW - wide) * 0.5f; _text.style.width = wide;
+        _text.style.top = PaperY + (PaperH - high) * 0.5f; _text.style.height = high;
+        _text.style.rotate = new Rotate(angle);
+        _text.style.fontSize = FontFor(plain, wide, high);
+        _name.text = CompanyBrand.Owner();      // asked every time: a new career can change it
+        _name.style.fontSize = NameFont(_name.text);
 
         // Real seconds, never scaled by the game speed: it has to work while paused, which is when the quick-save toast fires.
         float stay = duration * ToastDurationScale;
@@ -194,8 +211,15 @@ public class UIToast : MonoBehaviour
         Pose();
     }
 
+    private static int NameFont(string name)
+    {
+        if (float.IsNaN(_ruler.layout.width)) return name.Length <= 4 ? 26 : 14;
+        float w = _ruler.MeasureTextSize(name, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x;
+        return w <= 0f ? MaxNameFont : Mathf.Min(MaxNameFont, Mathf.FloorToInt(MaxFont * TapeW / w));
+    }
+
     /// <summary>The biggest size at which the whole message fits on the paper.</summary>
-    private static int FontFor(string msg)
+    private static int FontFor(string msg, float wide, float high)
     {
         if (float.IsNaN(_ruler.layout.width)) return msg.Length < 60 ? 32 : msg.Length < 140 ? 25 : 18;   // first frame, nothing to measure with yet
         float word = 0f;
@@ -203,8 +227,8 @@ public class UIToast : MonoBehaviour
             word = Mathf.Max(word, _ruler.MeasureTextSize(w, 0f, VisualElement.MeasureMode.Undefined, 0f, VisualElement.MeasureMode.Undefined).x);
         for (int size = MaxFont; size > MinFont; size--)
         {
-            float k = size / (float)MaxFont, room = (PaperW - 4f) / k;
-            if (word <= room && _ruler.MeasureTextSize(msg, room, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y * k <= PaperH) return size;
+            float k = size / (float)MaxFont, room = (wide - 4f) / k;
+            if (word <= room && _ruler.MeasureTextSize(msg, room, VisualElement.MeasureMode.Exactly, 0f, VisualElement.MeasureMode.Undefined).y * k <= high) return size;
         }
         return MinFont;
     }
@@ -237,7 +261,7 @@ public class UIToast : MonoBehaviour
         float turn = ClipboardMotion.Turn(_clock);
         if (turn == _turn) return;
         _turn = turn;
-        _text.style.scale = new Scale(new Vector3(Mathf.Cos(turn * Mathf.Deg2Rad), 1f, 1f));     // the writing turns along
+        _text.style.scale = _name.style.scale = new Scale(new Vector3(Mathf.Cos(turn * Mathf.Deg2Rad), 1f, 1f));     // the writing turns along
         _board.MarkDirtyRepaint();
     }
 
