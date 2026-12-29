@@ -685,7 +685,7 @@ public class DevHudWindow : MonoBehaviour
     private void CyclePreset()
     {
         var mgr = GraphicsPresetManager.Instance;
-        if (mgr != null) mgr.CycleNext();
+        if (mgr != null) mgr.CycleByPlayer();
     }
 
     public void SetCell(int x, int y)

@@ -127,6 +127,15 @@ namespace GameCore.Actors
             return s_lanes.Count > 0 && LaneAt(new Vector2(p.x, p.z), 0.3f) >= 0;
         }
 
+        /// <summary>For the porter's rounds: how many lanes there are, which one a point is in (-1 = none), and a lane's two ends.</summary>
+        public static int Count { get { EnsureBuilt(); return s_lanes.Count; } }
+        public static int AisleAt(Vector3 p) { EnsureBuilt(); return LaneAt(new Vector2(p.x, p.z), 0.3f); }
+        public static (Vector3 low, Vector3 high) Ends(int lane, float y)
+        {
+            var l = s_lanes[lane]; var a = LanePoint(l, l.Min + 1f); var b = LanePoint(l, l.Max - 1f);
+            return (new Vector3(a.x, y, a.y), new Vector3(b.x, y, b.y));
+        }
+
         private static Vector2 LanePoint(Lane l, float along) => l.Dir * along + l.Perp * l.PerpAt;
 
         /// <summary>

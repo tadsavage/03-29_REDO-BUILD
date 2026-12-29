@@ -153,6 +153,7 @@ public class VendingService : MonoBehaviour
         m.State.soldToday++; m.State.profitToday += p.Profit; m.State.profitTotal += p.Profit;
         VendingRules.Bought(t, p.Id);
         if (ServiceLocator.TryGet(out MoneyService money) && money != null) money.AddCapital(p.Price, FinanceCategory.Vending);
+        LitterService.Discard(e, TrashKind.Garbage);   // the wrapper or the can
         return true;
     }
 

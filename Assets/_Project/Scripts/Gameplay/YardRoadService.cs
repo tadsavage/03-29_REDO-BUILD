@@ -28,7 +28,7 @@ public static class YardRoadService
     }
 
     public static bool IsVehicleSurface(ObjDataSO d) =>
-        d != null && (d.yardGroundOnly || d.category == "Parking");
+        d != null && ((d.yardGroundOnly && !d.standsInYard) || d.category == "Parking");
 
     private static bool IsOtherSurface(ObjDataSO d) =>
         d != null && (d.isFloor || d.category == "Foundation" || d.category == "Grounds");

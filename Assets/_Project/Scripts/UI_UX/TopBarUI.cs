@@ -19,7 +19,8 @@ public class TopBarUI : MonoBehaviour
     private Label _time;
     private Label _reputation;
     private Label _fps;
-    private Label _fpsProfile;
+    private Label _profile;
+    private GraphicsPresetManager.Preset? _profileShown;
     private int _fpsFrames;
     private float _fpsSince;
 
@@ -212,39 +213,30 @@ public class TopBarUI : MonoBehaviour
         _newItemPanel?.ShowWithSku(skuId);
     }
 
-    /// <summary>The frame rate with the graphics profile under it, last box on the right of the top bar. A click switches to the
-    /// next profile. Fixed width: the number changes all the time and must not push its neighbours.</summary>
+    /// <summary>The frame rate with the graphics profile under it, last box on the right of the top bar; a click goes to the next
+    /// profile. Fixed width: the number changes all the time and must not push its neighbours.</summary>
     private void BuildFps(VisualElement topBar)
     {
-        var box = new VisualElement { name = "FpsBox", tooltip = "Click to switch graphics profile" };
+        var box = new VisualElement { name = "FpsBox" };
         box.AddToClassList("topbar-box");
         box.style.flexGrow = 0; box.style.flexShrink = 0; box.style.width = 104;
         box.style.flexDirection = FlexDirection.Column;
         _fps = new Label("-- FPS") { name = "FpsLabel", pickingMode = PickingMode.Ignore };
         _fps.AddToClassList("topbar-fps");
-        ReadableFont.Apply(_fps, true, 16);
-        _fpsProfile = new Label { name = "FpsProfileLabel", pickingMode = PickingMode.Ignore };
-        ReadableFont.Apply(_fpsProfile, false, 11);
-        _fpsProfile.style.color = new Color(0.59f, 0.75f, 0.86f);
-        _fpsProfile.style.unityTextAlign = TextAnchor.MiddleCenter;
-        _fpsProfile.style.whiteSpace = WhiteSpace.NoWrap;
-        foreach (var label in new[] { _fps, _fpsProfile })
+        ReadableFont.Apply(_fps, true, 18);
+        _profile = new Label { name = "FpsProfileLabel", pickingMode = PickingMode.Ignore };
+        _profile.AddToClassList("topbar-fps");
+        ReadableFont.Apply(_profile, false, 12);
+        foreach (var label in new[] { _fps, _profile })
         {
-            label.style.marginTop = label.style.marginBottom = 0;
-            label.style.paddingTop = label.style.paddingBottom = 0;
+            label.style.marginTop = 0; label.style.marginBottom = 0;
+            label.style.paddingTop = 0; label.style.paddingBottom = 0;
+            box.Add(label);
         }
-        box.Add(_fps);
-        box.Add(_fpsProfile);
-        box.RegisterCallback<ClickEvent>(_ =>
-        {
-            var graphics = GraphicsPresetManager.Instance;
-            if (graphics == null) return;
-            graphics.CycleNext();
-            GameCore.Hud.HudFx.Sound("UIClick");
-            ShowProfile();
-        });
+        box.RegisterCallback<ClickEvent>(_ => CycleProfile());
         topBar.Add(box);
-        ShowProfile();
+        _profileShown = null;
+        TickProfile();
         _fpsFrames = 0; _fpsSince = Time.unscaledTime;
     }
 
@@ -259,18 +251,37 @@ public class TopBarUI : MonoBehaviour
         _fpsFrames = 0; _fpsSince = Time.unscaledTime;
         _fps.text = $"{fps} FPS";
         _fps.style.color = fps >= 60 ? new Color(0.45f, 0.90f, 0.50f) : fps >= 30 ? new Color(0.95f, 0.85f, 0.35f) : new Color(0.95f, 0.40f, 0.40f);
-        ShowProfile(); // the profile can also change from Settings, the dev overlay or a load
     }
 
-    private void ShowProfile()
+    private void CycleProfile()
     {
-        var graphics = GraphicsPresetManager.Instance;
-        if (_fpsProfile != null) _fpsProfile.text = graphics != null ? graphics.CurrentPreset.ToString().ToUpperInvariant() : "";
+        var mgr = GraphicsPresetManager.Instance;
+        if (mgr == null) return;
+        // A HAL test block runs on Toaster and puts the player's saved choice back itself; a click would undo both.
+        var bot = GameCore.Diagnostics.PlaytestBot.Instance;
+        if (bot != null && bot.Running && !bot.ObserveOnly)
+        {
+            UIToast.Show("A HAL block runs on Toaster", 2.5f);
+            return;
+        }
+        AudioManager.Play("UIClick");
+        mgr.CycleByPlayer();
+        TickProfile();
+    }
+
+    /// <summary>Looked at every frame: the profile also changes from the settings menu, the dev card, a loaded save and HAL.</summary>
+    private void TickProfile()
+    {
+        var mgr = GraphicsPresetManager.Instance;
+        if (_profile == null || mgr == null || _profileShown == mgr.CurrentPreset) return;
+        _profileShown = mgr.CurrentPreset;
+        _profile.text = mgr.CurrentPreset.ToString();
     }
 
     private void Update()
     {
         TickFps();
+        TickProfile();
         // Update panels that need periodic refresh
         _newItemPanel?.Update();
 

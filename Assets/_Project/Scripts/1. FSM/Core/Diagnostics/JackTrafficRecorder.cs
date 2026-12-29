@@ -126,7 +126,7 @@ namespace GameCore.Diagnostics
                 _jacksAt = Time.unscaledTime;
                 _jacks.Clear();
                 foreach (var s in FindObjectsByType<MHEOperatorSlot>())
-                    if (s != null && s.isActiveAndEnabled && s.IsPalletJack && s.GetComponent<PlacedObject>() != null) _jacks.Add(s);
+                    if (s != null && s.isActiveAndEnabled && s.IsSelectorJack && s.GetComponent<PlacedObject>() != null) _jacks.Add(s);
             }
             var claims = DriverT.GetField("s_jackClaims", BindingFlags.Static | BindingFlags.NonPublic)?.GetValue(null) as IDictionary<MHEOperatorSlot, GameCore.Actors.OrderSelectionTaskDriver>;
             string gt = GameTime();

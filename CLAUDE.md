@@ -1,5 +1,19 @@
 # CLAUDE.md
 
+## 2026-12-28: GRAPHICS PROFILE UNDER THE FPS - compiled, seen in Play at 16:9 and 4:3, committed
+
+- The FPS box on the top bar shows the profile in small text; a click cycles Good -> Ultra -> Toaster (`GraphicsPresetManager.CycleByPlayer`, also used by the dev card). Locked while a HAL block runs.
+- **Rule:** a player's profile choice is saved twice: PlayerPrefs `GraphicsPreset` (int, written by `ApplyPreset`) and `GraphicsPresetName` (read by the HUD at startup). Write both, or the old one comes back.
+- NOT seen: a real mouse, a real HAL block, a restart of the game.
+
+## 2026-12-28: SANITATION PORTER, rebuilt on main - compiled 0 errors, EditMode 965/965, one short run in Play, committed
+
+- Built 12-24 on `feat/sanitation-porter`, never merged, so the sanitation worker only had mop and toilet jobs. Rebuilt on `feat/sanitation-porter-on-main`; do NOT merge the old branch (older code, a second skylight system). Handoff with the full to-do list: `docs/HANDOFF_2026-12-24_sanitation_porter.md`.
+- Items: Sanitation Jack **1020**, Plastic / Wood / Garbage Dumpster **1021 to 1023** (the old 1005-1008 are taken). Rebuild: `Tools > Sanitation > Build Items` with Main.unity open, then save the scene.
+- Littering comes from main's traits now: `TraitEffects.Litter` (Neat Freak x0.3, Slob x2.5, Cuts Corners x2.5 more). HAL blocks: off.
+- Seen in Play (Tug's building, jack, can, dumpster, porter and 14 pieces of litter added by command): porter took the jack, swept all 14, emptied into the dumpster.
+- NOT seen: litter dropped by the crew by itself, the film job, a full dumpster or its pickup, save + load, second floor (litter code predates it), a real mouse, sounds.
+
 ## NEXT SESSION: people systems (approved by Mr Savage 2026-12-22; fatigue fix + risk gauge built)
 
 - **Accidents:** design `docs/superpowers/specs/2026-12-22-accidents-design.md` (approved), plan `docs/superpowers/plans/2026-12-22-accidents.md`. Task 1 is DONE (compiled 0 errors, EditMode 79/79, not watched over a week in Play): `EmployeeStatSystem.NightRest` gives scheduled people 10 fatigue back after a worked day, because +15 a shift and -20 a day off took a normal 5-day week to 100 for good. Now 0-25. Tasks 2 to 6 are built, see the sections below. Left: the 3-day block checks at the end of the plan.
@@ -10,10 +24,6 @@
 ## 2026-12-28: TIME CLOCK 3x DEEP, 2.25x WIDE, 1.5x TALL - compiled, seen in Play (drag-out break room), NOT committed
 
 - `TimeClock.Size` / `Wide` / `Tall` set the box; `TimeClock.Scaled` maps every part. `RoomClock.prefab` and its SO (`objHeight` 1.52) hold the baked numbers: change both together. Title menu clock is a separate prop, unchanged. NOT seen: somebody punching in at it, the old fixed break room.
-## 2026-12-28: FPS BOX SHOWS THE GRAPHICS PROFILE, CLICK SWITCHES IT - compiled, seen in Play, NOT committed
-
-- Profile name in small letters under the FPS number (`TopBarUI.BuildFps`). Click = Toaster -> Good -> Ultra (`GraphicsPresetManager.CycleNext`, the dev overlay uses it too). Clicked by command, not with a real mouse.
-
 ## 2026-12-28: THE TOAST IS A CLIPBOARD - compiled 0 errors, EditMode 994/994, seen in Play, committed
 
 - Drops from the top onto a nail under the top bar, jerks, swings 8 degrees and less each time, still after 2.8 s, is pulled up again. `UI_UX/Toast.cs` (same `UIToast.Show`), motion `ClipboardMotion` (tested), pictures `python Art/Tools/toast_clipboard.py` -> `Resources/Toast/`. A new message while it hangs changes the paper and knocks it. Size = `Big` in `Toast.cs`; it also turns faintly about its upright axis (`ClipboardMotion.Turn`, drawn in perspective by `DrawBoard`).

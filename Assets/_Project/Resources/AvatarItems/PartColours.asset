@@ -513,8 +513,14 @@ MonoBehaviour:
     cloth: 23000000i
   - part: Female_Vest_Safety-Yellow
     cloth: 1e000000i
+  - part: Neutral_Glasses_Safety
+    cloth: 05000000i
   - part: Neutral_Glasses_ShadesBlack
     cloth: 28000000i
+  - part: Neutral_Glasses_ThickFrame
+    cloth: 00000000i
+  - part: Neutral_Glasses_Wireframe
+    cloth: 2b000000i
   - part: Neutral_Hat_CapBlueYellow
     cloth: 12000000i
   - part: Neutral_Hat_CapDarkGreen
@@ -527,6 +533,8 @@ MonoBehaviour:
     cloth: 24000000i
   - part: Neutral_Hat_HardhatRed
     cloth: 22000000i
+  - part: Neutral_Hat_HardhatViking
+    cloth: 3600000030000000i
   - part: Neutral_Hat_HardhatWhite
     cloth: 36000000i
   - part: Neutral_Hat_HardhatYellow
@@ -545,11 +553,3 @@ MonoBehaviour:
     cloth: 28000000i
   - part: Neutral_Waist_Gun-ActionMan
     cloth: 2800000029000000i
-  - part: Neutral_Glasses_Wireframe
-    cloth: 2b000000i
-  - part: Neutral_Glasses_ThickFrame
-    cloth: 00000000i
-  - part: Neutral_Glasses_Safety
-    cloth: 05000000i
-  - part: Neutral_Hat_HardhatViking
-    cloth: 3600000030000000i

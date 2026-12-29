@@ -159,14 +159,6 @@ public class GraphicsPresetManager : MonoBehaviour
     }
 
     // notify=false for startup/load restores so the toast doesn't linger before the player does anything.
-    /// <summary>The click order of the top bar and the dev overlay: Toaster, Good, Ultra, Toaster.</summary>
-    public void CycleNext() => ApplyPreset(CurrentPreset switch
-    {
-        Preset.Toaster => Preset.Good,
-        Preset.Good => Preset.Ultra,
-        _ => Preset.Toaster,
-    });
-
     public void ApplyPreset(Preset preset, bool notify = true)
     {
         EnsureTables();
@@ -218,6 +210,21 @@ public class GraphicsPresetManager : MonoBehaviour
         DioramaStage.ApplyPreset(preset);
         ShaderWarmup.Run($"preset {preset}");
         if (notify) UIToast.Show($"Profile is {Labels[i]}", 2.5f);
+    }
+
+    /// <summary>The player's "next profile" click: Good -> Ultra -> Toaster -> Good. Also writes the name the menus read at
+    /// startup ("GraphicsPresetName"), or the HUD would put the old profile back on the next load.</summary>
+    public void CycleByPlayer()
+    {
+        var next = CurrentPreset switch
+        {
+            Preset.Toaster => Preset.Good,
+            Preset.Good => Preset.Ultra,
+            _ => Preset.Toaster,
+        };
+        ApplyPreset(next);
+        PlayerPrefs.SetString("GraphicsPresetName", next.ToString());
+        PlayerPrefs.Save();
     }
 
     void EnsureDofVolume()
