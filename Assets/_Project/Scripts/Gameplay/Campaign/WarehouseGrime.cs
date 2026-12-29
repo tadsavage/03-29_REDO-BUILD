@@ -29,6 +29,7 @@ public class WarehouseGrime : MonoBehaviour
         DontDestroyOnLoad(go);
         go.AddComponent<WarehouseGrime>();
         go.AddComponent<WarehouseDirt>();
+        go.AddComponent<WarehouseFoliage>();
     }
 
     private void Update()

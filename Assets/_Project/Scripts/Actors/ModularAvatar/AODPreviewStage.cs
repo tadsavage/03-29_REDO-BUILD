@@ -117,20 +117,15 @@ public class AODPreviewStage : MonoBehaviour
 
     private const int PreviewVolumeLayer = 31;       // only used as a volume mask, nothing is rendered on it
     private const float PreviewSaturation = -30f;    // URP Color Adjustments saturation, -100..100 (0 = unchanged); raise toward 0 for more color
-    private const float PreviewDofFocalLength = 55f; // subtle portrait depth of field (URP default Ultra_Volume uses 200mm focused at 20m)
-    private const float PreviewDofAperture = 3.5f;   // keeps the subject crisp with a slight falloff toward the far edges/rear
 
     private void BuildPreviewGradeVolume()
     {
         var go = new GameObject("PreviewGradeVolume") { layer = PreviewVolumeLayer };
         go.transform.SetParent(transform, false);
         go.transform.position = StageOrigin;
-        var box = go.AddComponent<BoxCollider>();
-        box.isTrigger = true;
-        box.size = new Vector3(20f, 20f, 20f);
 
         var vol = go.AddComponent<UnityEngine.Rendering.Volume>();
-        vol.isGlobal = false;
+        vol.isGlobal = true;   // isolated strictly by PreviewVolumeLayer (only _camera's volumeLayerMask includes it)
         vol.priority = 100f;
         var profile = ScriptableObject.CreateInstance<UnityEngine.Rendering.VolumeProfile>();
         var ca = profile.Add<ColorAdjustments>(true);
@@ -138,22 +133,18 @@ public class AODPreviewStage : MonoBehaviour
 
         // URP always layers the pipeline asset's default VolumeProfile (Ultra_Volume) underneath every
         // camera regardless of volumeLayerMask. Ultra_Volume has Bokeh DoF focused at 20m/200mm, which
-        // made close-up AOD portraits very blurry. Override it here and update focusDistance per frame target.
+        // made close-up AOD previews blurry. Override it completely off so the AOD preview stays sharp
+        // at every part size, zoom distance, and angle.
         _previewDof = profile.Add<DepthOfField>(true);
         _previewDof.active = true;
-        _previewDof.mode.Override(DepthOfFieldMode.Bokeh);
-        _previewDof.focusDistance.Override(4f);
-        _previewDof.focalLength.Override(PreviewDofFocalLength);
-        _previewDof.aperture.Override(PreviewDofAperture);
+        _previewDof.mode.Override(DepthOfFieldMode.Off);
 
         vol.sharedProfile = profile;
     }
 
     private void UpdatePreviewFocus(Vector3 targetCenter)
     {
-        if (_previewDof == null || _camera == null) return;
-        float dist = Vector3.Distance(_camera.transform.position, targetCenter);
-        _previewDof.focusDistance.Override(Mathf.Max(0.1f, dist));
+        // DoF is forced Off on the AOD preview volume; kept as a no-op for call sites.
     }
 
     private void FramePivotDefault()

@@ -1425,28 +1425,20 @@ public class ItemCreatorPanel : IUIPanel
         var go = new GameObject("PreviewGradeVolume") { layer = PreviewVolumeLayer };
         go.transform.SetParent(_rigRoot.transform, false);
         go.transform.localPosition = Vector3.zero;
-        var box = go.AddComponent<BoxCollider>();
-        box.isTrigger = true;
-        box.size = new Vector3(20f, 20f, 20f);
 
         var vol = go.AddComponent<Volume>();
-        vol.isGlobal = false;
+        vol.isGlobal = true;   // isolated strictly by PreviewVolumeLayer (only _previewCamera includes it)
         vol.priority = 100f;
         var profile = ScriptableObject.CreateInstance<VolumeProfile>();
         _previewDof = profile.Add<DepthOfField>(true);
         _previewDof.active = true;
-        _previewDof.mode.Override(DepthOfFieldMode.Bokeh);
-        _previewDof.focusDistance.Override(3.6f);
-        _previewDof.focalLength.Override(PreviewDofFocalLength);
-        _previewDof.aperture.Override(PreviewDofAperture);
+        _previewDof.mode.Override(DepthOfFieldMode.Off);
         vol.sharedProfile = profile;
     }
 
     private void UpdatePreviewFocus()
     {
-        if (_previewDof == null || _previewCamera == null || _pivot == null) return;
-        float dist = Vector3.Distance(_previewCamera.transform.position, _pivot.position);
-        _previewDof.focusDistance.Override(Mathf.Max(0.1f, dist));
+        // DoF is forced Off on the item/pallet preview volume; kept as a no-op for call sites.
     }
 
     private void ClearPreview()
