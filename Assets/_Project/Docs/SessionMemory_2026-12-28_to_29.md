@@ -30,11 +30,12 @@ Combined log of everything built, fixed, verified, and pushed across both the **
 ## 2. Female AOD Head: **Betty** (Antigravity `/boost` + Blender 5.2, pushed in `8f94065b4`)
 
 - Built in Blender 5.2 (`Female_Head_Betty.blend`, `1,666` verts, `1,396` polys) matching the stylized faceted low-poly female reference portrait (warm peach-olive faceted skin planes, subtle cheek blush, slate blue-gray irises with catchlights & lashes, arched brows, rose-mauve lips, black choker, wavy shoulder-length charcoal hair with blunt bangs & tapered staggered back ends).
-- Exported at 1:1 scale (`FBX_SCALE_ALL`, `76` bones rooted at `Root_M`, `DeformationSystem` scale `(1,1,1)`):
-  - `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/1. Blender/Female_Head_Betty.blend`
-  - `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/2. FBX/Female_Head_Betty.fbx`
-  - `Assets/_Project/__Avatar_System2.0/Textures/Betty/Female_Head_Betty_Albedo.png` & `Female_Head_Betty.mat` (`Universal Render Pipeline/Lit`, `_Smoothness = 0.24`)
-  - `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/3. Prefab (post AOD Submit)/Female_Head_Betty.prefab` & `.asset` (females only, `finalizedPrefab` wired)
+- **Where to find Betty**:
+  - **In the AOD UI**: Open the AOD panel → **Female** → **Head** → **`Female_Head_Betty`**.
+  - **Blender source**: `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/1. Blender/Female_Head_Betty.blend`
+  - **FBX**: `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/2. FBX/Female_Head_Betty.fbx`
+  - **Texture & Material**: `Assets/_Project/__Avatar_System2.0/Textures/Betty/Female_Head_Betty_Albedo.png` & `Assets/_Project/__Avatar_System2.0/Textures/Betty/Female_Head_Betty.mat` (`Universal Render Pipeline/Lit`, `_Smoothness = 0.24`)
+  - **Finalized AOD Prefab & Asset (females only)**: `Assets/_Project/__Avatar_System2.0/Female/Regular_Body_Type/3. Prefab (post AOD Submit)/Female_Head_Betty.prefab` & `Female_Head_Betty.asset` (`finalizedPrefab` wired)
 - Key fixes caught during verification:
   - Fixed 100× FBX armature scale mismatch.
   - Tagged vertices by part so hair (including lower tips) is `100% Head_M`, choker is `100% Neck_M`, and only the 8-vertex neck seam blends `Chest_M` / `Neck_M` / `Head_M`.
