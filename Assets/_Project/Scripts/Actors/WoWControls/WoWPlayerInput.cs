@@ -20,6 +20,8 @@ namespace WoWControls
         [SerializeField] private InputAction strafeLeft = Key("<Keyboard>/q");
         [SerializeField] private InputAction strafeRight = Key("<Keyboard>/e");
         [SerializeField] private InputAction jump = Key("<Keyboard>/space");
+        [Tooltip("Held = run. The left one only: holding the right one for 8 seconds opens a Windows dialog.")]
+        [SerializeField] private InputAction run = Key("<Keyboard>/leftShift");
         [SerializeField] private InputAction toggleWalk = Key("<Keyboard>/numpadDivide");
         [SerializeField] private InputAction toggleAutoRun = Key("<Keyboard>/numLock");
 
@@ -49,7 +51,7 @@ namespace WoWControls
 
         private static InputAction Key(string path) => new(type: InputActionType.Button, binding: path);
 
-        private InputAction[] All => new[] { forward, back, turnLeft, turnRight, strafeLeft, strafeRight, jump, toggleWalk, toggleAutoRun, freeLook, steer, look, zoom };
+        private InputAction[] All => new[] { forward, back, turnLeft, turnRight, strafeLeft, strafeRight, jump, run, toggleWalk, toggleAutoRun, freeLook, steer, look, zoom };
 
         private void OnEnable() { foreach (var a in All) a.Enable(); }
         private void OnDisable() { foreach (var a in All) a.Disable(); LetGo(); }
@@ -105,6 +107,7 @@ namespace WoWControls
             c.Forward = Axis(forward, back);
             c.Turn = Axis(turnRight, turnLeft);
             c.Strafe = Axis(strafeRight, strafeLeft);
+            c.Run = run.IsPressed();
             c.Jump = jump.WasPressedThisFrame();
             c.ToggleWalk = toggleWalk.WasPressedThisFrame();
             c.ToggleAutoRun = toggleAutoRun.WasPressedThisFrame();

@@ -11,6 +11,7 @@ public enum GameAction
     // HUD phase 1 (2026-12-20): one key per department of the dock, in core-loop order (GameCore.Hud.HudCatalog).
     DeptSales, DeptPurchasing, DeptDock, DeptInventory, DeptWork, DeptStaff, DeptReports, BuildMode, DevOverlay,
     SideWidgets,   // left side dock: every widget in or out (2026-12-22)
+    WalkHelp,      // Jump In (V): the card with the controls over the boss's head (2026-12-28)
 }
 
 /// <summary>
@@ -31,7 +32,7 @@ public static class KeyBindings
         { GameAction.DeptReports, Key.Digit7 },    { GameAction.BuildMode, Key.B },           { GameAction.DevOverlay, Key.Digit9 },
         // SideWidgets has no key (Mr Savage, 2026-12-22): Q also turns the camera. The button on top of the strip does it; it can still be bound.
         { GameAction.CloseAllPanels, Key.Tab },    { GameAction.Quicksave, Key.F5 },         { GameAction.SaveWindow, Key.F6 },
-        { GameAction.Quickload, Key.F9 },
+        { GameAction.Quickload, Key.F9 },          { GameAction.WalkHelp, Key.H },
     };
 
     // Keys a binding may never take: the menu / tool back-out, the pause menu and the typing keys the UI needs.
@@ -202,6 +203,7 @@ public static class KeyBindings
             case GameAction.BuildMode: return "BUILD MODE";
             case GameAction.DevOverlay: return "DEV TOOLS";
             case GameAction.SideWidgets: return "SIDE WIDGETS";
+            case GameAction.WalkHelp: return "ON FOOT: SHOW CONTROLS";
         }
         return a.ToString().ToUpper();
     }

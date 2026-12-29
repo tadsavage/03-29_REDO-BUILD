@@ -15,6 +15,8 @@ namespace WoWControls
         public float SteerYaw;
         /// <summary>Both mouse buttons: run forward.</summary>
         public bool MouseForward;
+        /// <summary>Run while held, also when walking is the normal pace.</summary>
+        public bool Run;
 
         // One-frame presses.
         public bool Jump;

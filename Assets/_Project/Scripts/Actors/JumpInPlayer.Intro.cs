@@ -120,7 +120,7 @@ public sealed partial class JumpInPlayer
         _vest?.Show(true, true);
     }
 
-    private void ShowControlsToast() => UIToast.Show("Hold right mouse = steer, left = look, both = run.  WASD, Q, E = move, F = use, V = back.", 8f);
+    private void ShowControlsToast() => UIToast.Show(JumpInHelp.KeyText + " = show or hide the controls,  V = back to the overview.", 6f);
 
     // ---- the arms, after the Animator ----
 

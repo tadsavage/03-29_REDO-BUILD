@@ -115,8 +115,19 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
 
         FollowWalker();
+        if (KeyBindings.Pressed(GameAction.WalkHelp) && !Blocked()) _help?.Toggle();
         if (keyboard.fKey.wasPressedThisFrame && !Blocked()) Interact();
         UpdateDoors();
+    }
+
+    private JumpInHelp _help;
+
+    /// <summary>The card with the controls stays over the head, or the hat.</summary>
+    private void FollowHelp()
+    {
+        if (_help == null || _body == null || _view == null) return;
+        float top = _duck != null && _duck.Top > 0f ? _duck.Top : Height;
+        _help.Follow(_camera, _body.transform.position + Vector3.up * (top - _drop + 0.08f), _view.Distance < FirstPerson, _intro || UIModalGuard.IsCapturing);
     }
 
     /// <summary>No keys and no mouse for the walker: the scene is running, a menu is open or the player is typing.</summary>
@@ -129,6 +140,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _view.enabled = true;
         _view.SetTarget(_controller.transform, _visual);
         _view.Place(yaw, BossIntroRules.BackPitch, BossIntroRules.Distance);
+        _help ??= new JumpInHelp();
         ShowControlsToast();
     }
 
@@ -203,6 +215,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _input.PointerBlocked = () => UIInputGuard.IsPointerOverUIToolkit();
         _motor = walker.AddComponent<WoWCharacterMovement>();
         _motor.UseUnscaledTime = true;
+        _motor.IsWalking = true;      // Shift runs (Mr Savage, 2026-12-28)
+        _motor.SetSpeeds(JumpInMotion.WalkSpeed, JumpInMotion.RunSpeed);
         _view = _camera.gameObject.AddComponent<WoWCameraController>();
         _view.enabled = false;
         _input.CameraController = _view;
@@ -271,6 +285,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         if (_active) KeepClipDown();
         if (_active && !_intro) Duck();
         if (_active && _intro) IntroArms();
+        FollowHelp();
     }
 
     /// <summary>The jump clips lift the hips by themselves, and the real jump lifts the whole body: take the clip's own lift out again.</summary>
@@ -551,6 +566,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     {
         ManagerProfileStore.Saved -= OnNewLook;
         ClearIntro();
+        _help?.Close();
+        _help = null;
         _vest?.Destroy();
         _vest = null;
         _active = false;

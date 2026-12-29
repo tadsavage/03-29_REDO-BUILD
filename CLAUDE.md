@@ -16,7 +16,13 @@
 - Same day, his next wish: roof fixtures and floor lines too. Cooling units, skylights, roof ladders, vents and the caps on the roof's edge = `WarehouseDirt.Fixtures.cs` (drawn over their own meshes with `Look/Wear.shader`, `_Fades` 1; strengths `MetalWorn / GlassWorn / CapWorn`). Floor: `TugLook.FloorLook(id)` = which items (lanes 32, 33, 35 dusty with rubbed paint, tiles like the floor, barriers / fences / stairs / charger rusty; tested): a new floor or barrier item needs its id there. Lane names, lamps and pipe labels stay readable; spotless at reputation 300. EditMode 971/971. Seen in Play (test pieces by command): dirty, clean, roof see-through and hidden. About 1 ms a frame in the Editor (one run). NOT seen: a roof ladder, stairs, concrete steps. Left clean: racks (cobwebs only), the second floor deck, lights.
 - NOT seen: a machine with only its PM late, a real repair by a mechanic (cleaned by command), pools beside a skylight or cooling unit, frame time, night, a standalone build.
 
-## 2026-12-28: EVERYBODY DUCKS UNDER LOW THINGS (crew, guards, visitors, the boss on foot) - compiled 0 errors, EditMode 975/975, seen in Play, NOT committed
+## 2026-12-28: V MODE WALKS, SHIFT RUNS, CONTROLS CARD (H) - compiled 0 errors, EditMode 985/985, seen in Play, committed
+
+- Walk 2.5 m/s, left Shift held = 5 m/s (`JumpInMotion.WalkSpeed / RunSpeed`; the two clips in `JumpInPlayer.controller` are set to the same speeds: change both). Numpad / still switches the normal pace. This replaces "Run 7 m/s, no Shift" in the WoW controls section.
+- `UI_UX/JumpInHelp.cs` = the card over the head; a new control = one line in `Move` or `Mouse`. Where it goes = `Spot` (tested): over the head, beside it without room, top middle in first person. Key `GameAction.WalkHelp`, open or not = PlayerPrefs `JumpIn.Help` (open the first time). Under the HUD, never takes the mouse.
+- Seen with simulated keys: both speeds, H open and closed, five views, under a rack, leaving V. NOT seen: a real keyboard and mouse, the card beside the head, 4:3, with a window open, in the bathroom.
+
+## 2026-12-28: EVERYBODY DUCKS UNDER LOW THINGS (crew, guards, visitors, the boss on foot) - compiled 0 errors, EditMode 975/975, seen in Play, committed
 
 - Less than 6 inches over the head or hat = back bent, knees soft, hips back (his three pictures). Starts 0.3 real s ahead; not when a wall or pallet blocks the way. Under anything built, not only racks (rolling doors, stairs), never under machines, goods or lowered walls.
 - `Actors/DuckPose.cs` = height (read from the drawn body, hat included, again when the clothes change) and the pose, shared. `DuckUnder` = everybody else, `JumpInPlayer.Duck.cs` = the boss. Numbers `JumpInMotion.Duck*` (tested). `LowThings` = solid copies of what stands near people, in a physics scene of its own.

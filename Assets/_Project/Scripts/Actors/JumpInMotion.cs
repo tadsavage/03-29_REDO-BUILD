@@ -4,6 +4,8 @@ using UnityEngine;
 public static class JumpInMotion
 {
     public const float Gravity = 20f;
+    /// <summary>The boss walks; Shift makes it a run. The clips in JumpInPlayer.controller are set to the same two speeds.</summary>
+    public const float WalkSpeed = 2.5f, RunSpeed = 5f;
     /// <summary>Feet reach 1.6 m: enough for a dock edge, a pallet of product or a barrier.</summary>
     public const float JumpSpeed = 8f;
     /// <summary>Off the ground longer than this without a jump = falling (steps down a stair are shorter).</summary>

@@ -42,6 +42,8 @@ namespace WoWControls
         /// <summary>Who drives this character. Found on this object when not set.</summary>
         public ICharacterInput InputSource { get; set; }
         public bool IsWalking { get => isWalking; set => isWalking = value; }
+        /// <summary>Metres a second.</summary>
+        public void SetSpeeds(float walk, float run) { baseRunSpeed = run; walkMultiplier = run > 0f ? walk / run : 1f; }
         public bool IsAutoRunning { get => isAutoRunning; set => isAutoRunning = value; }
         public bool UseUnscaledTime { get => useUnscaledTime; set => useUnscaledTime = value; }
         public bool IsGrounded => _grounded;
@@ -73,7 +75,7 @@ namespace WoWControls
 
             if (_grounded)
             {
-                var local = WoWMoveRules.LocalVelocity(WoWMoveRules.Direction(command, isAutoRunning), baseRunSpeed, isWalking, walkMultiplier, backpedalMultiplier);
+                var local = WoWMoveRules.LocalVelocity(WoWMoveRules.Direction(command, isAutoRunning), baseRunSpeed, isWalking && !command.Run, walkMultiplier, backpedalMultiplier);
                 _horizontal = transform.rotation * local;       // at take-off this is the snapshot that lasts until landing
                 _vertical = -groundStick;
                 if (command.Jump) { _vertical = WoWMoveRules.JumpVelocity(jumpHeight, gravity); _grounded = false; }
