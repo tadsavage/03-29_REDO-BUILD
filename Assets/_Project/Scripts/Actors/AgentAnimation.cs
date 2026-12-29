@@ -82,6 +82,7 @@ public class AgentAnimation : MonoBehaviour
     // disabled by MHEOperatorSlot, so the normal isOnNavMesh-driven path below would
     // zero every bool and bail). Set by MHEOperatorSlot.AssignOperator/VacateOperator.
     private bool _ridingMHE;
+    public bool IsRiding => _ridingMHE;
 
     // Rotation computed in Update, committed in LateUpdate so it fires after
     // NavMeshAgent's PreLateUpdate (which would otherwise reset it to zero).

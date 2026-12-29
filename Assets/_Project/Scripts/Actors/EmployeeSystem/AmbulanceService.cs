@@ -212,6 +212,7 @@ public class AmbulanceService : MonoBehaviour
             var a = m.GetComponentInChildren<Animator>();
             a.applyRootMotion = false;
             a.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+            DuckUnder.Attach(a);
             medics.Add(m.transform); anims.Add(a);
         }
 

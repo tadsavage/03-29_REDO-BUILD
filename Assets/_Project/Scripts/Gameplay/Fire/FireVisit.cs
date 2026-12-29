@@ -183,7 +183,7 @@ public class FireVisit : MonoBehaviour
         foreach (var c in go.GetComponentsInChildren<Behaviour>(true)) if (!(c is Animator)) c.enabled = false;
         foreach (var c in go.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         var a = go.GetComponentInChildren<Animator>();
-        a.applyRootMotion = false; a.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        a.applyRootMotion = false; a.cullingMode = AnimatorCullingMode.AlwaysAnimate; DuckUnder.Attach(a);
         var m = new Man { t = go.transform, a = a };
         if (!hose) return m;
         if (s_hoseMat == null)

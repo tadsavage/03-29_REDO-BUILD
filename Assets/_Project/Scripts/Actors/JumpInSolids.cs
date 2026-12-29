@@ -87,6 +87,8 @@ public sealed class JumpInSolids
         _ceiling.transform.position = new Vector3(centre.x, height.Value + 0.5f, centre.z);
     }
 
+    public PhysicsScene Physics3D => _physics;
+
     public bool SphereCast(Vector3 from, float radius, Vector3 direction, float length, out RaycastHit hit)
         => _physics.SphereCast(from, radius, direction, out hit, length, Physics.AllLayers, QueryTriggerInteraction.Ignore);
 
@@ -113,7 +115,7 @@ public sealed class JumpInSolids
             var r = _drawn[_next];
             if (r != null && !_copies.ContainsKey(r) && !_soft.Contains(r) && r.enabled && r.gameObject.activeInHierarchy && (near.Intersects(r.bounds) || Crosses(r.bounds, 1.5f)))
             {
-                if (IsSolid(r)) Add(r); else _soft.Add(r);
+                if (!r.transform.IsChildOf(_self) && IsSolid(r)) Add(r); else _soft.Add(r);
                 if (Time.realtimeSinceStartupAsDouble > end) { _next++; return; }
             }
             _next++;
@@ -149,14 +151,16 @@ public sealed class JumpInSolids
         var copy = new Copy { Body = go.transform, Mesh = mesh };
         Put(copy, r.transform, r.localToWorldMatrix);
         // In a build a mesh without Read/Write cannot become a mesh collider: a box round it then (fine for cups and chairs).
-        if (mesh.isReadable) go.AddComponent<MeshCollider>().sharedMesh = mesh;
-        else
-        {
-            var box = go.AddComponent<BoxCollider>();
-            box.center = mesh.bounds.center;
-            box.size = mesh.bounds.size;
-        }
+        Shape(go, mesh);
         _copies.Add(r, copy);
+    }
+
+    internal static void Shape(GameObject go, Mesh mesh)
+    {
+        if (mesh.isReadable) { go.AddComponent<MeshCollider>().sharedMesh = mesh; return; }
+        var box = go.AddComponent<BoxCollider>();
+        box.center = mesh.bounds.center;
+        box.size = mesh.bounds.size;
     }
 
     private static void Put(Copy copy, Transform t, Matrix4x4 at)
@@ -168,12 +172,12 @@ public sealed class JumpInSolids
 
     // ── What counts as solid ────────────────────────────────────────────────────────────────────
 
-    private bool IsSolid(MeshRenderer r)
+    internal static bool IsSolid(MeshRenderer r)
     {
         if (!r.TryGetComponent(out MeshFilter filter) || filter.sharedMesh == null || filter.sharedMesh.vertexCount < 3) return false;
         if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || r.gameObject.layer == 2) return false;   // 2 = Ignore Raycast: placards, roof, effects
         if (r.TryGetComponent(out TMPro.TMP_Text _)) return false;
-        if (r.transform.IsChildOf(_self) || IsPassable(r.name)) return false;
+        if (IsPassable(r.name)) return false;
 
         var placed = r.GetComponentInParent<PlacedObject>();
         var data = placed != null ? placed.data : null;

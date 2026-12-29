@@ -54,7 +54,7 @@ public class BettyBehavior : MonoBehaviour
         _home = transform.position;
         _anim = GetComponentInChildren<Animator>();
         if (_anim != null && controller != null && _anim.runtimeAnimatorController != controller) _anim.runtimeAnimatorController = controller;
-        if (_anim != null) { _anim.applyRootMotion = false; _anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+        if (_anim != null) { _anim.applyRootMotion = false; _anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; DuckUnder.Attach(_anim); }
         _agent = GetComponent<NavMeshAgent>();
         StartCoroutine(Brain());
     }

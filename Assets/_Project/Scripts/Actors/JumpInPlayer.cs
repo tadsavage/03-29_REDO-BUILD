@@ -110,6 +110,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         }
         if (!_active) return;
         if (_controller == null || _body == null) { Leave(); return; }   // the scene went away under us
+        _duck?.Undo();
         _solids.Tick(_body.transform.position);
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
 
@@ -268,6 +269,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         // Applying a graphics preset disables other scene DoF volumes.
         if (_active && _focusOverride != null && !_focusOverride.enabled) _focusOverride.enabled = true;
         if (_active) KeepClipDown();
+        if (_active && !_intro) Duck();
         if (_active && _intro) IntroArms();
     }
 
@@ -303,9 +305,12 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     {
         _tall = 1f;
         var me = ManagerProfileStore.Load();
-        if (me != null && BuildManager(me)) return;
-        BuildSuitedBoss();
-        if (_visual != null) _vest = BossVest.Make(_visual, _animator, FindFirstObjectByType<EmployeeSpawner>().BossAvatarModel);
+        if (me == null || !BuildManager(me))
+        {
+            BuildSuitedBoss();
+            if (_visual != null) _vest = BossVest.Make(_visual, _animator, FindFirstObjectByType<EmployeeSpawner>().BossAvatarModel);
+        }
+        MeasureHead();
     }
 
     /// <summary>The player's own manager (2026-12-26), always in a hi-vis vest on the floor: the one they chose, or the crew's orange one.</summary>

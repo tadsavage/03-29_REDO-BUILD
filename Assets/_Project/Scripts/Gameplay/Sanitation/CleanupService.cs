@@ -328,7 +328,7 @@ public class CleanupService : MonoBehaviour
         Destroy(asleep);
         FloorView.Watch(man);
         var anim = man.GetComponentInChildren<Animator>();
-        if (anim != null) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; }
+        if (anim != null) { anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; DuckUnder.Attach(anim); }
         return man;
     }
 }

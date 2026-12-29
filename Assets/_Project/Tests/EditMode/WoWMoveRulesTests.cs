@@ -56,4 +56,34 @@ public class WoWMoveRulesTests
         float v = WoWMoveRules.JumpVelocity(1.6f, 20f);
         Assert.AreEqual(1.6f, v * v / 40f, 0.001f);
     }
+
+    // A beam 0.3 m over the pivot: the arm is cut off where it rises that far.
+    private static float UnderBeam(float pitch) => pitch <= 4f ? 3.5f : Mathf.Min(3.5f, 0.1f / Mathf.Sin(pitch * Mathf.Deg2Rad));
+
+    [Test]
+    public void TheCameraDucksUnderABeam()
+    {
+        float pitch = WoWMoveRules.ClearPitch(15f, 3.5f, false, UnderBeam, out float back);
+        Assert.Less(pitch, 5f);
+        Assert.AreEqual(3.5f, back, 0.01f);
+    }
+
+    [Test]
+    public void AWallDoesNotTurnTheCamera()
+    {
+        Assert.AreEqual(15f, WoWMoveRules.ClearPitch(15f, 3.5f, false, _ => 0.8f, out float back));
+        Assert.AreEqual(0.8f, back, 0.001f);
+    }
+
+    [Test]
+    public void ARoofFarAboveDoesNotTurnTheCamera()
+        => Assert.AreEqual(80f, WoWMoveRules.ClearPitch(80f, 25f, false, p => p > 30f ? 7f : 25f, out _));
+
+    [Test]
+    public void ADuckedCameraWaitsUntilTheWayUpIsClear()
+    {
+        System.Func<float, float> halfClear = p => p > 5f ? 2.5f : 3.5f;
+        Assert.AreEqual(15f, WoWMoveRules.ClearPitch(15f, 3.5f, false, halfClear, out _));
+        Assert.Less(WoWMoveRules.ClearPitch(15f, 3.5f, true, halfClear, out _), 6f);
+    }
 }

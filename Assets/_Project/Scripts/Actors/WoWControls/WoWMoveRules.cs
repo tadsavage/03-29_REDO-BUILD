@@ -33,6 +33,34 @@ namespace WoWControls
 
         public static float JumpVelocity(float height, float gravity) => Mathf.Sqrt(2f * Mathf.Max(0f, height) * Mathf.Max(0f, gravity));
 
+        /// <summary>The camera counts as cut off when it can go back less than this ...</summary>
+        public const float CutOff = 2f;
+        /// <summary>... and stays down until it can go back this far on the pitch the player chose.</summary>
+        public const float FreeAgain = 3.5f;
+        /// <summary>As flat as a ducking camera goes: a little below the character's head.</summary>
+        public const float FlattestDuck = -12f;
+
+        /// <summary>The pitch for a camera <paramref name="length"/> metres back. Normally the one the player chose; when something low overhead cuts
+        /// that arm off close to the character, the nearest flatter one that is clear. A wall cuts all of them off: then nothing changes.</summary>
+        /// <param name="ducked">It was flatter already in the frame before.</param>
+        /// <param name="free">How far back the camera can go at a pitch.</param>
+        public static float ClearPitch(float wanted, float length, bool ducked, System.Func<float, float> free, out float distance)
+        {
+            float first = distance = free(wanted), best = wanted;
+            if (first >= Mathf.Min(length, ducked ? FreeAgain : CutOff) - 0.02f) return wanted;
+            for (float pitch = wanted - 3f; pitch >= FlattestDuck; pitch -= 3f)
+            {
+                float at = free(pitch);
+                if (at <= distance + 0.01f) continue;
+                distance = at;
+                best = pitch;
+                if (at >= length * 0.97f) break;
+            }
+            if (distance >= Mathf.Min(length, first + 0.5f)) return best;
+            distance = first;
+            return wanted;
+        }
+
         /// <summary>Smoothing that comes out the same at any frame rate.</summary>
         public static float Damp(float sharpness, float dt) => 1f - Mathf.Exp(-sharpness * dt);
 

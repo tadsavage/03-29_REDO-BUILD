@@ -27,4 +27,29 @@ public static class JumpInMotion
 
     /// <summary>The part of each clip (0 to 1) between leaving the ground and touching it again; the crouch and the walk around it are not used.</summary>
     public static float ClipTime(float phase, bool running) => running ? Mathf.Lerp(0.04f, 0.64f, phase) : Mathf.Lerp(0.36f, 0.59f, phase);
+
+    // -- Ducking under a rack --
+
+    /// <summary>Six inches: less room than this over the head (or hat) and the player ducks.</summary>
+    public const float DuckRoom = 0.1524f;
+    /// <summary>What a ducked head keeps free above it.</summary>
+    public const float DuckClear = 0.08f;
+    /// <summary>A duck is never less than this: a back bent well forward and soft knees, as in Mr Savage's picture.</summary>
+    public const float DuckLeast = 0.22f;
+    /// <summary>And never more: a crouch, not a crawl.</summary>
+    public const float DuckMost = 0.6f;
+    /// <summary>Looked for overhead from this high: over a pallet, under a beam.</summary>
+    public const float DuckFrom = 1.2f;
+    /// <summary>The duck starts this long before the beam is reached, so a runner is down in time.</summary>
+    public const float DuckAhead = 0.3f;
+
+    /// <summary>How far the head has to come down. Both from the floor: the lowest thing overhead, and the top of the head or hat standing up.</summary>
+    public static float DuckDrop(float overhead, float top) =>
+        overhead - top >= DuckRoom ? 0f : Mathf.Clamp(top + DuckClear - overhead, DuckLeast, DuckMost);
+
+    /// <summary>The part of a duck the knees do; the back and neck do the rest.</summary>
+    public static float DuckKnees(float drop) => Mathf.Min(drop * 0.35f, 0.22f);
+
+    /// <summary>What bumps into things: never over 1.8 m, so a tall boss still fits through every door, and shorter while ducking.</summary>
+    public static float WalkerHeight(float top, float drop) => Mathf.Max(1.1f, Mathf.Min(1.8f, top) - drop);
 }

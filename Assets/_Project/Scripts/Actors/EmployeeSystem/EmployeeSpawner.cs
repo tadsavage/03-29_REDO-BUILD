@@ -629,6 +629,7 @@ public class EmployeeSpawner : MonoBehaviour
 
         var sampleBone = FindDeepByName(avatar.transform, "LowerLeg.R");
         avatar.AddComponent<ModularAvatarRig>().Init(workerAnimator, modAnimator, sampleBone);
+        DuckUnder.Attach(modAnimator);
         FootContactShadow.Attach(avatar, identity.transform);   // soft ground shadows under the feet/body so the avatar doesn't look like it floats
 
         // A gagged head (variant name contains "gag") gets the slow muffled-speech jaw motion and a frightened face.
@@ -898,6 +899,7 @@ private GameObject FixedAvatarFor(EmployeeRole role, EmployeeGender gender, stri
 
         var sampleBone = FindDeepByName(avatar.transform, "LowerLeg.R");
         avatar.AddComponent<ModularAvatarRig>().Init(workerAnimator, modAnimator, sampleBone);
+        DuckUnder.Attach(modAnimator);
         FootContactShadow.Attach(avatar, identity.transform);   // soft ground shadows under the feet/body so the avatar doesn't look like it floats
     }
 

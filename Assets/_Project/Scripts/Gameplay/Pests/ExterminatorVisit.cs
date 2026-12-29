@@ -110,7 +110,7 @@ public class ExterminatorVisit : MonoBehaviour
         foreach (var c in _man.GetComponentsInChildren<Behaviour>(true)) if (!(c is Animator)) c.enabled = false;
         foreach (var c in _man.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         var anim = _man.GetComponentInChildren<Animator>();
-        anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; DuckUnder.Attach(anim);
         Suit(anim);
 
         _marked.Clear();

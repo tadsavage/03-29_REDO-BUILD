@@ -152,7 +152,7 @@ public class VendingDelivery : MonoBehaviour
         foreach (var c in man.GetComponentsInChildren<Behaviour>(true)) if (!(c is Animator)) c.enabled = false;   // the pack's own wander script and agent
         foreach (var c in man.GetComponentsInChildren<Collider>(true)) c.enabled = false;
         var anim = man.GetComponentInChildren<Animator>();
-        anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        anim.applyRootMotion = false; anim.cullingMode = AnimatorCullingMode.AlwaysAnimate; DuckUnder.Attach(anim);
         var hands = man.AddComponent<VendorHands>();
         var cart = Instantiate(van.trolley, _crew.transform).transform;
         var bar = cart.Find("Grip");

@@ -37,6 +37,9 @@ namespace WoWControls
         [Tooltip("How fast the camera goes back out when the way is clear. It always comes in at once.")]
         [SerializeField, Min(0.1f)] private float returnSharpness = 6f;
 
+        [Tooltip("How fast the camera ducks behind the character when something low (a rack beam, a door frame) cuts it off, and comes back up.")]
+        [SerializeField, Min(0.1f)] private float duckSharpness = 9f;
+
         [Header("Smart follow")]
         [Tooltip("Swing in behind the character while they move by keyboard and no mouse button is held.")]
         public bool smartCameraFollow = true;
@@ -51,7 +54,10 @@ namespace WoWControls
         private Renderer[] _body;
         private bool _bodyHidden;
         private float _yaw, _pitch = 15f, _wanted, _zoom, _distance;
-        private bool _held, _skipLook, _warpAgain, _squeezed;
+        private bool _held, _skipLook, _warpAgain, _squeezed, _ducked;
+        private float _duck;                         // degrees the camera is flatter than the player asked for
+        private System.Func<float, float> _freeAt;   // for WoWMoveRules.ClearPitch, made once
+        private Vector3 _pivot;
         private Vector2 _cursorAt;
         private CursorLockMode _lockBefore;
         private bool _visibleBefore;
@@ -67,6 +73,8 @@ namespace WoWControls
         /// <summary>How far back the player has zoomed, whether or not something is in the way.</summary>
         public float WantedDistance => _wanted;
         public float PivotHeight => pivotHeight;
+        /// <summary>Metres the character's head is down now (ducking): what the camera looks at goes down with it.</summary>
+        public float PivotDrop { get; set; }
         /// <summary>A mouse button is turning the camera now.</summary>
         public bool IsTurning => _held;
 
@@ -103,6 +111,8 @@ namespace WoWControls
             _yaw = Mathf.Repeat(yaw, 360f);
             _pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
             _wanted = _zoom = _distance = Mathf.Clamp(distance, minDistance, maxDistance);
+            _duck = 0f;
+            _ducked = false;
         }
 
         private float Delta => Mathf.Min(useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime, 0.1f);
@@ -133,9 +143,14 @@ namespace WoWControls
             _zoom = Mathf.Lerp(_zoom, _wanted, WoWMoveRules.Damp(zoomSharpness, dt));
             if (Mathf.Abs(_zoom - _wanted) < 0.01f) _zoom = _wanted;
 
-            var rotation = Quaternion.Euler(_pitch, _yaw, 0f);
-            Vector3 pivot = target.position + Vector3.up * pivotHeight;
-            float free = FreeDistance(pivot, rotation * Vector3.back, _zoom);
+            Vector3 pivot = _pivot = target.position + Vector3.up * (pivotHeight - PivotDrop);
+            // Under something low the camera ducks as well, or it would be pushed into the character's head (2026-12-28).
+            _freeAt ??= pitch => FreeDistance(_pivot, Quaternion.Euler(pitch, _yaw, 0f) * Vector3.back, _zoom);
+            float clear = WoWMoveRules.ClearPitch(_pitch, _zoom, _ducked, _freeAt, out float free);
+            _ducked = clear < _pitch;
+            _duck = Mathf.Lerp(_duck, _pitch - clear, WoWMoveRules.Damp(duckSharpness, dt));
+            if (!_ducked && _duck < 0.05f) _duck = 0f;
+            var rotation = Quaternion.Euler(_pitch - _duck, _yaw, 0f);
             // In at once, or it would look through the wall; out again gently. Plain zooming is already smooth and is not slowed twice.
             if (free < _zoom) _squeezed = true;
             _distance = !_squeezed || free <= _distance ? free : Mathf.Min(free, Mathf.Lerp(_distance, free, WoWMoveRules.Damp(returnSharpness, dt)) + 0.001f);

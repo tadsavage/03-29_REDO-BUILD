@@ -553,6 +553,8 @@ public class GuardController : MonoBehaviour
         // The bend rotates bones AFTER the animation each frame; a culled (off-screen) animator stops rewriting them, so the rotation
         // would pile up frame after frame (a foot measured 1.6 m up).
         if (_animator != null) _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        foreach (var a in GetComponentsInChildren<Animator>(true))
+            if (a.isHuman && a.transform != transform) { DuckUnder.Attach(a); break; }      // the body that is drawn
         _agent    = GetComponent<NavMeshAgent>();
         SetupAgentAndAudio();
     }
