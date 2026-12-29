@@ -19,6 +19,8 @@ public struct PalletFacts
     public bool Rotten;
     public bool Burnt;      // in a fire (with Rotten)
     public bool Rats;       // ruined by rats (with Rotten)
+    public bool Frozen;     // froze (with Rotten)
+    public string ColdWhy;  // how long it was outside its temperature zone, when that is what lost it
     public int DumpDoor;         // the door with the dumpster (or where it is coming to), 0 = none ordered
     public bool DumpReady;       // it stands there
 }
@@ -33,7 +35,7 @@ public static class PalletCardText
         _ => PalletLifecycleResolver.Label(s),
     };
 
-    public static string Stamp(PalletFacts f) => f.Rotten ? (f.Burnt ? "BURNT" : f.Rats ? "RATS" : "ROTTEN") : Stamp(f.State);
+    public static string Stamp(PalletFacts f) => f.Rotten ? (f.Burnt ? "BURNT" : f.Rats ? "RATS" : f.Frozen ? "FROZEN" : "ROTTEN") : Stamp(f.State);
 
     public static (string title, string sub) Here(PalletFacts f)
     {
@@ -103,6 +105,7 @@ public static class PalletCardText
                  : f.DumpReady ? "Waiting for a reach truck driver to dump it." : "Waiting for the dumpster to get here.";
         if (f.Rotten && f.Burnt) return "Burnt black in the fire. Nobody eats that, it has to be dumped.";
         if (f.Rotten && f.Rats) return "Rats got into it. Health code: every case has to be destroyed.";
+        if (f.Rotten && !string.IsNullOrEmpty(f.ColdWhy)) return f.ColdWhy;
         if (f.Rotten) return "It went bad. Nobody can pick it or ship it, and it stinks.";
         if (f.State == PalletLifecycle.Unknown)
             return f.Task == WorkTaskType.Receive && taken

@@ -558,6 +558,8 @@ public class PlacementSystem : MonoBehaviour
                     receivedDayNumber = palletRecord.ReceivedDayNumber,
                     expirationDayNumber = palletRecord.ExpirationDayNumber,
                     isContaminated = palletRecord.IsContaminated,
+                    warmHours = palletRecord.WarmHours,
+                    coldHours = palletRecord.ColdHours,
                     locationX = palletRecord.CurrentLocation.x,  // **XYZ: Grid X**
                     locationY = palletRecord.CurrentLocation.y,  // **XYZ: Grid Y**
                     worldHeightY = palletRecord.WorldHeightY,    // **XYZ: World Height**
@@ -833,6 +835,8 @@ public class PlacementSystem : MonoBehaviour
                     restored.VendorId = palletSnap.vendorId;
                     LoadIDGenerator.Seed(palletSnap.loadId); // prevent future collisions with this restored ID
                     restored.IsContaminated = palletSnap.isContaminated;
+                    restored.WarmHours = palletSnap.warmHours;
+                    restored.ColdHours = palletSnap.coldHours;
                     restored.WorldHeightY = palletSnap.worldHeightY;  // **XYZ: World height**
                     restored.StagingLaneId = palletSnap.stagingLaneId;  // Lane ID if on dock, null if in storage
 

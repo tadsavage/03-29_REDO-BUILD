@@ -31,6 +31,11 @@ public class EntranceDoorController : MonoBehaviour
 
     private Coroutine _moveCoroutine;
     private AgentType _allowedAgents = AgentType.Human | AgentType.Rat;
+    private readonly System.Collections.Generic.HashSet<Collider> _inside = new();
+    private bool _isOpen;
+    private float _openUntil;
+    private float _clock;
+    private const float HoldOpenSeconds = 0.35f;
 
     // Candidate paths tried in order until a match is found in Awake().
     private static readonly string[] DoorSearchPaths =
@@ -129,18 +134,46 @@ public class EntranceDoorController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!IsAllowed(other)) return;
-        StopMoving();
-        _moveCoroutine = StartCoroutine(RotateDoor(endRotY));
-        PlayClip(openClip);
+        if (!IsAllowed(other) && !JumpInPlayer.IsOwnCollider(other)) return;
+        _inside.Add(other);
+        SetOpen(true);
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (!IsAllowed(other)) return;
+        if (!_inside.Remove(other)) return;
+    }
+
+    private void Update()
+    {
+        float dt = JumpInPlayer.DoorDelta;
+        _clock += dt;
+        _inside.RemoveWhere(c => c == null || !c.enabled || !c.gameObject.activeInHierarchy);
+
+        float openSeconds = Mathf.Abs(endRotY - startRotY) / Mathf.Max(10f, speed);
+        bool predicted = DoorApproach.ShouldOpen(
+            transform,
+            openSeconds,
+            halfWidth: 0.9f,
+            baseDepth: 0.95f,
+            includeMachines: false,
+            maxLookahead: 3.4f,
+            leadMargin: 0.18f,
+            sideSlack: 0.35f);
+
+        if (_inside.Count > 0 || predicted)
+            _openUntil = _clock + HoldOpenSeconds;
+
+        SetOpen(_clock < _openUntil);
+    }
+
+    private void SetOpen(bool wantOpen)
+    {
+        if (wantOpen == _isOpen) return;
+        _isOpen = wantOpen;
         StopMoving();
-        _moveCoroutine = StartCoroutine(RotateDoor(startRotY));
-        PlayClip(closeClip);
+        _moveCoroutine = StartCoroutine(RotateDoor(wantOpen ? endRotY : startRotY));
+        PlayClip(wantOpen ? openClip : closeClip);
     }
 
     private void PlayClip(AudioClip clip)

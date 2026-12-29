@@ -18,13 +18,13 @@ public class SpoilageService : MonoBehaviour
     private static readonly List<PalletMasterRecord> s_rotten = new();
     private static readonly List<Vector3> s_smells = new();
     private static int s_tonight;
-    private static Vector3 s_tonightAt;
+    private static Vector3 s_tonightAt, s_where;
     private float _next;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { s_instance = null; Clear(); }
 
-    private static void Clear() { s_rotten.Clear(); s_smells.Clear(); s_tonight = 0; }
+    private static void Clear() { s_rotten.Clear(); s_smells.Clear(); s_tonight = 0; s_warming = 0; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Boot()
@@ -112,7 +112,8 @@ public class SpoilageService : MonoBehaviour
             var link = PalletMasterLink.Find(r.PalletId);
             if (link == null) continue;
             s_rotten.Add(r);
-            s_smells.Add(link.transform.position);
+            s_where = link.transform.position;
+            if (!IsFrozen(r)) s_smells.Add(link.transform.position);      // frozen does not stink
             RotFx.On(link.gameObject, r.PalletId);
         }
         if (turned > 0)
@@ -121,15 +122,63 @@ public class SpoilageService : MonoBehaviour
         }
     }
 
+    // ── produce and its temperature zone (ColdChain) ──────────────────────────────────────────────────────
+
+    private static int s_warming;            // produce pallets out of their zone right now and still good
+    private static float s_leastLeft;
+    private static Vector3 s_warmingAt;
+
+    /// <summary>Called by the cooling clock. Time outside adds up wherever the pallet is, except on a truck (they are refrigerated).</summary>
+    public static void CheckColdChain(float hours)
+    {
+        s_warming = 0; s_leastLeft = ColdChain.Limit;
+        if (!Active || !ServiceLocator.TryGet<InventoryService>(out var inv) || inv == null) return;
+        int rotted = 0, froze = 0;
+        foreach (var r in inv.GetAllPallets())
+        {
+            if (r == null || r.Quantity <= 0 || r.IsContaminated || string.IsNullOrEmpty(r.SkuId)) continue;
+            var sku = inv.GetSkuData(r.SkuId);
+            if (sku == null || !ColdChain.Needs(sku.Commodity)) continue;
+            var link = PalletMasterLink.Find(r.PalletId);
+            if (link == null || link.GetComponentInParent<TruckController>() != null) continue;
+            float temp = CoolingService.TempAt(link.transform.position), warm = r.WarmHours, cold = r.ColdHours;
+            ColdChain.Count(temp, hours, ref warm, ref cold);
+            r.WarmHours = warm; r.ColdHours = cold;
+            if (!ColdChain.Rots(warm) && !ColdChain.Freezes(cold))
+            {
+                int side = ColdChain.Side(temp);
+                if (side == 0) continue;
+                float left = ColdChain.Limit - (side > 0 ? warm : cold);
+                if (s_warming++ == 0 || left < s_leastLeft) { s_leastLeft = left; s_warmingAt = link.transform.position; }
+                continue;
+            }
+            // one on the forks or already an order's freight turns once it stands free
+            var freight = link.GetComponent<OutboundPalletBuilder>();
+            if (freight != null && !string.IsNullOrEmpty(freight.OrderId)) continue;
+            if (!PalletLifecycleResolver.IsAtRest(link.transform) || PalletLifecycleResolver.IsReservedByTask(r.PalletId, out _)) continue;
+            if (ColdChain.Frozen(warm, cold)) froze++; else rotted++;
+            inv.MarkSpoiled(r);
+        }
+        if (rotted > 0) SystemsLogWindow.LogWarning($"{(rotted == 1 ? "A pallet of produce" : rotted + " pallets of produce")} got too warm and rotted. Keep produce at {ColdChain.Range}.");
+        if (froze > 0) SystemsLogWindow.LogWarning($"{(froze == 1 ? "A pallet of produce" : froze + " pallets of produce")} froze. Freezer rot. Keep produce at {ColdChain.Range}.");
+        if (rotted + froze > 0 && s_instance != null) s_instance._next = 0f;
+    }
+
+    /// <summary>Lost to the cold, not to age or heat.</summary>
+    public static bool IsFrozen(PalletMasterRecord r) => IsRotten(r) && ColdChain.Frozen(r.WarmHours, r.ColdHours);
+
     // ── alerts (called by HudAlertsRuntime every second) ──────────────────────────────────────────────────
 
     public static void KeepAlerts()
     {
         if (!Active) return;
         PestService.KeepAlerts();
+        if (s_warming > 0)
+            GameCore.Hud.HudAlerts.Keep("cold-chain", GameCore.Hud.HudAlertLevel.Warning, s_warming == 1 ? "A produce pallet is out of temperature" : $"{s_warming} produce pallets are out of temperature",
+                $"Get it to {ColdChain.Range} (a cooled room). The first is lost in {Mathf.Max(0f, s_leastLeft):0.#} game h.", s_warmingAt);
         if (s_rotten.Count > 0)
             GameCore.Hud.HudAlerts.Keep("rot", GameCore.Hud.HudAlertLevel.Danger, s_rotten.Count == 1 ? "A pallet has gone bad" : $"{s_rotten.Count} pallets have gone bad",
-                WasteService.Door == 0 ? "They can only go in a dumpster." : "Click a rotten pallet to send it to the dumpster.", s_smells[0],
+                WasteService.Door == 0 ? "They can only go in a dumpster." : "Click a rotten pallet to send it to the dumpster.", s_where,
                 WasteService.Door == 0 ? WasteUI.Open : null, WasteService.Door == 0 ? "Click to call the waste company" : null);
         if (s_tonight > 0)
             GameCore.Hud.HudAlerts.Keep("rot-soon", GameCore.Hud.HudAlertLevel.Warning, s_tonight == 1 ? "A pallet rots tonight" : $"{s_tonight} pallets rot tonight",

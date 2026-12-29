@@ -292,6 +292,7 @@ public class PalletSnapshot
     public int receivedDayNumber;            // In-game day received
     public int expirationDayNumber;          // -1 if non-perishable
     public bool isContaminated;
+    public float warmHours, coldHours;       // time outside the temperature zone (produce)
 
     // **CRITICAL FOR XYZ**: Location coordinates
     public int locationX;                    // Grid cell X

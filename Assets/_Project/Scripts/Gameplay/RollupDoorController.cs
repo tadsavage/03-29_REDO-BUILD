@@ -49,6 +49,10 @@ public class RollupDoorController : MonoBehaviour
     // occupied rather than every frame; nothing needs sub-second accuracy here.
     private const float StalePruneInterval = 0.5f;
     private float _nextPruneTime;
+    private float _clock;
+    private float _openUntil;
+    private bool _isOpen;
+    private const float HoldOpenSeconds = 0.85f;
 
     /// <summary>
     /// Holds the door open (or opens it immediately) and ignores occupant-driven closes until
@@ -147,31 +151,45 @@ public class RollupDoorController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        // Only the FIRST arrival opens the door — a second agent walking into an already-open
-        // doorway shouldn't restart the animation or re-trigger the sound.
         if (!_inside.Add(other)) return;
-        if (_inside.Count == 1) OpenDoor();
+        _openUntil = _clock + HoldOpenSeconds;
+        OpenDoor();
     }
 
     private void OnTriggerExit(Collider other)
     {
-        if (!_inside.Remove(other)) return;
-
-        if (_forcedOpen) return;      // a truck is docked here — it decides when this door closes
-        if (_inside.Count > 0) return; // somebody is still standing in the doorway
-
-        CloseDoor();
+        _inside.Remove(other);
     }
 
     private void Update()
     {
-        // Cheap and only while something is (or claims to be) in the doorway.
-        if (_inside.Count == 0 || Time.time < _nextPruneTime) return;
-        _nextPruneTime = Time.time + StalePruneInterval;
+        float dt = JumpInPlayer.DoorDelta;
+        _clock += dt;
 
-        int before = _inside.Count;
-        PruneStaleOccupants();
-        if (before > 0 && _inside.Count == 0 && !_forcedOpen) CloseDoor();
+        if (_inside.Count > 0 && Time.time >= _nextPruneTime)
+        {
+            _nextPruneTime = Time.time + StalePruneInterval;
+            PruneStaleOccupants();
+        }
+
+        float openSeconds = Mathf.Abs(endY - startY) / Mathf.Max(0.1f, speed);
+        bool predicted = DoorApproach.ShouldOpen(
+            transform,
+            openSeconds,
+            halfWidth: 1.9f,
+            baseDepth: 1.8f,
+            includeMachines: true,
+            maxLookahead: 9.5f,
+            leadMargin: 0.25f,
+            sideSlack: 0.6f,
+            maxVerticalDiff: 2.6f);
+
+        if (_forcedOpen || _inside.Count > 0 || predicted)
+            _openUntil = _clock + HoldOpenSeconds;
+
+        bool wantOpen = _forcedOpen || _clock < _openUntil;
+        if (wantOpen && !_isOpen) OpenDoor();
+        else if (!wantOpen && _isOpen) CloseDoor();
     }
 
     /// <summary>Drops occupants that can no longer report leaving — destroyed (a departed truck),
@@ -184,6 +202,8 @@ public class RollupDoorController : MonoBehaviour
 
     private void OpenDoor()
     {
+        if (_isOpen) return;
+        _isOpen = true;
         if (_moveCoroutine != null) StopCoroutine(_moveCoroutine);
         _moveCoroutine = StartCoroutine(MoveDoor(endY));
         PlayClip(openClip);
@@ -191,6 +211,8 @@ public class RollupDoorController : MonoBehaviour
 
     private void CloseDoor()
     {
+        if (!_isOpen) return;
+        _isOpen = false;
         if (_moveCoroutine != null) StopCoroutine(_moveCoroutine);
         _moveCoroutine = StartCoroutine(MoveDoor(startY));
         PlayClip(closeClip);

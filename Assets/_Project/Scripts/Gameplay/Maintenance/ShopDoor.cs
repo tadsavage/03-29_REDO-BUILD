@@ -8,40 +8,32 @@ public class ShopDoor : MonoBehaviour
     public Transform roll;
     public AudioClip openClip, closeClip;
 
-    private const float Seconds = 1.6f, Rolled = 0.05f, StayOpen = 1.5f;
-    private float _clock, _up, _nextLook, _openUntil;
+    private const float Seconds = 1.6f, Rolled = 0.05f, StayOpen = 1.0f;
+    private float _clock, _up, _openUntil;
     private bool _open;
     private AudioSource _audio;
 
     private void Update()
     {
         _clock += JumpInPlayer.DoorDelta;
-        if (_clock >= _nextLook)
-        {
-            _nextLook = _clock + 0.2f;
-            if (SomebodyClose()) _openUntil = _clock + StayOpen;
-            bool want = _clock < _openUntil;
-            if (want != _open) { _open = want; Play(want ? openClip : closeClip); }
-        }
+        bool wantNow = DoorApproach.ShouldOpen(
+            transform,
+            Seconds,
+            halfWidth: 2.1f,
+            baseDepth: 1.8f,
+            includeMachines: true,
+            maxLookahead: 9.0f,
+            leadMargin: 0.25f,
+            sideSlack: 0.6f,
+            maxVerticalDiff: 2.6f);
+        if (wantNow) _openUntil = _clock + StayOpen;
+        bool want = _clock < _openUntil;
+        if (want != _open) { _open = want; Play(want ? openClip : closeClip); }
+
         float goal = _open ? 1f : 0f;
         if (Mathf.Approximately(_up, goal)) return;
         _up = Mathf.MoveTowards(_up, goal, JumpInPlayer.DoorDelta / Seconds);
         roll.localScale = new Vector3(1f, Mathf.Lerp(1f, Rolled, _up), 1f);
-    }
-
-    private bool SomebodyClose()
-    {
-        if (JumpInPlayer.IsActive && Near(JumpInPlayer.Feet, 1.8f, 2f)) return true;
-        foreach (var m in MachineCondition.All) if (m != null && Near(m.transform.position, 4.2f, 2.4f)) return true;
-        if (EmployeeRegistry.Instance == null) return false;
-        foreach (var e in EmployeeRegistry.Instance.All) if (e != null && e.isActiveAndEnabled && Near(e.transform.position, 1.8f, 2f)) return true;
-        return false;
-    }
-
-    private bool Near(Vector3 p, float through, float aside)
-    {
-        var d = transform.InverseTransformPoint(p);
-        return Mathf.Abs(d.z) < through && Mathf.Abs(d.x) < aside && Mathf.Abs(p.y - transform.position.y) < 2f;
     }
 
     private void Play(AudioClip clip)

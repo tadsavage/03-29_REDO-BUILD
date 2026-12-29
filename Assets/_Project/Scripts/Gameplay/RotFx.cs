@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using GameCore.Inventory;
+using GameCore.Services;
 using UnityEngine;
 
 /// <summary>
@@ -10,7 +11,7 @@ using UnityEngine;
 public class RotFx : MonoBehaviour
 {
     private static readonly Dictionary<GameObject, RotFx> s_all = new();
-    private static Material s_slime, s_sludge, s_cloud;
+    private static Material s_slime, s_sludge, s_cloud, s_ice;
     private bool _rats;   // ruined by rats: brown, not green
     private static Transform s_root;
 
@@ -21,7 +22,7 @@ public class RotFx : MonoBehaviour
     private Mesh _mesh, _puddleMesh;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_all.Clear(); s_slime = s_sludge = s_cloud = null; s_root = null; }
+    private static void ResetStatics() { s_all.Clear(); s_slime = s_sludge = s_cloud = s_ice = null; s_root = null; }
 
     public static void On(GameObject pallet, string palletId)
     {
@@ -90,6 +91,7 @@ public class RotFx : MonoBehaviour
             s_slime.SetColor("_EmissionColor", new Color(0.05f, 0.13f, 0.01f));
         }
         if (FireService.IsBurnt(_palletId)) { Burn(box); return; }
+        if (ServiceLocator.TryGet<InventoryService>(out var inv) && inv != null && SpoilageService.IsFrozen(inv.GetPallet(_palletId))) { Freeze(box, rng); return; }
         _rats = PestService.IsRuined(_palletId);
         if (_rats && s_sludge == null)
         {
@@ -157,6 +159,57 @@ public class RotFx : MonoBehaviour
         Fade(smoke);
         Shape(smoke, new Vector3(box.size.x * 0.6f, 0.05f, box.size.z * 0.6f), 1.6f);
         smoke.Play();
+    }
+
+    /// <summary>Freezer rot: everything on the pallet turns blue, with a crust of ice on top and icicles off the sides. No slime, no smell.</summary>
+    private void Freeze(Bounds box, System.Random rng)
+    {
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_BaseColor", new Color(0.22f, 0.45f, 1f));
+        foreach (var r in _pallet.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(block);
+        if (s_ice == null)
+        {
+            s_ice = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "FreezerIce" };
+            s_ice.SetColor("_BaseColor", new Color(0.78f, 0.92f, 1f));
+            s_ice.SetFloat("_Smoothness", 0.95f);
+            s_ice.SetFloat("_Cull", 0f);
+            s_ice.EnableKeyword("_EMISSION");
+            s_ice.SetColor("_EmissionColor", new Color(0.08f, 0.16f, 0.24f));
+        }
+        _mesh = Ice(box, rng);
+        Part("Ice", _mesh).GetComponent<MeshRenderer>().sharedMaterial = s_ice;
+    }
+
+    /// <summary>Icicles round the top edge and half way down, and low lumps of ice on the top cases.</summary>
+    private static Mesh Ice(Bounds b, System.Random rng)
+    {
+        float R(float lo, float hi) => lo + (float)rng.NextDouble() * (hi - lo);
+        var v = new List<Vector3>(); var t = new List<int>();
+        void Spike(Vector3 at, float wide, float tall)   // tall under 0 hangs
+        {
+            int n = v.Count;
+            v.Add(at + new Vector3(-wide, 0f, -wide)); v.Add(at + new Vector3(wide, 0f, -wide));
+            v.Add(at + new Vector3(wide, 0f, wide)); v.Add(at + new Vector3(-wide, 0f, wide));
+            v.Add(at + Vector3.up * tall);
+            for (int i = 0; i < 4; i++) { t.Add(n + i); t.Add(n + 4); t.Add(n + (i + 1) % 4); }
+        }
+        for (int side = 0; side < 4; side++)
+        {
+            bool alongX = side < 2;
+            float sign = side % 2 == 0 ? 1f : -1f, half = alongX ? b.extents.x : b.extents.z;
+            var right = alongX ? Vector3.right : Vector3.forward;
+            var face = b.center + (alongX ? Vector3.forward : Vector3.right) * sign * ((alongX ? b.extents.z : b.extents.x) + 0.01f);
+            foreach (float height in new[] { b.max.y, b.center.y })
+                for (int i = 0; i < 11; i++)
+                {
+                    var at = face + right * Mathf.Lerp(-half, half, (i + R(0.1f, 0.9f)) / 11f);
+                    at.y = height - R(0f, 0.02f);
+                    Spike(at, R(0.012f, 0.028f), -R(0.05f, height == b.max.y ? 0.28f : 0.14f));
+                }
+        }
+        for (int i = 0; i < 40; i++)
+            Spike(new Vector3(b.center.x + R(-b.extents.x, b.extents.x), b.max.y - 0.005f, b.center.z + R(-b.extents.z, b.extents.z)), R(0.03f, 0.09f), R(0.02f, 0.07f));
+        return Bake(v, t);
     }
 
     /// <summary>One burst of green where a pallet lands in the dumpster.</summary>

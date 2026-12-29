@@ -93,6 +93,9 @@ public class CoolingService : MonoBehaviour
     public static CoolingRoom RoomAt(Vector3 world) => SceneLookup.Grid is { } grid ? RoomAt(grid.WorldToCell(world)) : null;
 
     /// <summary>Does stock standing here keep longer?</summary>
+    /// <summary>The temperature at a spot: its room's, else the weather's.</summary>
+    public static float TempAt(Vector3 world) => RoomAt(world) is { } r ? r.temp : CoolingRules.Outside;
+
     public static bool IsCold(Vector3 world) => Active && RoomAt(world) is { } r && CoolingRules.Coldness(r.temp) > 0.05f;
 
     // ── where a unit may stand ───────────────────────────────────────────────────────────────────────────
@@ -257,6 +260,7 @@ public class CoolingService : MonoBehaviour
             if (happened != CoolingEvent.None) Tell(u, happened);
         }
         if (minute % 60 == 0) { Bill(); KeepCold(); }
+        if (minute % ColdChain.CheckMinutes == 0) SpoilageService.CheckColdChain(ColdChain.CheckMinutes / 60f);
     }
 
     static CoolingRoom RoomOfUnit(CoolingUnitRecord u) { foreach (var r in s_rooms) if (r.units.Contains(u)) return r; return null; }

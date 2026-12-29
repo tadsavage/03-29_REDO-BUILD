@@ -143,6 +143,9 @@ public class PalletCard : MonoBehaviour
         var f = Facts(record, out var task);
         _date.text = SpoilageService.Active && record != null && sku != null && cases > 0 ? SpoilageRules.CardLine(record.ExpirationDayNumber, SpoilageService.Today, f.Rotten)
             + (!f.Rotten && CoolingService.IsCold(_pallet.transform.position) ? ", in the cold" : "") : "";
+        if (_date.text != "" && !f.Rotten && ColdChain.Needs(sku.Commodity))
+            _date.text += "\n" + ColdChain.CardLine(CoolingService.TempAt(_pallet.transform.position), record.WarmHours, record.ColdHours);
+        _date.style.whiteSpace = WhiteSpace.Normal;
         _date.style.display = _date.text != "" && !f.Rotten ? DisplayStyle.Flex : DisplayStyle.None;
         _date.style.color = record != null && record.ExpirationDayNumber >= 0 && SpoilageRules.DaysLeft(record.ExpirationDayNumber, SpoilageService.Today) <= 1 ? (Color)new Color32(0xB8, 0x2A, 0x1E, 255) : (Color)Ink;
         DumpButton(record, f);
@@ -198,6 +201,11 @@ public class PalletCard : MonoBehaviour
     private PalletFacts Facts(PalletMasterRecord record, out WorkTask task)
     {
         var f = new PalletFacts { State = PalletLifecycleResolver.Resolve(_pallet), Rotten = SpoilageService.IsRotten(record), Burnt = record != null && FireService.IsBurnt(record.PalletId), Rats = record != null && PestService.IsRuined(record.PalletId), DumpDoor = WasteService.Door, DumpReady = WasteService.Stage == DumpsterStage.Here };
+        if (f.Rotten && !f.Burnt && !f.Rats && record != null)
+        {
+            f.Frozen = SpoilageService.IsFrozen(record);
+            f.ColdWhy = ColdChain.Verdict(record.WarmHours, record.ColdHours);
+        }
         task = null;
         if (record != null && ServiceLocator.TryGet(out WorkQueueSystem queue) && queue != null)
             foreach (var t in queue.Tasks)
