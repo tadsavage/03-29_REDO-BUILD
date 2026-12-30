@@ -558,7 +558,7 @@ PrefabInstance:
       addedObject: {fileID: 7066210639510509349}
     - targetCorrespondingSourceObject: {fileID: 941651081453810248, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1911807528132812810}
+      addedObject: {fileID: 7836719196068333887}
     - targetCorrespondingSourceObject: {fileID: -5976318730911565830, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7500678564240426171}
@@ -570,7 +570,7 @@ PrefabInstance:
       addedObject: {fileID: 993106752956227596}
     - targetCorrespondingSourceObject: {fileID: -5491590262156664635, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 3416438291623365231}
+      addedObject: {fileID: 6838171425213569149}
   m_SourcePrefab: {fileID: 100100000, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
 --- !u!4 &3259860150636317608 stripped
 Transform:
@@ -710,6 +710,7 @@ MonoBehaviour:
   gridX: 0
   gridY: 0
   rotation: 0
+  level: 0
   customData: 
   worldSpaceYHeight: 0
   hasSavedTransform: 0
@@ -758,7 +759,7 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 941651081453810248, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
   m_PrefabInstance: {fileID: 4658000237150530279}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1911807528132812810
+--- !u!114 &7836719196068333887
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -767,13 +768,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 5599628149401868463}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f7b0e4f390a6be442bc8a220e365d05c, type: 3}
+  m_Script: {fileID: 11500000, guid: c127aae012d17cc44a97a78ed72ba3d5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EmissionPulse
-  emissionColor: {r: 1, g: 0, b: 0, a: 0}
-  minIntensity: 0.5
-  maxIntensity: 3
-  pulseSpeed: 2
+  m_EditorClassIdentifier: GameCore.Simulation::GateArmLamps
 --- !u!1 &7902501567378119965 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -5976318730911565830, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
@@ -837,7 +834,7 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: -5491590262156664635, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}
   m_PrefabInstance: {fileID: 4658000237150530279}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &3416438291623365231
+--- !u!114 &6838171425213569149
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -846,13 +843,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 8317437444737894946}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f7b0e4f390a6be442bc8a220e365d05c, type: 3}
+  m_Script: {fileID: 11500000, guid: c127aae012d17cc44a97a78ed72ba3d5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::EmissionPulse
-  emissionColor: {r: 1, g: 0, b: 0, a: 0}
-  minIntensity: 0.5
-  maxIntensity: 3
-  pulseSpeed: 2
+  m_EditorClassIdentifier: GameCore.Simulation::GateArmLamps
 --- !u!4 &8723825276894926700 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4158452306174524811, guid: 30f43bc2acf138b4b91299a504d67934, type: 3}

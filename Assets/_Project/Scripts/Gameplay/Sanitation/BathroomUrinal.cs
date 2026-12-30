@@ -5,7 +5,10 @@ using UnityEngine;
 /// <see cref="Bathroom.Bind"/>, never saved, no price. For the boss on foot. Stands like every wall piece: back on the wall, facing +Z.</summary>
 public class BathroomUrinal : MonoBehaviour
 {
-    public const float WallAt = -1.005f, Deep = 0.36f;      // clear of the bathroom wall's protruding lower ledge (-1.006m)
+    // The bathroom wall ends in a sloped skirt: -0.465 at the floor to -1.006 at 0.72 m, so at the bowl's foot (0.36) it is already out at -0.73.
+    // The urinal hangs on a tiled box that stands out past that; WallAt is the box's face, where the china's back is.
+    public const float WallAt = -0.72f, Deep = 0.36f;
+    private const float Tiled = -1.165f, BoxHalf = 0.45f, BoxTop = 1.5f, Cap = 0.04f;
     public bool NeedsFlush { get; set; }
     public Vector3 Bowl => transform.TransformPoint(0f, 0.72f, WallAt + 0.16f);
     public Vector3 Valve => transform.TransformPoint(0f, 1.36f, WallAt + 0.06f);
@@ -48,11 +51,11 @@ public class BathroomUrinal : MonoBehaviour
 
     // ── the look, by code ─────────────────────────────────────────────────────────────────────────────────
 
-    private static Mesh s_shell;
+    private static Mesh s_shell, s_box;
     private static readonly Material[] s_china = new Material[3], s_metal = new Material[3];
     private static Material s_dark, s_cake;
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() { s_shell = null; s_dark = s_cake = null; for (int i = 0; i < 3; i++) s_china[i] = s_metal[i] = null; }
+    private static void ResetStatics() { s_shell = s_box = null; s_dark = s_cake = null; for (int i = 0; i < 3; i++) s_china[i] = s_metal[i] = null; }
 
     public static BathroomUrinal Make(Transform parent, Vector3 at, int turns, BathroomTier tier)
     {
@@ -65,6 +68,16 @@ public class BathroomUrinal : MonoBehaviour
         if (s_dark == null) s_dark = Paint(new Color(0.12f, 0.12f, 0.12f), 0.4f, 0f);
         if (s_cake == null) s_cake = Paint(new Color(0.25f, 0.55f, 0.95f), 0.3f, 0f);
         if (s_shell == null) s_shell = Shell();
+        if (s_box == null) s_box = Box();
+        var box = new GameObject("Backing", typeof(MeshFilter), typeof(MeshRenderer));
+        box.transform.SetParent(go.transform, false);
+        box.GetComponent<MeshFilter>().sharedMesh = s_box; box.GetComponent<MeshRenderer>().sharedMaterial = Resources.Load<Material>("Bathrooms/Wall" + tier);
+        var cap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        if (cap.TryGetComponent(out Collider cc)) { cc.enabled = false; Destroy(cc); }
+        cap.name = "Shelf"; cap.transform.SetParent(go.transform, false);
+        cap.transform.localPosition = new Vector3(0f, BoxTop + Cap * 0.5f, (Tiled + WallAt + 0.03f) * 0.5f);
+        cap.transform.localScale = new Vector3(BoxHalf * 2f + 0.04f, Cap, WallAt + 0.03f - Tiled);
+        cap.GetComponent<Renderer>().sharedMaterial = s_china[k];
         var shell = new GameObject("Bowl", typeof(MeshFilter), typeof(MeshRenderer));
         shell.transform.SetParent(go.transform, false); shell.transform.localPosition = new Vector3(0f, 0f, WallAt);
         shell.GetComponent<MeshFilter>().sharedMesh = s_shell; shell.GetComponent<MeshRenderer>().sharedMaterial = s_china[k];
@@ -89,6 +102,24 @@ public class BathroomUrinal : MonoBehaviour
         if (p.TryGetComponent(out Collider c)) { c.enabled = false; Destroy(c); }
         p.transform.SetParent(to, false); p.transform.localPosition = at + Vector3.forward * WallAt; p.transform.localScale = size;
         p.GetComponent<Renderer>().sharedMaterial = m;
+    }
+
+    /// <summary>Front and both sides of the box, tiled by the metre like the walls (see Bathroom.Tiles).</summary>
+    private static Mesh Box()
+    {
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+        void Face(Vector3 from, Vector3 to)      // left and right bottom corner, as seen from in front of the face
+        {
+            int i = v.Count; var up = Vector3.up * BoxTop; float w = Vector3.Distance(from, to);
+            v.Add(from); v.Add(from + up); v.Add(to + up); v.Add(to);
+            uv.Add(Vector2.zero); uv.Add(new Vector2(0f, BoxTop)); uv.Add(new Vector2(w, BoxTop)); uv.Add(new Vector2(w, 0f));
+            t.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+        }
+        Vector3 backR = new(BoxHalf, 0f, Tiled), frontR = new(BoxHalf, 0f, WallAt), frontL = new(-BoxHalf, 0f, WallAt), backL = new(-BoxHalf, 0f, Tiled);
+        Face(frontR, frontL); Face(backR, frontR); Face(frontL, backL);
+        var m = new Mesh { name = "UrinalBacking" };
+        m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateNormals(); m.RecalculateTangents(); m.RecalculateBounds();
+        return m;
     }
 
     /// <summary>Half ovals stacked on top of each other: outside, inside, and the rim between them round the opening. z = 0 is the wall.</summary>

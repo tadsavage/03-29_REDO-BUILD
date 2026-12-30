@@ -203,7 +203,9 @@ public sealed class JumpInSolids
     /// until it is up.</summary>
     private static bool IsDoorLeaf(Transform t)
     {
-        if (t.name == "Leaf" || t.name.StartsWith("GS_Door") || t.name.Contains("Stall_Door")) return true;
+        if (t.name == "Leaf" || t.name.StartsWith("GS_Door") || t.name == "GS_Handle" || t.name.Contains("Stall_Door")) return true;
+        var shack = t.GetComponentInParent<GuardShackDoor>();
+        if (shack != null && shack.leaf != null && t.IsChildOf(shack.leaf)) return true;
         var man = t.GetComponentInParent<ManDoorController>();
         if (man != null && man.Leaf != null && t.IsChildOf(man.Leaf)) return true;
         var entrance = t.GetComponentInParent<EntranceDoorController>();

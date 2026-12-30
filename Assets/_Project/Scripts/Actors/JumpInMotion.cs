@@ -27,8 +27,8 @@ public static class JumpInMotion
     /// <summary>Hips above the floor when standing; the clips go higher than that in the air.</summary>
     public const float HipHeight = 0.99f;
 
-    /// <summary>The part of each clip (0 to 1) between leaving the ground and touching it again; the crouch and the walk around it are not used.</summary>
-    public static float ClipTime(float phase, bool running) => running ? Mathf.Lerp(0.04f, 0.64f, phase) : Mathf.Lerp(0.36f, 0.59f, phase);
+    /// <summary>The part of each clip (0 to 1) between leaving the ground and touching it again (matched to Mixamo Male_Regular_Body@Jump and Running Jump RootT.y curves).</summary>
+    public static float ClipTime(float phase, bool running) => running ? Mathf.Lerp(0.02f, 0.78f, phase) : Mathf.Lerp(0.02f, 0.72f, phase);
 
     // -- Ducking under a rack --
 

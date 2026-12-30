@@ -293,6 +293,8 @@ public class GuardController : MonoBehaviour
     private bool _hasDoorStep;
     private bool _inside;
     private bool _sliding;
+    private float _doorWaitSince = -1f;
+    private GuardState _lastDoorState;
     private System.Action _afterLeave;
 
     [Header("Movement")]
@@ -982,8 +984,24 @@ public class GuardController : MonoBehaviour
             case GuardState.LeavingShack:
             {
                 bool entering = _state == GuardState.EnteringShack;
+                if (Post == 0)
+                {
+                    var shackDoor = GuardShackDoor.Nearest(_doorOut, 3.5f);
+                    if (shackDoor != null)
+                    {
+                        if (_lastDoorState != _state) { _lastDoorState = _state; _doorWaitSince = Time.time; }
+                        shackDoor.Shut = false;
+                        // Give the door a brief moment to swing open before stepping through it (never wait forever).
+                        if (!shackDoor.IsOpenEnough && Time.time - _doorWaitSince < 0.75f)
+                        {
+                            _sliding = false;
+                            break;
+                        }
+                    }
+                }
                 Vector3 goal = entering ? _posted.position : (_keepAgentOff ? _doorOut : _doorStep);
                 if (!StepToward(goal, walkSpeed * 0.8f)) break;
+                _lastDoorState = GuardState.Posted;
                 if (entering)
                 {
                     ClearStraight();

@@ -88,8 +88,9 @@ public class AvatarAppearanceController : MonoBehaviour
         }
     }
 
-    /// <summary>A vest lies so close on the shirt that the shirt comes through it as soon as either moves: it hangs a little looser on the boss.</summary>
-    private const float VestRoom = 1.07f;
+    /// <summary>A vest lies so close on thicker tops (like the cooler hoodie) that the belly and lower back poke through as soon as either moves:
+    /// give it extra room laterally and front-to-back on the boss.</summary>
+    private static readonly Vector3 VestRoom = new Vector3(1.16f, 1f, 1.26f);
 
     private static void Shape(GameObject root, ManagerBody body, ManagerAvatarOwned own)
     {
@@ -107,7 +108,12 @@ public class AvatarAppearanceController : MonoBehaviour
             {
                 if (bones[i] == null || (onHead && bones[i].name != "Neck_M")) continue;
                 var k = Thickness(bones[i].name, body);
-                if (vest) k = Vector3.Scale(k, new Vector3(VestRoom, 1f, VestRoom));
+                if (vest)
+                {
+                    // Extra belly / lower-back clearance around waist bones for thick sweaters/hoodies
+                    bool waist = bones[i].name.StartsWith("Root") || bones[i].name.StartsWith("Spine1");
+                    k = Vector3.Scale(k, waist ? new Vector3(1.18f, 1f, 1.32f) : VestRoom);
+                }
                 if (k == Vector3.one) continue;
                 var rest = toRoot * bones[i].localToWorldMatrix;
                 Vector3 at = rest.GetColumn(3);

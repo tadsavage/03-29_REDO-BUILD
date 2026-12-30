@@ -100,8 +100,48 @@ public class Bathroom : MonoBehaviour
         }
         if (_shell != null) Destroy(_shell);
         _shell = Tiles(rect, door.Cell, grid, At, room.id);
+        AddStallGraffiti(_shell.transform);
         HangUrinals(room, rect, door.Cell, grid, At);
         MessService.RoomBound(this);
+    }
+
+    private static Material s_suzeMat;
+
+    /// <summary>Somebody took a Sharpie to the left inner wall of the first stall (2026-12-29).</summary>
+    private void AddStallGraffiti(Transform parent)
+    {
+        if (Stalls.Count == 0 || Stalls[0] == null) return;
+        if (s_suzeMat == null)
+        {
+            var tex = Resources.Load<Texture2D>("Bathrooms/BigSuzeeeeGraffiti");
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (tex == null || sh == null) return;
+            s_suzeMat = new Material(sh) { name = "BigSuzeeeeGraffiti" };
+            s_suzeMat.SetTexture("_BaseMap", tex);
+            s_suzeMat.SetColor("_BaseColor", Color.white);
+            s_suzeMat.SetFloat("_Surface", 1f);
+            s_suzeMat.SetFloat("_Blend", 0f);
+            s_suzeMat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            s_suzeMat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            s_suzeMat.SetInt("_ZWrite", 0);
+            s_suzeMat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            s_suzeMat.renderQueue = 3000;
+        }
+        var stall = Stalls[0].transform;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        go.name = "BigSuzeeeeGraffiti";
+        var col = go.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        go.transform.SetParent(parent, true);
+        // Inner left partition face of Bath*Stall is x = -0.522; sit 8 mm proud facing +X inward.
+        go.transform.SetPositionAndRotation(
+            stall.TransformPoint(new Vector3(-0.514f, 1.28f, -0.15f)),
+            stall.rotation * Quaternion.Euler(0f, -90f, 0f));
+        go.transform.localScale = new Vector3(0.62f, 0.62f, 1f);
+        var mr = go.GetComponent<MeshRenderer>();
+        mr.sharedMaterial = s_suzeMat;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
     }
 
     /// <summary>Urinals come with the room, on wall squares that are still free: one in a dingy bathroom, two in the others.</summary>

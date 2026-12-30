@@ -42,6 +42,25 @@ public class DockSlot : MonoBehaviour
             door?.SetForcedOpen(forced);
     }
 
+    /// <summary>Shuts the door behind a trailer that is about to leave.</summary>
+    public void CloseDoorForDeparture(float holdSeconds)
+    {
+        if (_rollupDoors == null) return;
+        foreach (var door in _rollupDoors)
+            door?.HoldClosed(holdSeconds);
+    }
+
+    public bool IsDoorShut
+    {
+        get
+        {
+            if (_rollupDoors != null)
+                foreach (var door in _rollupDoors)
+                    if (door != null && !door.IsShut) return false;
+            return true;
+        }
+    }
+
     private int _doorNumber;
     public int DoorNumber
     {

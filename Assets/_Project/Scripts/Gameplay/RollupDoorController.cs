@@ -54,6 +54,20 @@ public class RollupDoorController : MonoBehaviour
     private bool _isOpen;
     private const float HoldOpenSeconds = 0.85f;
 
+    private float _holdClosed;
+
+    /// <summary>The panel is all the way down.</summary>
+    public bool IsShut => doorPanel == null || Mathf.Abs(doorPanel.localPosition.y - startY) < 0.02f;
+
+    /// <summary>Shuts the door and keeps it shut for a while, whatever stands in the doorway: the trailer is pulling away
+    /// and is itself in it. Runs out by itself, so a truck that vanishes can never leave a door locked.</summary>
+    public void HoldClosed(float seconds)
+    {
+        _forcedOpen = false;
+        _holdClosed = seconds;
+        CloseDoor();
+    }
+
     /// <summary>
     /// Holds the door open (or opens it immediately) and ignores occupant-driven closes until
     /// released.
@@ -72,6 +86,7 @@ public class RollupDoorController : MonoBehaviour
 
         if (forced)
         {
+            _holdClosed = 0f;
             OpenDoor();
             return;
         }
@@ -152,6 +167,7 @@ public class RollupDoorController : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         if (!_inside.Add(other)) return;
+        if (_holdClosed > 0f) return;
         _openUntil = _clock + HoldOpenSeconds;
         OpenDoor();
     }
@@ -165,6 +181,14 @@ public class RollupDoorController : MonoBehaviour
     {
         float dt = JumpInPlayer.DoorDelta;
         _clock += dt;
+
+        if (_holdClosed > 0f)
+        {
+            _holdClosed -= dt;
+            _openUntil = 0f;
+            CloseDoor();
+            return;
+        }
 
         if (_inside.Count > 0 && Time.time >= _nextPruneTime)
         {

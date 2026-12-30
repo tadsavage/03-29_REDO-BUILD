@@ -39,6 +39,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private float _yaw, _bodyTurn;
     private bool _active, _inAir, _runJump;
     private float _airTime;
+    private ProceduralTurn _turn;
     private int _floorBefore;
     private Vector3 _lastGround;
     private readonly HashSet<Collider> _doorsNear = new(), _doorsNow = new();
@@ -113,9 +114,11 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _duck?.Undo();
         _solids.Tick(_body.transform.position);
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
+        if (ClimbUpdate()) return;
 
         bool busy = BathroomUpdate(keyboard);
         if (!busy) FollowWalker();
+        if (!busy && string.IsNullOrEmpty(_prompt)) FindLedge();
         if (KeyBindings.Pressed(GameAction.WalkHelp) && !Blocked()) _help?.Toggle();
         if (keyboard.fKey.wasPressedThisFrame && !Blocked() && !UseBathroom()) Interact();
         UpdateDoors();
@@ -284,7 +287,9 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         // Applying a graphics preset disables other scene DoF volumes.
         if (_active && _focusOverride != null && !_focusOverride.enabled) _focusOverride.enabled = true;
         if (_active) KeepClipDown();
-        if (_active && !_intro && !Busy) Duck();
+        if (_active && !_intro && !Busy && !Climbing) Duck();
+        if (_turn != null) _turn.Suppressed = _intro || Busy || Climbing;
+        if (_active) ClimbPose();
         if (_active) BathroomPose();
         if (_active && _intro) IntroArms();
         FollowHelp();
@@ -347,6 +352,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _vest = BossVest.FromAvatar(_visual, bare);
         AvatarAppearanceController.Animate(_visual, Resources.Load<RuntimeAnimatorController>("JumpIn/JumpInPlayer"));
         _animator.keepAnimatorStateOnDisable = true;              // the body is switched off in first person
+        ProceduralTurn.Attach(_animator);
+        _turn = _animator.GetComponent<ProceduralTurn>();
         return true;
     }
 
@@ -388,6 +395,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         _animator.keepAnimatorStateOnDisable = true;              // the body is switched off in first person
         if (_animator.runtimeAnimatorController != null) { _animator.Rebind(); _animator.Update(0.4f); }
+        ProceduralTurn.Attach(_animator);
+        _turn = _animator.GetComponent<ProceduralTurn>();
     }
 
     /// <summary>The body in the warehouse goes where the walker went, with legs, steps and the right floor in view.</summary>
@@ -454,7 +463,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         // The jump clips have no clock of their own: the pose follows how fast the body goes up or down, so it always fits the jump.
         float vertical = _motor.Velocity.y;
         bool air = !_motor.IsGrounded && (_inAir || vertical > 0.5f || _airTime > JumpInMotion.FallAfter);
-        if (air && !_inAir) _runJump = _animSpeed > 1f;
+        if (air && !_inAir) _runJump = _animSpeed > 3.2f;   // standing/walking (2.5 m/s) = regular Jump, running (5 m/s) = Running Jump
         if (air) _animator.SetFloat(JumpParam, JumpInMotion.ClipTime(JumpInMotion.Phase(vertical), _runJump));
         if (air == _inAir) return;
         _inAir = air;
@@ -570,6 +579,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         ClearIntro();
         _help?.Close();
         _help = null;
+        LeaveClimb();
         LeaveBathroom();
         _vest?.Destroy();
         _vest = null;

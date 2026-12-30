@@ -2110,6 +2110,7 @@ private DockSlot        _dock;
 
             case TruckState.DepartToApproach:
                 // Pull out forward to Xform 2, then on to Xform 5 without stopping.
+                if (ClosingUp()) break;
                 if (DriveToward(_currentTarget) || DepartureFrozen()) FinishDepartToApproach();
                 break;
 
@@ -2146,6 +2147,43 @@ private DockSlot        _dock;
                          $"timeScale={Time.timeScale:0.0}) - sending it on.");
         _useBezier = false;
         return true;
+    }
+
+    // ── Closing up before pulling away (Mr Savage, 2026-12-29) ─────────────────
+    // The door comes down first, then the outside lamp turns green, then the driver goes. Not saved: a truck restored
+    // mid-departure just drives.
+    private const float DoorShutWaitMax = 6f;      // never wait longer than this for the door
+    private const float GreenBeforeMoving = 1.2f;  // the driver sees green, then pulls away
+    private const float DoorStaysShut = 10f;       // while the trailer clears the doorway
+    private float _closingSince = -1f;
+    private float _greenSince = -1f;
+
+    private void StartClosingUp()
+    {
+        if (_dock == null) return;
+        _closingSince = Time.time;
+        _greenSince = -1f;
+        _dock.CloseDoorForDeparture(DoorShutWaitMax + GreenBeforeMoving + DoorStaysShut);
+    }
+
+    /// <summary>True while the truck still has to stand at the door.</summary>
+    private bool ClosingUp()
+    {
+        if (_closingSince < 0f) return false;
+        _departRefTime = -1f;   // standing on purpose: not a frozen truck
+        if (_dock != null)
+        {
+            if (_greenSince < 0f)
+            {
+                if (!_dock.IsDoorShut && Time.time - _closingSince < DoorShutWaitMax) return true;
+                _greenSince = Time.time;
+                _dock.LightController?.SetClearToGo();
+            }
+            if (Time.time - _greenSince < GreenBeforeMoving) return true;
+            _dock.LightController?.SetOccupied(false);   // moving: red inside
+        }
+        _closingSince = -1f;
+        return false;
     }
 
     /// <summary>The truck has cleared the dock stall: free the door and head for the gate.</summary>
@@ -3058,6 +3096,7 @@ private DockSlot        _dock;
         // "curve straight from wherever it's parked toward the gate" with no special-casing needed.
         Vector3 ap   = ApproachPoint();
         Vector3 next = _gateLeaveNoTurn ?? _exitWaypoint ?? ap;
+        StartClosingUp();
         SetTargetCurved(TruckState.DepartToApproach, ap, next - ap);
     }
 
@@ -3357,6 +3396,7 @@ private DockSlot        _dock;
             _dockedAtSimMinute = -1;
             SetDockedGhost(false);
             CloseTrailerDoors();
+            StartClosingUp();
             Vector3 apDocked = ApproachPoint();
             Vector3 nextDocked = _gateLeaveNoTurn ?? _exitWaypoint ?? apDocked;
             SetTargetCurved(TruckState.DepartToApproach, apDocked, nextDocked - apDocked);

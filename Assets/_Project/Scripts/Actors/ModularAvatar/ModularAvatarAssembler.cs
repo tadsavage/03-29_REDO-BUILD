@@ -1142,11 +1142,11 @@ public static class ModularAvatarAssembler
         for (int i = 0; i < v.Length; i++)
         {
             var p = v[i];
-            float k = Mathf.Clamp01((p.z - 1.68f) / 0.012f);
+            float k = Mathf.Clamp01((p.z - 1.64f) / 0.025f);
             if (k <= 0f) continue;
             p.z = Mathf.Min(p.z, 1.79f);
-            float dy = p.y + 0.03f, f = 1f - 0.5f * Mathf.Max(0f, (p.z - 1.73f) / 0.10f);
-            float m = new Vector2(p.x / (0.092f * f), dy / ((dy < 0f ? 0.102f : 0.116f) * f)).magnitude;
+            float dy = p.y + 0.03f, f = 1f - 0.5f * Mathf.Max(0f, (p.z - 1.72f) / 0.10f);
+            float m = new Vector2(p.x / (0.084f * f), dy / ((dy < 0f ? 0.088f : 0.096f) * f)).magnitude;
             if (m > 1f) { p.x = Mathf.Lerp(p.x, p.x / m, k); p.y = Mathf.Lerp(p.y, dy / m - 0.03f, k); }
             v[i] = p;
         }

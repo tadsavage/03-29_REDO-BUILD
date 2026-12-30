@@ -56,6 +56,7 @@ public class WallMirror : MonoBehaviour
         m.Sheet.shadowCastingMode = ShadowCastingMode.Off;
         m.Sheet.enabled = false;
         All.Add(m);
+        MirrorLamp.Attach(m);
         MirrorEyes.Ensure();
     }
 
