@@ -75,7 +75,8 @@ namespace GameCore.Hud
                 A("dumpster", "Dumpster", "throw out rotten stock", "Hud", "bar_dumpster"),
                 A("pests", "Pest Control", "rats and the exterminator", "Hud", "bar_pests")),
             D("reports", "Maintenance", Key.Digit6, "Hud", "bar_maintenance",
-                A("maintenance", "PMs", "machines, PMs and repairs", "Hud", "bar_maintenance")),
+                A("maintenance", "PMs", "planned maintenance", "Hud", "bar_maintenance"),
+                A("repair", "Repair", "damage and Crownson", "Hud", "bar_maintenance")),
             D("build", "Build", Key.B, "Hud", "tab_build"),
             new HudDepartment
             {

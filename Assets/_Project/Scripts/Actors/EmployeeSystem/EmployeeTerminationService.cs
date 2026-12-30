@@ -35,6 +35,7 @@ public static class EmployeeTerminationService
         if (quit) EmployeeLifecycleService.Instance?.Resign(identity.Record.employeeGuid);
         else EmployeeLifecycleService.Instance?.Fire(identity.Record.employeeGuid);
         identity.Record.status = how;
+        if (!quit) BossFile.FiredSomebody();
 
         // 2) Keep the full record on file for rehire / union / history (dedup'd by GUID).
         FormerEmployeeArchive.Instance?.Archive(identity.Record, how);

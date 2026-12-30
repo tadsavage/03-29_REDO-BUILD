@@ -138,6 +138,9 @@ public class SaveData
     // When donuts, pizza and family day were last bought (TreatService).
     public TreatLog treats = new();
 
+    // The boss's own record and titles (BossFile).
+    public BossRecord bossFile = new();
+
     // The dumpster: where it stands, how full, and what was thrown out so far (WasteService).
     public WasteState waste = new();
 

@@ -88,7 +88,7 @@ public partial class FireService : MonoBehaviour
         var room = place == FirePlace.Roof ? null : RoomService.At(cell, level);
         s.where = place == FirePlace.Roof ? "on the roof" : room != null ? "in the " + RoomRules.TitleOf((RoomType)room.type) : "on the floor";
         FindPallets();
-        FireRules.Light(s, cell, place == FirePlace.Roof ? FireRules.UnitFuel : Mathf.Max(6f, Fuel(cell)));
+        FireRules.Light(s, cell, place == FirePlace.Roof ? FireRules.UnitFuel : Mathf.Max(place == FirePlace.Machine ? FireRules.MachineFuel : 6f, Fuel(cell)));
         if (HasChemicals(cell)) s.chemical = true;
         s_assembly = null;
         return true;
@@ -133,6 +133,13 @@ public partial class FireService : MonoBehaviour
         s_state.level = 0;
         FindPallets();
         return s_pallets.Count > 0 && Start(FirePlace.Wires, s_pallets.Keys.ElementAt(Random.Range(0, s_pallets.Count)), 0);
+    }
+
+    /// <summary>A crashed forklift caught fire where it stands. False when another fire burns already (or in a HAL block).</summary>
+    public static bool StartOnMachine(Vector3 at)
+    {
+        var grid = SceneLookup.Grid;
+        return grid != null && grid.IsInsideGrid(grid.WorldToCell(at)) && Start(FirePlace.Machine, grid.WorldToCell(at), 0);
     }
 
     // ── what a square is made of ──────────────────────────────────────────────────────────────────────────

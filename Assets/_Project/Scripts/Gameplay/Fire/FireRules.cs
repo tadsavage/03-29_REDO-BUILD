@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum FirePlace { BreakRoom, Office, Shop, Roof, Wires, Smoker }                 // append only: saved as int
+public enum FirePlace { BreakRoom, Office, Shop, Roof, Wires, Smoker, Machine }                 // append only: saved as int
 public enum FireHelp { None, Called, Working, Done }                                    // the fire department; append only
 
 /// <summary>One burning square. <see cref="left"/> = game minutes of fuel, <see cref="full"/> = what it started with.</summary>
@@ -150,6 +150,8 @@ public static class FireRules
 
     // ── what burns ────────────────────────────────────────────────────────────────────────────────────────
     public const float FurnitureFuel = 14f, StockFuel = 20f, ChemicalFuel = 26f, UnitFuel = 40f;
+    /// <summary>A forklift that blew up: burns long enough for somebody to get there with an extinguisher.</summary>
+    public const float MachineFuel = 45f;
 
     /// <summary>Game minutes a placed thing burns; 0 = it does not. Walls, racks, doors and machines never do.</summary>
     public static float FuelOf(int id, string category)

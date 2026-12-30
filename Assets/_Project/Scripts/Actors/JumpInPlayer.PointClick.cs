@@ -169,6 +169,16 @@ public sealed partial class JumpInPlayer
 
         WorldClickPick.SyncPhysicsIfPaused();
 
+        // 0. Yourself: the boss's ID card
+        if (ClickedSelf(ray))
+        {
+            _clickConsumedFrame = Time.frameCount;
+            CancelPointClick();
+            var head = _animator != null && _animator.isHuman ? _animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            BossCard.Show(head, _body.transform);
+            return;
+        }
+
         // 1. Check interactables first (employees, doors, bathroom fixtures, vending, pallets)
         if (TryPickClickInteractable(ray, out Vector3 targetPos, out Vector3 facePoint, out Transform follow, out float reach, out Action action))
         {
@@ -189,6 +199,18 @@ public sealed partial class JumpInPlayer
             _clickLastClickPos = groundPoint;
             BeginPointClick(groundPoint, groundPoint, null, 0.35f, run, null, isInteract: false);
         }
+    }
+
+/// <summary>Does the ray pass through the boss's own body?</summary>
+    private bool ClickedSelf(Ray ray)
+    {
+        for (int i = 1; i <= 8; i++)
+        {
+            Vector3 p = _body.transform.position + Vector3.up * (Height * i / 8.5f);
+            float along = Vector3.Dot(p - ray.origin, ray.direction);
+            if (along > 0f && (ray.origin + ray.direction * along - p).sqrMagnitude < 0.3f * 0.3f) return true;
+        }
+        return false;
     }
 
     private bool TryPickClickInteractable(Ray ray, out Vector3 targetPos, out Vector3 facePoint,

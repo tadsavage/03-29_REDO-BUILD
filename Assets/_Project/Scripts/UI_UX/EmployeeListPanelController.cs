@@ -36,6 +36,10 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
     private DraggableWindow _dragger;
     private Label _titleLabel, _countLabel;
 
+    // ── tabs: the staff, and the boss's own file ──
+    private BossFileView _management;
+    private Button _staffTab, _managementTab;
+
     // ── body ──────────────────────────────────────────────────────────────────────────────────────────
     private VisualElement _body, _listBox, _profileBox;
     private ScrollView _listScroll, _profileScroll;
@@ -171,6 +175,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _resizer?.ResetToNormal();
         PanelTitleChrome.SyncScaleGlyph(_scaleButton, _resizer);
         TrySubscribeToRegistry();
+        ShowTab(false);
         RebuildList();
         if (_ticker == null && _body != null) _ticker = _body.schedule.Execute(Tick).Every(1000);
     }
@@ -307,9 +312,23 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         var old = _modal.Q<VisualElement>(className: "main-content");
         if (old != null) old.RemoveFromHierarchy();
 
+        var tabs = new VisualElement();
+        tabs.style.flexDirection = FlexDirection.Row;
+        tabs.style.flexShrink = 0f;
+        tabs.style.paddingLeft = 14f;
+        tabs.style.paddingTop = 6f;
+        _staffTab = WindowTab("Staff", false);
+        _managementTab = WindowTab("Management", true);
+        tabs.Add(_staffTab);
+        tabs.Add(_managementTab);
+        _modal.Add(tabs);
+
         _body = new VisualElement();
         _body.AddToClassList("sf-body");
         _modal.Add(_body);
+        _management = new BossFileView();
+        _modal.Add(_management);
+        ShowTab(false);
 
         // ── directory ──
         _listBox = new VisualElement();
@@ -368,6 +387,37 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
         _profileScroll.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         _profileBox.Add(_profileScroll);
         NoGroupTransform(_profileScroll);
+    }
+
+    private Button WindowTab(string text, bool management)
+    {
+        var b = new Button(() => ShowTab(management)) { text = text };
+        b.AddToClassList("sf-chip");
+        ReadableFont.Apply(b, bold: true, size: 15);
+        b.style.width = 150f;
+        b.style.height = 30f;
+        return b;
+    }
+
+    private void ShowTab(bool management)
+    {
+        if (_body == null || _management == null) return;
+        _body.style.display = management ? DisplayStyle.None : DisplayStyle.Flex;
+        _management.style.display = management ? DisplayStyle.Flex : DisplayStyle.None;
+        _staffTab.EnableInClassList("sf-chip-on", !management);
+        _managementTab.EnableInClassList("sf-chip-on", management);
+        if (management && IsOpen) _management.Enter();
+    }
+
+    /// <summary>Straight to the boss's file (the button on the boss's ID card).</summary>
+    public void OpenBossFile()
+    {
+        if (!IsOpen)
+        {
+            if (UIKeyBindingManager.Instance != null) UIKeyBindingManager.Instance.ToggleUI(4, this);
+            else Open();
+        }
+        ShowTab(true);
     }
 
     /// <summary>A ScrollView's content gets UsageHints.GroupTransform by default, and under the maximize button's scale
@@ -547,6 +597,7 @@ public class EmployeeListPanelController : MonoBehaviour, IUIPanel
 
     private void Tick()
     {
+        if (IsOpen && _management != null && _management.style.display == DisplayStyle.Flex) _management.Refresh();
         if (!IsOpen) return;
         foreach (var e in _entries) RefreshRowStatus(e);
         if (_selected != null)

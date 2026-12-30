@@ -36,6 +36,7 @@ public partial class MaintenanceService : MonoBehaviour
     private static MaintenanceState s_state = new();
     private static readonly List<Job> s_jobs = new();
     private static readonly HashSet<MachineCondition> s_pmNow = new();
+    private static readonly HashSet<MachineCondition> s_repairNow = new();     // damaged but running, the player wants it repaired
     private static readonly Dictionary<MachineCondition, long> s_later = new();
     private static readonly Dictionary<MaintenanceShop, Job> s_door = new();   // one machine at a time through a shop's door
     private static MachineCondition s_first;
@@ -54,7 +55,7 @@ public partial class MaintenanceService : MonoBehaviour
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += (_, __) => Restore(null);
     }
 
-    private static void Forget() { s_pmNow.Clear(); s_later.Clear(); s_door.Clear(); s_first = null; }
+    private static void Forget() { s_repairNow.Clear(); s_pmNow.Clear(); s_later.Clear(); s_door.Clear(); s_first = null; }
 
     // ── for the window, the cards and the save ────────────────────────────────────────────────────────────
 
@@ -90,6 +91,17 @@ public partial class MaintenanceService : MonoBehaviour
     /// <summary>A PM out of turn, as soon as the machine has nothing to do.</summary>
     public static bool PmNow(MachineCondition m) => m != null && !m.OutOfService && WhyNoMechanic() == null && s_pmNow.Add(m);
     public static bool PmAsked(MachineCondition m) => s_pmNow.Contains(m);
+
+    /// <summary>Our own mechanic repairs it: a broken one goes to the front of the line, a damaged one comes in when it is free.</summary>
+    public static bool AskRepair(MachineCondition m)
+    {
+        if (m == null || WhyNoMechanic() != null) return false;
+        if (m.State == MachineState.Broken) { RepairNext(m); return true; }
+        if (m.State != MachineState.Working || m.Damage <= 0f) return false;
+        s_repairNow.Add(m); s_pmNow.Add(m);
+        return true;
+    }
+    public static bool RepairAsked(MachineCondition m) => m != null && (s_repairNow.Contains(m) || IsNext(m));
 
     /// <summary>To the front of the line.</summary>
     public static void RepairNext(MachineCondition m) { s_first = m; s_later.Remove(m); }
@@ -208,11 +220,11 @@ public partial class MaintenanceService : MonoBehaviour
         if (bay == null) return false;
         var spot = StandsIn(m, bay) ? CrewStage.Reachable(e, bay.MechanicSpot, 1.5f) : SpotBeside(m, e);
         if (spot == null) { Later(m); return false; }
-        var j = new Job { m = m, e = e, what = m.State == MachineState.Broken ? FixJob.Repair : FixJob.Pm, bay = bay, shop = shop };
+        var j = new Job { m = m, e = e, what = m.State == MachineState.Broken || s_repairNow.Contains(m) ? FixJob.Repair : FixJob.Pm, bay = bay, shop = shop };
         if (!Stage(j, spot.Value, "Off to fix a machine")) return false;
-        s_pmNow.Remove(m);
+        s_pmNow.Remove(m); s_repairNow.Remove(m);
         m.Mechanic = e; bay.In = m;
-        if (j.what == FixJob.Pm)
+        if (m.State == MachineState.Working)
         {
             m.SetState(MachineState.Limping);             // taken: nobody starts anything with it. It has no damage of a hundred, so it does not crawl
             m.Battery.StepOffBroken();
@@ -233,7 +245,7 @@ public partial class MaintenanceService : MonoBehaviour
         bool onSite = false;
         if (!StandsIn(m, j.bay))
         {
-            if (j.what == FixJob.Repair) { j.step = Step.Reviving; yield return Work(j, MaintenanceRules.LimpMinutes); }
+            if (m.State == MachineState.Broken || m.State == MachineState.Finishing) { j.step = Step.Reviving; yield return Work(j, MaintenanceRules.LimpMinutes); }
             j.step = Step.Driving;
             while (Taken(j)) yield return null;           // somebody else is on their way in or out
             s_door[j.shop] = j;
@@ -257,7 +269,7 @@ public partial class MaintenanceService : MonoBehaviour
         if (!m.Paid && ServiceLocator.TryGet(out MoneyService money) && money != null)
         {
             m.Paid = true;
-            Pay(money, MaintenanceRules.Parts(m.Kind, j.what), "Machine parts");
+            Pay(money, j.what == FixJob.Pm ? MaintenanceRules.Parts(m.Kind, j.what) : MaintenanceRules.RepairParts(m.Kind, m.Damage), "Machine parts");
         }
         j.step = Step.Working;
         yield return Work(j, MaintenanceRules.BayMinutes(m.Kind, j.what, j.e.Record.skillLevel, onSite));
@@ -408,7 +420,7 @@ public partial class MaintenanceService : MonoBehaviour
         if (j.m == null) return;
         j.m.Mechanic = null;
         if (j.m.State == MachineState.OutsideOrdered) return;
-        j.m.SetState(MaintenanceRules.Unfinished(j.m.Damage));
+        j.m.SetState(j.m.ForksOff ? MachineState.Broken : MaintenanceRules.Unfinished(j.m.Damage));
         if (!j.m.OutOfService) j.m.Battery.CallDriverBack();
     }
 

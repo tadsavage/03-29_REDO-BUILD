@@ -63,6 +63,7 @@ public static class TreatService
         int repeat = RepeatNow(t);
         money.Deduct(TreatRules.Cost(t), FinanceCategory.CrewTreats);
         TreatRules.Bought(s_log, t, GameWeek.Today);
+        if (t == Treat.Pizza) BossFile.BoughtPizza();
 
         var lift = TreatRules.Lift(t);
         int party = 0;

@@ -75,3 +75,14 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
 - day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Mat_01_A' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Parameter 'IsWalking' does not exist.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Parameter 'IsWaving' does not exist.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Parameter 'IsAngry' does not exist.
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Parameter 'IsTired' does not exist.
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Mat_01_A' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Mat_01_A' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'

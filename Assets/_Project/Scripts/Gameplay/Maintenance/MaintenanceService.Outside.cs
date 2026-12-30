@@ -6,12 +6,13 @@ using GameCore.Services;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
-/// <summary>The mechanic from outside (2026-12-24): dear, needs no shop. Drives in, walks to every machine that waits for him, fixes it where it stands and
-/// drives off, like the plumber. The order is saved with the machine (<see cref="MachineCondition.OutsideDue"/>).</summary>
+/// <summary>Crownson, the repair company from outside (2026-12-24, renamed 12-30): dear, needs no shop, a day to get here. Two techs in beige jumpsuits
+/// work on every machine that waits for them, an hour for every 10% of damage, and drive off. The order is saved with the machine
+/// (<see cref="MachineCondition.OutsideDue"/>).</summary>
 public partial class MaintenanceService
 {
     private const string OutsideVan = "Maintenance/MechanicVan";
-    private const int NoRoadMinutes = 90, TripMinutes = 180, OnSiteMinutes = 45;
+    private const int NoRoadMinutes = 90, TripMinutes = 180 + 4 * 600;   // room for a few dead machines in one visit
 
     /// <summary>What was paid for a machine that is on order, so the money comes back when it is sold before he is there.</summary>
     private static readonly Dictionary<MachineCondition, int> s_ordered = new();
@@ -23,40 +24,43 @@ public partial class MaintenanceService
     /// <summary>Why he cannot be called, null when he can.</summary>
     public static string WhyNoOutside(MachineCondition m)
     {
-        if (m == null || m.State != MachineState.Broken) return m != null && m.State == MachineState.OutsideOrdered ? "He is on his way already." : "Only for a machine that is broken down.";
+        if (m == null) return "Nothing to repair.";
+        if (m.State == MachineState.OutsideOrdered) return "They are on the way already.";
+        if (m.State is not (MachineState.Broken or MachineState.Working) || (m.State == MachineState.Working && m.Damage < 10f)) return "Nothing for them to do.";
         if (m.Mechanic != null) return "Your own mechanic is on it.";
-        return ServiceLocator.TryGet(out MoneyService money) && money != null && money.CanAfford(MaintenanceRules.OutsidePrice(m.Kind)) ? null : "You can't afford him.";
+        if (m.State == MachineState.Working && m.Battery != null && (m.Battery.IsBusy || m.Battery.CarryingPallet)) return "It is working. Call when it is free.";
+        return ServiceLocator.TryGet(out MoneyService money) && money != null && money.CanAfford(MaintenanceRules.CrownsonPrice(m.Kind, m.Damage)) ? null : "You can't afford them.";
     }
 
     public static bool CallOutside(MachineCondition m)
     {
         if (WhyNoOutside(m) != null || !ServiceLocator.TryGet(out MoneyService money)) return false;
-        int price = MaintenanceRules.OutsidePrice(m.Kind);
+        int price = MaintenanceRules.CrownsonPrice(m.Kind, m.Damage);
         Pay(money, price, OutsideLine);
-        m.OutsideDue = GameWeek.NowMinute + Random.Range(MaintenanceRules.OutsideMin, MaintenanceRules.OutsideMax);
+        m.OutsideDue = GameWeek.NowMinute + MaintenanceRules.CrownsonArrives;
         m.SetState(MachineState.OutsideOrdered);
         s_ordered[m] = price;
-        SystemsLogWindow.Log($"An outside mechanic is coming for {m.Battery.Label}, ${price:N0}.");
+        SystemsLogWindow.Log($"Crownson is coming for {m.Battery.Label} tomorrow, ${price:N0}.");
         return true;
     }
-    private const string OutsideLine = "Outside mechanic";
+    private const string OutsideLine = "Crownson repair";
 
-    private static string OutsideStatus(MachineCondition m) => s_instance != null && s_instance._at == m ? "The outside mechanic is working on it."
-        : m.OutsideDue > GameWeek.NowMinute ? $"The outside mechanic gets here around {GameWeek.Clock((int)(m.OutsideDue % 1440))}." : "The outside mechanic is on the way in.";
+    private static string OutsideStatus(MachineCondition m) => s_instance != null && s_instance._at == m ? "Crownson is working on it."
+        : m.OutsideDue > GameWeek.NowMinute ? $"Crownson gets here in {(m.OutsideDue - GameWeek.NowMinute) / 60}h {(m.OutsideDue - GameWeek.NowMinute) % 60}m, around {GameWeek.Clock((int)(m.OutsideDue % 1440))}." : "Crownson is on the way in.";
 
     private static bool Waits(MachineCondition m, long now) => m != null && m.isActiveAndEnabled && m.State == MachineState.OutsideOrdered && m.OutsideDue <= now;
     private static MachineCondition Due(long now, HashSet<MachineCondition> not = null) => MachineCondition.All.FirstOrDefault(m => Waits(m, now) && (not == null || !not.Contains(m)));
 
     private static void Outside(long now)
     {
-        foreach (var m in MachineCondition.All) if (m.State == MachineState.OutsideOrdered && !s_ordered.ContainsKey(m)) s_ordered[m] = MaintenanceRules.OutsidePrice(m.Kind);   // out of a save
+        foreach (var m in MachineCondition.All) if (m.State == MachineState.OutsideOrdered && !s_ordered.ContainsKey(m)) s_ordered[m] = MaintenanceRules.CrownsonPrice(m.Kind, m.Damage);   // out of a save
         foreach (var m in s_ordered.Keys.ToArray())
         {
             if (m != null && m.isActiveAndEnabled) { if (m.State != MachineState.OutsideOrdered) s_ordered.Remove(m); continue; }
             // sold (or its sale undone later: then he has to be called again)
-            if (ServiceLocator.TryGet(out MoneyService money) && money != null) { money.ReverseDeduct(s_ordered[m], FinanceCategory.Maintenance); SystemsLogWindow.Log($"The outside mechanic was called off: ${s_ordered[m]:N0} back."); }
+            if (ServiceLocator.TryGet(out MoneyService money) && money != null) { money.ReverseDeduct(s_ordered[m], FinanceCategory.Maintenance); SystemsLogWindow.Log($"Crownson was called off: ${s_ordered[m]:N0} back."); }
             s_ordered.Remove(m);
-            if (m != null) { m.OutsideDue = 0; m.SetState(MachineState.Broken); }
+            if (m != null) { m.OutsideDue = 0; m.SetState(m.ForksOff ? MachineState.Broken : MaintenanceRules.Unfinished(m.Damage)); }
         }
         if (s_instance != null) s_instance.Van(now);
     }
@@ -67,7 +71,7 @@ public partial class MaintenanceService
         {
             if (now - _vanSince > TripMinutes && Due(now) != null)
             {
-                Debug.LogWarning("[MaintenanceService] The outside mechanic's visit did not finish - fixed without it.");
+                Debug.LogWarning("[MaintenanceService] Crownson's visit did not finish - fixed without it.");
                 OutsideGone(true); Quietly(now);
             }
             return;
@@ -76,8 +80,12 @@ public partial class MaintenanceService
         var m = Due(now);
         if (m == null) return;
         var prefab = Resources.Load<GameObject>(OutsideVan);
-        if (prefab == null || !EmployeeCarService.HasYard || now - m.OutsideDue > NoRoadMinutes) { Quietly(now); return; }
-        _van = EmployeeCarService.TryDispatchAmbulance(prefab, m.transform.position, OnScene, "Mechanic's Van");
+        if (prefab == null || !EmployeeCarService.HasYard || now - m.OutsideDue > NoRoadMinutes)
+        {
+            if (now >= m.OutsideDue + MaintenanceRules.CrownsonMinutes(m.Damage)) Finish(m);   // no show, but the work still takes its hours
+            return;
+        }
+        _van = EmployeeCarService.TryDispatchAmbulance(prefab, m.transform.position, OnScene, "Crownson Van");
         _vanSince = now;
     }
 
@@ -96,7 +104,7 @@ public partial class MaintenanceService
     {
         s_ordered.Remove(m);
         m.Fixed(); m.Battery.CallDriverBack();
-        SystemsLogWindow.Log($"The outside mechanic fixed {m.Battery.Label}.");
+        SystemsLogWindow.Log($"Crownson repaired {m.Battery.Label}.");
     }
     private static void Quietly(long now) { while (Due(now) is { } m) Finish(m); }
 
@@ -109,8 +117,22 @@ public partial class MaintenanceService
         var man = CleanupService.Extra(van.vendor, van.BackDoors, car.transform.rotation * Quaternion.Euler(0f, 180f, 0f), _crew.transform).transform;
         var anim = man.GetComponentInChildren<Animator>();
         var tools = new Job(); MakeProps(tools); tools.props.transform.SetParent(_crew.transform, true);
+        CrownsonKit.Dress(man);
+        var helper = CleanupService.Extra(van.vendor, van.BackDoors + car.transform.right * 0.7f, car.transform.rotation * Quaternion.Euler(0f, 180f, 0f), _crew.transform).transform;
+        var helperAnim = helper.GetComponentInChildren<Animator>();
+        CrownsonKit.Dress(helper);
+        foreach (var a in new[] { man.GetComponentInChildren<Animator>(), helperAnim }) if (a != null && a.HasState(0, Animator.StringToHash("Idle"))) a.Play("Idle", 0);   // or they stand arms out
+        var chests = new[] { CrownsonKit.Chest(_crew.transform), CrownsonKit.Chest(_crew.transform) };
+        foreach (var c in chests) c.gameObject.SetActive(false);
         var hands = ToolHands.For(man);
         Vector3 home = van.BackDoors;
+        IEnumerator Follow(Vector3 to, Vector3 look)
+        {
+            if (AmbulanceService.Way(helper.position, to) is not { } path) yield break;
+            foreach (var p in path)
+                while (helper != null && (helper.position - p).sqrMagnitude > 0.0025f) { AmbulanceService.Walk(helper, helperAnim, p, look); yield return null; }
+            if (helper != null) AmbulanceService.Walk(helper, helperAnim, helper.position, look);
+        }
         IEnumerator Go(List<Vector3> way, Vector3 look)
         {
             hands.Push(tools.cart);
@@ -125,17 +147,27 @@ public partial class MaintenanceService
             var way = WayTo(m, man.position);
             if (way == null)
             {
-                Debug.LogWarning($"[MaintenanceService] No way on foot to {m.name} - fixed without the outside mechanic.");
+                Debug.LogWarning($"[MaintenanceService] No way on foot to {m.name} - fixed without Crownson.");
                 Finish(m); continue;
             }
+            // the helper goes round to the other side
+            var mid = m.Battery.BodyCentre; mid.y = m.transform.position.y;
+            var other = mid * 2f - way[way.Count - 1]; other.y = way[way.Count - 1].y;
+            var follow = StartCoroutine(Follow(other, mid));
             yield return Go(way, m.Battery.BodyCentre);
             if (man == null) yield break;
             if (!Waits(m, GameWeek.NowMinute)) continue;       // sold on the way
             _at = m;
+            for (int i = 0; i < chests.Length; i++)
+            {
+                var t = m.transform; var half = m.Battery.BodyHalfExtents;
+                chests[i].SetPositionAndRotation(mid + (i == 0 ? t.right : -t.right) * (half.x + 0.75f) + t.forward * (i == 0 ? 0.8f : -0.8f), t.rotation * Quaternion.Euler(0f, i == 0 ? -90f : 90f, 0f));
+                chests[i].gameObject.SetActive(true);
+            }
             WorldSpeechBubbles.Show(man, SanitationLines.Pick(MaintenanceLines.Outside), 4f);
             tools.cart.SetPositionAndRotation(man.position + man.right * 0.75f, man.rotation);
             tools.wrench.gameObject.SetActive(true); hands.Wrench(tools.wrench);
-            long done = GameWeek.NowMinute + OnSiteMinutes; float sound = 0.5f;
+            long done = GameWeek.NowMinute + MaintenanceRules.CrownsonMinutes(m.Damage); float sound = 0.5f;
             while (GameWeek.NowMinute < done && man != null && Waits(m, long.MaxValue))
             {
                 sound -= Time.deltaTime;
@@ -143,6 +175,8 @@ public partial class MaintenanceService
                 AmbulanceService.Walk(man, anim, man.position, m.Battery.BodyCentre);
                 yield return null;
             }
+            if (follow != null) StopCoroutine(follow);
+            foreach (var c in chests) if (c != null) c.gameObject.SetActive(false);
             _at = null; tools.wrench.gameObject.SetActive(false);
             if (man == null) yield break;
             if (Waits(m, long.MaxValue)) { Finish(m); WorldSpeechBubbles.Show(man, SanitationLines.Pick(MaintenanceLines.Done), 4f); }

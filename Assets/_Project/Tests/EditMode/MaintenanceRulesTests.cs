@@ -16,6 +16,12 @@ public class MaintenanceRulesTests
         Assert.AreEqual(parts, MaintenanceRules.Parts(k, FixJob.Repair));
         Assert.AreEqual(pm, MaintenanceRules.Parts(k, FixJob.Pm));
         Assert.AreEqual(outside, MaintenanceRules.OutsidePrice(k));
+        Assert.AreEqual(outside, MaintenanceRules.CrownsonPrice(k, 100f));
+        Assert.AreEqual(600, MaintenanceRules.CrownsonMinutes(100f));
+        Assert.AreEqual(60, MaintenanceRules.CrownsonMinutes(5f));
+        Assert.AreEqual(300, MaintenanceRules.CrownsonMinutes(50f));
+        Assert.AreEqual(0, MaintenanceRules.Faults(10f, false).Count);
+        CollectionAssert.Contains(MaintenanceRules.Faults(92f, true), "forks snapped off");
         Assert.AreEqual(minutes, MaintenanceRules.BayMinutes(k, FixJob.Repair, 5, false));
         Assert.AreEqual(minutes * 2, MaintenanceRules.BayMinutes(k, FixJob.Repair, 5, true));
         Assert.AreEqual(60, MaintenanceRules.BayMinutes(k, FixJob.Pm, 5, false));

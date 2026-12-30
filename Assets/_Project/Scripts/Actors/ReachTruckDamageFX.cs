@@ -32,6 +32,48 @@ public sealed class ReachTruckDamageFX : MonoBehaviour
     private MaterialPropertyBlock _mpb;
 
     public bool OnFire => _onFire;
+
+    // The box behind the label, and the earthquake when something is hit.
+    private Transform _panel;
+    private Mesh _panelMesh;
+    private TextMesh _barShadow;
+    private float _panelWidth, _shake;
+    private bool _burning;   // the fire system has a fire on this truck
+    public bool Burning => _burning;
+    public void Shake(float strength01) => _shake = Mathf.Max(_shake, Mathf.Lerp(0.55f, 1f, strength01));
+
+    /// <summary>The forks break off and clang to the floor.</summary>
+    public void SnapForks()
+    {
+        if (_cond == null || _cond.ForksOff) return;
+        var forks = FindDeep(transform, "Forks");
+        if (forks == null) return;
+        var lying = FallingForks.From(forks, -transform.forward, transform.position.y);
+        _cond.SnapForks(lying);
+        SystemsLogWindow.Log($"The forks snapped off {name}!");
+    }
+
+    /// <summary>Health gone: a small blast, a big cloud of smoke to the roof, and the truck burns.</summary>
+    public void Explode(float ceilingY)
+    {
+        Vector3 at = transform.position;
+        Vector3 core = transform.TransformPoint(SmokeLocal);
+        for (int i = 0; i < 5; i++) SpawnImpact(core, (Random.onUnitSphere + Vector3.up * 0.7f).normalized, 1f, hard: true);
+        ForkliftSmokeCloud.Spawn(at, ceilingY, SoftMat());
+        var flash = new GameObject("[RT_Flash]").AddComponent<Light>();
+        flash.transform.position = core + Vector3.up * 0.5f;
+        flash.type = LightType.Point; flash.color = new Color(1f, 0.6f, 0.2f); flash.range = 14f; flash.intensity = 14f;
+        Destroy(flash.gameObject, 0.18f);
+        Ignite();
+        _burning = FireService.StartOnMachine(at);
+        Shake(1f);
+    }
+
+    private static Transform FindDeep(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+        return null;
+    }
     public void SetDriving(bool driving) => _forceShowBar = driving;
 
     public static ReachTruckDamageFX Attach(GameObject truck)
@@ -157,7 +199,59 @@ public sealed class ReachTruckDamageFX : MonoBehaviour
         _barText.color = Color.white;
         _barText.text = "REACH TRUCK 100%";
 
+        // A dark copy just behind, so white letters read on the pale box.
+        var shadowGo = Instantiate(textGo, _barRoot);
+        shadowGo.name = "LabelShadow";
+        shadowGo.transform.localPosition = new Vector3(0.014f, 0.206f, 0.002f);
+        _barShadow = shadowGo.GetComponent<TextMesh>();
+        _barShadow.color = new Color(0f, 0f, 0f, 0.8f);
+
+        var panelGo = new GameObject("Panel");
+        _panel = panelGo.transform;
+        _panel.SetParent(_barRoot, false);
+        _panel.localPosition = new Vector3(0f, 0.12f, 0.02f);
+        _panelMesh = new Mesh { name = "RT_Panel" };
+        panelGo.AddComponent<MeshFilter>().sharedMesh = _panelMesh;
+        var pr = panelGo.AddComponent<MeshRenderer>();
+        pr.sharedMaterial = MakeSolidMat(new Color(1f, 1f, 1f, 0.25f));
+        pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        BuildPanel(1.75f);
+
+        pr.sortingOrder = 0;
+        br.sortingOrder = 1; bgr.sortingOrder = 2; _barFillRend.sortingOrder = 3;
+        shadowGo.GetComponent<MeshRenderer>().sortingOrder = 4;
+        textGo.GetComponent<MeshRenderer>().sortingOrder = 5;
+
         _barRoot.gameObject.SetActive(false);
+    }
+
+    /// <summary>A flat box with rounded corners, 0.62 m tall and as wide as asked.</summary>
+    private void BuildPanel(float width)
+    {
+        _panelWidth = width;
+        const float height = 0.62f, radius = 0.14f;
+        const int steps = 6;
+        var v = new System.Collections.Generic.List<Vector3> { Vector3.zero };
+        for (int corner = 0; corner < 4; corner++)
+        {
+            float cx = (corner == 0 || corner == 3 ? 1f : -1f) * (width * 0.5f - radius);
+            float cy = (corner < 2 ? 1f : -1f) * (height * 0.5f - radius);
+            for (int i = 0; i <= steps; i++)
+            {
+                float a = (corner + i / (float)steps) * Mathf.PI * 0.5f;
+                v.Add(new Vector3(cx + Mathf.Cos(a) * radius, cy + Mathf.Sin(a) * radius, 0f));
+            }
+        }
+        int rim = v.Count - 1;
+        var t = new int[rim * 3];
+        for (int i = 0; i < rim; i++) { t[i * 3] = 0; t[i * 3 + 1] = 1 + (i + 1) % rim; t[i * 3 + 2] = 1 + i; }
+        var colors = new Color[v.Count];
+        for (int i = 0; i < colors.Length; i++) colors[i] = Color.white;
+        _panelMesh.Clear();
+        _panelMesh.SetVertices(v);
+        _panelMesh.colors = colors;
+        _panelMesh.triangles = t;
+        _panelMesh.RecalculateBounds();
     }
 
     public void Ignite()
@@ -261,6 +355,8 @@ public sealed class ReachTruckDamageFX : MonoBehaviour
                 _fireLight.intensity = 3.2f + Mathf.PerlinNoise(Time.unscaledTime * 9.5f, 0.3f) * 2.5f;
         }
 
+        if (_onFire && _burning && !FireService.Burning) { _burning = false; Extinguish(); }
+
         // World-space floating health bar (shown while driving OR damaged).
         UpdateHealthBar(hp, dmg);
     }
@@ -275,6 +371,15 @@ public sealed class ReachTruckDamageFX : MonoBehaviour
         if (_cam == null) _cam = Camera.main;
         if (_cam != null)
             _barRoot.rotation = Quaternion.LookRotation(_barRoot.position - _cam.transform.position, Vector3.up);
+
+        _barRoot.localPosition = BarLocalOffset;
+        if (_shake > 0f)
+        {
+            _shake = Mathf.Max(0f, _shake - Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 1.1f);
+            float k = _shake * _shake;
+            _barRoot.position += (_barRoot.right * Random.Range(-1f, 1f) + _barRoot.up * Random.Range(-1f, 1f)) * (0.16f * k);
+            _barRoot.rotation *= Quaternion.Euler(0f, 0f, Random.Range(-10f, 10f) * k);
+        }
 
         _barShownHp = Mathf.Lerp(_barShownHp, hp, 1f - Mathf.Exp(-10f * Mathf.Min(Time.unscaledDeltaTime, 0.1f)));
         if (_barFill != null)
@@ -293,10 +398,13 @@ public sealed class ReachTruckDamageFX : MonoBehaviour
         if (_barText != null)
         {
             string status = dmg >= MaintenanceRules.Broken
-                ? (_cond != null && _cond.State == MachineState.OutsideOrdered ? "TECH ORDERED" : "KAPUT!")
+                ? (_cond != null && _cond.State == MachineState.OutsideOrdered ? "CROWNSON ORDERED" : "KAPUT!")
                 : $"{Mathf.RoundToInt(hp * 100f)}%";
             _barText.text = $"REACH TRUCK  {status}";
             _barText.color = dmg >= MaintenanceRules.Broken ? new Color(1f, 0.35f, 0.30f) : Color.white;
+            _barShadow.text = _barText.text;
+            float width = Mathf.Max(1.48f, _barText.GetComponent<MeshRenderer>().localBounds.size.x * _barText.transform.localScale.x) + 0.24f;
+            if (Mathf.Abs(width - _panelWidth) > 0.03f) BuildPanel(width);
         }
     }
 

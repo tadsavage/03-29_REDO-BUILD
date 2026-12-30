@@ -372,7 +372,7 @@ public class EmployeePhotoBooth : MonoBehaviour
         LoadAllPortraitsFromDisk();
 
         // Initialize RenderTexture for live feed
-        _liveRenderTexture = new RenderTexture(256, 256, 24, RenderTextureFormat.ARGB32);
+        _liveRenderTexture = new RenderTexture(384, 384, 24, RenderTextureFormat.ARGB32);
         _liveRenderTexture.Create();
 
         // Dedicated post-processing volume for the photo booth's cameras only. It lives on

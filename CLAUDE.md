@@ -1,5 +1,19 @@
 # CLAUDE.md
 
+## 2026-12-30: BOSS FILE, ID BADGES FOR EVERYBODY - compiled, EditMode 1047/1048 (the jump height one), seen in Play, committed (handoff: docs/HANDOFF_2026-12-30.md)
+
+- One badge look for boss and crew: `UI_UX/IdBadge.cs` (off-white plastic, real punched slot, lanyard, sizes and colours at the top). Boss = `BossCard.cs` (V: click yourself; newest 5 titles, Boss File button), crew = `EmployeeInfoUI.cs`. The crew badge no longer resizes; its photo shrinks (`FitHeight`) if somebody has too much text.
+- Staff Files > Management = `UI_UX/BossFileView.cs`: Meat = "Manager Stats" (dials, grade, trends; click a card for its chart), Potatoes = "The data that MATTERS!" (safety sign, threat meter, sticky notes, blame pie, titles). Drawings `BossCharts.cs`, all jokes `Gameplay/Boss/BossLines.cs` (a new one = one line), opening = `Enter` (real time, works paused).
+- Trends: `BossRecord.days` = one entry a day, 60 kept, written at midnight and whenever the file is read. Reputation and jobs use history the game already had (`BossTrends`).
+- Counts live in `BossFile` / `SaveData.bossFile` (zero in old saves); a new title = one line in `BossFileRules.Titles`. Respect, Fear, Grade, Threat are made-up formulas there, nothing uses them yet.
+- NOT seen: a real mouse, a real midnight adding a day, a real save + load (text only), the animations in motion, sounds, maximized, 4:3.
+
+## 2026-12-30: FORKLIFT DAMAGE, REPAIR WINDOW, CROWNSON - compiled 0 errors, EditMode 1041/1042 (JumpInMotion jump height expects 1.4-1.8, gets 2.0), partly seen in Play, committed (handoff: docs/HANDOFF_2026-12-30.md)
+
+- V crashes: label on a 25% white rounded box that shakes, pieces fly off (`ForkliftDebris`, own arithmetic, come to rest as `Litter.part` for the porter), forks snap at damage 90 (`MachineCondition.ForksOff`, saved), at 100 blast + smoke to the roof (`ForkliftBlast.cs`) + real fire (`FirePlace.Machine`). Only player crashes explode, not wear.
+- Maintenance > PMs and > Repair (`MaintenanceUI.Open(repair)`); faults = words from damage (`MaintenanceRules.Faults`), no gameplay effect yet. Outside repair = Crownson: 24 game h to arrive, 1 h per 10% (`CrownsonKit` = beige suit, badge, belt, chest).
+- NOT seen: real keys / driving, a whole Crownson visit (van, two techs), the crew or fire engine at a forklift fire, the porter sweeping a piece, the box shaking in motion, save + load, sounds.
+
 ## 2026-12-29: GATE ARM LAMPS WIG-WAG - compiled, test render in the editor, NOT seen in Play, committed
 
 - `Gameplay/GateArmLamps.cs` on `Arm_Lights` (GuardShack prefab, both arms; replaces `EmissionPulse` there, ManDoor still uses it): the two lamps flash turn about (0.6 s, unscaled time), halo like the dock lamps. It splits the mesh at runtime and pushes the back lenses out of the grey rim that hid them. Strength = `Glow` at the top.

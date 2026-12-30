@@ -872,6 +872,7 @@ public class ShiftDutyService : MonoBehaviour
 
     private void OnNewDay(int day)
     {
+        BossFile.NewDay(day);
         AwardService.DayEnded(day - 1);   // before the loop below puts the day's counters back to zero
         foreach (var e in EmployeeRegistry.Instance.All)
         {

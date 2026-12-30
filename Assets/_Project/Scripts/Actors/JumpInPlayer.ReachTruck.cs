@@ -15,8 +15,8 @@ using UnityEngine.InputSystem;
 ///   - Right hand tracks the tilting joystick; left hand holds the left front cage pole.
 ///   - Heavy chassis + tall mast collision + gravity: hard impacts/dock falls cause damage, sparks,
 ///     dust puffs, thud audio, and can set the truck on fire.
-///   - Health bar driven by <see cref="MachineCondition"/>; at 0 health it is kaput and must go to
-///     Maintenance (or call an outside tech for $7,500 taking 1 full game day).
+///   - Health bar driven by <see cref="MachineCondition"/>; pieces break off on hits, the forks snap off at 10%,
+///     and at 0 it blows up and burns. Your mechanic or Crownson (1 day to arrive) repairs it.
 /// </summary>
 public sealed partial class JumpInPlayer
 {
@@ -65,8 +65,7 @@ public sealed partial class JumpInPlayer
     private const float HumIdleVolume = 0.055f;    // subtle battery-powered dead man hum
     private const float HumDriveVolume = 0.125f;
     private const float OperatorYawOffset = -45f;  // 45° counter-clockwise stand-up stance
-    private const int EmergencyRepairCost = 7500;  // $7,500 outside tech when no maintenance shop exists
-    private const long EmergencyRepairMinutes = 1440; // 1 full game day out of commission
+    private const float ForksSnapDamage = 90f;     // 10% life left
 
     // Measured directly from Assets/_Project/Prefabs/MHE/RT_Full.prefab ReachChassis/Handle mesh bounds.
     private static readonly Vector3 JoystickBaseLocal = new(0.000f, 1.158f, 0.008f);
@@ -95,17 +94,18 @@ public sealed partial class JumpInPlayer
             if (cond.State == MachineState.OutsideOrdered)
             {
                 long minsLeft = System.Math.Max(0, cond.OutsideDue - GameWeek.NowMinute);
-                UIToast.Show($"Reach truck out of commission — tech arrives in ~{minsLeft / 60}h {minsLeft % 60}m.", 3.5f);
+                UIToast.Show($"Reach truck is out of service. Crownson gets here in about {minsLeft / 60}h {minsLeft % 60}m.", 3.5f);
                 return;
             }
-            if (HasMaintenanceShop())
+            if (MaintenanceShop.All.Count > 0)
             {
-                UIToast.Show("This reach truck is kaput — needs to be towed to Maintenance!", 3.5f);
+                UIToast.Show("This reach truck is <b>KAPUT</b>. Your mechanic fixes it: Maintenance > Repair.", 3.5f);
                 return;
             }
-            // No maintenance shop: call out a tech for $7,500 (1 full day).
-            if (CallEmergencyTech(cond))
-                return;
+            // No maintenance shop: Crownson.
+            string no = MaintenanceService.WhyNoOutside(cond);
+            if (no != null) UIToast.Show($"Reach truck is kaput. Crownson: {no}", 3.5f);
+            else if (MaintenanceService.CallOutside(cond)) UIToast.Show("<b>Crownson</b> is called. They get here in a day.", 4.5f);
             return;
         }
 
@@ -175,53 +175,45 @@ public sealed partial class JumpInPlayer
         UIToast.Show("Driving reach truck — WASD drive, Space horn, F step off.", 3.5f);
     }
 
-    private static bool HasMaintenanceShop()
+    private void SprayPieces(Vector3 point, Vector3 normal, float strength01, int count)
     {
-        return FindAnyObjectByType<MaintenanceShop>() != null;
+        if (_drivingTruck == null) return;
+        ForkliftDebris.Spray(point, normal, strength01, count, _drivingTruck.transform.position.y, _solids != null ? _solids.Physics3D : (PhysicsScene?)null);
     }
 
-    private static bool CallEmergencyTech(MachineCondition cond)
-    {
-        if (cond == null) return false;
-        if (!ServiceLocator.TryGet(out MoneyService money) || money == null)
-        {
-            UIToast.Show("Cannot reach billing for tech repair.", 3f);
-            return false;
-        }
-        if (!money.CanAfford(EmergencyRepairCost))
-        {
-            UIToast.Show($"Reach truck is kaput! Need ${EmergencyRepairCost:N0} to call out a tech.", 3.5f);
-            return false;
-        }
-        money.Deduct(EmergencyRepairCost, FinanceCategory.Maintenance);
-        cond.OutsideDue = GameWeek.NowMinute + EmergencyRepairMinutes;
-        cond.SetState(MachineState.OutsideOrdered);
-        SystemsLogWindow.Log($"Emergency tech called for {cond.name}: ${EmergencyRepairCost:N0} (out of commission for 1 day).");
-        UIToast.Show($"Tech called for ${EmergencyRepairCost:N0} — reach truck out of commission for 1 day.", 4.5f);
-        return true;
-    }
+    private float _lastCrashAt = -10f;
 
     private void ApplyTruckDamage(float amount, Vector3 hitPoint, bool fromFall)
     {
         if (_truckCondition == null || amount <= 0f) return;
+        float before = _truckCondition.Damage;
         _truckCondition.AddDamage(amount);
+        BossFile.Crashed(_truckCondition.Damage - before, Time.unscaledTime - _lastCrashAt > 2f);
+        _lastCrashAt = Time.unscaledTime;
         float health = Mathf.Max(0f, 100f - _truckCondition.Damage);
 
-        // Severe dock fall or critically low health ignites a fire (unscaled time!).
-        if ((fromFall && amount >= 28f) || health <= 28f)
-            _truckFX?.Ignite();
+        float hurt = Mathf.Clamp01(amount / 30f);
+        _truckFX?.Shake(hurt);
+        SprayPieces(hitPoint, _drivingTruck.transform.position - hitPoint, hurt, 1 + Mathf.RoundToInt(hurt * 5f));
+        if (_truckCondition.Damage >= ForksSnapDamage && !_truckCondition.ForksOff)
+        {
+            _truckFX?.SnapForks();
+            PlayImpactThud(1f);
+            UIToast.Show("The <b>FORKS</b> snapped off!", 3.5f);
+        }
 
         if (_truckCondition.Damage >= MaintenanceRules.Broken)
         {
             _truckSpeed = 0f;
             _truckCondition.SetState(MachineState.Broken);
-            _truckFX?.Ignite();
+            SprayPieces(_drivingTruck.transform.position + Vector3.up, Vector3.zero, 1f, 14);
+            _truckFX?.Explode(RoofAbove(_drivingTruck.transform.position) ?? _drivingTruck.transform.position.y + 8f);
+            BossFile.KilledForklift(_truckFX != null && _truckFX.Burning);
+            _camShake = 0.35f;
             PlayBlowout(_drivingTruck.transform.position);
             StopTruckAudio();
-            if (HasMaintenanceShop())
-                UIToast.Show("REACH TRUCK KAPUT! It needs to be towed to Maintenance.", 4.5f);
-            else
-                UIToast.Show($"REACH TRUCK KAPUT! Call a tech (${EmergencyRepairCost:N0} · 1 day) by pressing F or clicking it.", 5f);
+            UIToast.Show(MaintenanceShop.All.Count > 0 ? "REACH TRUCK <b>KAPUT</b>! Put the fire out, then Maintenance > Repair."
+                : "REACH TRUCK <b>KAPUT</b>! Put the fire out, then call Crownson (F on the truck).", 5f);
             DismountReachTruck();
         }
     }
@@ -231,6 +223,8 @@ public sealed partial class JumpInPlayer
         if (_drivingTruck == null) return;
 
         StopTruckAudio();
+        // no forks, no work: it stays put until it is repaired
+        if (_truckCondition != null && _truckCondition.ForksOff && _truckCondition.State == MachineState.Working) _truckCondition.SetState(MachineState.Broken);
         if (_joystickPivot != null) _joystickPivot.localRotation = Quaternion.identity;
         if (_truckChassis != null) _truckChassis.localRotation = Quaternion.identity;
         _truckFX?.SetDriving(false);
@@ -372,6 +366,7 @@ public sealed partial class JumpInPlayer
                 else
                 {
                     _drivingTruck.transform.position += moveDir * moveDist;
+                    BossFile.Drove(moveDist);
                 }
             }
         }

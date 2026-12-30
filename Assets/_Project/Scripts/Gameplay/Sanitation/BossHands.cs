@@ -103,6 +103,7 @@ public class BossHands : MonoBehaviour
     private void Caught(EmployeeIdentity who)
     {
         _watch = 0f; Dirty = false;
+        BossFile.CaughtUnwashed();
         bool again = Talk.Alive(GameWeek.NowMinute);
         BossHandsRules.Caught(Talk, who.Record.employeeGuid, who.Record.employeeName, GameWeek.NowMinute);
         Speak(who, again ? BossHandsRules.Again : BossHandsRules.Seen);

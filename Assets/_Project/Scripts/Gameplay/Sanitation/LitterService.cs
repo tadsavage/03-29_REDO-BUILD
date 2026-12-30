@@ -12,6 +12,8 @@ public class Litter
 {
     public int id, kind, seed;
     public float x, y, z;
+    /// <summary>A piece off a forklift (<see cref="ForkliftDebris"/>); <see cref="seed"/> says which shape.</summary>
+    public bool part;
     public TrashKind Kind => (TrashKind)kind;
     public Vector3 At => new(x, y, z);
 }
@@ -121,6 +123,15 @@ public class LitterService : MonoBehaviour
             return true;
         }
         return false;
+    }
+
+    /// <summary>A forklift piece came to rest. It may lie anywhere, staging lanes too.</summary>
+    public static bool AddPart(Vector3 p, int seed)
+    {
+        if (!Active || s_state.litter.Count >= LitterRules.MaxOnFloor) return false;
+        s_state.litter.Add(new Litter { id = s_state.nextId++, kind = (int)TrashKind.Garbage, seed = seed, part = true, x = p.x, y = p.y, z = p.z });
+        Version++;
+        return true;
     }
 
     private static bool FloorAt(PlacementGrid grid, Vector2Int cell, float near, out float y)

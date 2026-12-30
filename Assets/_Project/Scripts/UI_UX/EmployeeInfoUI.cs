@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
+/// <summary>An employee's ID badge: click somebody. Same plastic card as the boss's (<see cref="IdBadge"/>, 2026-12-30) with their bars, mood, skills
+/// and actions. Drag it by the printed band; X or a right-click closes it.</summary>
 public class EmployeeInfoUI : MonoBehaviour
 {
     [Header("Data")]
@@ -25,7 +27,7 @@ public class EmployeeInfoUI : MonoBehaviour
     // (Patrol + Terminate are universal, plus one role-specific assignment if the role has one).
     // Only Terminate closes the card.
     private DropdownField _actionsDropdown;
-    private const string ActionDefault     = "Actions...";
+    private const string ActionDefault     = "Actions";
     private const string ActionLocate      = "Locate";
     private const string ActionPatrol      = "Patrol";
     private const string ActionAskOvertime = "Ask to Work OT";
@@ -37,8 +39,8 @@ public class EmployeeInfoUI : MonoBehaviour
 
     // Stat bars
     private VisualElement _fatigueBar;
-    private VisualElement _riskBar, _riskSwatch;
-    private Label _riskValue, _riskName;
+    private VisualElement _riskBar;
+    private Label _riskValue;
     private VisualElement _moraleBar;
     private VisualElement _skillBar;
 
@@ -70,9 +72,6 @@ public class EmployeeInfoUI : MonoBehaviour
     private Vector2? _customPosition;
     private int _capturedPointerId = -1;
 
-    // ────────── Resizing ──────────
-    private Button _scaleBtn;
-    private ResizableWindow _resizeWindow;
 
     public void Init(UIDocument hudDocument)
     {
@@ -109,109 +108,148 @@ public class EmployeeInfoUI : MonoBehaviour
 
         _panel = panel;
         _panel.RegisterCallback<PointerDownEvent>(OnPanelRightClick);   // right-click anywhere on the card closes it, like the trailer card
-        _closeButton = _panel.Q<Button>("employee-close-btn");
-        _nameLabel = _panel.Q<Label>("employee-name");
-        _idLabel = _panel.Q<Label>("employee-id");
-        _avatarElement = _panel.Q<VisualElement>("employee-avatar");
-        _jobIconElement = _panel.Q<VisualElement>("employee-job-icon");
-
-        _fatigueBar = _panel.Q<VisualElement>("fatigue-bar-fill");
-        _riskBar = _panel.Q<VisualElement>("risk-bar-fill");
-        _riskSwatch = _panel.Q<VisualElement>("risk-swatch");
-        _riskName = _panel.Q<Label>("risk-name");
-        _riskValue = _panel.Q<Label>("risk-value");
+        BuildBadge();
         _panel.schedule.Execute(() => { if (_employeeData == null) return; RefreshRisk(); RefreshStatus(); }).Every(500);
-        _moraleBar = _panel.Q<VisualElement>("morale-bar-fill");
-        _skillBar = _panel.Q<VisualElement>("skill-bar-fill");
 
-        _fatigueValue = _panel.Q<Label>("fatigue-value");
-        _moraleValue = _panel.Q<Label>("morale-value");
-        _skillValue = _panel.Q<Label>("skill-value");
-        _skillLevelLabel = _panel.Q<Label>("skill-level");
-        _statusLabel = _panel.Q<Label>("employee-status");
-        BuildExtraLines();
-
-        // Add scale button for resize/maximize
-        if (_closeButton != null && _headerRow != null)
-        {
-            _scaleBtn = new Button { text = string.Empty };
-            RuntimeTooltip.Attach(_scaleBtn, "Resize window (normal / large / fill screen)");
-            _scaleBtn.style.width = 28; _scaleBtn.style.height = 28;
-            _scaleBtn.style.marginRight = 6;
-            ResizableWindow.AddStackedSquaresGlyph(_scaleBtn, 28f, new Color(0xCF / 255f, 0xE2 / 255f, 0xF0 / 255f, 1f), isFilled: false);
-            _scaleBtn.RegisterCallback<PointerEnterEvent>(_ =>
-                _scaleBtn.style.backgroundColor = new StyleColor(new Color(0.35f, 0.55f, 0.95f, 0.35f)));
-            _scaleBtn.RegisterCallback<PointerLeaveEvent>(_ =>
-                _scaleBtn.style.backgroundColor = new StyleColor(Color.clear));
-            // Insert before close button
-            _headerRow.Insert(_headerRow.childCount - 1, _scaleBtn);
-        }
-
-        if (_closeButton != null)
-        {
-            _closeButton.clicked += Hide;
-            _closeButton.clicked += () => AudioManager.Play("UIClose");
-
-            // Red hover effect on close button
-            _closeButton.RegisterCallback<PointerEnterEvent>(_ =>
-            {
-                _closeButton.style.backgroundColor = new StyleColor(new Color(0xE6 / 255f, 0x50 / 255f, 0x50 / 255f, 0.3f));
-                _closeButton.style.color = new StyleColor(Color.white);
-            });
-            _closeButton.RegisterCallback<PointerLeaveEvent>(_ =>
-            {
-                _closeButton.style.backgroundColor = new StyleColor(new Color(1f, 1f, 1f, 0.06f));
-                _closeButton.style.color = new StyleColor(new Color(0x8A / 255f, 0xAA / 255f, 0xBB / 255f, 1f));
-            });
-        }
-
-        // Setup resizable window
-        if (_panel != null)
-        {
-            _resizeWindow = new ResizableWindow(_panel, minW: 300f, minH: 250f, grip: 6f, titleInset: 36f, allowVerticalResize: true);
-            if (_scaleBtn != null)
-            {
-                _scaleBtn.clicked += () =>
-                {
-                    _resizeWindow.CycleScale();
-                    _resizeWindow.UpdateScaleButtonIcon(_scaleBtn, 28f, new Color(0xCF / 255f, 0xE2 / 255f, 0xF0 / 255f, 1f));
-                    AudioManager.Play(_resizeWindow.IsFilled ? "UIMax" : "UIMin");
-                };
-            }
-        }
-
-        // ────────── Dragging Setup ──────────
-        if (_panel.childCount > 0)
-        {
-            _headerRow = _panel.ElementAt(0);  // header row is first child
-            _headerRow.RegisterCallback<PointerDownEvent>(OnHeaderPointerDown);
-            _panel.RegisterCallback<PointerMoveEvent>(OnPanelPointerMove);
-            _panel.RegisterCallback<PointerUpEvent>(OnPanelPointerUp);
-        }
-
+        _headerRow.RegisterCallback<PointerDownEvent>(OnHeaderPointerDown);
+        _panel.RegisterCallback<PointerMoveEvent>(OnPanelPointerMove);
+        _panel.RegisterCallback<PointerUpEvent>(OnPanelPointerUp);
         // Shift-click the portrait → outline the employee in the world + make them the
-        // camera focal point. Plain clicks on the avatar do nothing (so it never fights drag).
-        if (_avatarElement != null)
-            _avatarElement.RegisterCallback<PointerDownEvent>(OnAvatarPointerDown);
-
-        // Actions dropdown. Choices depend on the displayed employee's role, so the real list
-        // is populated per-Show() by RefreshActionsDropdown — this is just a placeholder until
-        // then. Appended to the bottom of the card.
-        _actionsDropdown = new DropdownField { name = "employee-actions" };
-        _actionsDropdown.choices = new List<string> { ActionDefault };
-        _actionsDropdown.SetValueWithoutNotify(ActionDefault);
-        
-        // Styling is largely handled by HUD.uss (#employee-actions), but we set
-        // structural margins here to ensure consistency with the appended panel flow.
-        _actionsDropdown.style.marginTop    = 20;
-        _actionsDropdown.style.marginLeft   = 2;
-        _actionsDropdown.style.marginRight  = 2;
-
+        // camera focal point. Plain clicks on the avatar do nothing.
+        _avatarElement.RegisterCallback<PointerDownEvent>(OnAvatarPointerDown);
         _actionsDropdown.RegisterValueChangedCallback(OnActionSelected);
-        _panel.Add(_actionsDropdown);
 
         // Start hidden
         Hide();
+    }
+
+    private VisualElement _card, _lanyard, _growthHost, _skillsSlot;
+    private Label _jobLabel;
+    private PalletCard.Barcode _bars;
+
+    /// <summary>Everything on the card, top to bottom, all between the same side margins.</summary>
+    private void BuildBadge()
+    {
+        _card = IdBadge.Dress(_panel);
+        _lanyard = _panel.Q("lanyard");
+
+        _headerRow = IdBadge.Header("", out _jobLabel);
+        _jobLabel.style.letterSpacing = 3f;   // "REACH TRUCK OPERATOR" is longer than "MANAGEMENT"
+        _jobIconElement = new VisualElement { pickingMode = PickingMode.Ignore };
+        var i = _jobIconElement.style;
+        i.position = Position.Absolute; i.left = 8f; i.top = 8f; i.width = 34f; i.height = 34f;
+        i.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain);
+        i.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+        _headerRow.Add(_jobIconElement);
+        _card.Add(_headerRow);
+
+        _card.Add(_avatarElement = IdBadge.Photo());
+        _card.Add(_nameLabel = IdBadge.Name());
+        _card.Add(_idLabel = IdBadge.Number(""));
+
+        var box = new VisualElement { pickingMode = PickingMode.Ignore };
+        box.style.paddingLeft = box.style.paddingRight = IdBadge.Margin;
+        box.style.flexShrink = 0f;
+        _card.Add(box);
+
+        box.Add(_roleLabel = Wrapped(12, IdBadge.Muted, 2f));
+        _statusLabel = IdBadge.Text("", 16, Color.white, true);
+        _statusLabel.style.backgroundColor = IdBadge.Navy;
+        _statusLabel.style.whiteSpace = WhiteSpace.Normal;
+        _statusLabel.style.paddingTop = _statusLabel.style.paddingBottom = 5f;
+        _statusLabel.style.paddingLeft = _statusLabel.style.paddingRight = 6f;
+        _statusLabel.style.marginTop = 10f; _statusLabel.style.marginBottom = 7f;
+        IdBadge.Round(_statusLabel, 5f);
+        box.Add(_statusLabel);
+
+        (_fatigueBar, _fatigueValue, _) = Bar(box, "Fatigue", new Color32(212, 70, 62, 255));
+        (_riskBar, _riskValue, _) = Bar(box, "Risk", new Color32(60, 160, 180, 255));
+        (_moraleBar, _moraleValue, _) = Bar(box, "Morale", new Color32(66, 160, 86, 255));
+        (_skillBar, _skillValue, _skillLevelLabel) = Bar(box, "Level", new Color32(226, 168, 36, 255));
+
+        box.Add(_growthHost = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexShrink = 0f, marginTop = 3f } });
+        box.Add(_paceLabel = Wrapped(13, IdBadge.Ink, 6f));
+        box.Add(_feelingLabel = Wrapped(12, IdBadge.Muted, 2f));
+
+        _bars = new PalletCard.Barcode(IdBadge.Ink);
+        _bars.style.flexGrow = 0f; _bars.style.flexShrink = 0f; _bars.style.height = 24f; _bars.style.marginTop = 10f;
+        box.Add(_bars);
+
+        // two buttons of the same size: Skills, Actions
+        var foot = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexDirection = FlexDirection.Row, marginTop = 12f, flexShrink = 0f } };
+        foot.Add(_skillsSlot = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexGrow = 1f, flexBasis = 0f, marginRight = 8f } });
+        _actionsDropdown = new DropdownField();
+        _actionsDropdown.choices = new List<string> { ActionDefault };
+        _actionsDropdown.SetValueWithoutNotify(ActionDefault);
+        foot.Add(_actionsDropdown);
+        box.Add(foot);
+        DressDropdown();
+
+        _card.Add(_closeButton = IdBadge.CloseButton(() => { Hide(); AudioManager.Play("UIClose"); }));
+        _card.RegisterCallback<GeometryChangedEvent>(_ => FitHeight());
+    }
+
+    private static Label Wrapped(int size, Color color, float marginTop)
+    {
+        var l = IdBadge.Text("", size, color, false);
+        l.style.whiteSpace = WhiteSpace.Normal;
+        l.style.marginTop = marginTop;
+        return l;
+    }
+
+    /// <summary>One line: name, bar, value.</summary>
+    private static (VisualElement fill, Label value, Label name) Bar(VisualElement box, string name, Color color)
+    {
+        var row = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexDirection = FlexDirection.Row, alignItems = Align.Center, height = 21f, flexShrink = 0f } };
+        var label = IdBadge.Text(name, 13, IdBadge.Ink, false);
+        label.style.width = 58f;
+        label.style.unityTextAlign = TextAnchor.MiddleLeft;
+        row.Add(label);
+        var track = new VisualElement { pickingMode = PickingMode.Ignore, style = { flexGrow = 1f, height = 10f, backgroundColor = IdBadge.Hair, overflow = Overflow.Hidden } };
+        IdBadge.Round(track, 5f);
+        var fill = new VisualElement { pickingMode = PickingMode.Ignore, style = { height = Length.Percent(100f), backgroundColor = color } };
+        IdBadge.Round(fill, 5f);
+        track.Add(fill);
+        row.Add(track);
+        var value = IdBadge.Text("", 13, IdBadge.Ink, true);
+        value.style.width = 58f;
+        value.style.unityTextAlign = TextAnchor.MiddleRight;
+        row.Add(value);
+        box.Add(row);
+        return (fill, value, label);
+    }
+
+    private void DressDropdown()
+    {
+        HudDropdownStyle.Apply(_actionsDropdown);
+        var s = _actionsDropdown.style;
+        s.height = s.minHeight = 28f;
+        s.flexGrow = 1f; s.flexBasis = 0f;
+        s.marginTop = s.marginBottom = s.marginLeft = s.marginRight = 0f;
+        var text = _actionsDropdown.Q<TextElement>(className: "unity-base-popup-field__text");
+        if (text == null) return;
+        ReadableFont.Apply(text, bold: true, size: 14);
+        text.style.marginTop = text.style.marginBottom = text.style.marginLeft = text.style.marginRight = 0f;
+        text.style.paddingTop = text.style.paddingBottom = text.style.paddingLeft = text.style.paddingRight = 0f;
+        var input = text.parent;
+        input.style.paddingTop = input.style.paddingBottom = 0f;
+        input.style.paddingLeft = 12f; input.style.paddingRight = 9f;
+        input.style.minHeight = 0f;
+        input.style.alignItems = Align.Center;
+        var arrow = _actionsDropdown.Q(className: "unity-base-popup-field__arrow");
+        if (arrow != null) arrow.style.width = arrow.style.height = 11f;
+    }
+
+    /// <summary>Somebody with a lot to tell gets a smaller photo, so the card never reaches the dock.</summary>
+    private void FitHeight()
+    {
+        if (!PanelIsLive || _card.layout.height < 1f) return;
+        float room = _panel.parent.layout.height - BuildMenuUI.BottomHudReservedHeight - IdBadge.Top - IdBadge.CardTop - 12f;
+        float photo = _avatarElement.layout.height;
+        float want = Mathf.Clamp(photo + room - _card.layout.height, 110f, IdBadge.PhotoHeight);
+        if (Mathf.Abs(want - photo) < 1f) return;
+        _avatarElement.style.height = want;
+        _avatarElement.style.width = Mathf.Max(130f, want * 172f / IdBadge.PhotoHeight);
     }
 
     /// <summary>True when the cached card is still part of a live UI panel. A UIDocument rebuilds its whole tree (new
@@ -289,13 +327,14 @@ public class EmployeeInfoUI : MonoBehaviour
         }
 
         _panel.style.display = DisplayStyle.Flex;
-        _panel.pickingMode = PickingMode.Position;
         ApplyCustomPosition();
+        if (!_isVisible) IdBadge.Swing(_panel);
         _isVisible = true;
     }
 
     public void Show(EmployeeRecord record)
     {
+        BossCard.Close();
         EnsureInitialized();
 
         if (_panel == null)
@@ -342,8 +381,8 @@ public class EmployeeInfoUI : MonoBehaviour
         }
 
         _panel.style.display = DisplayStyle.Flex;
-        _panel.pickingMode = PickingMode.Position;
         ApplyCustomPosition();
+        if (!_isVisible) IdBadge.Swing(_panel);
         _isVisible = true;
     }
 
@@ -386,7 +425,6 @@ public class EmployeeInfoUI : MonoBehaviour
         _isDragging = false;
 
         _panel.style.display = DisplayStyle.None;
-        _panel.pickingMode = PickingMode.Ignore;
         ResetCustomPosition();
         _isVisible = false;
     }
@@ -572,7 +610,7 @@ public class EmployeeInfoUI : MonoBehaviour
         // evt.position is ALREADY in panel (root) coordinates — the same space as worldBound.
         // Do NOT call LocalToWorld on it; that would double-transform and break the drag.
         _pointerStart = (Vector2)evt.position;
-        _panelStart = _panel.worldBound.position;
+        _panelStart = _panel.layout.position;
 
         // Switch to absolute positioning seeded at the panel's current on-screen position,
         // so style.left/top are interpreted as panel-space coordinates, not USS-layout offsets.
@@ -626,6 +664,7 @@ public class EmployeeInfoUI : MonoBehaviour
         newPos.x = Mathf.Clamp(newPos.x, 0f, maxX);
         newPos.y = Mathf.Clamp(newPos.y, 0f, maxY);
 
+        if (delta.sqrMagnitude > 16f) _lanyard.style.display = DisplayStyle.None;   // taken off its strap
         _panel.style.left = newPos.x;
         _panel.style.top = newPos.y;
         _customPosition = newPos;
@@ -657,23 +696,15 @@ public class EmployeeInfoUI : MonoBehaviour
         }
     }
 
-    // Default docking from HUD.uxml inline style on #employee-info-panel.
-    private const float DefaultLeft = 476f;   // beside the side dock
-    private const float DefaultBottom = 130f;
-
+    /// <summary>Back on its strap under the top bar.</summary>
     private void ResetCustomPosition()
     {
         _customPosition = null;
-        // Explicitly restore the original UXML docking (position: absolute; bottom: 130px;
-        // left: 476px). We cannot rely on StyleKeyword.Null here: the defaults were authored
-        // as INLINE styles in UXML, so clearing our runtime inline overrides to Null would
-        // drop them to `auto` (collapsing the panel to the top-left corner) rather than
-        // reverting to 130px/476px. Restoring the values explicitly is the robust fix.
         _panel.style.position = Position.Absolute;
-        _panel.style.top = StyleKeyword.Auto;
-        _panel.style.right = StyleKeyword.Auto;
-        _panel.style.left = DefaultLeft;
-        _panel.style.bottom = DefaultBottom;
+        _panel.style.bottom = _panel.style.right = StyleKeyword.Auto;
+        _panel.style.left = IdBadge.Left;
+        _panel.style.top = IdBadge.Top;
+        if (_lanyard != null) _lanyard.style.display = DisplayStyle.Flex;
     }
 
     private void RefreshUI()
@@ -681,10 +712,11 @@ public class EmployeeInfoUI : MonoBehaviour
         if (_employeeData == null) return;
 
         if (_nameLabel != null)
-            _nameLabel.text = _employeeData.employeeName.ToUpper();
+            IdBadge.SetName(_nameLabel, _employeeData.employeeName ?? "");
 
         if (_idLabel != null)
-            _idLabel.text = $"EMPLOYEE ID: {_employeeData.employeeId}";
+            _idLabel.text = $"BADGE #  {_employeeData.employeeId}";
+        if (_bars != null) _bars.Code = _employeeData.employeeId ?? "";
 
         if (_avatarElement != null && _employeeData.avatarSprite != null)
             _avatarElement.style.backgroundImage = new StyleBackground(_employeeData.avatarSprite);
@@ -704,91 +736,20 @@ public class EmployeeInfoUI : MonoBehaviour
             }
         }
 
-        SetBar(_fatigueBar, _fatigueValue, _employeeData.fatigue, "~{0:F0}%");
-        SetBar(_moraleBar, _moraleValue, _employeeData.morale, "~{0:F0}%");
+        SetBar(_fatigueBar, _fatigueValue, _employeeData.fatigue, "{0:F0}%");
+        SetBar(_moraleBar, _moraleValue, _employeeData.morale, "{0:F0}%");
         _shownGrowth = null;
         RefreshRisk();
         RefreshStatus();
         RefreshRoleAndPace();
         RefreshActionsDropdown();
-        ApplyReadableFonts();   // the Actions dropdown is rebuilt above: its text gets the readable face too
     }
 
-    // ── Role line (under the ID, above the picture) and work-pace line (bottom), 2026-12-16 ───────────────
     private Label _roleLabel, _paceLabel, _feelingLabel;
-
-    private void BuildExtraLines()
-    {
-        if (_panel == null) return;
-        _roleLabel = _panel.Q<Label>("employee-role");
-        if (_roleLabel == null && _idLabel != null && _idLabel.parent != null)
-        {
-            _roleLabel = new Label { name = "employee-role" };
-            _roleLabel.style.color = new Color(0.86f, 0.90f, 0.95f);
-            _roleLabel.style.unityTextAlign = TextAnchor.UpperLeft;
-            _roleLabel.style.marginTop = 1f;
-            _roleLabel.pickingMode = PickingMode.Ignore;
-            _idLabel.parent.Insert(_idLabel.parent.IndexOf(_idLabel) + 1, _roleLabel);
-        }
-        _paceLabel = _panel.Q<Label>("employee-pace");
-        if (_paceLabel == null && _statusLabel != null && _statusLabel.parent != null)
-        {
-            _paceLabel = new Label { name = "employee-pace" };
-            _paceLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            _paceLabel.style.whiteSpace = WhiteSpace.Normal;
-            _paceLabel.style.marginTop = 2f;
-            _paceLabel.pickingMode = PickingMode.Ignore;
-            _statusLabel.parent.Insert(_statusLabel.parent.IndexOf(_statusLabel) + 1, _paceLabel);
-        }
-        _feelingLabel = _panel.Q<Label>("employee-feeling");
-        if (_feelingLabel == null && _paceLabel != null)
-        {
-            _feelingLabel = new Label { name = "employee-feeling" };
-            _feelingLabel.style.unityTextAlign = TextAnchor.MiddleCenter;
-            _feelingLabel.style.whiteSpace = WhiteSpace.Normal;
-            _feelingLabel.style.marginTop = 2f;
-            _feelingLabel.style.color = new Color(0.86f, 0.90f, 0.95f);
-            _feelingLabel.pickingMode = PickingMode.Ignore;
-            _paceLabel.parent.Insert(_paceLabel.parent.IndexOf(_paceLabel) + 1, _feelingLabel);
-        }
-        ApplyReadableFonts();
-    }
-
-    /// <summary>Work Sans on the whole card (Lilita One is hard to read): name bold, the rest semibold.</summary>
-    private void ApplyReadableFonts()
-    {
-        if (_panel == null) return;
-        ReadableFont.ApplyAll(_panel);
-        if (_closeButton != null) _closeButton.style.unityFontStyleAndWeight = FontStyle.Bold;
-        ReadableFont.Apply(_nameLabel, bold: true, size: 19);
-        ReadableFont.Apply(_idLabel, size: 13);
-        ReadableFont.Apply(_roleLabel, size: 14);
-        // Header (Mr Savage, 2026-12-16): name, ID and role centred over the text column, the ID tucked right under the name.
-        foreach (var l in new[] { _nameLabel, _idLabel, _roleLabel })
-        {
-            if (l == null) continue;
-            l.style.unityTextAlign = TextAnchor.UpperCenter;
-            l.style.paddingTop = l.style.paddingBottom = 0f;
-            l.style.marginTop = l.style.marginBottom = 0f;
-        }
-        if (_idLabel != null) _idLabel.style.marginTop = 1f;
-        if (_roleLabel != null) _roleLabel.style.marginTop = 3f;
-        // 25% bigger (2026-12-16): the bar values, LVL, the task line and the work pace. Whole pixel sizes; the text is SDF, so any size is crisp.
-        foreach (var v in new[] { _fatigueValue, _riskValue, _moraleValue, _skillValue })
-        {
-            if (v == null) continue;
-            ReadableFont.Apply(v, size: 15);
-            v.style.width = 52f;
-        }
-        ReadableFont.Apply(_skillLevelLabel, bold: true, size: 28);
-        ReadableFont.Apply(_statusLabel, size: 20);
-        ReadableFont.Apply(_paceLabel, size: 18);
-        ReadableFont.Apply(_feelingLabel, size: 14);
-        HudDropdownStyle.Apply(_actionsDropdown);
-    }
+    // the HUD's own green and red are too pale on the card
+    private static readonly Color Good = new Color32(34, 116, 56, 255), Bad = new Color32(184, 46, 36, 255);
 
     // Level, experience, what they have learned and the way into the skill window (2026-12-25). Rebuilt only when something changed.
-    private VisualElement _growthBox;
     private string _shownGrowth;
     private void RefreshGrowth()
     {
@@ -799,13 +760,16 @@ public class EmployeeInfoUI : MonoBehaviour
         _shownGrowth = now;
         SetBar(_skillBar, _skillValue, GrowthService.Progress(r) * 100f, "{0:F0}%");
         if (_skillValue != null) _skillValue.text = GrowthService.XpShort(r);
-        _skillLevelLabel.text = $"LVL {r.skillLevel}";
-        _growthBox?.RemoveFromHierarchy();
-        _growthBox = new VisualElement { style = { flexShrink = 0f, paddingLeft = 6f, paddingRight = 6f } };
-        if (r.growth.skills.Count > 0) { var l = SkillTreeUI.Learned(r, 26f); l.style.justifyContent = Justify.Center; _growthBox.Add(l); }
-        var who = TraitUI.Row(r, 26f); who.style.justifyContent = Justify.Center; _growthBox.Add(who);
-        _growthBox.Add(SkillTreeUI.OpenButton(r));
-        _skillLevelLabel.parent.Insert(_skillLevelLabel.parent.IndexOf(_skillLevelLabel) + 1, _growthBox);
+        _skillLevelLabel.text = $"Level {r.skillLevel}";
+        _growthHost.Clear();
+        var tiles = SkillTreeUI.Learned(r, 26f);   // skills, then traits, in one row
+        foreach (var t in new List<VisualElement>(TraitUI.Row(r, 26f).Children())) tiles.Add(t);
+        tiles.style.justifyContent = Justify.Center;
+        if (tiles.childCount > 0) _growthHost.Add(tiles);
+        _skillsSlot.Clear();
+        var skills = IdBadge.Button(SkillTreeUI.ButtonText(r), () => SkillTreeUI.Open(r));
+        ReadableFont.Apply(skills, bold: true, size: 13);
+        _skillsSlot.Add(skills);
     }
 
     /// <summary>The RISK bar moves while the card is open (the others are read when it opens).</summary>
@@ -818,15 +782,27 @@ public class EmployeeInfoUI : MonoBehaviour
         SetBar(_riskBar, _riskValue, risk, "{0:F0}%");
         var c = AccidentService.RiskColor(risk);
         _riskBar.style.backgroundColor = c;
-        if (_riskValue != null) _riskValue.style.color = c;
-        if (_riskName != null) _riskName.style.color = c;
-        if (_riskSwatch != null) _riskSwatch.style.backgroundColor = c;
     }
 
     private void RefreshRoleAndPace()
     {
         var record = _currentIdentity != null ? _currentIdentity.Record : _employeeData != null ? _employeeData.ExportToRecord() : null;
-        if (_roleLabel != null) _roleLabel.text = _displayRole.DisplayName() + AccidentService.CareSuffix(record) + (_displayRole == EmployeeRole.Security ? "  ·  " + GuardPatrolRules.Name(GuardPatrolRules.Style(record)) : "") + (SupervisorService.TraitsOf(record) is { } lead ? "\n" + SupervisorRules.Describe(lead) + (lead.focus != LeadFocus.Everything ? "\nFocus: " + CoachRules.Name(lead.focus) : "") : "");
+        if (_jobLabel != null) _jobLabel.text = _displayRole.DisplayName().ToUpperInvariant();
+        if (_roleLabel != null)
+        {
+            var lines = new List<string>();
+            string care = AccidentService.CareTag(record);
+            if (care != null) lines.Add($"<color=#{ColorUtility.ToHtmlStringRGB(care == "Careless" ? Bad : Good)}>{care}</color>");
+            if (_displayRole == EmployeeRole.Security) lines.Add(GuardPatrolRules.Name(GuardPatrolRules.Style(record)));
+            if (SupervisorService.TraitsOf(record) is { } lead)
+            {
+                lines.Add(SupervisorRules.Describe(lead));
+                if (lead.focus != LeadFocus.Everything) lines.Add("Focus: " + CoachRules.Name(lead.focus));
+            }
+            lines.RemoveAll(string.IsNullOrEmpty);
+            _roleLabel.text = string.Join("\n", lines);
+            _roleLabel.style.display = lines.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        }
         if (_feelingLabel != null)
         {
             string why = EmployeeFeelings.Describe(_currentIdentity != null ? _currentIdentity.Record : null);
@@ -838,7 +814,7 @@ public class EmployeeInfoUI : MonoBehaviour
         string pace = record != null ? WorkPace.Describe(record) : null;
         _paceLabel.text = pace ?? "";
         _paceLabel.style.display = pace != null ? DisplayStyle.Flex : DisplayStyle.None;
-        if (pace != null) _paceLabel.style.color = WorkPace.For(record) < 1f ? EmployeeMorale.DownColor : EmployeeMorale.UpColor;
+        if (pace != null) _paceLabel.style.color = WorkPace.For(record) < 1f ? Bad : Good;
     }
 
     private void RefreshStatus()

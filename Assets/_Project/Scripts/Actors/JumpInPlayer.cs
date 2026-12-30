@@ -646,6 +646,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         ClearIntro();
         _help?.Close();
         _help = null;
+        BossCard.Close();
         LeaveClimb();
         LeaveReachTruck();
         LeavePointClick();

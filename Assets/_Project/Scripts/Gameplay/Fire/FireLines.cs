@@ -40,6 +40,7 @@ public static class FireLines
         FirePlace.Roof => "A cooling unit caught fire.",
         FirePlace.Shop => "Something in the shop went up.",
         FirePlace.Wires => "Rats chewed through a wire.",
+        FirePlace.Machine => "A forklift blew up.",
         _ => string.IsNullOrEmpty(who) ? "Somebody threw a cigarette in the wrong bin." : $"{who} threw a cigarette in the wrong bin.",
     };
 }

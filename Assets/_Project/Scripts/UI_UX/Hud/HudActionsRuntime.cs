@@ -75,7 +75,8 @@ namespace GameCore.Hud
                 case "treats": TreatsUI.Toggle(); break;
                 case "awards": AwardsUI.Toggle(); break;
                 case "vending": VendingUI.Toggle(); break;
-                case "maintenance": MaintenanceUI.Toggle(); break;
+                case "maintenance": MaintenanceUI.Toggle(false); break;
+                case "repair": MaintenanceUI.Toggle(true); break;
                 case "pests": PestUI.Toggle(); break;
                 case "dumpster": WasteUI.Toggle(); break;
                 case "survey": SurveyUI.Toggle(); break;
@@ -103,7 +104,8 @@ namespace GameCore.Hud
                 case "treats": return TreatsUI.Shown;
                 case "awards": return AwardsUI.Shown;
                 case "vending": return VendingUI.Shown;
-                case "maintenance": return MaintenanceUI.Shown;
+                case "maintenance": return MaintenanceUI.ShownAs(false);
+                case "repair": return MaintenanceUI.ShownAs(true);
                 case "pests": return PestUI.Shown;
                 case "dumpster": return WasteUI.Shown;
                 case "survey": return SurveyUI.Shown;

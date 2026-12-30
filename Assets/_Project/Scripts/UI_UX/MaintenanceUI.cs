@@ -8,7 +8,8 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using static JobTalkUI;
 
-/// <summary>Staff > Maintenance, or a click on the workbench (2026-12-25): how every machine is doing, how often they get a PM, who fixes what next.
+/// <summary>Maintenance > PMs (also the workbench) and Maintenance > Repair: PMs = how often every machine gets one; Repair = how damaged each
+/// one is, what is wrong with it, and who fixes it (our mechanic or Crownson).
 /// Own UIDocument above the HUD windows, registered as an auxiliary panel so Esc and Tab close it.</summary>
 public class MaintenanceUI : MonoBehaviour, IUIPanel
 {
@@ -18,16 +19,22 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
     private VisualElement _card;
     private Action _refresh;
     private int _count;
+    private bool _repair;
     private float _tick;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() => s_instance = null;
 
     public static bool Shown => s_instance != null && s_instance._card != null;
-    public static void Toggle() { if (Shown) s_instance.Hide(); else Open(); }
+    public static bool ShownAs(bool repair) => Shown && s_instance._repair == repair;
+    public static void Toggle() => Toggle(false);
+    public static void Toggle(bool repair) { if (ShownAs(repair)) s_instance.Hide(); else Open(repair); }
 
-    public static void Open()
+    public static void Open() => Open(false);
+    public static void OpenRepair() => Open(true);
+    public static void Open(bool repair)
     {
+        if (s_instance != null && Shown && s_instance._repair != repair) s_instance.Hide();
         if (s_instance == null)
         {
             var go = new GameObject("[MaintenanceUI]") { hideFlags = HideFlags.HideInHierarchy };
@@ -39,6 +46,7 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
             s_instance._doc.sortingOrder = UILayers.WindowAboveHud + 1f;
             go.SetActive(true);
         }
+        s_instance._repair = repair;
         s_instance.Show();
     }
 
@@ -81,7 +89,7 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
         root.style.paddingRight = Screen.width < Screen.height * 1.6f ? 330f : 0f;   // on a narrow screen: clear of the alert cards
         _card = Card("maintenance", 1000f);
         root.Add(_card);
-        _card.Add(TitleRow("Maintenance", Hide));
+        _card.Add(TitleRow(_repair ? "Repair" : "PMs", Hide));
         _count = MachineCondition.All.Count;
         if (!MaintenanceService.Active) { _card.Add(Text("Machines do not wear out during a HAL challenge.", 16, Dim)); return; }
 
@@ -95,7 +103,7 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
             state.style.color = why != null ? Amber : Ink;
         };
 
-        var pm = Line(); pm.style.marginTop = 8f; pm.style.marginBottom = 8f;
+        var pm = Line(); pm.style.display = _repair ? DisplayStyle.None : DisplayStyle.Flex; pm.style.marginTop = 8f; pm.style.marginBottom = 8f;
         var ask = Text("PM for every machine:", 15, Dim); ask.style.marginRight = 10f; pm.Add(ask);
         foreach (int days in MaintenanceRules.PmChoices)
         {
@@ -109,7 +117,9 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
 
         if (_count == 0) { _card.Add(Text("You have no machines yet.", 16, Dim)); _refresh.Invoke(); return; }
         var list = new ScrollView(ScrollViewMode.Vertical) { style = { maxHeight = 560f, flexShrink = 1f } };
-        foreach (var (m, name) in Named()) list.Add(Row(m, name));
+        // the repair list: the forklifts first, the worst on top
+        var rows = _repair ? Named().OrderBy(x => x.m.Kind == MachineKind.PalletJack ? 1 : 0).ThenByDescending(x => x.m.Damage) : Named();
+        foreach (var (m, name) in rows) list.Add(Row(m, name));
         _card.Add(list);
         _refresh.Invoke();
     }
@@ -146,9 +156,11 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
         Button find = Btn("Find", Plain, () => { Click(); Hide(); Find(m); }), pm = null, next = null, outside = null;
         pm = Btn("PM now", Good, () => Do(MaintenanceService.PmNow(m)));
         next = Btn("Repair next", Good, () => { MaintenanceService.RepairNext(m); Do(true); });
+        next = Btn("", Good, () => Do(MaintenanceService.AskRepair(m)));
         outside = Btn("", new Color(0.62f, 0.42f, 0.10f), () => Do(MaintenanceService.CallOutside(m)));
-        Small(find, 62f); Small(pm, 118f); Small(next, 118f); Small(outside, 176f);
-        row.Add(pm); row.Add(next); row.Add(outside); row.Add(find);
+        Small(find, 62f); Small(pm, 118f); Small(next, 170f); Small(outside, 176f);
+        if (_repair) { row.Add(next); row.Add(outside); } else row.Add(pm);
+        row.Add(find);
 
         _refresh += () =>
         {
@@ -156,13 +168,18 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
             bool broken = m.State == MachineState.Broken;
             Color tone = m.Damage >= MaintenanceRules.Red ? EmployeeMorale.DownColor : m.Damage >= MaintenanceRules.Amber ? Amber : EmployeeMorale.UpColor;
             fill.style.width = Length.Percent(100f - m.Damage); fill.style.backgroundColor = tone;
-            cond.text = m.Words(); cond.style.color = m.OutOfService || m.Damage >= MaintenanceRules.Red ? EmployeeMorale.DownColor : tone;
-            string status = MaintenanceService.Status(m), no = broken ? MaintenanceService.WhyNoOutside(m) : null;
-            what.text = status + (no != null && m.Mechanic == null ? " Outside mechanic: " + no : "");
-            Shown(pm, !m.OutOfService); Shown(next, broken && m.Mechanic == null); Shown(outside, broken && m.Mechanic == null);
+            cond.style.color = m.OutOfService || m.Damage >= MaintenanceRules.Red ? EmployeeMorale.DownColor : tone;
+            var faults = MaintenanceRules.Faults(m.Damage, m.ForksOff);
+            cond.text = _repair ? $"{Mathf.RoundToInt(m.Damage)}% damaged. " + (faults.Count > 0 ? "Broken parts: " + string.Join(", ", faults) + "." : "Nothing broken.") : m.Words();
+            bool hurt = m.Damage >= 1f && m.State is MachineState.Working or MachineState.Broken && m.Mechanic == null;
+            string status = MaintenanceService.Status(m), no = _repair && hurt ? MaintenanceService.WhyNoOutside(m) : null;
+            what.text = status + (no != null && m.Damage >= 10f ? " Crownson: " + no : "")
+                + (_repair && hurt ? $" Crownson: {MaintenanceRules.CrownsonMinutes(m.Damage) / 60}h of work, a day to get here." : "");
+            Shown(pm, !m.OutOfService); Shown(next, hurt); Shown(outside, hurt);
             pm.SetEnabled(MaintenanceService.WhyNoMechanic() == null && !MaintenanceService.PmAsked(m)); pm.text = MaintenanceService.PmAsked(m) ? "Asked" : "PM now";
-            next.SetEnabled(MaintenanceService.WhyNoMechanic() == null && !MaintenanceService.IsNext(m)); next.text = MaintenanceService.IsNext(m) ? "First in line" : "Repair next";
-            outside.text = $"Outside mechanic ${MaintenanceRules.OutsidePrice(m.Kind):N0}"; outside.SetEnabled(no == null);
+            bool asked = MaintenanceService.RepairAsked(m);
+            next.SetEnabled(MaintenanceService.WhyNoMechanic() == null && !asked); next.text = asked ? "Asked" : $"Our mechanic ${MaintenanceRules.RepairParts(m.Kind, m.Damage):N0}";
+            outside.text = $"Crownson ${MaintenanceRules.CrownsonPrice(m.Kind, m.Damage):N0}"; outside.SetEnabled(no == null);
         };
         return row;
 
@@ -197,7 +214,7 @@ public class MaintenanceUI : MonoBehaviour, IUIPanel
             var alert = MaintenanceRules.AlertFor(m.State, m.Damage, MaintenanceService.PmDays, m.LastPm, now);
             if (alert == MachineAlert.None) continue;
             string key = $"machine-{alert}-{m.GetHashCode()}";
-            if (alert == MachineAlert.Broken) HudAlerts.Keep(key, HudAlertLevel.Danger, $"{name} broke down", MaintenanceService.Status(m), m.transform.position, Open, "Click for Maintenance");
+            if (alert == MachineAlert.Broken) HudAlerts.Keep(key, HudAlertLevel.Danger, $"{name} broke down", MaintenanceService.Status(m), m.transform.position, OpenRepair, "Click for Repair");
             else if (alert == MachineAlert.Worn) HudAlerts.Keep(key, HudAlertLevel.Warning, $"{name} is about to break", "It smokes and squeaks. A PM makes it good again.", m.transform.position, Open, "Click for Maintenance");
             else HudAlerts.Keep(key, HudAlertLevel.Warning, $"{name}: PM overdue", MaintenanceService.Status(m), m.transform.position, Open, "Click for Maintenance");
         }

@@ -1,3 +1,4 @@
+using GameCore.Inventory;
 using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
@@ -38,6 +39,27 @@ public class MachineCondition : MonoBehaviour
     public MachineKind Kind => Battery == null ? MachineKind.PalletJack
         : Battery.KindName switch { "REACH TRUCK" => MachineKind.ReachTruck, "DOCK STOCKER" => MachineKind.DockStocker, _ => MachineKind.PalletJack };
 
+    /// <summary>The forks snapped off in a crash. Gone until it is repaired; saved.</summary>
+    public bool ForksOff { get; private set; }
+    private GameObject _fallen;
+
+    public void SnapForks(GameObject lying)
+    {
+        ForksOff = true; _dirty = true; _fallen = lying;
+        ShowForks();
+    }
+
+    private void ShowForks()
+    {
+        foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            if (t.name == "Forks")
+                foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                    if (r.GetComponentInParent<PalletMasterLink>() == null) r.forceRenderingOff = ForksOff;
+        if (!ForksOff && _fallen != null) Destroy(_fallen);
+    }
+
+    private void OnDestroy() { if (_fallen != null) Destroy(_fallen); }
+
     private bool _stranded, _dirty, _paid;
     private float _strandedFor, _squeakIn;
     private ParticleSystem _smoke, _ash;
@@ -76,7 +98,7 @@ public class MachineCondition : MonoBehaviour
     }
 
     /// <summary>As good as new, but maybe still standing in the shop.</summary>
-    public void Mend() { Damage = 0f; Paid = false; OutsideDue = 0; LastPm = GameWeek.NowMinute; _dirty = true; }
+    public void Mend() { Damage = 0f; Paid = false; OutsideDue = 0; LastPm = GameWeek.NowMinute; _dirty = true; if (ForksOff) { ForksOff = false; ShowForks(); } }
 
     public void Fixed()
     {
@@ -125,12 +147,13 @@ public class MachineCondition : MonoBehaviour
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    public string Save() => $";dmg={Damage.ToString("0.0", Inv)};st={(int)State};pm={LastPm};due={OutsideDue};paid={(Paid ? 1 : 0)}";
+    public string Save() => $";dmg={Damage.ToString("0.0", Inv)};st={(int)State};pm={LastPm};due={OutsideDue};paid={(Paid ? 1 : 0)}{(ForksOff ? ";forks=1" : "")}";
 
     /// <summary>No text at all = just bought. Text without damage = saved before there was a shop.</summary>
     public void Load(string customData)
     {
         Damage = 0f; State = MachineState.Working; LastPm = GameWeek.NowMinute; OutsideDue = 0; Paid = false; Mechanic = null; _dirty = true;
+        if (ForksOff) { ForksOff = false; ShowForks(); }
         if (string.IsNullOrEmpty(customData)) return;
         bool have = false;
         foreach (var seg in customData.Split(';'))
@@ -145,10 +168,12 @@ public class MachineCondition : MonoBehaviour
                 case "pm": if (long.TryParse(v, out long pm)) LastPm = pm; break;
                 case "due": if (long.TryParse(v, out long due)) OutsideDue = due; break;
                 case "paid": Paid = v == "1"; break;
+                case "forks": ForksOff = v == "1"; break;
             }
         }
         if (!have) Damage = MaintenanceRules.StartDamage(Random.value);
-        if (State == MachineState.Broken && Damage < MaintenanceRules.Broken) State = MachineState.Working;   // it was only in for a PM
+        if (State == MachineState.Broken && Damage < MaintenanceRules.Broken && !ForksOff) State = MachineState.Working;   // it was only in for a PM
+        if (ForksOff) ShowForks();
     }
 
     // ── smoke and ashes, off the battery ──────────────────────────────────────────────────────────────────

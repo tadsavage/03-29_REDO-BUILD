@@ -527,7 +527,7 @@ public class PalletCard : MonoBehaviour
     }
 
     /// <summary>Bars made from the Load ID: always the same for one pallet. Decoration, not a real code. Pale while there is no Load ID.</summary>
-    private sealed class Barcode : VisualElement
+    internal sealed class Barcode : VisualElement
     {
         private readonly Color _ink;
         private string _code = "";

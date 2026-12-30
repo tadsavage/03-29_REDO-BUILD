@@ -9,10 +9,13 @@ public class LitterView : MonoBehaviour
     private readonly int[] _count = new int[4];
     private Material _mat;
     private int _version = -1;
+    private readonly Matrix4x4[][] _parts = new Matrix4x4[3][];
+    private readonly int[] _partCount = new int[3];
 
     private void Awake()
     {
         for (int i = 0; i < 4; i++) { _mesh[i] = Resources.Load<Mesh>("Sanitation/" + Names[i]); _at[i] = new Matrix4x4[LitterRules.MaxOnFloor]; }
+        for (int i = 0; i < 3; i++) _parts[i] = new Matrix4x4[LitterRules.MaxOnFloor];
         _mat = Resources.Load<Material>("Sanitation/Sanitation");
     }
 
@@ -25,8 +28,15 @@ public class LitterView : MonoBehaviour
         {
             _version = LitterService.Version;
             System.Array.Clear(_count, 0, 4);
+            System.Array.Clear(_partCount, 0, 3);
             foreach (var l in LitterService.All)
             {
+                if (l.part)
+                {
+                    int k = ForkliftDebris.Shape(l.seed);
+                    if (_partCount[k] < LitterRules.MaxOnFloor) _parts[k][_partCount[k]++] = Matrix4x4.TRS(l.At, ForkliftDebris.Rest(l.seed), Vector3.one * ForkliftDebris.Size(l.seed));
+                    continue;
+                }
                 int s = Shape(l);
                 if (_count[s] >= LitterRules.MaxOnFloor) continue;
                 float big = (s >= 2 ? 1.5f : 1f) * (0.85f + l.seed % 7 * 0.05f);   // cans and paper a bit too big, or nobody sees them
@@ -35,5 +45,11 @@ public class LitterView : MonoBehaviour
         }
         var rp = new RenderParams(_mat) { worldBounds = new Bounds(Vector3.zero, Vector3.one * 1000f), receiveShadows = true, shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On };
         for (int s = 0; s < 4; s++) if (_count[s] > 0 && _mesh[s] != null) Graphics.RenderMeshInstanced(rp, _mesh[s], 0, _at[s], _count[s]);
+        for (int k = 0; k < 3; k++)
+        {
+            if (_partCount[k] == 0) continue;
+            var paint = new RenderParams(ForkliftDebris.MaterialOf(k)) { worldBounds = rp.worldBounds, receiveShadows = true, shadowCastingMode = rp.shadowCastingMode };
+            Graphics.RenderMeshInstanced(paint, ForkliftDebris.MeshOf(k), 0, _parts[k], _partCount[k]);
+        }
     }
 }
