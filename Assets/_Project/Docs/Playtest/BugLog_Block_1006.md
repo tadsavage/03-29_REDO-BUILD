@@ -14,3 +14,64 @@ Every incident as it happened. Format: day hour:minute | category | what.
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
 - day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
 - day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE EXCEPTION** | NullReferenceException: Object reference not set to an instance of an object
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | All compiler errors have to be fixed before you can enter playmode!
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE EXCEPTION** | NullReferenceException: Object reference not set to an instance of an object
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: CalculatePath() could not determine precisely which agent type should move from Source position ( 3.349449, 1.120950, 25.641386 ) to Target position ( -1.493313, 1.105898, 18.580639 ). Use the filter parameter of CalculatePath() to specify the agent type.
+- day 1 08:00 | **START-STATE WARN** | Token refresh timed out after 30 seconds.
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: CalculatePath() could not determine precisely which agent type should move from Source position ( 14.622145, 1.135410, 12.121739 ) to Target position ( 7.833888, 1.104185, 20.205067 ). Use the filter parameter of CalculatePath() to specify the agent type.
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE WARN** | Token refresh timed out after 30 seconds.
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment
+- day 1 08:00 | **START-STATE ERROR** | Material 'PolygonShops_Signs_01' with Shader 'Synty/Generic_Basic' doesn't have a texture property '_MainTex'
+- day 1 08:00 | **START-STATE REPEATING** | x25 and counting: Attempting to render to a depth only surface with no dummy color attachment

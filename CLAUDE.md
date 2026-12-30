@@ -4,8 +4,9 @@
 
 - `Gameplay/GateArmLamps.cs` on `Arm_Lights` (GuardShack prefab, both arms; replaces `EmissionPulse` there, ManDoor still uses it): the two lamps flash turn about (0.6 s, unscaled time), halo like the dock lamps. It splits the mesh at runtime and pushes the back lenses out of the grey rim that hid them. Strength = `Glow` at the top.
 
-## 2026-12-29: UP TO 5 CLIPBOARDS AT ONCE - compiled, ClipboardMotion tests passed, NOT seen on screen, committed
+## 2026-12-29: UP TO 5 CLIPBOARDS AT ONCE - compiled, ClipboardMotion tests passed, seen on the title menu (messages by command), committed
 
+- NOT seen: in the running game under the top bar, the slide as motion (stills only), a click on one of several, 4:3.
 - A second message gets its own clipboard (it used to replace the paper): it wedges into the middle of the row, the others slide apart (`ClipboardMotion.Wedge / Place / Trail`, `SlideSmooth`). A 6th pulls the oldest up. The exact same words again only knock the one that is up.
 - `UIToast` = one `Card` per clipboard (`_cards` all, `_row` the hanging ones left to right).
 

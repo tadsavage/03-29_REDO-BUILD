@@ -122,6 +122,10 @@ public sealed partial class JumpInPlayer
             if (d == null || !d.CanInteract(me)) continue;
             Try(d.DoorPoint, d.Shut ? "Open the door" : "Close the door", d.ToggleByPlayer);
         }
+        var nearTruck = NearestDrivableReachTruck(me, 2.5f);
+        if (nearTruck != null)
+            Try(nearTruck.OperatorAnchor != null ? nearTruck.OperatorAnchor.position + Vector3.up * 1.1f : nearTruck.transform.position + Vector3.up * 1.1f,
+                "Drive reach truck", () => TryMountReachTruck(nearTruck));
         if (Bathroom.All.Count == 0) return;
         foreach (var b in Bathroom.All)
         {

@@ -57,6 +57,14 @@ public class NavMeshManager : MonoBehaviour
         Instance = this;
         NavMesh.pathfindingIterationsPerFrame = PathIterationsPerFrame;
         _surfaces = new List<NavMeshSurface>(Object.FindObjectsByType<NavMeshSurface>());
+        foreach (var s in _surfaces)
+        {
+            if (s == null) continue;
+            // Keeps flat floor/stair triangles snapped accurately to the real mesh surface instead of dipping
+            // below FloorTiles and showing diagonal occlusion cutouts in the AI Navigation debug overlay.
+            s.buildHeightMesh = true;
+            if (s.name.Contains("Human")) { s.overrideVoxelSize = true; s.voxelSize = 0.065f; }
+        }
 
         // Enforce exclusions at runtime regardless of saved NavMeshModifier state.
         foreach (var go in _alwaysExclude)
@@ -415,7 +423,9 @@ public class NavMeshManager : MonoBehaviour
                     transform    = child.localToWorldMatrix,
                     shape        = NavMeshBuildSourceShape.Mesh,
                     sourceObject = mf.sharedMesh,
-                    area         = bd.Data.navArea
+                    // Use Ped lane area (4 = cost 1 for workers, 80 for forklifts) when unassigned so workers
+                    // naturally prefer stairs instead of treating them as 25x-expensive generic floor (area 0).
+                    area         = bd.Data.navArea != 0 ? bd.Data.navArea : 4
                 });
                 break;
             }
@@ -514,12 +524,11 @@ public class NavMeshManager : MonoBehaviour
 
             float topY = marker.transform.position.y;  // dock surface world Y (typically 1.06)
 
-            // Box must be wider than the cell (1.33m) to account for agent-radius erosion.
-            // NavMesh erodes inward by the agent radius (~0.35–0.5m per side); the link
-            // endpoints sit at ±0.665m from center, so we need navigable area to reach them.
-            // 3.0m gives ~1.0m navigable margin on each side at typical agent radii.
+            // Keep the dock-top box close to the real 1.33m cell width so NavMesh never overhangs into thin air.
+            // At 1.60m (half 0.80m), Human erosion (0.25m) puts the walkable edge at 0.55m — safely ~11cm inside the
+            // actual 0.665m dock edge while staying cleanly connected to adjacent dock tiles and stair landings.
             const float sourceThickness = 0.10f;
-            const float navBoxSize      = 3.0f;
+            const float navBoxSize      = 1.60f;
 
             sources.Add(new NavMeshBuildSource
             {

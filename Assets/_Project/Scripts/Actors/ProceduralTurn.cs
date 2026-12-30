@@ -26,8 +26,8 @@ public sealed class ProceduralTurn : MonoBehaviour
     private float _speedSmooth;        // m/s
     private float _stepPhase;          // advances while turning in place to drive gentle foot pivot
 
-    private const float DeadzoneDegPerSec = 8f;
-    private const float FullTurnDegPerSec = 180f;
+    private const float DeadzoneDegPerSec = 3f;
+    private const float FullTurnDegPerSec = 75f;
     private const float MovingSpeedRef = 1.1f;
 
     /// <summary>When true, temporarily skips procedural turn posing (e.g. during V-mode climb/intro/bathroom).</summary>
@@ -123,42 +123,40 @@ public sealed class ProceduralTurn : MonoBehaviour
         Vector3 fwd = transform.forward;
         Vector3 right = transform.right;
 
-        // 1. Head leads into the turn, upper torso follows (classic AAA turn anticipation)
-        float headLeadDeg = turn * Mathf.Lerp(14f, 18f, moveBlend);
-        float torsoLeadDeg = turn * Mathf.Lerp(10f, 12f, moveBlend);
+        // 1. Head leads into the turn, upper torso follows (clearly readable turn anticipation)
+        float headLeadDeg = turn * Mathf.Lerp(26f, 34f, moveBlend);
+        float torsoLeadDeg = turn * Mathf.Lerp(16f, 22f, moveBlend);
         LedgeClimbPose.ApplyBoneRot(spine, torsoLeadDeg * 0.45f, up);
         LedgeClimbPose.ApplyBoneRot(chest, torsoLeadDeg * 0.35f, up);
         LedgeClimbPose.ApplyBoneRot(upperChest, torsoLeadDeg * 0.20f, up);
         LedgeClimbPose.ApplyBoneRot(head, headLeadDeg, up);
 
-        // 2. Banking lean inward while moving (left turn leans slightly left, right turn leans slightly right)
-        float bankDeg = -turn * Mathf.Lerp(2.5f, 8.5f, moveBlend);
+        // 2. Banking lean inward while moving (left turn leans clearly left, right turn leans clearly right)
+        float bankDeg = -turn * Mathf.Lerp(5f, 15f, moveBlend);
         LedgeClimbPose.ApplyBoneRot(spine, bankDeg * 0.65f, fwd);
         LedgeClimbPose.ApplyBoneRot(chest, bankDeg * 0.35f, fwd);
         // Keep head slightly level against the bank so eyes stay on the horizon
         LedgeClimbPose.ApplyBoneRot(head, -bankDeg * 0.55f, fwd);
 
-        // 3. Subtle shoulder/arm follow-through on sharp turns
-        float armLagDeg = -turn * 6f * moveBlend;
+        // 3. Shoulder/arm follow-through on turns
+        float armLagDeg = -turn * 14f * moveBlend;
         LedgeClimbPose.ApplyBoneRot(B(HumanBodyBones.LeftUpperArm), armLagDeg, right);
         LedgeClimbPose.ApplyBoneRot(B(HumanBodyBones.RightUpperArm), -armLagDeg, right);
 
-        // 4. Turning in place: subtle weight shift & alternating foot pivot lift
+        // 4. Turning in place: clear weight shift & alternating pivot-foot step lift
         if (inPlaceW > 0.04f)
         {
-            _stepPhase += dt * (4.5f + Mathf.Abs(_turnRateSmooth) * 0.025f);
+            _stepPhase += dt * (5.2f + Mathf.Abs(_turnRateSmooth) * 0.03f);
             float wave = Mathf.Sin(_stepPhase);
 
-            // Tiny lateral weight shift & hip dip
             if (hips != null)
             {
-                hips.position += right * (wave * 0.022f * inPlaceW);
-                hips.position -= up * (Mathf.Abs(wave) * 0.018f * inPlaceW);
+                hips.position += right * (wave * 0.048f * inPlaceW);
+                hips.position -= up * (Mathf.Abs(wave) * 0.030f * inPlaceW);
             }
 
-            // Alternating knee flex so the feet feel like they're stepping around the turn
-            float liftL = Mathf.Max(0f, wave) * 18f * inPlaceW;
-            float liftR = Mathf.Max(0f, -wave) * 18f * inPlaceW;
+            float liftL = Mathf.Max(0f, wave) * 32f * inPlaceW;
+            float liftR = Mathf.Max(0f, -wave) * 32f * inPlaceW;
             LedgeClimbPose.ApplyLegTuck(B(HumanBodyBones.LeftUpperLeg), B(HumanBodyBones.LeftLowerLeg), right, liftL);
             LedgeClimbPose.ApplyLegTuck(B(HumanBodyBones.RightUpperLeg), B(HumanBodyBones.RightLowerLeg), right, liftR);
         }

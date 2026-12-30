@@ -39,6 +39,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private float _yaw, _bodyTurn;
     private bool _active, _inAir, _runJump;
     private float _airTime;
+    private float _cancelAirTimer;
     private ProceduralTurn _turn;
     private int _floorBefore;
     private Vector3 _lastGround;
@@ -60,8 +61,10 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private static Collider s_playerCollider;
     private static JumpInPlayer s_active;
     public static bool IsActive { get; private set; }
-    /// <summary>The left button was clicked, not held to turn the camera (WorldClickPick.LeftClick).</summary>
-    public static bool Clicked => s_active != null && s_active._input != null && s_active._input.Clicked;
+    /// <summary>The left button was clicked, not held to turn the camera (WorldClickPick.LeftClick).
+    /// Suppressed on frames where V-mode point-and-click consumed the click to walk/interact.</summary>
+    public static bool Clicked => s_active != null && s_active._input != null && s_active._input.Clicked
+                               && s_active._clickConsumedFrame != Time.frameCount;
     /// <summary>The mouse is turning the camera.</summary>
     public static bool IsTurning => s_active != null && s_active._view != null && s_active._view.IsTurning;
     /// <summary>Where the player stands, while on foot.</summary>
@@ -115,9 +118,10 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _solids.Tick(_body.transform.position);
         if (_intro) { IntroUpdate(keyboard, mouse); return; }
         if (ClimbUpdate()) return;
+        if (ReachTruckUpdate(keyboard)) return;
 
         bool busy = BathroomUpdate(keyboard);
-        if (!busy) FollowWalker();
+        if (!busy) { PointClickUpdate(keyboard); FollowWalker(); }
         if (!busy && string.IsNullOrEmpty(_prompt)) FindLedge();
         if (KeyBindings.Pressed(GameAction.WalkHelp) && !Blocked()) _help?.Toggle();
         if (keyboard.fKey.wasPressedThisFrame && !Blocked() && !UseBathroom()) Interact();
@@ -217,10 +221,12 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _input.ClickPixels = 4f;
         _input.KeyboardBlocked = Blocked;
         _input.PointerBlocked = () => UIInputGuard.IsPointerOverUIToolkit();
+        _input.RotateBlocked = () => tools != null && tools.HasToolInHand;
         _motor = walker.AddComponent<WoWCharacterMovement>();
         _motor.UseUnscaledTime = true;
         _motor.IsWalking = true;      // Shift runs (Mr Savage, 2026-12-28)
         _motor.SetSpeeds(JumpInMotion.WalkSpeed, JumpInMotion.RunSpeed);
+        InitPointClick(tools);
         _view = _camera.gameObject.AddComponent<WoWCameraController>();
         _view.enabled = false;
         _input.CameraController = _view;
@@ -287,22 +293,79 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         // Applying a graphics preset disables other scene DoF volumes.
         if (_active && _focusOverride != null && !_focusOverride.enabled) _focusOverride.enabled = true;
         if (_active) KeepClipDown();
-        if (_active && !_intro && !Busy && !Climbing) Duck();
-        if (_turn != null) _turn.Suppressed = _intro || Busy || Climbing;
+        if (_active) SpreadJumpLegs();
+        if (_active && !_intro && !Busy && !Climbing && !IsDrivingReachTruck) Duck();
+        if (_turn != null) _turn.Suppressed = _intro || Busy || Climbing || IsDrivingReachTruck;
         if (_active) ClimbPose();
+        if (_active) ReachTruckPose();
         if (_active) BathroomPose();
         if (_active && _intro) IntroArms();
         FollowHelp();
     }
 
-    /// <summary>The jump clips lift the hips by themselves, and the real jump lifts the whole body: take the clip's own lift out again.</summary>
+    /// <summary>The jump clips bake both hip height and forward RootT.z drift (e.g. 3.3 m on Running JumpNEW).
+    /// Cancel the clip's own Y lift and XZ drift while airborne AND during the landing crossfade back to
+    /// Idle/Walk/Run so the body never lurches forward for a couple of frames right as you touch down.</summary>
     private void KeepClipDown()
     {
         if (_visual == null || !_visual.activeInHierarchy || _animator == null || !_animator.isHuman) return;
         var hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
         if (hips == null) return;
-        float lift = _inAir ? Mathf.Max(0f, hips.position.y - _visual.transform.position.y - JumpInMotion.HipHeight * _tall) : 0f;
-        _visual.transform.localPosition = Vector3.down * lift;
+
+        if (_inAir) _cancelAirTimer = 0.25f;
+        else if (_cancelAirTimer > 0f) _cancelAirTimer -= Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+        if (!_inAir && _cancelAirTimer <= 0f) { _visual.transform.localPosition = Vector3.zero; return; }
+
+        Vector3 hipWorld = hips.position - _visual.transform.position;
+        Vector3 hipLocal = _visual.transform.InverseTransformVector(hipWorld);
+        float lift = _inAir ? Mathf.Max(0f, hipLocal.y - JumpInMotion.HipHeight * _tall) : 0f;
+        // Pull visual back horizontally (in parent space) to cancel any Mixamo RootT.x / RootT.z baked travel.
+        Vector3 cancelLocal = _visual.transform.localRotation * new Vector3(-hipLocal.x, 0f, -hipLocal.z);
+        _visual.transform.localPosition = new Vector3(cancelLocal.x, -lift, cancelLocal.z);
+    }
+
+    private float _legSpreadW;
+
+    /// <summary>Widens the knees (~12 in / 0.305 m) and ankles (~8 in / 0.203 m) during the stationary/walking
+    /// jump so he holds an athletic stance instead of pinching his legs together like a cannonball.</summary>
+    private void SpreadJumpLegs()
+    {
+        if (_visual == null || !_visual.activeInHierarchy || _animator == null || !_animator.isHuman) return;
+        float targetW = (_inAir && !_runJump) ? 1f : 0f;
+        _legSpreadW = Mathf.MoveTowards(_legSpreadW, targetW, Mathf.Min(Time.unscaledDeltaTime, 0.05f) * 14f);
+        if (_legSpreadW <= 0.001f) return;
+
+        var uL = _animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+        var uR = _animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+        var kL = _animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+        var kR = _animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+        var aL = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+        var aR = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+        if (uL == null || uR == null || kL == null || kR == null || aL == null || aR == null) return;
+
+        Vector3 right = _visual.transform.right;
+        Vector3 fwd = _visual.transform.forward;
+
+        // 1. Wide athletic knee gap (~15 in / 0.38 m)
+        const float targetKneeGap = 0.38f;
+        float curKneeGap = Mathf.Abs(Vector3.Dot(kR.position - kL.position, right));
+        if (curKneeGap < targetKneeGap)
+        {
+            float thighLen = Mathf.Max(0.2f, Vector3.Distance(uL.position, kL.position));
+            float pushPerLeg = (targetKneeGap - curKneeGap) * 0.5f;
+            float deg = Mathf.Asin(Mathf.Clamp01(pushPerLeg / thighLen)) * Mathf.Rad2Deg * _legSpreadW;
+            uL.rotation = Quaternion.AngleAxis(-deg, fwd) * uL.rotation;
+            uR.rotation = Quaternion.AngleAxis(deg, fwd) * uR.rotation;
+        }
+
+        // 2. Wide athletic ankle gap (~12.6 in / 0.32 m)
+        const float targetAnkleGap = 0.32f;
+        float curAnkleGap = Mathf.Abs(Vector3.Dot(aR.position - aL.position, right));
+        float shinLen = Mathf.Max(0.2f, Vector3.Distance(kL.position, aL.position));
+        float ankleDelta = (targetAnkleGap - curAnkleGap) * 0.5f;
+        float ankleDeg = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(ankleDelta / shinLen, -0.65f, 0.65f)) * Mathf.Rad2Deg, -30f, 30f) * _legSpreadW;
+        kL.rotation = Quaternion.AngleAxis(-ankleDeg, fwd) * kL.rotation;
+        kR.rotation = Quaternion.AngleAxis(ankleDeg, fwd) * kR.rotation;
     }
 
     private static bool FindGround(Vector3 candidate, out Vector3 ground)
@@ -461,10 +524,14 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _animator.SetFloat(SpeedParam, _animSpeed);
 
         // The jump clips have no clock of their own: the pose follows how fast the body goes up or down, so it always fits the jump.
+        bool wantRunJump = _inAir ? _runJump : _animSpeed > 3.2f;
+        if (wantRunJump) _motor.SetJump(JumpInMotion.RunJumpHeight, JumpInMotion.RunGravity);
+        else _motor.SetJump(JumpInMotion.StandJumpHeight, JumpInMotion.StandGravity);
+
         float vertical = _motor.Velocity.y;
         bool air = !_motor.IsGrounded && (_inAir || vertical > 0.5f || _airTime > JumpInMotion.FallAfter);
         if (air && !_inAir) _runJump = _animSpeed > 3.2f;   // standing/walking (2.5 m/s) = regular Jump, running (5 m/s) = Running Jump
-        if (air) _animator.SetFloat(JumpParam, JumpInMotion.ClipTime(JumpInMotion.Phase(vertical), _runJump));
+        if (air) _animator.SetFloat(JumpParam, JumpInMotion.ClipTime(JumpInMotion.Phase(vertical, _runJump), _runJump));
         if (air == _inAir) return;
         _inAir = air;
         _animator.CrossFadeInFixedTime(!air ? MoveState : _runJump ? RunJumpState : StandJumpState, air ? 0.08f : 0.15f);
@@ -580,6 +647,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
         _help?.Close();
         _help = null;
         LeaveClimb();
+        LeaveReachTruck();
+        LeavePointClick();
         LeaveBathroom();
         _vest?.Destroy();
         _vest = null;
@@ -634,7 +703,7 @@ public sealed partial class JumpInPlayer : MonoBehaviour
 
     private void OnGUI()
     {
-        if (_active && !_intro) { DrawPrompt(); DrawScents(); }
+        if (_active && !_intro) { DrawPrompt(); DrawScents(); DrawReachTruckHealth(); }
         if (!_active || _intro || _view == null || _view.Distance >= FirstPerson) return;
         var old = GUI.color;
         GUI.color = Color.white;

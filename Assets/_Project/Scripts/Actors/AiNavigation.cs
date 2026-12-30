@@ -1780,17 +1780,29 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
         // recovery in Update() owns that case.
         if (!agent.isOnNavMesh) { _ledgeCheckTimer = 0f; return; }
 
-        bool blocked  = agent.pathStatus != NavMeshPathStatus.PathComplete;
-        bool atEnd    = agent.remainingDistance <= agent.stoppingDistance + 0.75f;
-        bool stopped  = agent.velocity.sqrMagnitude < 0.06f;
-        if (!blocked || !(atEnd || stopped)) { _ledgeCheckTimer = 0f; return; }
+        bool blocked = agent.pathStatus != NavMeshPathStatus.PathComplete;
+        bool atEnd   = agent.remainingDistance <= agent.stoppingDistance + 0.75f;
+        bool stopped = agent.velocity.sqrMagnitude < 0.06f;
+
+        // If a stair route exists (PathComplete), prefer the stairs whenever they are reasonably close.
+        // Only cut across a ledge when no stair route exists OR the stair detour is much longer than climbing/jumping directly.
+        float directDist = Vector3.Distance(
+            new Vector3(agent.transform.position.x, 0f, agent.transform.position.z),
+            new Vector3(targetPos.Value.x, 0f, targetPos.Value.z));
+        bool stairDetourTooLong = !blocked
+                               && !agent.pathPending
+                               && agent.hasPath
+                               && agent.remainingDistance > Mathf.Max(directDist * 1.45f, directDist + 10f);
+
+        bool wantLedge = (blocked && (atEnd || stopped)) || stairDetourTooLong;
+        if (!wantLedge) { _ledgeCheckTimer = 0f; return; }
 
         // Find the nearest dock-edge marker (the climb pivot). Wider radius than before
         // because the eroded ground navmesh stops short of the foundation edge.
         if (_cachedLedges == null)
             _cachedLedges = FindObjectsByType<LedgeLinkMarker>();
         LedgeLinkMarker nearest = null;
-        float nearestXZ = 2.5f;
+        float nearestXZ = 2.8f;
         float ax = agent.transform.position.x;
         float az = agent.transform.position.z;
         foreach (var m in _cachedLedges)
