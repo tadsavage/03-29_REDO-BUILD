@@ -217,7 +217,8 @@ public static partial class RoomPieceBuilder
         var plain = PlainWallCube();
         foreach (var f in root.GetComponentsInChildren<MeshFilter>()) if (f.name is "Jamb" or "Over") f.sharedMesh = plain;
         Box(root, "Header", new Vector3(0, height + 0.03f, 0), new Vector3(gap + 0.16f, 0.08f, Trim), trim);
-        foreach (var x in new[] { -1f, 1f }) Box(root, "Frame", new Vector3(x * (gap / 2 + 0.04f), height / 2, 0), new Vector3(0.08f, height, Trim), trim);
+        // 8 mm over the jamb's inner face: flush with it, the two faces fought and the wall showed through in ragged slivers.
+        foreach (var x in new[] { -1f, 1f }) Box(root, "Frame", new Vector3(x * (gap / 2 + 0.032f), height / 2, 0), new Vector3(0.08f, height, Trim), trim);
         var hinge = Point(root, "DoorLeaf", new Vector3(-gap / 2, 0, 0), -80f);
         Box(hinge, "Leaf", new Vector3(gap / 2, height / 2, 0), new Vector3(gap, height - 0.04f, 0.05f), Panel(tier));
         Box(hinge, "Handle", new Vector3(gap - 0.1f, 1.05f, -0.05f), new Vector3(0.03f, 0.25f, 0.04f), trim);
