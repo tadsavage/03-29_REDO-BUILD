@@ -95,11 +95,11 @@ public sealed partial class JumpInPlayer
         }
         else _camera.transform.SetPositionAndRotation(position, rotation);
 
-        if (part == BossIntroRules.Part.Line && !_said)
+        if ((part == BossIntroRules.Part.Vest || part == BossIntroRules.Part.Line) && !_said)
         {
             _said = true;
             WorldSpeechBubbles.Show(_voice, BossIntroRules.Line(Random.Range(0, BossIntroRules.Lines), PlayerPrefs.GetString("PlayerName", "")),
-                BossIntroRules.LineSeconds + 1f);
+                BossIntroRules.VestSeconds + BossIntroRules.LineSeconds + 0.5f);
         }
     }
 
@@ -175,15 +175,15 @@ public sealed partial class JumpInPlayer
                 left = Arc(new Vector3(-0.27f, high - 0.12f, 0.38f), new Vector3(0.10f, high + 0.12f, -0.16f), new Vector3(-0.2f, high + 0.5f, 0.2f), k);
                 right = Vector3.Lerp(new Vector3(0.27f, high - 0.12f, 0.38f), new Vector3(0.30f, high - 0.28f, -0.18f), k);
             }
-            else if (t < 2.7f)      // right arm in, punched out to the side
+            else if (t < BossIntroRules.RightArmMid)      // right arm in, punched out to the side
             {
-                float k = BossIntroRules.Ease((t - BossIntroRules.OverUntil) / 0.7f);
+                float k = BossIntroRules.Ease((t - BossIntroRules.OverUntil) / (BossIntroRules.RightArmMid - BossIntroRules.OverUntil));
                 right = Arc(new Vector3(0.30f, high - 0.28f, -0.18f), new Vector3(0.34f, high - 0.45f, 0.16f), new Vector3(0.75f, high + 0.05f, -0.05f), k);
                 left = Vector3.Lerp(new Vector3(0.10f, high + 0.12f, -0.16f), new Vector3(0.04f, high, 0.20f), k);
             }
             else if (t < BossIntroRules.TugFrom)      // and the left
             {
-                float k = BossIntroRules.Ease((t - 2.7f) / (BossIntroRules.TugFrom - 2.7f));
+                float k = BossIntroRules.Ease((t - BossIntroRules.RightArmMid) / (BossIntroRules.TugFrom - BossIntroRules.RightArmMid));
                 left = Arc(new Vector3(0.04f, high, 0.20f), new Vector3(-0.34f, high - 0.45f, 0.16f), new Vector3(-0.75f, high + 0.05f, -0.05f), k);
                 right = Vector3.Lerp(new Vector3(0.34f, high - 0.45f, 0.16f), new Vector3(0.12f, high - 0.18f, 0.24f), k);
             }

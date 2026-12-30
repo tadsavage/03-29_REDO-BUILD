@@ -202,8 +202,11 @@ public class AgentAnimation : MonoBehaviour
             _hasPendingRotation = true;
 
             SetAllBools(false);
-            SafeSetBool("IsClimbing",    climbing);
-            SafeSetBool("IsJumpingDown", jumpingDown);
+            // Leave raw Animator clip bools off when NpcLedgePose is driving the procedural IK/glide pose.
+            var ledgePose = GetComponent<NpcLedgePose>();
+            bool useProcedural = ledgePose != null && ledgePose.IsActive;
+            SafeSetBool("IsClimbing",    climbing && !useProcedural);
+            SafeSetBool("IsJumpingDown", jumpingDown && !useProcedural);
             return;
         }
         SafeSetBool("IsClimbing",    false);

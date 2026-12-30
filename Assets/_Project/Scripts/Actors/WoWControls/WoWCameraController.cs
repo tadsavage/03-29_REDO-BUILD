@@ -24,7 +24,7 @@ namespace WoWControls
         [Header("Zoom")]
         [Tooltip("0 = first person.")]
         [SerializeField, Min(0f)] private float minDistance;
-        [SerializeField, Min(0f)] private float maxDistance = 25f;
+        [SerializeField, Min(0f)] private float maxDistance = 40f;
         [SerializeField, Min(0f)] private float startDistance = 8f;
         [SerializeField, Min(0f)] private float zoomPerClick = 1.5f;
         [SerializeField, Min(0.1f)] private float zoomSharpness = 12f;
@@ -53,6 +53,8 @@ namespace WoWControls
         private ICharacterMotor _motor;
         private Renderer[] _body;
         private bool _bodyHidden;
+        /// <summary>The body's renderers while they are not drawn (first person), else null. A mirror draws them anyway.</summary>
+        public Renderer[] HiddenBody => _bodyHidden ? _body : null;
         private float _yaw, _pitch = 15f, _wanted, _zoom, _distance;
         private bool _held, _skipLook, _warpAgain, _squeezed, _ducked;
         private float _duck;                         // degrees the camera is flatter than the player asked for
@@ -175,7 +177,10 @@ namespace WoWControls
             return free;
         }
 
-        private bool IsOwn(Collider c) => c.transform.IsChildOf(target);
+        /// <summary>Optional extra root ignored by camera collision (e.g. the reach truck cage while driving it).</summary>
+        public Transform ExtraIgnore { get; set; }
+
+        private bool IsOwn(Collider c) => c.transform.IsChildOf(target) || (ExtraIgnore != null && c.transform.IsChildOf(ExtraIgnore));
 
         private void HideBody(bool hide)
         {

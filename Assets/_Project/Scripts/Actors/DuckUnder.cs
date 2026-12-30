@@ -22,8 +22,9 @@ public sealed class DuckUnder : MonoBehaviour
 
     public static void Attach(Animator body)
     {
-        if (body == null || !body.isHuman || body.GetComponent<DuckUnder>() != null) return;
-        body.gameObject.AddComponent<DuckUnder>()._animator = body;
+        if (body == null || !body.isHuman) return;
+        if (body.GetComponent<DuckUnder>() == null) body.gameObject.AddComponent<DuckUnder>()._animator = body;
+        ProceduralTurn.Attach(body);
     }
 
     private void Start()

@@ -1780,17 +1780,29 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
         // recovery in Update() owns that case.
         if (!agent.isOnNavMesh) { _ledgeCheckTimer = 0f; return; }
 
-        bool blocked  = agent.pathStatus != NavMeshPathStatus.PathComplete;
-        bool atEnd    = agent.remainingDistance <= agent.stoppingDistance + 0.75f;
-        bool stopped  = agent.velocity.sqrMagnitude < 0.06f;
-        if (!blocked || !(atEnd || stopped)) { _ledgeCheckTimer = 0f; return; }
+        bool blocked = agent.pathStatus != NavMeshPathStatus.PathComplete;
+        bool atEnd   = agent.remainingDistance <= agent.stoppingDistance + 0.75f;
+        bool stopped = agent.velocity.sqrMagnitude < 0.06f;
+
+        // If a stair route exists (PathComplete), prefer the stairs whenever they are reasonably close.
+        // Only cut across a ledge when no stair route exists OR the stair detour is much longer than climbing/jumping directly.
+        float directDist = Vector3.Distance(
+            new Vector3(agent.transform.position.x, 0f, agent.transform.position.z),
+            new Vector3(targetPos.Value.x, 0f, targetPos.Value.z));
+        bool stairDetourTooLong = !blocked
+                               && !agent.pathPending
+                               && agent.hasPath
+                               && agent.remainingDistance > Mathf.Max(directDist * 1.45f, directDist + 10f);
+
+        bool wantLedge = (blocked && (atEnd || stopped)) || stairDetourTooLong;
+        if (!wantLedge) { _ledgeCheckTimer = 0f; return; }
 
         // Find the nearest dock-edge marker (the climb pivot). Wider radius than before
         // because the eroded ground navmesh stops short of the foundation edge.
         if (_cachedLedges == null)
             _cachedLedges = FindObjectsByType<LedgeLinkMarker>();
         LedgeLinkMarker nearest = null;
-        float nearestXZ = 2.5f;
+        float nearestXZ = 2.8f;
         float ax = agent.transform.position.x;
         float az = agent.transform.position.z;
         foreach (var m in _cachedLedges)
@@ -1918,26 +1930,72 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
             bool goingUp = to.y > from.y + 0.1f;
 
             Vector3 hDir = to - from; hDir.y = 0f;
-            if (hDir.sqrMagnitude > 0.001f)
-                agent.transform.rotation = Quaternion.LookRotation(hDir.normalized);
+            Vector3 into = hDir.sqrMagnitude > 0.001f ? hDir.normalized : agent.transform.forward;
+            agent.transform.rotation = Quaternion.LookRotation(into);
 
-            float duration = goingUp ? ledge.climbDuration : ledge.jumpDuration;
+            float riseOrDrop = Mathf.Abs(to.y - from.y);
+            float hNorm = Mathf.InverseLerp(LedgeClimbPose.MinLedgeHeight, LedgeClimbPose.MaxLedgeHeight, riseOrDrop);
+            float duration = goingUp
+                ? Mathf.Lerp(0.72f, 1.28f, hNorm)
+                : Mathf.Lerp(0.74f, 1.08f, hNorm);
+
+            // Compute exact measured lip point matching JumpInPlayer.Climb
+            Vector3 lip = goingUp
+                ? Vector3.Lerp(from, to, 0.55f)
+                : Vector3.Lerp(from, new Vector3(to.x, from.y, to.z), 0.42f);
+            if (goingUp) lip.y = to.y;
+            float lipClearY = to.y + 0.02f;
+            float hopPeak = from.y + Mathf.Lerp(0.14f, 0.24f, hNorm);
 
             if (goingUp) IsTraversingLedgeUp  = true;
             else         IsTraversingLedgeDown = true;
+
+            var ledgePose = NpcLedgePose.Begin(gameObject, goingUp, riseOrDrop, lip, into, to.y);
 
             float elapsed = 0f;
             while (elapsed < duration)
             {
                 elapsed += Time.deltaTime;
                 float t = Mathf.Clamp01(elapsed / duration);
+                if (ledgePose != null) ledgePose.SetProgress(t);
 
-                Vector3 pos = goingUp
-                    ? Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, t))
-                    : new Vector3(
-                        Mathf.Lerp(from.x, to.x, t),
-                        Mathf.Lerp(from.y, to.y, Mathf.Pow(t, 1.6f)),
-                        Mathf.Lerp(from.z, to.z, t));
+                Vector3 pos;
+                if (goingUp)
+                {
+                    Vector3 hugPos = lip - into * Mathf.Min(0.32f, Vector3.Distance(
+                        new Vector3(from.x, 0f, from.z), new Vector3(lip.x, 0f, lip.z)));
+                    hugPos.y = from.y;
+                    if (t < 0.22f)
+                        pos = Vector3.Lerp(from, hugPos, LedgeClimbPose.Smooth01(t / 0.22f));
+                    else if (t < 0.68f)
+                    {
+                        float u = (t - 0.22f) / 0.46f;
+                        float uY = LedgeClimbPose.Smooth01(Mathf.Clamp01(u * 1.15f));
+                        float uXZ = u * u * (3f - 2f * u);
+                        float fwdW = LedgeClimbPose.Smooth01(Mathf.Clamp01((u - 0.22f) / 0.78f));
+                        pos = Vector3.Lerp(hugPos, lip, fwdW * uXZ);
+                        pos.y = Mathf.Lerp(from.y, lipClearY, uY);
+                    }
+                    else
+                        pos = Vector3.Lerp(new Vector3(lip.x, lipClearY, lip.z), to, LedgeClimbPose.Smooth01((t - 0.68f) / 0.32f));
+                }
+                else
+                {
+                    if (t < 0.20f)
+                    {
+                        float u = LedgeClimbPose.Smooth01(t / 0.20f);
+                        pos = Vector3.Lerp(from, lip, u);
+                        pos.y = Mathf.Lerp(from.y, hopPeak, Mathf.Sin(u * Mathf.PI * 0.5f));
+                    }
+                    else if (t < 0.72f)
+                    {
+                        float u = (t - 0.20f) / 0.52f;
+                        pos = Vector3.Lerp(lip, to, u);
+                        pos.y = Mathf.Lerp(hopPeak, to.y, u * u);
+                    }
+                    else
+                        pos = to;
+                }
 
                 agent.transform.position = pos;
                 agent.nextPosition        = pos;
@@ -1946,6 +2004,7 @@ public bool HasWaypoints       => waypoints != null && waypoints.Length > 0;
                 yield return null;
             }
 
+            if (ledgePose != null) ledgePose.End();
             agent.transform.position = to;
             IsTraversingLedgeUp  = false;
             IsTraversingLedgeDown = false;

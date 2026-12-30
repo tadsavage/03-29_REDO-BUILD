@@ -22,6 +22,29 @@ public static class ClipboardMotion
     const float JerkPeriod = 0.2f;
     const float JerkDecay = 9f;
 
+    // Several at once (Mr Savage, 2026-12-29): side by side, the new one wedging itself into the middle.
+    public const int Most = 5;
+    public const float SlideSmooth = 0.16f;  // seconds, how lazily they make room
+    const float Apart = 0.98f;               // of a board's width between two nails (the picture has bare edges)
+    const float TrailPerPixel = 0.006f;      // degrees per pixel a second
+    const float MostTrail = 6f;
+
+    /// <summary>Where a new one goes in the row (0 = far left) when `hanging` are up: the middle, so the others are pushed apart,
+    /// one side and then the other.</summary>
+    public static int Wedge(int hanging) => hanging / 2;
+
+    /// <summary>Panel pixels from the middle of the screen to nail `index` of `count`. A narrow screen makes them overlap rather
+    /// than leave it.</summary>
+    public static float Place(int index, int count, float board, float screen)
+    {
+        if (count < 2) return 0f;
+        float apart = Mathf.Min(board * Apart, Mathf.Max(0f, screen - board) / (count - 1));
+        return (index - (count - 1) * 0.5f) * apart;
+    }
+
+    /// <summary>Degrees the foot drags behind while the nail slides, `speed` pixels a second (right = positive).</summary>
+    public static float Trail(float speed) => Mathf.Clamp(speed * TrailPerPixel, -MostTrail, MostTrail);
+
     /// <summary>Panel pixels BELOW where it hangs (negative = still above), t seconds after it was let go from `height` above.</summary>
     public static float Drop(float t, float height)
     {

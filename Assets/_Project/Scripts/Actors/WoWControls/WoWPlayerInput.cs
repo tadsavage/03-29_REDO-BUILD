@@ -37,6 +37,8 @@ namespace WoWControls
 
         /// <summary>Optional: true while the pointer is over UI. A mouse button pressed there never turns the camera.</summary>
         public Func<bool> PointerBlocked;
+        /// <summary>Optional: true while building/drag-placing/drag-deleting. Stops left/right mouse drag from rotating the camera.</summary>
+        public Func<bool> RotateBlocked;
         /// <summary>Optional: true while the player types or a menu has the keyboard. Lets go of the mouse too.</summary>
         public Func<bool> KeyboardBlocked;
 
@@ -63,9 +65,11 @@ namespace WoWControls
             Clicked = false;
             if (KeyboardBlocked != null && KeyboardBlocked()) { LetGo(); return; }
 
+            bool noRotate = OverUI() || (RotateBlocked != null && RotateBlocked());
             // A hold counts from a press on the world until the release, wherever the pointer went in between.
-            _steering = steer.IsPressed() && (_steering || (steer.WasPressedThisFrame() && !OverUI()));
-            if (freeLook.WasPressedThisFrame() && !OverUI()) { _pressed = true; _moved = _heldFor = 0f; }
+            _steering = steer.IsPressed() && (_steering || (steer.WasPressedThisFrame() && !noRotate));
+            if (freeLook.WasPressedThisFrame() && !noRotate) { _pressed = true; _moved = _heldFor = 0f; }
+            if (noRotate) { _looking = _steering = _pressed = false; }
             if (_pressed && freeLook.IsPressed())
             {
                 _moved += look.ReadValue<Vector2>().magnitude;

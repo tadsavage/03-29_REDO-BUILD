@@ -44,6 +44,8 @@ namespace WoWControls
         public bool IsWalking { get => isWalking; set => isWalking = value; }
         /// <summary>Metres a second.</summary>
         public void SetSpeeds(float walk, float run) { baseRunSpeed = run; walkMultiplier = run > 0f ? walk / run : 1f; }
+        /// <summary>Tunes jump height (m) and gravity (m/s²).</summary>
+        public void SetJump(float height, float g) { jumpHeight = Mathf.Max(0f, height); gravity = Mathf.Max(0.1f, g); }
         public bool IsAutoRunning { get => isAutoRunning; set => isAutoRunning = value; }
         public bool UseUnscaledTime { get => useUnscaledTime; set => useUnscaledTime = value; }
         public bool IsGrounded => _grounded;

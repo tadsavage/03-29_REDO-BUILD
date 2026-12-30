@@ -3,15 +3,24 @@ using UnityEngine;
 /// <summary>The numbers of the on-foot player's jump (tested), all in metres and real seconds.</summary>
 public static class JumpInMotion
 {
-    public const float Gravity = 20f;
+    /// <summary>Standing/walking jump: 2.0 m height, ~0.69 s airtime (another 25% quicker than 0.92 s).</summary>
+    public const float Gravity = 33.6f;
+    public const float JumpSpeed = 11.59f;
+    public const float StandJumpHeight = 2.0f;
+    public const float StandGravity = 33.6f;
+    public const float StandJumpSpeed = 11.59f;
+
+    /// <summary>Running jump: ~35% shorter airtime (~0.52 s) and snappy 0.80 m stride so feet stay under the body.</summary>
+    public const float RunJumpHeight = 0.80f;
+    public const float RunGravity = 24f;
+    public const float RunJumpSpeed = 6.20f;
+
     /// <summary>The boss walks; Shift makes it a run. The clips in JumpInPlayer.controller are set to the same two speeds.</summary>
     public const float WalkSpeed = 2.5f, RunSpeed = 5f;
-    /// <summary>Feet reach 1.6 m: enough for a dock edge, a pallet of product or a barrier.</summary>
-    public const float JumpSpeed = 8f;
     /// <summary>Off the ground longer than this without a jump = falling (steps down a stair are shorter).</summary>
     public const float FallAfter = 0.18f;
 
-    public static float JumpHeight => JumpSpeed * JumpSpeed / (2f * Gravity);
+    public static float JumpHeight => StandJumpHeight;
 
     /// <summary>How the drawn body is turned from the way the character faces, for a speed of its own (x = right, z = ahead): sideways steps are
     /// taken turned to the side, backward ones (backwards = true, the clip runs the other way) facing ahead.</summary>
@@ -22,13 +31,17 @@ public static class JumpInMotion
     }
 
     /// <summary>Where in the jump clip the body is: 0 leaving the ground, 0.5 at the top, 1 about to land. A longer fall holds the last pose.</summary>
-    public static float Phase(float vertical) => Mathf.Clamp01((JumpSpeed - vertical) / (2f * JumpSpeed));
+    public static float Phase(float vertical, bool running = false)
+    {
+        float v = running ? RunJumpSpeed : StandJumpSpeed;
+        return Mathf.Clamp01((v - vertical) / (2f * v));
+    }
 
     /// <summary>Hips above the floor when standing; the clips go higher than that in the air.</summary>
     public const float HipHeight = 0.99f;
 
-    /// <summary>The part of each clip (0 to 1) between leaving the ground and touching it again; the crouch and the walk around it are not used.</summary>
-    public static float ClipTime(float phase, bool running) => running ? Mathf.Lerp(0.04f, 0.64f, phase) : Mathf.Lerp(0.36f, 0.59f, phase);
+    /// <summary>The part of each clip (0 to 1) between leaving the ground and touching it again (matched to JumpNEW and Running JumpNEW RootT.y curves).</summary>
+    public static float ClipTime(float phase, bool running) => running ? Mathf.Lerp(0.02f, 0.84f, phase) : Mathf.Lerp(0.24f, 0.56f, phase);
 
     // -- Ducking under a rack --
 

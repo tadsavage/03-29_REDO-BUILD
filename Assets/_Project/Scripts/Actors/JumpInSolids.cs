@@ -94,6 +94,7 @@ public sealed class JumpInSolids
 
     public void Close()
     {
+        IgnoreRoot = null;
         _copies.Clear();
         if (_scene.IsValid() && _scene.isLoaded) SceneManager.UnloadSceneAsync(_scene);
     }
@@ -168,12 +169,35 @@ public sealed class JumpInSolids
         copy.At = at;
         copy.Body.SetPositionAndRotation(t.position, t.rotation);
         if (copy.Body.localScale != t.lossyScale) copy.Body.localScale = t.lossyScale;
+        bool ignored = IgnoreRoot != null && t.IsChildOf(IgnoreRoot);
+        if (copy.Body.TryGetComponent<Collider>(out var col) && col.enabled == ignored) col.enabled = !ignored;
     }
 
     // ── What counts as solid ────────────────────────────────────────────────────────────────────
 
+    /// <summary>When set (e.g. while riding a reach truck), its meshes are excluded from solid/camera collision so the
+    /// camera can smoothly orbit and zoom out past the canopy and cage bars.</summary>
+    public static Transform IgnoreRoot { get; set; }
+
+    /// <summary>Updates <see cref="IgnoreRoot"/> and immediately enables/disables existing proxy colliders so
+    /// camera collision never waits for the vehicle to move.</summary>
+    public void SetIgnoreRoot(Transform root)
+    {
+        IgnoreRoot = root;
+        foreach (var kv in _copies)
+        {
+            var r = kv.Key;
+            var copy = kv.Value;
+            if (r == null || copy == null || copy.Body == null) continue;
+            bool ignored = root != null && r.transform.IsChildOf(root);
+            if (copy.Body.TryGetComponent<Collider>(out var col) && col.enabled == ignored)
+                col.enabled = !ignored;
+        }
+    }
+
     internal static bool IsSolid(MeshRenderer r)
     {
+        if (IgnoreRoot != null && r.transform.IsChildOf(IgnoreRoot)) return false;
         if (!r.TryGetComponent(out MeshFilter filter) || filter.sharedMesh == null || filter.sharedMesh.vertexCount < 3) return false;
         if (r.shadowCastingMode == ShadowCastingMode.ShadowsOnly || r.gameObject.layer == 2) return false;   // 2 = Ignore Raycast: placards, roof, effects
         if (r.TryGetComponent(out TMPro.TMP_Text _)) return false;
@@ -203,7 +227,9 @@ public sealed class JumpInSolids
     /// until it is up.</summary>
     private static bool IsDoorLeaf(Transform t)
     {
-        if (t.name == "Leaf" || t.name.StartsWith("GS_Door") || t.name.Contains("Stall_Door")) return true;
+        if (t.name == "Leaf" || t.name.StartsWith("GS_Door") || t.name == "GS_Handle" || t.name.Contains("Stall_Door")) return true;
+        var shack = t.GetComponentInParent<GuardShackDoor>();
+        if (shack != null && shack.leaf != null && t.IsChildOf(shack.leaf)) return true;
         var man = t.GetComponentInParent<ManDoorController>();
         if (man != null && man.Leaf != null && t.IsChildOf(man.Leaf)) return true;
         var entrance = t.GetComponentInParent<EntranceDoorController>();

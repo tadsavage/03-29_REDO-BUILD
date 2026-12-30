@@ -5,11 +5,11 @@ public static class BossIntroRules
 {
     public enum Part { Sweep, Vest, Line, Swing, Done }
 
-    public const float SweepSeconds = 3f, VestSeconds = 4.6f, LineSeconds = 3f, SwingSeconds = 2.4f;
+    public const float SweepSeconds = 1.5f, VestSeconds = 2.3f, LineSeconds = 1.0f, SwingSeconds = 1.2f;
     public const float Total = SweepSeconds + VestSeconds + LineSeconds + SwingSeconds;
 
-    // the vest, in seconds from the start of its part
-    public const float ShowUntil = 1.2f, OverUntil = 2f, RightArmAt = 2.35f, LeftArmAt = 3.1f, TugFrom = 3.5f;
+    // the vest, in seconds from the start of its part (2x speed)
+    public const float ShowUntil = 0.6f, OverUntil = 1.0f, RightArmAt = 1.18f, RightArmMid = 1.35f, LeftArmAt = 1.55f, TugFrom = 1.75f;
 
     public const float Distance = 3.5f;       // metres, in front and behind
     public const float FrontPitch = 17f;      // degrees down: "a little above him"

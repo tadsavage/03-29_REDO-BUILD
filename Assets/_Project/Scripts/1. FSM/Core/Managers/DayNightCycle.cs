@@ -210,7 +210,7 @@ public class DayNightCycle : MonoBehaviour
 
     private void LightPreview(ScriptableRenderContext _, Camera cam)
     {
-        if (!controlAmbient || cam.targetTexture == null || cam.cameraType != CameraType.Game || cam.CompareTag("MainCamera")) return;
+        if (!controlAmbient || cam.targetTexture == null || cam.cameraType != CameraType.Game || cam.CompareTag("MainCamera") || MirrorEyes.IsEye(cam)) return;
         if (RenderSettings.ambientMode != AmbientMode.Flat || RenderSettings.ambientLight != _worldAmbient) return;
         RenderSettings.ambientLight = _dayAmbientTarget * globalBrightness * PresetAmbientMultiplier;
         _previewLit = true;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
@@ -7,7 +8,8 @@ using GameCore.Hud;
 /// <summary>
 /// The toast: a clipboard with the message written on it in marker. It drops in from the top under the top bar, the nail catches it
 /// with a jerk, it swings and comes to rest, and is pulled up again after 7 seconds. A click plucks it off the nail: it drops off
-/// the screen and a few loose sheets flutter away. Writing = black and red marker (ClipboardInk). Motion = ClipboardMotion, pictures =
+/// the screen and a few loose sheets flutter away. Messages close together each get a clipboard of their own: the new one drops in
+/// among the others, which slide aside (never more than ClipboardMotion.Most). Writing = black and red marker (ClipboardInk). Motion = ClipboardMotion, pictures =
 /// Art/Tools/toast_clipboard.py. Everything runs on real time, so it looks the same paused and at 10x.
 /// </summary>
 public class UIToast : MonoBehaviour
@@ -33,22 +35,32 @@ public class UIToast : MonoBehaviour
     private const string MarkerFont = "Resource_Fonts/PermanentMarker-Regular";
     private static readonly Color Ink = new Color(0.09f, 0.09f, 0.13f);
 
-    private enum Phase { Gone, Hanging, Leaving, Falling }
+    private enum Phase { Hanging, Leaving, Falling }
+
+    /// <summary>One clipboard with its nail.</summary>
+    private class Card
+    {
+        public VisualElement board, nail;
+        public Label text, name;
+        public string message;
+        public Phase phase;
+        public float timer;                 // seconds left on screen
+        public float clock;                 // seconds since it was let go
+        public float leaving;               // seconds since it was pulled up
+        public float falling, side, fromX, fromY, fromTilt;     // plucked
+        public float x, speed;              // where its nail is, from the middle of the screen, and how fast it is sliding
+        public float turn;                  // degrees about its upright axis, as drawn
+    }
 
     private class Sheet { public VisualElement e; public float t, side, seed, x, y; }
-    private static readonly System.Collections.Generic.List<Sheet> _sheets = new System.Collections.Generic.List<Sheet>();
-    private static float _falling, _side, _fromY, _fromTilt;
-    private static string _next;            // a message that came while the board was on its way down
+    private static readonly List<Sheet> _sheets = new List<Sheet>();
+    private static readonly List<Card> _cards = new List<Card>();     // all of them on screen, oldest first
+    private static readonly List<Card> _row = new List<Card>();       // the hanging ones, left to right
 
-    private static VisualElement _board, _nail, _topBar;
-    private static Label _text, _name, _ruler;     // _ruler is never seen: it stays at MaxFont and is only there to measure with
+    private static VisualElement _root, _topBar;
+    private static Label _ruler;            // never seen: it stays at MaxFont and is only there to measure with
     private static GameObject _layer;
-    private static Phase _phase;
-    private static float _timer;            // seconds left on screen
-    private static float _clock;            // seconds since it was let go
-    private static float _leaving;          // seconds since it was pulled up
-    private static float _turn;             // degrees about its upright axis, as drawn
-    private static Texture2D _picture;
+    private static Texture2D _picture, _nailPicture;
 
     private void Awake()
     {
@@ -82,51 +94,58 @@ public class UIToast : MonoBehaviour
 
         var root = doc.rootVisualElement;
         root.pickingMode = PickingMode.Ignore;
+        _root = root;
+        Forget();
 
-        _board = Box(root, BoardW, BoardH);
         _picture = Resources.Load<Texture2D>("Toast/Clipboard");
-        _board.generateVisualContent += DrawBoard;
-        _board.style.transformOrigin = new TransformOrigin(HoleX, HoleY);
-        _board.usageHints = UsageHints.DynamicTransform;
-        _board.RegisterCallback<PointerDownEvent>(OnClick);
-        _sheets.Clear(); _next = null;
-
-        _text = Writing(_board);
-        _text.enableRichText = true;        // red marker
-        _text.style.left = PaperX; _text.style.top = PaperY; _text.style.width = PaperW; _text.style.height = PaperH;
-
-        _name = Writing(_board);        // whose clipboard it is
-        _name.style.left = TapeX - TapeW * 0.5f; _name.style.top = TapeY - TapeH * 0.5f; _name.style.width = TapeW; _name.style.height = TapeH;
-        _name.style.whiteSpace = WhiteSpace.NoWrap;
-        _name.style.rotate = new Rotate(-2f);   // as crooked as the tape
-
-        _nail = Box(root, NailSize, NailSize);
-        _nail.style.backgroundImage = Resources.Load<Texture2D>("Toast/ClipboardNail");
+        _nailPicture = Resources.Load<Texture2D>("Toast/ClipboardNail");
 
         _ruler = Writing(root);
         _ruler.style.fontSize = MaxFont;
         _ruler.style.visibility = Visibility.Hidden;
+    }
 
-        SetGone();
+    private static void Forget() { _sheets.Clear(); _cards.Clear(); _row.Clear(); }
+
+    private static Card NewCard()
+    {
+        var c = new Card();
+        c.board = Box(_root, BoardW, BoardH);
+        c.board.generateVisualContent += ctx => DrawBoard(ctx, c);
+        c.board.style.transformOrigin = new TransformOrigin(HoleX, HoleY);
+        c.board.usageHints = UsageHints.DynamicTransform;
+        c.board.RegisterCallback<PointerDownEvent>(evt => OnClick(evt, c));
+
+        c.text = Writing(c.board);
+        c.text.enableRichText = true;        // red marker
+
+        c.name = Writing(c.board);           // whose clipboard it is
+        c.name.style.left = TapeX - TapeW * 0.5f; c.name.style.top = TapeY - TapeH * 0.5f; c.name.style.width = TapeW; c.name.style.height = TapeH;
+        c.name.style.whiteSpace = WhiteSpace.NoWrap;
+        c.name.style.rotate = new Rotate(-2f);   // as crooked as the tape
+
+        c.nail = Box(_root, NailSize, NailSize);
+        c.nail.style.backgroundImage = _nailPicture;
+        return c;
     }
 
     /// <summary>The picture as a sheet in space, turned about the upright line through the hole: the near side comes out a
     /// little taller, the side of the board shows there, and it is a shade darker while it faces away from the light.</summary>
-    private static void DrawBoard(MeshGenerationContext ctx)
+    private static void DrawBoard(MeshGenerationContext ctx, Card c)
     {
         if (_picture == null) return;
-        float sin = Mathf.Sin(_turn * Mathf.Deg2Rad), cos = Mathf.Cos(_turn * Mathf.Deg2Rad);
+        float sin = Mathf.Sin(c.turn * Mathf.Deg2Rad), cos = Mathf.Cos(c.turn * Mathf.Deg2Rad);
         Vector3 At(float x, float y, float back)
         {
             float k = EyeDistance / (EyeDistance + (x - HoleX) * sin + back * cos);
             return new Vector3(HoleX + ((x - HoleX) * cos - back * sin) * k, HoleY + (y - HoleY) * k, Vertex.nearZ);
         }
 
-        if (Mathf.Abs(_turn) > 0.05f)
+        if (Mathf.Abs(c.turn) > 0.05f)
         {
             float x = (sin > 0f ? 10.5f : 269.5f) * Big, top = 47f * Big, foot = 359f * Big;    // the near edge, without the round corners
-            Vector3 a = At(x, top, 0f), b = At(x, foot, 0f), c = At(x, top, Thick), d = At(x, foot, Thick);
-            Quad(ctx.Allocate(4, 6), sin > 0f ? c : a, sin > 0f ? a : c, sin > 0f ? b : d, sin > 0f ? d : b, new Color32(74, 43, 22, 255));
+            Vector3 a = At(x, top, 0f), b = At(x, foot, 0f), e = At(x, top, Thick), d = At(x, foot, Thick);
+            Quad(ctx.Allocate(4, 6), sin > 0f ? e : a, sin > 0f ? a : e, sin > 0f ? b : d, sin > 0f ? d : b, new Color32(74, 43, 22, 255));
         }
 
         const int N = 8;
@@ -183,9 +202,8 @@ public class UIToast : MonoBehaviour
     private void OnDestroy()
     {
         if (_layer != null) Destroy(_layer);
-        _layer = null; _board = _nail = _topBar = null; _text = _name = _ruler = null;
-        _sheets.Clear(); _next = null;
-        _phase = Phase.Gone;
+        _layer = null; _root = _topBar = null; _ruler = null;
+        Forget();
     }
 
     /// <summary>duration is no longer used: every message hangs for Stay seconds, or until it is clicked.</summary>
@@ -195,39 +213,68 @@ public class UIToast : MonoBehaviour
         // its own UI exists, so nothing said before that point is lost.
         if (!msg.StartsWith("Profile is") && !msg.Contains("fully charged")) SystemsLogWindow.Log(msg);   // graphics-profile changes are noise in the log (Tad)
 
-        if (_board == null || _board.panel == null) return;
-        if (_phase == Phase.Falling) { _next = msg; return; }     // it gets a fresh drop once this one is off the screen
+        if (_root == null || _root.panel == null) return;
         Present(msg);
     }
 
     private static void Present(string msg)
     {
-        _text.text = ClipboardInk.Write(msg, out string plain);
+        // The very same words again: that clipboard gets a knock and its time over, not a twin.
+        foreach (var old in _row)
+            if (old.message == msg)
+            {
+                if (old.clock >= ClipboardMotion.DropTime + ClipboardMotion.SwingTime) old.clock = ClipboardMotion.DropTime;
+                old.timer = Stay + Mathf.Max(0f, ClipboardMotion.DropTime - old.clock);
+                return;
+            }
+
+        // No room for another: the one that has hung longest is pulled up early.
+        if (_row.Count >= ClipboardMotion.Most)
+            foreach (var oldest in _cards)
+                if (oldest.phase == Phase.Hanging) { PullUp(oldest); break; }
+
+        var c = NewCard();
+        c.message = msg;
+        Write(c, msg);
+        // Real seconds, never scaled by the game speed: it has to work while paused, which is when the quick-save toast fires.
+        c.phase = Phase.Hanging;
+        c.timer = Stay + ClipboardMotion.DropTime;
+        int place = ClipboardMotion.Wedge(_row.Count);
+        _cards.Add(c);
+        _row.Insert(place, c);
+        c.x = Place(place);                 // drops straight into its own place, the others slide out of its way
+        Pose(c);
+    }
+
+    private static void Write(Card c, string msg)
+    {
+        c.text.text = ClipboardInk.Write(msg, out string plain);
         // Written uphill (nobody writes like a robot), so the block of writing is kept small enough to stay on the paper when turned.
         float angle = ClipboardMotion.WritingAngle(plain.Length);
         float tilted = Mathf.Abs(Mathf.Sin(angle * Mathf.Deg2Rad));
         float wide = PaperW * (1f - tilted * 0.7f), high = PaperH - wide * tilted;
-        _text.style.left = PaperX + (PaperW - wide) * 0.5f; _text.style.width = wide;
-        _text.style.top = PaperY + (PaperH - high) * 0.5f; _text.style.height = high;
-        _text.style.rotate = new Rotate(angle);
-        _text.style.fontSize = FontFor(plain, wide, high);
-        _name.text = CompanyBrand.Owner();      // asked every time: a new career can change it
-        _name.style.fontSize = NameFont(_name.text);
+        c.text.style.left = PaperX + (PaperW - wide) * 0.5f; c.text.style.width = wide;
+        c.text.style.top = PaperY + (PaperH - high) * 0.5f; c.text.style.height = high;
+        c.text.style.rotate = new Rotate(angle);
+        c.text.style.fontSize = FontFor(plain, wide, high);
+        c.name.text = CompanyBrand.Owner();      // asked every time: a new career can change it
+        c.name.style.fontSize = NameFont(c.name.text);
+    }
 
-        // Real seconds, never scaled by the game speed: it has to work while paused, which is when the quick-save toast fires.
-        float stay = Stay;
-        _board.pickingMode = PickingMode.Position;      // asked every time: RaycastController.Start switches it off
-        if (_phase != Phase.Hanging)
-        {
-            _phase = Phase.Hanging;
-            _clock = 0f;
-            stay += ClipboardMotion.DropTime;
-            _board.style.display = _nail.style.display = DisplayStyle.Flex;
-        }
-        else if (_clock >= ClipboardMotion.DropTime + ClipboardMotion.SwingTime)
-            _clock = ClipboardMotion.DropTime;      // already hanging still: the new note gives it a knock. Still swinging: it swings on
-        _timer = stay;
-        Pose();
+    private static float Place(int index)
+    {
+        float wide = _root.layout.width;
+        return ClipboardMotion.Place(index, _row.Count, BoardW, float.IsNaN(wide) ? 1920f : wide);
+    }
+
+    private static void PullUp(Card c) { c.phase = Phase.Leaving; c.leaving = 0f; _row.Remove(c); }
+
+    private static void Remove(Card c)
+    {
+        c.board.RemoveFromHierarchy();
+        c.nail.RemoveFromHierarchy();
+        _cards.Remove(c);
+        _row.Remove(c);
     }
 
     private static int NameFont(string name)
@@ -253,23 +300,25 @@ public class UIToast : MonoBehaviour
     }
 
     /// <summary>Plucked. The board stays clickable until the button is let go (Update), or the same press would go on into the world.</summary>
-    private static void OnClick(PointerDownEvent evt)
+    private static void OnClick(PointerDownEvent evt, Card c)
     {
-        if (evt.button != 0 || (_phase != Phase.Hanging && _phase != Phase.Leaving)) return;
+        if (evt.button != 0 || c.phase == Phase.Falling) return;
         evt.StopPropagation();
-        _fromY = _board.resolvedStyle.translate.y;
-        _fromTilt = ClipboardMotion.Tilt(_clock);
-        _side = evt.localPosition.x < HoleX ? 1f : -1f;      // tips away from the side that was grabbed
-        _falling = 0f;
-        _phase = Phase.Falling;
+        c.fromX = c.board.resolvedStyle.translate.x;
+        c.fromY = c.board.resolvedStyle.translate.y;
+        c.fromTilt = ClipboardMotion.Tilt(c.clock) + ClipboardMotion.Trail(c.speed);
+        c.side = evt.localPosition.x < HoleX ? 1f : -1f;      // tips away from the side that was grabbed
+        c.falling = 0f;
+        c.phase = Phase.Falling;
+        _row.Remove(c);                 // the others close up the gap
         HudFx.Sound("UIClick");
 
-        float mid = _board.parent.layout.width * 0.5f, top = _board.resolvedStyle.top + _fromY;
+        float mid = _root.layout.width * 0.5f + c.x, top = c.board.resolvedStyle.top + c.fromY;
         for (int i = 0; i < Sheets; i++)
         {
-            var sheet = new Sheet { side = i % 2 == 0 ? -_side : _side, seed = Random.value,
+            var sheet = new Sheet { side = i % 2 == 0 ? -c.side : c.side, seed = Random.value,
                 x = mid + (i - 1) * PaperW * 0.3f, y = top + PaperY + PaperH * (0.3f + 0.15f * i), t = -0.06f * i };
-            sheet.e = Box(_board.parent, SheetW, SheetH);
+            sheet.e = Box(_root, SheetW, SheetH);
             sheet.e.generateVisualContent += ctx => DrawSheet(ctx, sheet);
             sheet.e.style.display = DisplayStyle.None;
             _sheets.Add(sheet);
@@ -325,54 +374,54 @@ public class UIToast : MonoBehaviour
 
     private void Update()
     {
-        if (_board == null) return;
+        if (_root == null) return;
         float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);    // saving freezes a frame: without this the drop would be over before it is seen
         if (_sheets.Count > 0) FlySheets(dt);
-        if (_phase == Phase.Gone) return;
-        if (_phase == Phase.Falling)
+        for (int i = _cards.Count - 1; i >= 0; i--)
         {
-            if (Mouse.current == null || !Mouse.current.leftButton.isPressed) _board.pickingMode = PickingMode.Ignore;
-            _falling += dt;
-            float y = _fromY + ClipboardMotion.Pluck(_falling);
-            _board.style.translate = new Translate(ClipboardMotion.PluckSlide(_falling, _side), y);
-            _board.style.rotate = new Rotate(_fromTilt + ClipboardMotion.PluckTilt(_falling, _side));
-            if (_board.resolvedStyle.top + y < _board.parent.layout.height + 100f) return;
-            SetGone();
-            if (_next != null) { string next = _next; _next = null; Present(next); }
-            return;
+            var c = _cards[i];
+            if (c.phase == Phase.Falling)
+            {
+                if (Mouse.current == null || !Mouse.current.leftButton.isPressed) c.board.pickingMode = PickingMode.Ignore;
+                c.falling += dt;
+                float y = c.fromY + ClipboardMotion.Pluck(c.falling);
+                c.board.style.translate = new Translate(c.fromX + ClipboardMotion.PluckSlide(c.falling, c.side), y);
+                c.board.style.rotate = new Rotate(c.fromTilt + ClipboardMotion.PluckTilt(c.falling, c.side));
+                if (c.board.resolvedStyle.top + y >= _root.layout.height + 100f) Remove(c);
+                continue;
+            }
+            c.clock += dt;
+            if (c.phase == Phase.Hanging && (c.timer -= dt) <= 0f) PullUp(c);
+            else if (c.phase == Phase.Leaving && (c.leaving += dt) >= ClipboardMotion.LeaveTime) Remove(c);
         }
-        _clock += dt;
-        if (_phase == Phase.Hanging && (_timer -= dt) <= 0f) { _phase = Phase.Leaving; _leaving = 0f; }
-        else if (_phase == Phase.Leaving && (_leaving += dt) >= ClipboardMotion.LeaveTime) { SetGone(); return; }
-        Pose();
+        for (int i = 0; i < _row.Count; i++)
+            _row[i].x = Mathf.SmoothDamp(_row[i].x, Place(i), ref _row[i].speed, ClipboardMotion.SlideSmooth, Mathf.Infinity, dt);
+        foreach (var c in _cards)
+            if (c.phase != Phase.Falling) Pose(c);
     }
 
-    private static void Pose()
+    private static void Pose(Card c)
     {
         float bar = _topBar != null && _topBar.panel != null ? _topBar.worldBound.yMax : 0f;
         float nailY = (float.IsNaN(bar) ? 0f : Mathf.Max(0f, bar)) + NailGap;
-        float mid = _board.parent.layout.width * 0.5f;
+        float mid = _root.layout.width * 0.5f;
         if (float.IsNaN(mid)) return;
-        _nail.style.left = mid - NailSize * 0.5f;
-        _nail.style.top = nailY - NailSize * 0.5f;
-        _board.style.left = mid - HoleX;
-        _board.style.top = nailY + 2f - HoleY;      // the hole rests on the nail, so the nail sits high in it
+        c.board.pickingMode = PickingMode.Position;      // asked every time: RaycastController.Start switches it off
+        c.nail.style.left = mid - NailSize * 0.5f;
+        c.nail.style.top = nailY - NailSize * 0.5f;
+        c.nail.style.translate = new Translate(c.x, 0f);
+        c.board.style.left = mid - HoleX;
+        c.board.style.top = nailY + 2f - HoleY;      // the hole rests on the nail, so the nail sits high in it
 
         float above = nailY + BoardH;               // from here all of it is off the screen
-        _board.style.translate = new Translate(0f, ClipboardMotion.Drop(_clock, above) + (_phase == Phase.Leaving ? ClipboardMotion.Leave(_leaving, above) : 0f));
-        _board.style.rotate = new Rotate(ClipboardMotion.Tilt(_clock));
+        c.board.style.translate = new Translate(c.x, ClipboardMotion.Drop(c.clock, above) + (c.phase == Phase.Leaving ? ClipboardMotion.Leave(c.leaving, above) : 0f));
+        c.board.style.rotate = new Rotate(ClipboardMotion.Tilt(c.clock) + ClipboardMotion.Trail(c.speed));
 
-        float turn = ClipboardMotion.Turn(_clock);
-        if (turn == _turn) return;
-        _turn = turn;
-        _text.style.scale = _name.style.scale = new Scale(new Vector3(Mathf.Cos(turn * Mathf.Deg2Rad), 1f, 1f));     // the writing turns along
-        _board.MarkDirtyRepaint();
-    }
-
-    private static void SetGone()
-    {
-        _phase = Phase.Gone;
-        _board.style.display = _nail.style.display = DisplayStyle.None;
+        float turn = ClipboardMotion.Turn(c.clock);
+        if (turn == c.turn) return;
+        c.turn = turn;
+        c.text.style.scale = c.name.style.scale = new Scale(new Vector3(Mathf.Cos(turn * Mathf.Deg2Rad), 1f, 1f));     // the writing turns along
+        c.board.MarkDirtyRepaint();
     }
 
     /// <summary>Kept for the windows that raise themselves and then ask the toast back on top. Nothing to do any more: its

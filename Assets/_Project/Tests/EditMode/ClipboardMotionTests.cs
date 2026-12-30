@@ -55,6 +55,22 @@ public class ClipboardMotionTests
         }
     }
 
+    [Test] public void ANewOneWedgesInAndTheOthersStayInOrder()
+    {
+        var row = new System.Collections.Generic.List<char>();
+        foreach (char c in "ABCDE") row.Insert(ClipboardMotion.Wedge(row.Count), c);
+        Assert.AreEqual("BDECA", new string(row.ToArray()));
+    }
+
+    [Test] public void FiveHangSideBySideAndStayOnTheScreen()
+    {
+        Assert.AreEqual(0f, ClipboardMotion.Place(0, 1, 350f, 1920f));
+        Assert.AreEqual(-ClipboardMotion.Place(1, 2, 350f, 1920f), ClipboardMotion.Place(0, 2, 350f, 1920f), 0.01f);
+        foreach (float screen in new[] { 1920f, 1440f })
+            for (int i = 0; i < ClipboardMotion.Most; i++)
+                Assert.LessOrEqual(Mathf.Abs(ClipboardMotion.Place(i, ClipboardMotion.Most, 350f, screen)) + 175f, screen * 0.5f + 0.01f);
+    }
+
     [Test] public void RedInkOnWhatMattersAndAlwaysSomeOfBoth()
     {
         Assert.AreEqual("Quick-save [successful]", Show("Quick-save successful"));

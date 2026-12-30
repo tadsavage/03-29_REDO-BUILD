@@ -41,6 +41,7 @@ public class TruckYardManager : MonoBehaviour
     private void Awake()
     {
         ShackDeck.Register(this);   // its platform is baked walkable and the guard stands on it (2026-12-20)
+        GuardShackDoor.Attach(gameObject);   // hinged door for the player (F) and scripted guard entry/exit (2026-12-29)
         // Search recursively for the anchors to be robust against hierarchy changes
         _spawnPoint      = FindDeepChild("SpawnPoint");
         _gateStop        = FindDeepChild("GateStop");

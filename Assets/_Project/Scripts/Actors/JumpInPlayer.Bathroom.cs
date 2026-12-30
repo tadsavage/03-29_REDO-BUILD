@@ -115,8 +115,18 @@ public sealed partial class JumpInPlayer
     private void FindUse()
     {
         _prompt = null; _use = null; _best = float.MaxValue;
-        if (_inAir || Bathroom.All.Count == 0) return;
+        if (_inAir) return;
         Vector3 me = _body.transform.position;
+        foreach (var d in GuardShackDoor.All)
+        {
+            if (d == null || !d.CanInteract(me)) continue;
+            Try(d.DoorPoint, d.Shut ? "Open the door" : "Close the door", d.ToggleByPlayer);
+        }
+        var nearTruck = NearestDrivableReachTruck(me, 2.5f);
+        if (nearTruck != null)
+            Try(nearTruck.OperatorAnchor != null ? nearTruck.OperatorAnchor.position + Vector3.up * 1.1f : nearTruck.transform.position + Vector3.up * 1.1f,
+                "Drive reach truck", () => TryMountReachTruck(nearTruck));
+        if (Bathroom.All.Count == 0) return;
         foreach (var b in Bathroom.All)
         {
             if (b == null || Mathf.Abs(b.Middle.y - me.y) > 1f || (b.Middle - me).sqrMagnitude > 20f * 20f) continue;
@@ -433,8 +443,27 @@ public sealed partial class JumpInPlayer
                 }
                 var block = _doorBlocks[used++];
                 block.enabled = true;
+                block.size = new Vector3(1.0f, 2f, 0.05f);
                 block.transform.SetPositionAndRotation(s.transform.TransformPoint(-0.07f, 1.2f, BathroomStall.DoorZ), s.transform.rotation);
             }
+        }
+        foreach (var d in GuardShackDoor.All)
+        {
+            if (d == null || !d.IsClosed || (d.DoorPoint - me).sqrMagnitude > 20f * 20f) continue;
+            if (d.InThreshold(me)) continue;      // standing in the doorway: never squeezed
+            if (used == _doorBlocks.Count)
+            {
+                var go = new GameObject("StallDoorBlock");
+                SceneManager.MoveGameObjectToScene(go, _solids.Scene);
+                var box = go.AddComponent<BoxCollider>();
+                box.size = new Vector3(1.0f, 2f, 0.05f);
+                _doorBlocks.Add(box);
+            }
+            var block = _doorBlocks[used++];
+            block.enabled = true;
+            d.GetClosedBlock(out var wp, out var wr, out var sz);
+            block.size = sz;
+            block.transform.SetPositionAndRotation(wp, wr);
         }
         for (int i = used; i < _doorBlocks.Count; i++) if (_doorBlocks[i] != null) _doorBlocks[i].enabled = false;
     }

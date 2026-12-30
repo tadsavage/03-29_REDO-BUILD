@@ -32,4 +32,7 @@ q = t(6.5); env = np.interp(q, [0, .25, 4.2, 5.0, 5.15, 5.5, 5.6, 5.95, 6.05, 6.
 wav("PeeUrinal", (hiss(len(q), 1100, 4800) * .55 + bubbles(6.5, 520, 700, 2100, .015, .05) * .9) * env, .55)
 wav("PeeBowl", (hiss(len(q), 500, 2600) * .35 + bubbles(6.5, 520, 320, 950, .025, .07)) * env, .6)
 q = t(2.2); wav("UrinalFlush", hit(q, 0, (900, 1700), 50) * .3 + hiss(len(q), 500, 4200) * np.interp(q, [0, .1, 1.1, 2.2], [0, 1, .7, 0]) + .4 * bubbles(2.2, 40, 200, 600) * np.interp(q, [0, 1, 2.2], [0, .6, .5]), .75)
+# the door that swings shut by itself: a longer, slower, drier hinge that nearly stops half way (the latch is StallLatch)
+q = t(1.4); rate = np.interp(q, [0, .35, .7, 1.0, 1.4], [16, 38, 13, 34, 20]); ph = np.cumsum(rate) / R % 1; tone = np.interp(q, [0, .35, .7, 1.0, 1.4], [520, 760, 500, 840, 600])
+wav("StallCreak", np.exp(-ph * 7) * (np.sin(2 * np.pi * np.cumsum(tone) / R) + .4 * np.sin(2 * np.pi * np.cumsum(tone * 2.76) / R)) * np.interp(q, [0, .12, .7, 1.0, 1.25, 1.4], [0, 1, .45, .9, .35, 0]) + hiss(len(q), 150, 900) * .06, .55)
 print("ok")

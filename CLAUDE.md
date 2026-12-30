@@ -1,5 +1,32 @@
 # CLAUDE.md
 
+## 2026-12-29: GATE ARM LAMPS WIG-WAG - compiled, test render in the editor, NOT seen in Play, committed
+
+- `Gameplay/GateArmLamps.cs` on `Arm_Lights` (GuardShack prefab, both arms; replaces `EmissionPulse` there, ManDoor still uses it): the two lamps flash turn about (0.6 s, unscaled time), halo like the dock lamps. It splits the mesh at runtime and pushes the back lenses out of the grey rim that hid them. Strength = `Glow` at the top.
+
+## 2026-12-29: UP TO 5 CLIPBOARDS AT ONCE - compiled, ClipboardMotion tests passed, seen on the title menu (messages by command), committed
+
+- NOT seen: in the running game under the top bar, the slide as motion (stills only), a click on one of several, 4:3.
+- A second message gets its own clipboard (it used to replace the paper): it wedges into the middle of the row, the others slide apart (`ClipboardMotion.Wedge / Place / Trail`, `SlideSmooth`). A 6th pulls the oldest up. The exact same words again only knock the one that is up.
+- `UIToast` = one `Card` per clipboard (`_cards` all, `_row` the hanging ones left to right).
+
+## 2026-12-29: STALL DOORS SHUT THEMSELVES - compiled, timing checked in Play on one spawned stall, committed
+
+- `BathroomStall`: doors start shut; one left open 3 real seconds with no `User` swings shut with a creak (`StallCreak`, from `Art/Tools/bathroom_boss_sounds.py`; that script also rewrites the pee and urinal sounds differently: restore those after running it). Only a SHUT door is solid, as before.
+- NOT seen: in V with the boss, the creak by ear, the other two bathroom tiers.
+
+## 2026-12-29: DOCK LAMPS AND MIRROR LIGHTS - compiled 0 errors, seen in Play, committed
+
+- Dock lamps: `DockLightController` sets the whole look (lit = bright + drawn halo `Resources/Dock/LampGlow`, unlit = dark glass). No trailer: inside red, outside green. Docked: inside green, outside red. Leaving: the rollup door shuts, both green 1.2 s, then the truck moves and inside turns red (`TruckController.ClosingUp`, `RollupDoorController.HoldClosed`).
+- Every sink mirror has a lamp bar and a soft spot light (`Gameplay/Sanitation/MirrorLamp.cs`, strengths at the top, tuned on the dingy bathroom in V).
+- Seen in Play (Tug's building): all lamp states, a real outbound truck docking and pulling away, the dingy mirror on foot. NOT seen: the modern and executive mirrors, Toaster, an inbound truck, a save mid-departure, frame time.
+
+## 2026-12-29: THE MIRRORS REFLECT - compiled, seen in Play (executive bathroom, on foot), NOT committed
+
+- `Gameplay/Sanitation/WallMirror.cs`: `WallMirror.Attach(glass, front)` on any flat upright glass (the sinks do it in `BathroomSink.Start`), `MirrorEyes` renders the 3 nearest in view (Toaster 1). Shader `Resources/Bathrooms/Mirror`. In first person the body is drawn for the mirror only.
+- **The cavity pass (Good / Ultra) multiplies the picture by itself**, so a texture camera's picture shown in the world gets it twice (nearly black): the mirror shader takes the root first. Remember this for any other picture-in-the-world.
+- NOT seen: dingy and modern in the game, Toaster, frame time, a real mouse, a standalone build. Vehicles' side mirrors are part of their models and do not reflect.
+
 ## 2026-12-29: PRODUCE KEEPS 32 TO 41 F - EditMode passed, a frozen pallet and its card seen in Play
 
 - `Core/Inventory/ColdChain.cs` = every number (tested): 36 ideal, 4 game hours outside on one side = lost. Time adds up per pallet (`PalletMasterRecord.WarmHours / ColdHours`, saved), never given back, counted every 10 game min in `SpoilageService.CheckColdChain`. Not on trucks. A spot with no cooled room is 75 F.

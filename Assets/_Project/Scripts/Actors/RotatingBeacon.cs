@@ -24,6 +24,7 @@ public class RotatingBeacon : MonoBehaviour
     static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
     Renderer[] _renderers;
     MaterialPropertyBlock _mpb;
+    Light _glowLight;
     Camera _cam;
     float _phase;
 
@@ -32,6 +33,17 @@ public class RotatingBeacon : MonoBehaviour
         _renderers = GetComponentsInChildren<Renderer>(true);
         _mpb = new MaterialPropertyBlock();
         _phase = Random.value * 360f;   // fleet beacons shouldn't all flash in unison
+
+        _glowLight = GetComponent<Light>();
+        if (_glowLight == null)
+        {
+            _glowLight = gameObject.AddComponent<Light>();
+            _glowLight.type = LightType.Point;
+            _glowLight.color = new Color(1f, 0.45f, 0.05f);
+            _glowLight.range = 5.5f;
+            _glowLight.intensity = 1f;
+            _glowLight.shadows = LightShadows.None;
+        }
     }
 
     void LateUpdate()
@@ -40,7 +52,7 @@ public class RotatingBeacon : MonoBehaviour
         if (_cam == null) { _cam = Camera.main; if (_cam == null) return; }
 
         float turn = secondsPerTurn <= 0.01f ? 1f : secondsPerTurn;
-        float angle = (Time.time * 360f / turn + _phase) % 360f;
+        float angle = (Time.unscaledTime * 360f / turn + _phase) % 360f;
         if (spinTransform) transform.localRotation = Quaternion.Euler(0f, angle, 0f);
 
         // Beam direction in world space (horizontal, sweeping around the world up axis).
@@ -57,5 +69,8 @@ public class RotatingBeacon : MonoBehaviour
         _mpb.SetColor(EmissionId, emissionColor * intensity);
         for (int i = 0; i < _renderers.Length; i++)
             if (_renderers[i] != null) _renderers[i].SetPropertyBlock(_mpb);
+
+        if (_glowLight != null)
+            _glowLight.intensity = Mathf.Lerp(0.18f, 3.8f, k);
     }
 }
