@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## 2026-12-29: THE MIRRORS REFLECT - compiled, seen in Play (executive bathroom, on foot), NOT committed
+
+- `Gameplay/Sanitation/WallMirror.cs`: `WallMirror.Attach(glass, front)` on any flat upright glass (the sinks do it in `BathroomSink.Start`), `MirrorEyes` renders the 3 nearest in view (Toaster 1). Shader `Resources/Bathrooms/Mirror`. In first person the body is drawn for the mirror only.
+- **The cavity pass (Good / Ultra) multiplies the picture by itself**, so a texture camera's picture shown in the world gets it twice (nearly black): the mirror shader takes the root first. Remember this for any other picture-in-the-world.
+- NOT seen: dingy and modern in the game, Toaster, frame time, a real mouse, a standalone build. Vehicles' side mirrors are part of their models and do not reflect.
+
 ## 2026-12-29: PRODUCE KEEPS 32 TO 41 F - EditMode passed, a frozen pallet and its card seen in Play
 
 - `Core/Inventory/ColdChain.cs` = every number (tested): 36 ideal, 4 game hours outside on one side = lost. Time adds up per pallet (`PalletMasterRecord.WarmHours / ColdHours`, saved), never given back, counted every 10 game min in `SpoilageService.CheckColdChain`. Not on trucks. A spot with no cooled room is 75 F.

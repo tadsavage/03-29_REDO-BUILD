@@ -12,5 +12,6 @@ public class BathroomSink : MonoBehaviour
     public Vector3 StepBack => transform.TransformPoint(0f, 0f, -0.22f);
 
     private void Awake() => Run(false);
+    private void Start() => WallMirror.Attach(transform.Find("Mirror"), transform.forward);
     public void Run(bool on) { if (water != null) water.SetActive(on); }
 }
