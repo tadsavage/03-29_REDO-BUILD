@@ -39,6 +39,10 @@ public class PodiumShow : MonoBehaviour
     private readonly List<AudioClip> _clips = new();
     private AudioClip _whoosh, _hit, _cheer, _boo, _fanfare, _crunch, _scurry, _groove;
     private float _chew;
+    private Transform _ratBody, _ratSpine, _ratHead, _ratPaw, _ratPawTip, _ratNose, _kernel;
+    private Vector3 _ratBodyBasePos, _bucketRimWorld;
+    private Quaternion _ratBodyBaseRot, _ratSpineBaseRot, _ratHeadBaseRot, _ratPawBaseRot;
+    private bool _ratPoseCached, _grabbedThisLoop, _ateThisLoop;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void ResetStatics() { Hold = false; Current = null; }
@@ -83,6 +87,7 @@ public class PodiumShow : MonoBehaviour
         menu.rootVisualElement.style.display = DisplayStyle.None;
         _stage = Instantiate(prefab, FarAway, Quaternion.identity, transform).GetComponent<PodiumStage>();
         _stage.forklift.SetActive(false); _stage.rat.SetActive(Rat);
+        if (Rat) CacheRatRig();
         RenderPipelineManager.beginContextRendering += Air;
         yield return null;
         foreach (var p in _places)
@@ -236,24 +241,194 @@ public class PodiumShow : MonoBehaviour
         _screen.Follow(_stage.cam, actor.Head, _wide);
     }
 
+    private void CacheRatRig()
+    {
+        if (_stage == null || _stage.rat == null) return;
+        _ratBody = _stage.rat.transform.Find("Body");
+        if (_ratBody != null)
+        {
+            _ratBodyBasePos = _ratBody.localPosition;
+            _ratBodyBaseRot = _ratBody.localRotation;
+            // Disable the idle animator during the custom popcorn bit so it cannot fight or accumulate bone poses.
+            var anim = _ratBody.GetComponent<Animator>();
+            if (anim != null) anim.enabled = false;
+        }
+
+        Transform FindDeep(Transform root, string n)
+        {
+            if (root == null) return null;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name == n) return t;
+            return null;
+        }
+
+        _ratSpine = FindDeep(_stage.rat.transform, "Spine");
+        _ratHead = _stage.ratHead != null ? _stage.ratHead : FindDeep(_stage.rat.transform, "Head");
+        _ratPaw = FindDeep(_stage.rat.transform, "Leg_FR");
+        _ratPawTip = FindDeep(_stage.rat.transform, "Leg_FR.001_end") ?? FindDeep(_stage.rat.transform, "Leg_FR.001");
+        _ratNose = FindDeep(_stage.rat.transform, "Nose_end") ?? FindDeep(_stage.rat.transform, "Nose");
+
+        if (_ratSpine != null) _ratSpineBaseRot = _ratSpine.localRotation;
+        if (_ratHead != null) _ratHeadBaseRot = _ratHead.localRotation;
+        if (_ratPaw != null) _ratPawBaseRot = _ratPaw.localRotation;
+        _bucketRimWorld = _stage.crumbs != null ? _stage.crumbs.transform.position : _stage.rat.transform.position + new Vector3(0.676f, 0.36f, -0.528f);
+
+        // Little buttered popcorn kernel carried from the bucket to his mouth.
+        var k = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        k.name = "PopcornKernel";
+        var col = k.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        k.transform.SetParent(_stage.rat.transform, false);
+        k.transform.localScale = Vector3.one * 0.065f;
+        var mr = k.GetComponent<MeshRenderer>();
+        var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        if (sh != null)
+        {
+            var m = new Material(sh) { color = new Color(0.98f, 0.90f, 0.56f) };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.98f, 0.90f, 0.56f));
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
+            mr.sharedMaterial = m;
+        }
+        k.SetActive(false);
+        _kernel = k.transform;
+        _ratPoseCached = true;
+    }
+
     private void TickRat(float dt)
     {
         if (!_told && _t > 1.2f) { _told = true; _screen.ShowRat(PodiumLines.Rat[UnityEngine.Random.Range(0, PodiumLines.Rat.Length)]); }
-        _screen.Follow(_stage.cam, _stage.ratHead.position + Vector3.up * 0.25f, false, 320f);
+        var headPos = _ratHead != null ? _ratHead.position : _stage.rat.transform.position + Vector3.up * 0.35f;
+        _screen.Follow(_stage.cam, headPos + Vector3.up * 0.25f, false, 320f);
+
+        const float HopDuration = 0.65f;
+        if (_t < HopDuration) return;
+
+        const float Cycle = 4.4f;
         float before = _chew;
         _chew += dt;
-        // nose in the bucket, up again, chew
-        if (Mathf.Floor(before / 2.1f + 0.5f) != Mathf.Floor(_chew / 2.1f + 0.5f)) { _stage.crumbs.Play(); Sound(_crunch, 0.8f); }
-        float c = Mathf.Repeat(_chew, 2.1f);
-        if (c > 1.35f && Mathf.Floor(before / 0.24f) != Mathf.Floor(_chew / 0.24f)) Sound(_crunch, 0.35f);
+        float c = Mathf.Repeat(_chew, Cycle);
+        if (c < Mathf.Repeat(before, Cycle)) { _grabbedThisLoop = false; _ateThisLoop = false; }
+
+        // Grab popcorn & play subtle crumbs burst
+        if (c >= 0.85f && !_grabbedThisLoop)
+        {
+            _grabbedThisLoop = true;
+            if (_stage.crumbs != null) _stage.crumbs.Play();
+        }
+        // Toss into mouth & initial crunch
+        if (c >= 1.72f && !_ateThisLoop)
+        {
+            _ateThisLoop = true;
+            Sound(_crunch, 0.7f);
+        }
+        // Calm munching sounds while chewing
+        if (c > 1.85f && c < 2.85f && Mathf.Floor(before / 0.28f) != Mathf.Floor(_chew / 0.28f))
+            Sound(_crunch, 0.32f);
     }
 
     private void LateUpdate()
     {
-        if (_stage == null || !Rat) return;
-        float c = Mathf.Repeat(_chew, 2.1f) / 2.1f;
-        float dip = Mathf.Pow(Mathf.Clamp01(Mathf.Sin(c * Mathf.PI)), 3f) * 34f, munch = c > 0.62f || c < 0.12f ? Mathf.Sin(_chew * 26f) * 3.5f : 0f;
-        _stage.ratHead.rotation = Quaternion.AngleAxis(dip - 12f + munch, _stage.rat.transform.right * -1f) * _stage.ratHead.rotation;
+        if (_stage == null || !Rat || !_ratPoseCached) return;
+
+        const float HopDuration = 0.65f;
+        const float Cycle = 4.4f;
+
+        static float Ease(float x) { x = Mathf.Clamp01(x); return x * x * (3f - 2f * x); }
+
+        // 1) Initial little hop up onto his spot beside the bucket
+        if (_ratBody != null)
+        {
+            if (_t < HopDuration)
+            {
+                float h = Mathf.Clamp01(_t / HopDuration);
+                float eh = Ease(h);
+                Vector3 hopStart = _ratBodyBasePos + new Vector3(-0.32f, -0.18f, 0.22f);
+                _ratBody.localPosition = Vector3.Lerp(hopStart, _ratBodyBasePos, eh) + Vector3.up * (Mathf.Sin(h * Mathf.PI) * 0.26f);
+                _ratBody.localRotation = _ratBodyBaseRot * Quaternion.Euler(Mathf.Sin(h * Mathf.PI) * -18f, 0f, 0f);
+                if (_ratSpine != null) _ratSpine.localRotation = _ratSpineBaseRot;
+                if (_ratHead != null) _ratHead.localRotation = _ratHeadBaseRot;
+                if (_ratPaw != null) _ratPaw.localRotation = _ratPawBaseRot;
+                if (_kernel != null) _kernel.gameObject.SetActive(false);
+                return;
+            }
+            _ratBody.localPosition = _ratBodyBasePos;
+            _ratBody.localRotation = _ratBodyBaseRot;
+        }
+
+        // 2) Smooth, non-accumulating reach -> grab -> toss to mouth -> chew -> look around loop
+        float c = Mathf.Repeat(_chew, Cycle);
+        float lean = 0f;       // spine pitch toward bucket (+)
+        float pawReach = 0f;   // 0 = resting, 1 = reaching into bucket
+        float pawToMouth = 0f; // 0 = resting/bucket, 1 = up at mouth
+        float headPitch = 0f;  // + = dip down, - = tilt slightly back
+        float headYaw = 0f;    // look around left/right
+        bool showKernel = false;
+
+        if (c < 0.70f)
+        {
+            float k = Ease(c / 0.70f);
+            lean = 16f * k;
+            pawReach = k;
+            headPitch = 18f * k;
+        }
+        else if (c < 1.15f)
+        {
+            float dip = Mathf.Sin((c - 0.70f) / 0.45f * Mathf.PI);
+            lean = 16f + 6f * dip;
+            pawReach = 1f;
+            headPitch = 18f + 8f * dip;
+            showKernel = c >= 0.85f;
+        }
+        else if (c < 1.75f)
+        {
+            float k = Ease((c - 1.15f) / 0.60f);
+            lean = Mathf.Lerp(16f, -4f, k);
+            pawReach = 1f - k;
+            pawToMouth = k;
+            headPitch = Mathf.Lerp(18f, -10f, k);
+            showKernel = true;
+        }
+        else if (c < 2.95f)
+        {
+            float back = Ease((c - 1.75f) / 0.35f);
+            lean = Mathf.Lerp(-4f, 0f, back);
+            pawToMouth = 1f - Ease((c - 1.75f) / 0.35f);
+            // Gentle calm chewing bob (never accumulates)
+            float munch = Mathf.Sin((c - 1.75f) * 14f) * 4.0f;
+            headPitch = Mathf.Lerp(-10f, 0f, back) + munch;
+        }
+        else
+        {
+            // Look around left, then right, then smoothly back to center
+            float u = (c - 2.95f) / (Cycle - 2.95f);
+            if (u < 0.32f) headYaw = Mathf.Lerp(0f, -28f, Ease(u / 0.32f));
+            else if (u < 0.48f) headYaw = -28f;
+            else if (u < 0.76f) headYaw = Mathf.Lerp(-28f, 24f, Ease((u - 0.48f) / 0.28f));
+            else headYaw = Mathf.Lerp(24f, 0f, Ease((u - 0.76f) / 0.24f));
+            headPitch = -4f * Mathf.Sin(u * Mathf.PI);
+        }
+
+        // Apply every pose ABSOLUTELY from its cached base rotation (never multiply onto current rotation!)
+        if (_ratSpine != null)
+            _ratSpine.localRotation = _ratSpineBaseRot * Quaternion.Euler(lean, 0f, 0f);
+        if (_ratHead != null)
+            _ratHead.localRotation = _ratHeadBaseRot * Quaternion.Euler(headPitch, headYaw, 0f);
+        if (_ratPaw != null)
+            _ratPaw.localRotation = _ratPawBaseRot * Quaternion.Euler(-48f * pawReach - 75f * pawToMouth, 0f, -15f * pawReach);
+
+        if (_kernel != null)
+        {
+            _kernel.gameObject.SetActive(showKernel);
+            if (showKernel)
+            {
+                Vector3 bucketPos = _bucketRimWorld + Vector3.up * 0.04f;
+                Vector3 pawPos = _ratPawTip != null ? _ratPawTip.position : bucketPos;
+                Vector3 mouthPos = _ratNose != null ? _ratNose.position : pawPos;
+                _kernel.position = c < 1.15f
+                    ? Vector3.Lerp(bucketPos, pawPos, Ease((c - 0.85f) / 0.30f))
+                    : Vector3.Lerp(pawPos, mouthPos, Ease((c - 1.15f) / 0.58f));
+            }
+        }
     }
 
     /// <summary>Where the camera wants to be now, in the stage's own space.</summary>
