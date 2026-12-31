@@ -67,6 +67,24 @@ public class DockLedgeSetup : MonoBehaviour
         NavMeshManager.OnNavMeshReady -= BuildLinks;
     }
 
+    /// <summary>The way up to a door that opens straight onto a slab's edge (a room standing on its own). The wide links above do not
+    /// connect there, between the door's jambs, so this one is a single person wide. <paramref name="edge"/> is on the ledge at yard height.</summary>
+    public static GameObject DoorLink(Vector3 edge, Vector3 outward)
+    {
+        var go = new GameObject("LedgeLink_Door");   // AiNavigation looks for that start of the name
+        go.transform.SetPositionAndRotation(edge + Vector3.up * 1.06f, Quaternion.LookRotation(outward));
+        var link = go.AddComponent<NavMeshLink>();
+        link.startPoint    = new Vector3(0f, 0f, -0.2f);
+        link.endPoint      = new Vector3(0f, -1.06f, 0.4f);
+        link.width         = 0f;
+        link.bidirectional = true;
+        link.agentTypeID   = GetHumanAgentTypeID();
+        link.costModifier  = -1f;
+        link.UpdateLink();
+        go.AddComponent<LedgeLinkMarker>();
+        return go;
+    }
+
     // ── Link construction ────────────────────────────────────────────────────
 
     private void BuildLinks()

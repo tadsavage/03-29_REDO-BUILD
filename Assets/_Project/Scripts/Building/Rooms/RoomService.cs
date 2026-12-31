@@ -14,6 +14,7 @@ public static class RoomService
     static readonly Dictionary<string, BreakRoom> s_breaks = new();
     static readonly Dictionary<string, Bathroom> s_baths = new();
     static readonly Dictionary<string, MaintenanceShop> s_shops = new();
+    static readonly Dictionary<string, GameObject> s_steps = new();   // the climb to a door that opens onto the yard
 
     public static IReadOnlyList<RoomRecord> All => s_rooms;
     /// <summary>Paid extras taken out of a room or left over from a sold one: placed again for free.</summary>
@@ -24,12 +25,12 @@ public static class RoomService
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     static void ResetStatics()
     {
-        s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); s_shops.Clear(); Stored.Clear(); Windows.Clear(); s_given.Clear();
+        s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); s_shops.Clear(); s_steps.Clear(); Stored.Clear(); Windows.Clear(); s_given.Clear();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
 
-    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); s_shops.Clear(); Stored.Clear(); Windows.Clear(); } }
+    static void OnSceneLoaded(Scene scene, LoadSceneMode mode) { if (mode == LoadSceneMode.Single) { s_rooms.Clear(); s_desks.Clear(); s_breaks.Clear(); s_baths.Clear(); s_shops.Clear(); s_steps.Clear(); Stored.Clear(); Windows.Clear(); } }
 
     // ── looking up ───────────────────────────────────────────────────
     public static RoomRecord Get(string id) => string.IsNullOrEmpty(id) ? null : s_rooms.Find(r => r.id == id);
@@ -153,6 +154,7 @@ public static class RoomService
     public static void Forget(RoomRecord room)
     {
         s_rooms.Remove(room);
+        if (s_steps.Remove(room.id, out var step) && step != null) Object.Destroy(step);
         if (s_breaks.Remove(room.id, out var breaks) && breaks != null)
         {
             breaks.SendEveryoneOut();
@@ -553,6 +555,7 @@ public static class RoomService
     /// chair and desk did not change is kept, so whoever sits there stays seated.</summary>
     public static void Bind(RoomRecord room, PlacementGrid grid)
     {
+        DoorStep(room, grid);
         if ((RoomType)room.type == RoomType.BreakRoom) { BindBreakRoom(room, grid); return; }
         if ((RoomType)room.type == RoomType.MaintenanceShop)
         {
@@ -599,6 +602,23 @@ public static class RoomService
             }
         }
         foreach (var o in old) Close(o);
+    }
+
+    // A door with no foundation outside it: people climb the edge of the slab.
+    static void DoorStep(RoomRecord room, PlacementGrid grid)
+    {
+        if (s_steps.Remove(room.id, out var old) && old != null) Object.Destroy(old);
+        var door = room.pieces.Find(p => RoomRules.IsDoor(p.id));
+        if (door == null || room.level != 0) return;
+        var outside = RoomRules.Outside(room.Rect, door.Cell);
+        var there = grid.GetObjectsInCell(outside);
+        if (there != null)
+            foreach (var e in there)
+                if (e.instance != null && e.instance.activeSelf && e.data != null && e.data.objName.StartsWith("Foundation")) return;
+        Vector3 at = grid.GetCellCenter(door.Cell), outward = grid.GetCellCenter(outside) - at;
+        var edge = at + outward * 0.5f;
+        edge.y = grid.BaseY;
+        s_steps[room.id] = DockLedgeSetup.DoorLink(edge, outward.normalized);
     }
 
     static HashSet<Vector2Int> Taken(RoomRecord room)

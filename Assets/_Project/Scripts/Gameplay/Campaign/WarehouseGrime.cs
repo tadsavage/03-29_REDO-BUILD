@@ -30,6 +30,7 @@ public class WarehouseGrime : MonoBehaviour
         go.AddComponent<WarehouseGrime>();
         go.AddComponent<WarehouseDirt>();
         go.AddComponent<WarehouseFoliage>();
+        go.AddComponent<WarehouseFrontSign>();
     }
 
     private void Update()

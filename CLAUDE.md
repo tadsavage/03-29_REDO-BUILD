@@ -1,5 +1,10 @@
 # CLAUDE.md
 
+## 2026-12-31: ROOMS MAY STAND APART FROM THE WAREHOUSE - compiled, checked in Play by command, NOT committed
+
+- The foundation already came with a room; the "Must touch the warehouse" rule is gone (his OK). Such a door opens onto the yard and gets a one-person climb link (`DockLedgeSetup.DoorLink`, made in `RoomService.DoorStep`): the wide ledge links do not connect between door jambs.
+- Machines cannot climb: a detached maintenance shop is not reachable by them. NOT seen: a real mouse drag, a real employee climbing with the animation, save + load, a detached shop or bathroom.
+
 ## 2026-12-30: BOSS FILE, ID BADGES FOR EVERYBODY - compiled, EditMode 1047/1048 (the jump height one), seen in Play, committed (handoff: docs/HANDOFF_2026-12-30.md)
 
 - One badge look for boss and crew: `UI_UX/IdBadge.cs` (off-white plastic, real punched slot, lanyard, sizes and colours at the top). Boss = `BossCard.cs` (V: click yourself; newest 5 titles, Boss File button), crew = `EmployeeInfoUI.cs`. The crew badge no longer resizes; its photo shrinks (`FitHeight`) if somebody has too much text.

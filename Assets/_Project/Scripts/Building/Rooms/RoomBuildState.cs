@@ -60,7 +60,7 @@ public class RoomBuildState : PlacementStateBase
     readonly HashSet<Vector2Int> _newGround = new();
     readonly List<Renderer> _hidden = new();     // the real wall the door in hand stands in for
     string _problem;
-    bool _ghostsDirty;
+    bool _ghostsDirty, _apart;
     int _turns;
     float _scrollWait;
     readonly List<RoomRecord.Piece> _placed = new();
@@ -243,7 +243,7 @@ public class RoomBuildState : PlacementStateBase
                 if (wall && !RoomRules.IsWall(_rect, c)) return "A wall runs through here";
                 if (!(wall ? Unused(c) : OpenFloor(c))) return "Something is in the way";
             }
-        if (_ground.Count > 0 && !RoomRules.Touching(_rect, Founded)) return "Must touch the warehouse";
+        _apart = _ground.Count > 0 && !RoomRules.Touching(_rect, Founded);   // on its own out in the yard
         if (Up && SecondFloor.Exits.Count == 0) return "Build a stair up here first";
         if (_stage == Stage.Furniture && !Served(_door)) return "No stairs lead to that door";
         return _money.CurrentCapital < Price() ? "Not enough money" : null;
@@ -383,7 +383,8 @@ public class RoomBuildState : PlacementStateBase
     }
 
     // Both sides of a door: floor to stand on, and on the warehouse's level when the room brings its own foundation.
-    bool DoorFloor(Vector2Int c) => _newGround.Contains(c) || (OpenFloor(c) && (_ground.Count == 0 || Founded(c)));
+    // A room on its own has bare ground outside: people climb the edge of its slab.
+    bool DoorFloor(Vector2Int c) => _newGround.Contains(c) || (_apart ? CanFound(c) : OpenFloor(c) && (_ground.Count == 0 || Founded(c)));
 
     // A door goes where there is no wall yet, or into a plain wall of the building.
     bool DoorWall(Vector2Int c)
