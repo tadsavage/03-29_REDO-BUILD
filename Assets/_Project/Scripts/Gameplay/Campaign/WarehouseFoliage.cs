@@ -13,7 +13,7 @@ public class WarehouseFoliage : MonoBehaviour
 
     private readonly HashSet<PlacedObject> _done = new();
     private readonly HashSet<Renderer> _sceneDone = new();
-    private readonly Dictionary<(Texture, Color, int), Material> _mats = new();
+    private readonly Dictionary<(Texture, Color, int, bool), Material> _mats = new();
     private Shader _shader;
     private float _next;
     private float _nextScene;
@@ -48,7 +48,7 @@ public class WarehouseFoliage : MonoBehaviour
         {
             if (po == null || po.data == null || !_done.Add(po)) continue;
             int kind = KindForId(po.data.id);
-            if (kind >= 0) Dress(po.gameObject, kind, po.data.id == 932);
+            if (kind >= 0) Dress(po.gameObject, kind, po.data.id == 932, po.data.id == 970);
         }
 
         if (Time.unscaledTime >= _nextScene)
@@ -91,7 +91,7 @@ public class WarehouseFoliage : MonoBehaviour
         return -1;
     }
 
-    private void Dress(GameObject go, int kind, bool onlyDioGrass)
+    private void Dress(GameObject go, int kind, bool onlyDioGrass, bool clayPot = false)
     {
         foreach (var r in go.GetComponentsInChildren<MeshRenderer>(true))
         {
@@ -102,7 +102,7 @@ public class WarehouseFoliage : MonoBehaviour
                 var m = mats[i];
                 if (m == null || m.shader == _shader || m.renderQueue > 2500) continue;
                 if (onlyDioGrass && !m.name.Contains("Dio_Grass")) continue;
-                mats[i] = Of(m, kind);
+                mats[i] = Of(m, kind, clayPot);
                 changed = true;
             }
             if (changed) r.sharedMaterials = mats;
@@ -116,21 +116,27 @@ public class WarehouseFoliage : MonoBehaviour
         return _shader != null;
     }
 
-    private Material Of(Material own, int kind)
+    private Material Of(Material own, int kind, bool clayPot = false)
     {
-        var map = own.HasProperty("_BaseMap") ? own.GetTexture("_BaseMap") : own.mainTexture;
+        // Support URP (_BaseMap), Synty/Generic_Basic (_Albedo_Map), and legacy (_MainTex)
+        Texture map = own.HasProperty("_BaseMap") ? own.GetTexture("_BaseMap") : null;
+        if (map == null && own.HasProperty("_Albedo_Map")) map = own.GetTexture("_Albedo_Map");
+        if (map == null && own.HasProperty("_MainTex")) map = own.GetTexture("_MainTex");
+        if (map == null) map = own.mainTexture;
+
         var col = own.HasProperty("_BaseColor") ? own.GetColor("_BaseColor") : (own.HasProperty("_Color") ? own.GetColor("_Color") : Color.white);
-        var key = (map != null ? map : Texture2D.whiteTexture, col, kind);
+        var key = (map != null ? map : Texture2D.whiteTexture, col, kind, clayPot);
         if (_mats.TryGetValue(key, out var cached) && cached != null) return cached;
 
         var m = new Material(_shader)
         {
-            name = $"FoliageLife_{kind}_{own.name}",
+            name = $"FoliageLife_{kind}_{(clayPot ? "Clay_" : "")}{own.name}",
             globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack
         };
         m.SetTexture("_BaseMap", key.Item1);
         m.SetColor("_BaseColor", col);
         m.SetFloat("_FoliageKind", kind);
+        m.SetFloat("_ClayPot", clayPot ? 1f : 0f);
         if (own.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", own.GetFloat("_Smoothness"));
         return _mats[key] = m;
     }

@@ -1,5 +1,15 @@
 # CLAUDE.md
 
+## 2027-01-01: UNITY REBUILDING THE UI MID-PLAY - guard added, tested with a forced rebuild, NOT committed
+
+- Seen once: every UIDocument got a fresh tree (dead buttons, the aisle setup and Dev Tools windows showed, looked like a crash). Trigger UNKNOWN.
+- `UI_UX/UIRebuildGuard.cs` hangs the old tree back inside the new one and writes a `[UIRebuildGuard]` warning with what was going on: **if that line shows up in Editor.log / Player.log, read it**. Switching a document off, or giving it another UXML or PanelSettings, is left alone.
+
+## 2026-12-31: COMPANY SIGN TWICE AS SOLID, ALSO ON THE BACK WALL - seen in Play, NOT committed
+
+- `WarehouseFrontSign` with `Back` = the second sign on the opposite wall (`WarehouseGrime` adds both). `FrontSign.shader` needed an explicit `Core.hlsl` include under URP 17.7.
+- FIXED same day, the pink after the 6000.7 / URP 17.7 upgrade: `Warehouse/Lit` is a COPY of URP's Lit + LitInput (only additions: the name, the include, `_PresetGlossScale`): **after every URP upgrade copy both again**. `Grime / RackDirt / RoofWater / Wear / FrontSign` now include `Core.hlsl` before `Lighting.hlsl` (needed since 17.7). All 22 project shaders compile, seen in Play on Ultra; Toaster and a build not looked at.
+
 ## 2026-12-31: ROOMS MAY STAND APART FROM THE WAREHOUSE - compiled, checked in Play by command, NOT committed
 
 - The foundation already came with a room; the "Must touch the warehouse" rule is gone (his OK). Such a door opens onto the yard and gets a one-person climb link (`DockLedgeSetup.DoorLink`, made in `RoomService.DoorStep`): the wide ledge links do not connect between door jambs.

@@ -51,6 +51,7 @@ Shader "Warehouse/TugOld"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Wear.hlsl"
+            #include "Wetness.hlsl"
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_Front); SAMPLER(sampler_Front);
             TEXTURE2D(_Side); SAMPLER(sampler_Side);
@@ -84,7 +85,22 @@ Shader "Warehouse/TugOld"
                 float v = saturate((ws.y - UNITY_MATRIX_M._m13 + _Foot) / _Size.w) * 0.998 + 0.001;
                 if (_Generic > 0.5h)
                 {
-                    if (abs(n.y) > 0.7h) return own;                                  // the top of a wall
+                    if (abs(n.y) > 0.7h)
+                    {
+                        // Horizontal wall caps & skirting ledges: match the worn concrete/mold aesthetic instead of flat white
+                        half dCap = AT_SampleStochasticDual(TEXTURE2D_ARGS(_Dirt, sampler_Dirt), ws.xz / max(_Size.z * 0.45, 1.0), 0.75, 1.0, 0.14, 5.0, 0.20).r;
+                        half4 orgCap = AT_OrganicGround(ws.xz, 3.7, 3.0);
+                        half3 capCol = v < 0.25
+                            ? lerp(half3(0.20h, 0.20h, 0.185h), half3(0.30h, 0.295h, 0.27h), orgCap.y) * (0.72h + dCap * 0.55h)
+                            : own * (0.58h + dCap * 0.65h) * AT_MacroTint(ws.xz, 0.45h);
+                        // Subtle damp seam mold along low ledges
+                        if (v < 0.25)
+                        {
+                            half ledgeMold = smoothstep(0.45h, 0.85h, orgCap.w) * 0.30h;
+                            capCol = lerp(capCol, half3(0.032h, 0.035h, 0.026h), ledgeMold);
+                        }
+                        return capCol;
+                    }
                     float at = abs(n.x) > abs(n.z) ? ws.z : ws.x;
                     float indoor = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz - _WhGrid.xy) * _WhGrid.zw, 0).r;   // a metre out from this face
                     if (indoor > 0.25 && indoor < 0.75)   // landed on a wall cell at a T-junction or corner: check the cells on either side
@@ -94,7 +110,31 @@ Shader "Warehouse/TugOld"
                         float s2 = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (ws.xz + n.xz - perp - _WhGrid.xy) * _WhGrid.zw, 0).r;
                         indoor = (s1 > 0.75 || s2 > 0.75) ? 1.0 : 0.0;
                     }
-                    if (indoor > 0.5) return SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(at / _Size.y, v)).rgb;
+                    if (indoor > 0.5)
+                    {
+                        half3 col = SAMPLE_TEXTURE2D(_Inside, sampler_Inside, float2(at / _Size.y, v)).rgb;
+                        // True interior corners + visible ceiling line (deck sits at ~v=0.89 below the parapet top)
+                        float2 perpC = float2(-n.z, n.x);
+                        float2 pRoom = ws.xz + n.xz * 1.15 - _WhGrid.xy;
+                        float cw1 = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (pRoom + perpC * 1.325) * _WhGrid.zw, 0).r;
+                        float cw2 = SAMPLE_TEXTURE2D_LOD(_WhIndoor, sampler_WhIndoor, (pRoom - perpC * 1.325) * _WhGrid.zw, 0).r;
+                        float nearCorner = max(step(0.25, cw1) * step(cw1, 0.75), step(0.25, cw2) * step(cw2, 0.75));
+                        float ceilV = 0.89;
+                        float topDist = saturate((ceilV - v) * 9.0);
+                        float botDist = saturate(v * 8.0);
+                        float edgeDist = min(topDist, botDist);
+                        float nMold = AT_Fbm(float2(at * 1.15, ws.y * 1.15) + float2(7.3, 19.1), 3);
+                        float stipple = AT_Hash21(floor(float2(at, ws.y) * 18.0));
+                        // Crisp mid-century gouache watermark edge with subtle dry-brush stipple inside
+                        float cornerMask = nearCorner * smoothstep(0.42, 0.56, nMold);
+                        float seamMask = (1.0 - edgeDist) * smoothstep(0.46, 0.58, nMold);
+                        float dryBrush = lerp(0.58, 1.0, stipple);
+                        half moldAmt = saturate((cornerMask * 0.34 + seamMask * 0.24 * (0.55 + 0.45 * nearCorner)) * dryBrush);
+                        half3 moldCol = half3(0.058h, 0.062h, 0.048h);
+                        // Gentle shadow tucked right underneath the rafters at the wall-ceiling line
+                        float ceilShade = lerp(0.80, 1.0, saturate((ceilV - v) * 10.5));
+                        return lerp(col * (half)ceilShade, moldCol, moldAmt);
+                    }
                     return SAMPLE_TEXTURE2D(_Side, sampler_Side, float2(at / _Size.x, v)).rgb;
                 }
                 bool front = ws.z < _Rect.y && n.z < 0.5h, back = ws.z > _Rect.w, side = ws.x < _Rect.x || ws.x > _Rect.z;
@@ -109,11 +149,12 @@ Shader "Warehouse/TugOld"
             half3 Ground(half3 own, float3 ws, half3 n)
             {
                 float2 uv = abs(n.y) > 0.5h ? ws.xz : abs(n.x) > 0.5h ? ws.zy : ws.xy;
-                half d = SAMPLE_TEXTURE2D(_Dirt, sampler_Dirt, uv / _Size.z).r;     // linear picture: 0.5 = unchanged
-                half3 c = own * _Tint.rgb * (d * 2.0h);
+                half d = AT_SampleStochasticDual(TEXTURE2D_ARGS(_Dirt, sampler_Dirt), uv / _Size.z, 0.65, 1.0, 0.14, 5.5, 0.22).r;     // linear picture: 0.5 = unchanged
+                half3 macro = AT_MacroTint(uv, 0.45h);
+                half3 c = own * _Tint.rgb * (d * 2.0h) * macro;
                 if (_Painted > 0.5h)
                 {
-                    half worn = SAMPLE_TEXTURE2D(_WhWear, sampler_WhWear, uv / 2.7).a;
+                    half worn = AT_SampleStochasticHex(TEXTURE2D_ARGS(_WhWear, sampler_WhWear), uv / 2.7, 0.75, 1.0, 0.15, 5.5, 0.20).a;
                     c = lerp(c, half3(0.10h, 0.08h, 0.055h), smoothstep(0.5h, 0.62h, worn) * 0.6h);      // the paint is gone, or something was spilt
                     c = lerp(c, half3(0.13h, 0.095h, 0.055h), 0.2h + 0.3h * worn);                        // years of dust
                 }
@@ -123,9 +164,14 @@ Shader "Warehouse/TugOld"
             half4 frag(V i) : SV_Target
             {
                 half3 own = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb, n = normalize(i.n);
+                half3 col = lerp(_Mode < 0.5h ? Wall(own, i.ws, n) : _Mode < 1.5h ? Ground(own, i.ws, n) : Worn(own * _Tint.rgb, i.at, i.an), _Mode > 1.5h ? own * _Tint.rgb : own, _WhClean);
+                // Fire sprinkler wetness: darker damp albedo + glossy reflective sheen on floors, walls & doors in affected area
+                half wet = WhWetnessAt(i.ws);
+                col *= lerp(1.0h, 0.72h, wet);
                 SurfaceData s = (SurfaceData)0;
-                s.albedo = lerp(_Mode < 0.5h ? Wall(own, i.ws, n) : _Mode < 1.5h ? Ground(own, i.ws, n) : Worn(own * _Tint.rgb, i.at, i.an), _Mode > 1.5h ? own * _Tint.rgb : own, _WhClean);
-                s.smoothness = _Smoothness; s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);
+                s.albedo = col;
+                s.smoothness = lerp(_Smoothness, 0.84h, wet);
+                s.occlusion = 1; s.alpha = 1; s.normalTS = half3(0, 0, 1);
                 InputData d = (InputData)0;
                 d.positionWS = i.ws; d.positionCS = i.cs; d.normalWS = n; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
                 d.shadowCoord = TransformWorldToShadowCoord(i.ws); d.fogCoord = i.fog; d.bakedGI = SampleSH(n);

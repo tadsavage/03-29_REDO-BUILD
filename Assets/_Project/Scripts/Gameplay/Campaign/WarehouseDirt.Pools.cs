@@ -73,14 +73,23 @@ public partial class WarehouseDirt
             if (tyre != null && n < 2)                                       // two on the whole roof: a joke, not a scrap yard
             {
                 float angle = (float)rng.NextDouble() * 6.28f;
-                // the first has sunk into the water at a slant, the second lies on the bank
-                Tyre(n == 0 ? Rim(angle, 0.5f) + Vector3.down * 0.13f : Rim(angle, 0.96f), n == 0 ? Quaternion.Euler(24f, rng.Next(360), 0f) : Quaternion.Euler(0f, rng.Next(360), 0f));
+                // the first sits tilted in the water without poking below the roof deck, the second lies on the bank
+                Tyre(n == 0 ? Rim(angle, 0.5f) + Vector3.up * 0.02f : Rim(angle, 0.96f), n == 0 ? Quaternion.Euler(11f, rng.Next(360), 0f) : Quaternion.Euler(0f, rng.Next(360), 0f));
             }
             void Tyre(Vector3 at, Quaternion turn)
             {
                 var t = Instantiate(tyre.gameObject, tyres.transform);
                 t.name = "Tyre"; t.layer = 2; t.transform.localPosition = at; t.transform.localRotation = turn * tyre.rotation; t.transform.localScale = tyre.lossyScale * 1.35f;
-                foreach (var r in t.GetComponentsInChildren<MeshRenderer>()) r.sharedMaterial = rubber;
+                var minY = float.MaxValue;
+                foreach (var r in t.GetComponentsInChildren<MeshRenderer>())
+                {
+                    r.sharedMaterial = rubber;
+                    if (r.bounds.min.y < minY) minY = r.bounds.min.y;
+                }
+                // Keep the bottom of the tyre strictly above the underside ceiling deck so it can never clip into the warehouse
+                float floorY = roof.DeckWorldY - 0.03f;
+                if (minY < float.MaxValue && minY < floorY)
+                    t.transform.position += Vector3.up * (floorY - minY);
             }
 
             var cells = new List<Vector2Int>();

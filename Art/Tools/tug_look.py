@@ -114,15 +114,137 @@ a = np.asarray(sign).astype(np.float32) / 255 * np.clip(1.25 - 1.5 * np.clip(big
 rgb = np.asarray(f.im).astype(np.float32); rgb += (np.array([232, 216, 180]) - rgb) * a[..., None]
 grain(Image.fromarray(rgb.astype(np.uint8)), 2).save(f"{OUT}/TugFront.png")
 
-# ── inside: old cream paint, stains from the roof, a scuffed grey skirting ──
-r = random.Random(21); s = Sheet(16 * P // 2, 9 * P // 2, (206, 198, 180)); h = s.h
-for _ in range(60): s.poly(blob(r, r.uniform(0, s.w), r.uniform(0, h), r.uniform(60, 260), r.uniform(50, 180), 9), shade((206, 198, 180), r.uniform(.95, 1.04)))
-for _ in range(16):
-    x = r.uniform(0, s.w); w = r.uniform(14, 60); l = r.uniform(.12, .6) * h; s.poly([(x, 0), (x + w, 0), (x + w * .75, l * .6), (x + w * .5, l), (x + w * .2, l * .7)], (184, 170, 142))
-for _ in range(14): s.poly(blob(r, r.uniform(0, s.w), r.uniform(h * .5, h), r.uniform(20, 90), r.uniform(14, 60), 8), (168, 160, 146))
-s.poly([(0, h), (0, h - 60)] + [(x, h - 60 - r.uniform(-5, 7)) for x in range(20, s.w - 10, 30)] + [(s.w, h - 60), (s.w, h)], (134, 134, 128))
-for _ in range(40): x = r.uniform(0, s.w); s.d.line([x, h - r.uniform(8, 80), x + r.uniform(20, 90), h - r.uniform(8, 80)], fill=(96, 94, 90), width=2)
-grain(s.im, 5, 3).save(f"{OUT}/TugInside.png")
+# ── inside: old cream paint, short smudged stains from the roof, a scuffed grey skirting ──
+def inside_sheet():
+    r = random.Random(21); s = Sheet(16 * P // 2, 9 * P // 2, (206, 198, 180)); h = s.h
+    for _ in range(60): s.poly(blob(r, r.uniform(0, s.w), r.uniform(0, h), r.uniform(60, 260), r.uniform(50, 180), 9), shade((206, 198, 180), r.uniform(.95, 1.04)))
+    stain_a = Image.new("L", (s.w, h), 0); stain_c = Image.new("RGB", (s.w, h), (182, 168, 140))
+    da, dc = ImageDraw.Draw(stain_a), ImageDraw.Draw(stain_c)
+    top_y = int(h * 0.115)
+    for _ in range(18):
+        x = r.uniform(0, s.w); w = r.uniform(20, 74); l = r.uniform(.06, .24) * h
+        col = shade((182, 168, 140), r.uniform(.92, 1.06)); alpha = r.randint(150, 225)
+        for o in (-s.w, 0, s.w):
+            # soft upper seepage lobe + slightly fanned, irregular lower smear
+            pts = [
+                (x + o - w * .12, top_y),
+                (x + o + w * 1.12, top_y),
+                (x + o + w * r.uniform(.85, 1.18), top_y + l * .52),
+                (x + o + w * r.uniform(.62, .95), top_y + l * .88),
+                (x + o + w * r.uniform(.35, .65), top_y + l),
+                (x + o + w * r.uniform(.05, .38), top_y + l * .85),
+                (x + o - w * r.uniform(.05, .20), top_y + l * .48),
+            ]
+            da.polygon(pts, fill=alpha); dc.polygon(pts, fill=col)
+    # Smear vertically & diffuse horizontally so stains look smudged rather than sharp triangles
+    stain_a = stain_a.filter(ImageFilter.GaussianBlur(radius=9))
+    a_arr = np.asarray(stain_a, dtype=np.float32) / 255.0
+    # Soft vertical motion-smear tail & downward fade
+    shifted = np.zeros_like(a_arr)
+    for dy, wt in ((0, .38), (6, .24), (14, .18), (24, .12), (36, .08)):
+        shifted[dy:] += a_arr[:h - dy] * wt
+    # Gently taper toward zero well before mid-wall
+    yy = np.maximum(0.0, np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None] - 0.115)
+    fade = np.clip(1.0 - (yy / 0.28) ** 1.6, 0.0, 1.0)
+    mask = Image.fromarray(np.clip(shifted * fade * 255.0, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(radius=3))
+    stain_c = stain_c.filter(ImageFilter.GaussianBlur(radius=7))
+    s.im = Image.composite(stain_c, s.im, mask); s.d = ImageDraw.Draw(s.im)
+    for _ in range(14): s.poly(blob(r, r.uniform(0, s.w), r.uniform(h * .5, h), r.uniform(20, 90), r.uniform(14, 60), 8), (168, 160, 146))
+    s.poly([(0, h), (0, h - 60)] + [(x, h - 60 - r.uniform(-5, 7)) for x in range(20, s.w - 10, 30)] + [(s.w, h - 60), (s.w, h)], (134, 134, 128))
+
+    # Hanna-Barbera mid-century gouache watermark mold: crisp rounded tapered-rectangle silhouettes
+    # with dry-brush stipple clipped strictly inside (no fuzzy blur, no sharp zig-zag spikes).
+    def rounded_taper(cx, y_base, dir_sign, w_top, w_bot, length, radius):
+        """Returns points for a 4-corner tapered rectangle (narrower at its far end) with rounded corners."""
+        # Clamp corner radius to fit cleanly within the narrower end and length
+        r_c = min(radius, w_bot * 0.42, length * 0.35)
+        y_far = y_base + dir_sign * length
+        # 4 base trapezoid vertices (CCW when dir_sign=1): base-left, base-right, far-right, far-left
+        corners = [
+            (cx - w_top * 0.5, y_base - dir_sign * 4.0),
+            (cx + w_top * 0.5, y_base - dir_sign * 4.0),
+            (cx + w_bot * 0.5, y_far),
+            (cx - w_bot * 0.5, y_far),
+        ]
+        # Round only the two outer far corners (and soften the mid transition) for crisp rounded-tab feel
+        pts = []
+        n = len(corners)
+        for i in range(n):
+            p_prev = corners[(i - 1) % n]
+            p_curr = corners[i]
+            p_next = corners[(i + 1) % n]
+            if i < 2:
+                # Keep seam edge flush
+                pts.append(p_curr)
+                continue
+            v1 = (p_prev[0] - p_curr[0], p_prev[1] - p_curr[1])
+            v2 = (p_next[0] - p_curr[0], p_next[1] - p_curr[1])
+            l1 = math.hypot(*v1) or 1.0
+            l2 = math.hypot(*v2) or 1.0
+            u1 = (v1[0] / l1, v1[1] / l1)
+            u2 = (v2[0] / l2, v2[1] / l2)
+            a_pt = (p_curr[0] + u1[0] * r_c, p_curr[1] + u1[1] * r_c)
+            b_pt = (p_curr[0] + u2[0] * r_c, p_curr[1] + u2[1] * r_c)
+            for s_t in (0.0, 0.25, 0.5, 0.75, 1.0):
+                t = s_t
+                mt = 1.0 - t
+                qx = mt * mt * a_pt[0] + 2.0 * mt * t * p_curr[0] + t * t * b_pt[0]
+                qy = mt * mt * a_pt[1] + 2.0 * mt * t * p_curr[1] + t * t * b_pt[1]
+                pts.append((qx, qy))
+        return pts
+
+    def hb_band(y_base, dir_sign, max_depth, count, w_min, w_max, col, alpha_lo, alpha_hi, seed_n, grain_freq=3):
+        rng_h = np.random.default_rng(seed_n)
+        sil = Image.new("L", (s.w, h), 0)
+        sd = ImageDraw.Draw(sil)
+        # Thin continuous seam ribbon so the edge itself stays anchored
+        y0, y1 = (y_base - 2, y_base + 10) if dir_sign > 0 else (y_base - 10, y_base + 2)
+        sd.rectangle([0, y0, s.w, y1], fill=255)
+        # Overlapping rounded tapered 4-point rectangle tabs
+        for i in range(count):
+            cx = (i + 0.5 + float(rng_h.uniform(-0.32, 0.32))) * (s.w / count)
+            w_top = float(rng_h.uniform(w_min, w_max))
+            w_bot = w_top * float(rng_h.uniform(0.48, 0.72))  # narrower at far/lower end
+            length = float(rng_h.uniform(max_depth * 0.36, max_depth))
+            rad = w_bot * float(rng_h.uniform(0.28, 0.40))
+            pts = rounded_taper(cx, y_base, dir_sign, w_top, w_bot, length, rad)
+            for o in (-s.w, 0, s.w):
+                sd.polygon([(px + o, py) for px, py in pts], fill=255)
+        sil_arr = (np.asarray(sil, dtype=np.float32) / 255.0)
+
+        # Dry-brush / sponge stipple texture clipped strictly inside the crisp silhouette
+        n_lo = rng_h.random((h // (grain_freq * 5) + 2, s.w // (grain_freq * 5) + 2)).astype(np.float32)
+        n_lo[:, -2:] = n_lo[:, :2]
+        n_lo = np.asarray(Image.fromarray(n_lo).resize((s.w, h), Image.BICUBIC))
+        n_hi = rng_h.random((h // grain_freq + 2, s.w // grain_freq + 2)).astype(np.float32)
+        n_hi[:, -2:] = n_hi[:, :2]
+        n_hi = np.asarray(Image.fromarray(n_hi).resize((s.w, h), Image.NEAREST))
+
+        stipple = np.clip(0.35 + 0.55 * n_lo + 0.35 * (n_hi > 0.42).astype(np.float32) - 0.25 * (n_hi < 0.18).astype(np.float32), 0.0, 1.0)
+        alpha = sil_arr * (alpha_lo + (alpha_hi - alpha_lo) * stipple)
+        mask = Image.fromarray(np.clip(alpha * 255.0, 0, 255).astype(np.uint8))
+        paint = Image.new("RGB", (s.w, h), col)
+        s.im = Image.composite(paint, s.im, mask)
+        s.d = ImageDraw.Draw(s.im)
+
+    sk_y = h - 60
+    # Anchor top mold right beneath the visible ceiling deck line (roof sits 0.9 m below the 9 m wall top => ~10-11% down)
+    top_y = int(h * 0.115)
+    # Darken the hidden parapet margin slightly so no bright line peeks above the rafters
+    s.rect(0, 0, s.w, top_y, (132, 126, 110))
+    # Layer 1: wider, pale translucent watermark tide-ring (hanging visibly below the ceiling line & rising from skirting)
+    hb_band(top_y, 1, 74, 15, 38, 78, (124, 114, 92),  0.14, 0.34, 81, grain_freq=3)
+    hb_band(sk_y, -1, 56, 17, 34, 68, (118, 110, 88), 0.14, 0.34, 82, grain_freq=3)
+    # Layer 2: tighter, darker dry-brush charcoal-olive mold nested inside the seam
+    hb_band(top_y, 1, 46, 18, 28, 62, (46, 48, 38),    0.24, 0.58, 83, grain_freq=2)
+    hb_band(sk_y, -1, 34, 20, 24, 52, (46, 48, 38),   0.20, 0.50, 84, grain_freq=2)
+    # Sparse crisp mid-century stipple flecks right near the visible ceiling & skirting seams
+    for _ in range(55):
+        cy = r.uniform(top_y + 4, top_y + 52) if r.random() < 0.52 else r.uniform(sk_y - 38, sk_y - 3)
+        s.poly(blob(r, r.uniform(0, s.w), cy, r.uniform(4, 13), r.uniform(3, 9), 6, rough=0.4), r.choice([(62, 60, 48), (44, 46, 38)]))
+    return grain(s.im, 5, 3)
+
+inside_sheet().save(f"{OUT}/TugInside.png")
 
 # ── roof: 16 x 16 m, the seams run down the slope (across the picture = along the ridge) ──
 r = random.Random(33); s = Sheet(1536, 1536, METAL[0]); metal(s, r, 0, 1536, 96, 11, 1.1); grain(s.im, 6).save(f"{OUT}/TugRoof.png")

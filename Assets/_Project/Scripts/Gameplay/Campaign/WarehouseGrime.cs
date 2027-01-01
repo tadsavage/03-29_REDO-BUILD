@@ -30,7 +30,9 @@ public class WarehouseGrime : MonoBehaviour
         go.AddComponent<WarehouseGrime>();
         go.AddComponent<WarehouseDirt>();
         go.AddComponent<WarehouseFoliage>();
+        go.AddComponent<LargeMeshAntiTiler>();
         go.AddComponent<WarehouseFrontSign>();
+        go.AddComponent<WarehouseFrontSign>().Back = true;
     }
 
     private void Update()

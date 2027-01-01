@@ -20,6 +20,7 @@ Shader "Warehouse/Wear"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "Wear.hlsl"
             CBUFFER_START(UnityPerMaterial)

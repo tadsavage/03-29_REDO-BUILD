@@ -10,6 +10,8 @@ Shader "Warehouse/FoliageLife"
         [MainColor]   _BaseColor ("Base Color", Color) = (1,1,1,1)
         _FoliageKind  ("0=Grass, 1=Tree/Shrub/Plant, 2=Flowerbed", Float) = 0
         _Smoothness   ("Smoothness", Range(0,1)) = 0.08
+        _AntiTileBaseMap ("Anti-Tile BaseMap (0=Palette/Atlas, 1=Repeating)", Float) = 0
+        _ClayPot      ("1 = tint lower planter pot terracotta clay", Float) = 0
     }
     SubShader
     {
@@ -21,6 +23,8 @@ Shader "Warehouse/FoliageLife"
             half4  _BaseColor;
             half   _FoliageKind;
             half   _Smoothness;
+            half   _AntiTileBaseMap;
+            half   _ClayPot;
         CBUFFER_END
         struct A { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
         ENDHLSL
@@ -42,12 +46,13 @@ Shader "Warehouse/FoliageLife"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "AntiTile.hlsl"
 
             TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
             TEXTURE2D(_WhWear);  SAMPLER(sampler_WhWear);
             half _WhClean;   // global: 0 = dead/withered, 1 = lush & thriving
 
-            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; };
+            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; half3 n : TEXCOORD1; float2 uv : TEXCOORD2; half fog : TEXCOORD3; float localY : TEXCOORD4; };
 
             V vert(A i)
             {
@@ -58,6 +63,7 @@ Shader "Warehouse/FoliageLife"
                 o.n  = TransformObjectToWorldNormal(i.n);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.fog = ComputeFogFactor(o.cs.z);
+                o.localY = i.p.y;
                 return o;
             }
 
@@ -70,14 +76,19 @@ Shader "Warehouse/FoliageLife"
             half4 frag(V i) : SV_Target
             {
                 half clean = saturate(_WhClean);
-                half3 own = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
+                half3 baseSample = _AntiTileBaseMap > 0.5h
+                    ? AT_SampleStochasticDual(TEXTURE2D_ARGS(_BaseMap, sampler_BaseMap), i.uv, 0.65, 1.0, 0.14, 5.5, 0.22).rgb
+                    : SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
+                half3 own = baseSample * _BaseColor.rgb;
                 half3 n = normalize(i.n);
 
-                // Seamless organic patchiness in world space (big patches + finer breakup)
-                half patchBig = SAMPLE_TEXTURE2D(_WhWear, sampler_WhWear, i.ws.xz / 14.0).a;
-                half patchMid = SAMPLE_TEXTURE2D(_WhWear, sampler_WhWear, (i.ws.xz + i.ws.y * 0.7) / 4.2).a;
-                half patchFine = SAMPLE_TEXTURE2D(_WhWear, sampler_WhWear, (i.ws.xz + i.ws.y * 1.1) / 1.4).a;
-                half patch = patchBig * 0.50h + patchMid * 0.35h + patchFine * 0.15h;
+                // Aperiodic pixelated domain-warped organic patchiness in world space (crisp texels, zero repeating blobs).
+                // x = macro (15..60 m), y = medium clumps (3..10 m), z = fine soil/turf pixels, w = combined
+                half4 org = AT_OrganicGround(i.ws.xz + i.ws.y * 0.73, 0.0, 2.5);
+                half patchBig  = org.x;
+                half patchMid  = org.y;
+                half patchFine = org.z;
+                half patch     = org.w;
 
                 half maxC = max(own.r, max(own.g, own.b));
                 half minC = min(own.r, min(own.g, own.b));
@@ -89,7 +100,13 @@ Shader "Warehouse/FoliageLife"
                                 * smoothstep(0.18h, 0.35h, chroma)
                                 * (1.0h - smoothstep(0.12h, 0.25h, abs(own.r - own.g * 1.65h)) * step(own.b, own.g * 0.65h)); // skip plain dirt brown
 
-                half3 deadGrass  = lerp(half3(0.24h, 0.18h, 0.10h), half3(0.38h, 0.30h, 0.16h), patchMid);
+                // Crisp stepped (pixel-art stylized) dead grass / packed dirt with crunchy pixel grain
+                half soilBand    = AT_Posterize(patchBig * 0.30h + patchMid * 0.42h + patchFine * 0.28h, 6.0h);
+                half3 soilDark   = half3(0.20h, 0.145h, 0.082h);
+                half3 soilMid    = half3(0.32h, 0.245h, 0.132h);
+                half3 soilDry    = half3(0.42h, 0.335h, 0.182h);
+                half3 deadGrass  = lerp(lerp(soilDark, soilMid, saturate(soilBand * 1.35h)), soilDry, saturate((soilBand - 0.55h) * 2.2h));
+                deadGrass       *= AT_MacroTint(floor(i.ws.xz * 0.8) / 0.8, 0.55h);
                 half3 deadLeaf   = lerp(half3(0.19h, 0.14h, 0.08h), half3(0.33h, 0.25h, 0.13h), patchFine);
                 half3 deadPetal  = half3(0.25h, 0.18h, 0.11h);
 
@@ -101,26 +118,33 @@ Shader "Warehouse/FoliageLife"
                     // ── Grass / lawns: dead brown dirt -> patchy olive/green spots -> lush glowing green ──
                     half regrow = smoothstep(patch - 0.16h, patch + 0.16h, clean * 1.15h - 0.05h);
                     half3 lush = AdjustSat(own * 1.14h, 1.24h) + half3(0.015h, 0.032h, 0.008h);
-                    half3 thriving = lerp(own, lush, smoothstep(0.55h, 1.0h, clean));
+                    half3 thriving = lerp(own, lush, smoothstep(0.55h, 1.0h, clean)) * AT_MacroTint(i.ws.xz, 0.42h);
                     outCol = lerp(deadGrass, thriving, regrow);
                     outSmooth = lerp(0.02h, 0.12h, regrow);
                 }
                 else if (_FoliageKind < 1.5h)
                 {
-                    // ── Trees / shrubs / plants / vines: withered twiggy brown w/ sparse dead leaves -> patchy regrowing -> lush green ──
-                    // (No alpha discard: these are closed low-poly canopy shells, so clipping would punch holes into the sky.)
-                    if (isGreen > 0.15h)
+                    // ── Trees / shrubs / plants / vines: nearly-dead pale light green & dry brown -> lush green ──
+                    if (_ClayPot > 0.5h && i.localY < 0.40 && isGreen < 0.35h)
+                    {
+                        // Warm terracotta clay planter tinted softly by original texture luminance
+                        half lum = max(0.38h, dot(own, half3(0.299h, 0.587h, 0.114h)) * 2.2h);
+                        half3 clay = lerp(half3(0.46h, 0.22h, 0.12h), half3(0.62h, 0.32h, 0.18h), patchFine) * lum;
+                        outCol = clay;
+                        outSmooth = 0.08h;
+                    }
+                    else if (isGreen > 0.15h)
                     {
                         half cluster = patchMid * 0.62h + patchFine * 0.38h;
-                        half deadBark = lerp(half3(0.16h, 0.12h, 0.08h), half3(0.28h, 0.21h, 0.13h), patchFine);
-                        half sparseLeaf = step(0.68h, cluster);
-                        half3 deadCanopy = lerp(deadBark, half3(0.32h, 0.26h, 0.13h), sparseLeaf * 0.85h);
+                        half3 dryBrown = lerp(half3(0.34h, 0.24h, 0.13h), half3(0.46h, 0.35h, 0.19h), patchFine);
+                        half3 paleGreen = lerp(half3(0.44h, 0.50h, 0.28h), half3(0.56h, 0.62h, 0.36h), patchMid);
+                        half3 deadCanopy = lerp(dryBrown, paleGreen, smoothstep(0.28h, 0.72h, cluster));
 
                         half regrow = smoothstep(patch * 0.85h - 0.14h, patch * 0.85h + 0.16h, clean * 1.18h - 0.04h);
                         half3 lush = AdjustSat(own * 1.16h, 1.28h) + half3(0.012h, 0.038h, 0.010h);
                         half3 thriving = lerp(own, lush, smoothstep(0.55h, 1.0h, clean));
                         outCol = lerp(own, lerp(deadCanopy, thriving, regrow), isGreen);
-                        outSmooth = lerp(_Smoothness, lerp(0.03h, 0.16h, regrow), isGreen);
+                        outSmooth = lerp(_Smoothness, lerp(0.04h, 0.16h, regrow), isGreen);
                     }
                 }
                 else

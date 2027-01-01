@@ -34,6 +34,9 @@ public class WarehouseFrontSign : MonoBehaviour
 
     private static bool _hasFrontWall;
 
+    /// <summary>The second sign, on the wall opposite the front.</summary>
+    public bool Back;
+
     private GameObject _signGo;
     private TextMeshPro _tmp;
     private TMP_FontAsset _fontAsset;
@@ -75,7 +78,7 @@ public class WarehouseFrontSign : MonoBehaviour
         if (TugLook.OldWalls > 0)
         {
             Hide();
-            _hasFrontWall = false;
+            if (!Back) _hasFrontWall = false;
             return;
         }
 
@@ -145,7 +148,7 @@ public class WarehouseFrontSign : MonoBehaviour
 
         if (walls.Count < 4)
         {
-            _hasFrontWall = false;
+            if (!Back) _hasFrontWall = false;
             Hide();
             return;
         }
@@ -163,12 +166,16 @@ public class WarehouseFrontSign : MonoBehaviour
             frontTarget = center + Vector3.back * 20f; // default South (-Z)
 
         Vector2Int dir = PickCardinalDirection(frontTarget - center);
+        if (Back) dir = -dir;
         int line = dir.y < 0 ? minY : dir.y > 0 ? maxY : dir.x < 0 ? minX : maxX;
         bool horizontal = dir.y != 0; // wall runs along X when facing N/S
 
-        FrontDirection = dir;
-        FrontWallLine = line;
-        _hasFrontWall = true;
+        if (!Back)
+        {
+            FrontDirection = dir;
+            FrontWallLine = line;
+            _hasFrontWall = true;
+        }
 
         // Collect solid wall cells on the front line (skip doors, windows, corners so text doesn't cover door numbers/glass).
         var solidByIndex = new SortedDictionary<int, PlacedObject>();

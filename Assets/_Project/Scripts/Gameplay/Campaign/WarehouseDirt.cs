@@ -125,21 +125,7 @@ public partial class WarehouseDirt : MonoBehaviour
         var rng = new System.Random(po.gridX * 7919 + po.gridY * 131);
 
         var ledge = new Sheet(); var floor = new Sheet(); var drips = new Sheet(); var webs = new Sheet();
-        var roof = RoofService.Instance;
-        foreach (var foot in Feet(po.data.id))
-        {
-            int s = foot.Side; float x0 = foot.From, x1 = foot.To;
-            var turn = Quaternion.Euler(0f, foot.Turn, 0f);
-            ledge.Turn = floor.Turn = turn;
-            float at = Vector3.Dot(t.position, t.rotation * turn * Vector3.right), u0 = (at + x0) / 3f, u1 = (at + x1) / 3f;
-            // dirt on the ledge: thickest in the corner under the wall face and along the floor
-            ledge.Strip(x0, x1, new Vector2(0.73f, 0.325f * s), new Vector2(0.30f, 0.66f * s), u0, u1);
-            ledge.Strip(x0, x1, new Vector2(0.03f, 0.87f * s), new Vector2(0.34f, 0.64f * s), u0 + 0.37f, u1 + 0.37f);
-            // drifted against the foot of the ledge, indoors only (outside it would hang over the edge of the foundation)
-            var beside = t.TransformPoint(turn * new Vector3((x0 + x1) / 2f, 0f, 1f * s));
-            if (roof != null && roof.Grid != null && roof.HasRoofAt(Cell(roof, beside)))
-                floor.Strip(x0, x1, new Vector2(0.012f, 0.84f * s), new Vector2(0.012f, 1.9f * s), u0 + 0.71f, u1 + 0.71f);
-        }
+        // Ledge & floor brown dirt drifts removed (2026-12-31) in favour of darker corner/seam mold in TugInside & TugOld.
         if (window) foreach (int s in new[] { 1, -1 })
         {
             float u0 = (along - H) / 3f, u1 = (along + pane.max.x + 0.16f) / 3f;
