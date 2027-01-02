@@ -442,6 +442,7 @@ public static class ModularAvatarAssembler
         TuckNewHairUnderHats(root);
         FitHairUnderKnit(root, chosen);
         TrimBodyUnderVest(root);
+        TuckLegsIntoFootwear(root);
         ApplyMoodExpression(root, gender, EmployeeMood.Neutral);
         ApplyLatexMaterial(root);
 
@@ -1072,6 +1073,7 @@ public static class ModularAvatarAssembler
         TrimmedHairCache.Clear();
         TrimmedTorsoCache.Clear();
         KnitHairCache.Clear();
+        TuckedLegsCache.Clear();
         Fitted.Clear();
     }
 
@@ -1139,6 +1141,9 @@ public static class ModularAvatarAssembler
     {
         if (KnitHairCache.TryGetValue(src, out var done) && done != null) return done;
         var v = src.vertices;
+        // the male head reaches 9.5 cm to the side and 8.3 cm back; pressed to the women's size its skull came through the hair
+        bool male = src.name.StartsWith("Male_");
+        float side = male ? 0.099f : 0.084f, back = male ? 0.119f : 0.096f;
         for (int i = 0; i < v.Length; i++)
         {
             var p = v[i];
@@ -1146,7 +1151,7 @@ public static class ModularAvatarAssembler
             if (k <= 0f) continue;
             p.z = Mathf.Min(p.z, 1.79f);
             float dy = p.y + 0.03f, f = 1f - 0.5f * Mathf.Max(0f, (p.z - 1.72f) / 0.10f);
-            float m = new Vector2(p.x / (0.084f * f), dy / ((dy < 0f ? 0.088f : 0.096f) * f)).magnitude;
+            float m = new Vector2(p.x / (side * f), dy / ((dy < 0f ? 0.088f : back) * f)).magnitude;
             if (m > 1f) { p.x = Mathf.Lerp(p.x, p.x / m, k); p.y = Mathf.Lerp(p.y, dy / m - 0.03f, k); }
             v[i] = p;
         }
@@ -1154,6 +1159,115 @@ public static class ModularAvatarAssembler
         done.name = src.name + "_knit"; done.hideFlags = HideFlags.HideAndDontSave;
         done.vertices = v;
         KnitHairCache[src] = done;
+        return done;
+    }
+
+    // ── Trouser legs inside footwear (2027-01-01) ──
+    // Every pair of trousers reaches down to about the ankle, so inside a boot it came out through the sides. The legs are cut off
+    // just inside the top of whatever is worn on the feet and drawn in to fit. Mesh space: metres, Z up, legs either side of x = 0.
+    private static readonly Dictionary<(Mesh, Mesh), Mesh> TuckedLegsCache = new();
+
+    private static void TuckLegsIntoFootwear(GameObject root)
+    {
+        var all = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        var feet = all.FirstOrDefault(r => r.gameObject.activeSelf && r.sharedMesh != null && SlotOf(r.name) == "feet" && !r.name.Contains("Stockings"));
+        if (feet == null) return;
+        foreach (var r in all)
+            if (r.gameObject.activeSelf && r.sharedMesh != null && SlotOf(r.name) == "legs") r.sharedMesh = LegsInFootwear(r.sharedMesh, feet.sharedMesh);
+    }
+
+    public static Mesh LegsInFootwear(Mesh legs, Mesh feet)
+    {
+        if (TuckedLegsCache.TryGetValue((legs, feet), out var done) && done != null) return done;
+        if (!Application.isEditor && (!legs.isReadable || !feet.isReadable)) return legs;
+
+        float rim = feet.bounds.max.z, cut = rim > 0.15f ? rim - 0.025f : rim - 0.006f;   // a boot hides more than a shoe
+        if (legs.bounds.min.z >= cut) return legs;
+        if (rim < 0.18f && feet.name.StartsWith("Female_")) return legs;   // the women's low shoes sit under the trouser cuffs as they are
+
+        // the opening of each boot: centre and half widths of what is near its top, left and right
+        var lo = new[] { new Vector2(9f, 9f), new Vector2(9f, 9f) };
+        var hi = new[] { new Vector2(-9f, -9f), new Vector2(-9f, -9f) };
+        foreach (var p in feet.vertices)
+        {
+            if (p.z < rim - 0.03f) continue;
+            int s = p.x < 0f ? 0 : 1;
+            lo[s] = Vector2.Min(lo[s], p); hi[s] = Vector2.Max(hi[s], p);
+        }
+
+        var v = new List<Vector3>(legs.vertices);
+        var n = new List<Vector3>(legs.normals);
+        var t = new List<Vector4>(legs.tangents);
+        var uv = new List<Vector2>(legs.uv);
+        var c = new List<Color32>(legs.colors32);
+        var w = new List<BoneWeight>(legs.boneWeights);
+        var edges = new Dictionary<(int, int), int>();
+
+        // the point where the edge from a kept vertex to a removed one meets the cut
+        int Cut(int keep, int gone)
+        {
+            if (edges.TryGetValue((keep, gone), out int made)) return made;
+            float f = (v[keep].z - cut) / (v[keep].z - v[gone].z);
+            v.Add(Vector3.Lerp(v[keep], v[gone], f));
+            if (n.Count > 0) n.Add(Vector3.Lerp(n[keep], n[gone], f).normalized);
+            if (t.Count > 0) t.Add(t[keep]);
+            if (uv.Count > 0) uv.Add(Vector2.Lerp(uv[keep], uv[gone], f));
+            if (c.Count > 0) c.Add(c[keep]);
+            if (w.Count > 0) w.Add(w[f < 0.5f ? keep : gone]);
+            return edges[(keep, gone)] = v.Count - 1;
+        }
+
+        var subs = new List<int>[legs.subMeshCount];
+        var poly = new List<int>(4);
+        for (int s = 0; s < subs.Length; s++)
+        {
+            var tris = legs.GetTriangles(s);
+            var keep = subs[s] = new List<int>(tris.Length);
+            for (int i = 0; i + 2 < tris.Length; i += 3)
+            {
+                poly.Clear();
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = tris[i + k], b = tris[i + (k + 1) % 3];
+                    bool ina = v[a].z >= cut, inb = v[b].z >= cut;
+                    if (ina) poly.Add(a);
+                    if (ina != inb) poly.Add(ina ? Cut(a, b) : Cut(b, a));
+                }
+                for (int k = 2; k < poly.Count; k++) { keep.Add(poly[0]); keep.Add(poly[k - 1]); keep.Add(poly[k]); }
+            }
+        }
+
+        for (int i = 0; i < v.Count; i++)
+        {
+            var p = v[i];
+            float k = Mathf.Clamp01((rim + 0.02f - p.z) / 0.02f);
+            if (k <= 0f) continue;
+            int s = p.x < 0f ? 0 : 1;
+            Vector2 mid = (lo[s] + hi[s]) * 0.5f, half = (hi[s] - lo[s]) * 0.5f - new Vector2(0.006f, 0.006f);
+            if (half.x <= 0f || half.y <= 0f) continue;
+            var d = new Vector2(p.x - mid.x, p.y - mid.y);
+            float m = new Vector2(d.x / half.x, d.y / half.y).magnitude;
+            if (m <= 1f) continue;
+            var to = mid + d / m;
+            v[i] = new Vector3(Mathf.Lerp(p.x, to.x, k), Mathf.Lerp(p.y, to.y, k), p.z);
+        }
+
+        done = Object.Instantiate(legs);
+        done.name = legs.name + "_tucked"; done.hideFlags = HideFlags.HideAndDontSave;
+        var poses = legs.bindposes;
+        done.Clear();
+        done.ClearBlendShapes();
+        done.SetVertices(v);
+        if (n.Count > 0) done.SetNormals(n);
+        if (t.Count > 0) done.SetTangents(t);
+        if (uv.Count > 0) done.SetUVs(0, uv);
+        if (c.Count > 0) done.SetColors(c);
+        if (w.Count > 0) done.boneWeights = w.ToArray();
+        done.bindposes = poses;
+        done.subMeshCount = subs.Length;
+        for (int s = 0; s < subs.Length; s++) done.SetTriangles(subs[s], s);
+        done.RecalculateBounds();
+        TuckedLegsCache[(legs, feet)] = done;
         return done;
     }
 

@@ -114,6 +114,7 @@ public static class TugLook
         foreach (var r in po.GetComponentsInChildren<MeshRenderer>(true))
         {
             if (kind == Wall && r.transform != po.transform) continue;   // keep office window sills/rails/mullions in their own frame material
+            if (r.name == WallSigns.Part) continue;
             var mats = r.sharedMaterials;
             for (int i = 0; i < mats.Length; i++)
             {

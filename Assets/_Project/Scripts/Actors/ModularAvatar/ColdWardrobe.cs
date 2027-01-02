@@ -129,6 +129,7 @@ public class ColdWardrobe : MonoBehaviour
             mask |= ColdGearRules.IsMask(p.Variant); knit |= ColdGearRules.IsKnitCap(p.Variant);
         }
         if (mask) off.UnionWith(new[] { "hair", "facialhair", "glasses", "face" });
+        TuckTrousers(worn, off);
         foreach (var (slot, r) in worn)
         {
             if (off.Contains(slot)) { if (r.gameObject.activeSelf) { r.gameObject.SetActive(false); _off.Add(r.gameObject); } }
@@ -137,6 +138,23 @@ public class ColdWardrobe : MonoBehaviour
                 _hair.Add((hair, hair.sharedMesh));
                 hair.sharedMesh = ModularAvatarAssembler.HairUnderKnit(hair.sharedMesh);
             }
+        }
+    }
+
+    /// <summary>The trousers now showing go inside the footwear now showing (either may be gear).</summary>
+    void TuckTrousers(List<(string slot, Renderer r)> worn, HashSet<string> off)
+    {
+        var shown = _gear.Select(g => g.GetComponent<SkinnedMeshRenderer>())
+            .Concat(worn.Where(w => !off.Contains(w.slot) && w.r.gameObject.activeSelf).Select(w => w.r as SkinnedMeshRenderer))
+            .Where(r => r != null && r.sharedMesh != null).ToList();
+        var feet = shown.FirstOrDefault(r => ModularAvatarAssembler.SlotOf(r.name) == "feet" && !r.name.Contains("Stockings"));
+        if (feet == null) return;
+        foreach (var legs in shown.Where(r => ModularAvatarAssembler.SlotOf(r.name) == "legs"))
+        {
+            var mesh = ModularAvatarAssembler.LegsInFootwear(legs.sharedMesh, feet.sharedMesh);
+            if (mesh == legs.sharedMesh) continue;
+            _hair.Add((legs, legs.sharedMesh));   // put back in TakeOff, like the hair under a cap
+            legs.sharedMesh = mesh;
         }
     }
 

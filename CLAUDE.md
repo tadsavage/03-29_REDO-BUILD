@@ -1,9 +1,19 @@
 # CLAUDE.md
 
+## 2027-01-02: ROOM SIGNS OVER THE DOORS, DINGY BILLBOARDS - compiled, EditMode 1056/1057 (the jump height one), seen in Play on his quicksave, NOT committed
+
+- Design `docs/superpowers/specs/2027-01-02-door-signs-billboards-design.md`. Free, automatic, never saved. `Gameplay/Signs/SignRules.cs` = which wall, where, which picture (tested); `WallSigns.cs` = hangs them on the wall piece (sizes, heights, brightness at the top).
+- Plate over the door of every room, outside. Billboard on the inside of every straight wall LONGER than 30 squares (doors and windows count as wall), on 4 plain wall pieces under a roof, not inside a room, without racks within 3 squares if the wall has such a place. Always the same place for the same walls.
+- 12 pictures (safety, theft, bad motivation), none twice before all have hung, themes take turns. A new one = a function in `python Art/Tools/wall_signs.py` + one line in `SignRules.Posters`.
+- Anything hung on a door piece is painted rusty by `TugLook.Paint` unless its renderer is named `WallSigns.Part` (that is why the no smoking signs on dock doors look rusty).
+- Seen: break room, buyer's office, dingy bathroom, two billboards, walls half down and lowered, a wall piece out and back. NOT seen: HR office, maintenance shop and upstairs signs, the other 10 billboards in the game, Good / Toaster, night, a build, selling a room. Old one-piece offices (items 941-943 in old saves) get no plate.
+- **FOUND, not fixed, older:** lower the walls and raise them again and every wall is clean white: `WallVisibilityManager` records the walls' materials before `WarehouseGrime` paints them (175 of 175 in his quicksave) and puts those back.
+
 ## 2027-01-01: GTAO + SCREEN SPACE REFLECTIONS (puddles) - seen in Play after a forklift fire, NOT committed
 
 - Ambient occlusion = GTAO on Ultra and Good. SSR = Ultra only (renderer feature + `Ultra_Volume`); cost about 2-3 ms in the Editor.
 - **URP 17.7's blurred (rough) SSR picture came out one flat shade here (D3D11); only roughness 0 shows the room.** Puddles sample it sharp: `WH_PUDDLE_MIRROR` in `Wetness.hlsl`, floors only, in `TugOld` and `AntiTileLit` (their DepthNormals must write the same smoothness as ForwardLit).
+- The old cavifree outline pass on Ultra and Good is replaced by `Assets/Settings/SquareDarken.shader` (blend only, same multiply-by-itself darkening the mirror shader expects). Saves about 17 ms on Ultra, 2 ms on Good.
 - Sprinklers too: foot rings (`FireSprinklerSystem.UpdateFeet`, everybody in `DuckUnder.Everybody` + the boss; crew NOT seen) and water on the lens (`LensRain.cs` + shader; ignores walls and inner ceilings).
 - NOT seen: night, outdoors, a build, `Warehouse/Lit` surfaces up close, Good/Toaster after the shader change.
 
