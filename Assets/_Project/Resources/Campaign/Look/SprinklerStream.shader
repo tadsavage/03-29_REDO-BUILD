@@ -5,9 +5,9 @@ Shader "Warehouse/SprinklerStream"
 {
     Properties
     {
-        _TopColor("Nozzle Foam Color", Color) = (0.94, 0.98, 1.0, 1)
-        _MidColor("Stream Color", Color) = (0.36, 0.78, 0.94, 1)
-        _Intensity("Stream Opacity", Range(0, 1)) = 0.78
+        _TopColor("Nozzle Foam Color", Color) = (0.66, 0.78, 0.90, 1)
+        _MidColor("Stream Color", Color) = (0.20, 0.46, 0.66, 1)
+        _Intensity("Stream Opacity", Range(0, 1)) = 0.52
         _Speed("Scroll Speed", Float) = 3.2
     }
     SubShader

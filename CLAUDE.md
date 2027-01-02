@@ -1,5 +1,12 @@
 # CLAUDE.md
 
+## 2027-01-01: GTAO + SCREEN SPACE REFLECTIONS (puddles) - seen in Play after a forklift fire, NOT committed
+
+- Ambient occlusion = GTAO on Ultra and Good. SSR = Ultra only (renderer feature + `Ultra_Volume`); cost about 2-3 ms in the Editor.
+- **URP 17.7's blurred (rough) SSR picture came out one flat shade here (D3D11); only roughness 0 shows the room.** Puddles sample it sharp: `WH_PUDDLE_MIRROR` in `Wetness.hlsl`, floors only, in `TugOld` and `AntiTileLit` (their DepthNormals must write the same smoothness as ForwardLit).
+- Sprinklers too: foot rings (`FireSprinklerSystem.UpdateFeet`, everybody in `DuckUnder.Everybody` + the boss; crew NOT seen) and water on the lens (`LensRain.cs` + shader; ignores walls and inner ceilings).
+- NOT seen: night, outdoors, a build, `Warehouse/Lit` surfaces up close, Good/Toaster after the shader change.
+
 ## 2027-01-01: UNITY REBUILDING THE UI MID-PLAY - guard added, tested with a forced rebuild, NOT committed
 
 - Seen once: every UIDocument got a fresh tree (dead buttons, the aisle setup and Dev Tools windows showed, looked like a crash). Trigger UNKNOWN.

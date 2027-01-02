@@ -3,6 +3,8 @@
 #ifndef WH_WETNESS_INCLUDED
 #define WH_WETNESS_INCLUDED
 
+#define WH_PUDDLE_MIRROR 0.35h   // how strongly a soaked floor mirrors the room (needs Screen Space Reflections: Ultra)
+
 float4 _WhWetSpots[12];
 int    _WhWetCount;
 

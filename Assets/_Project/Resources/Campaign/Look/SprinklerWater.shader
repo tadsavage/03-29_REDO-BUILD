@@ -5,6 +5,7 @@ Shader "Warehouse/SprinklerWater"
     {
         _BaseColor("Water Tint", Color) = (0.82, 0.92, 1.0, 1)
         _Brightness("Brightness", Range(0.5, 2.5)) = 1.25
+        _TopY("Nothing is drawn above this height", Float) = 10000
     }
     SubShader
     {
@@ -24,10 +25,11 @@ Shader "Warehouse/SprinklerWater"
             CBUFFER_START(UnityPerMaterial)
                 half4 _BaseColor;
                 half  _Brightness;
+                float _TopY;
             CBUFFER_END
 
             struct A { float4 p : POSITION; float2 uv : TEXCOORD0; half4 c : COLOR; };
-            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; half4 c : COLOR; half fog : TEXCOORD1; };
+            struct V { float4 cs : SV_POSITION; float2 uv : TEXCOORD0; half4 c : COLOR; half fog : TEXCOORD1; float y : TEXCOORD2; };
 
             V vert(A i)
             {
@@ -35,6 +37,7 @@ Shader "Warehouse/SprinklerWater"
                 float3 ws = TransformObjectToWorld(i.p.xyz);
                 o.cs = TransformWorldToHClip(ws);
                 o.uv = i.uv;
+                o.y = ws.y;
                 o.c  = i.c;
                 o.fog = ComputeFogFactor(o.cs.z);
                 return o;
@@ -42,6 +45,7 @@ Shader "Warehouse/SprinklerWater"
 
             half4 frag(V i) : SV_Target
             {
+                clip(_TopY - i.y);
                 float2 d = i.uv - 0.5;
                 float r2 = dot(d, d) * 4.0;
                 half a = saturate(1.0h - (half)r2);

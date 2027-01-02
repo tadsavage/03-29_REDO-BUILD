@@ -61,6 +61,8 @@ public sealed partial class JumpInPlayer : MonoBehaviour
     private static Collider s_playerCollider;
     private static JumpInPlayer s_active;
     public static bool IsActive { get; private set; }
+    /// <summary>The boss's drawn body while on foot, else null.</summary>
+    public static Animator Body => IsActive && s_active != null ? s_active._animator : null;
     /// <summary>The left button was clicked, not held to turn the camera (WorldClickPick.LeftClick).
     /// Suppressed on frames where V-mode point-and-click consumed the click to walk/interact.</summary>
     public static bool Clicked => s_active != null && s_active._input != null && s_active._input.Clicked

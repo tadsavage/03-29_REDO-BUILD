@@ -74,6 +74,7 @@ Shader "Warehouse/AntiTileLit"
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_REFLECTION
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
@@ -160,6 +161,16 @@ Shader "Warehouse/AntiTileLit"
                 d.shadowMask = half4(1, 1, 1, 1);
 
                 half4 c = UniversalFragmentPBR(d, s);
+                #if defined(_SCREEN_SPACE_REFLECTION)
+                // Puddles mirror the room. Real water only mirrors a few percent from above, too faint to read, so this is a game look.
+                // Always the SHARP picture (roughness 0): URP's blurred copy came out one flat shade here (17.7, D3D11). Floors only, not wet walls.
+                half pool = wet * saturate((d.normalWS.y - 0.7h) * 4);
+                if (pool > 0.01h)
+                {
+                    half4 mirror = GetScreenSpaceReflection(d.normalizedScreenSpaceUV, i.ws, 0);
+                    c.rgb = lerp(c.rgb, mirror.rgb * GetInvPreExposureMultiplier(), saturate(mirror.a * pool * WH_PUDDLE_MIRROR));
+                }
+                #endif
                 return half4(MixFog(c.rgb, i.fog), 1);
             }
             ENDHLSL
@@ -211,9 +222,19 @@ Shader "Warehouse/AntiTileLit"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            struct V { float4 cs : SV_POSITION; half3 n : TEXCOORD0; };
-            V vert(A i) { UNITY_SETUP_INSTANCE_ID(i); V o; o.cs = TransformObjectToHClip(i.p.xyz); o.n = TransformObjectToWorldNormal(i.n); return o; }
-            half4 frag(V i) : SV_Target { return half4(normalize(i.n), 0); }
+            float _PresetGlossScale;
+            #pragma multi_compile _ _WRITE_SMOOTHNESS
+            #include "Wetness.hlsl"
+            struct V { float4 cs : SV_POSITION; half3 n : TEXCOORD0; float3 ws : TEXCOORD1; };
+            V vert(A i) { UNITY_SETUP_INSTANCE_ID(i); V o; o.ws = TransformObjectToWorld(i.p.xyz); o.cs = TransformWorldToHClip(o.ws); o.n = TransformObjectToWorldNormal(i.n); return o; }
+            half4 frag(V i) : SV_Target
+            {
+                half smooth = 0;
+                #if defined(_WRITE_SMOOTHNESS)
+                smooth = lerp(_Smoothness * (_PresetGlossScale > 0.001 ? _PresetGlossScale : 1.0), 0.84h, WhWetnessAt(i.ws));   // screen space reflections read it here: keep it the same as ForwardLit
+                #endif
+                return half4(normalize(i.n), smooth);
+            }
             ENDHLSL
         }
     }

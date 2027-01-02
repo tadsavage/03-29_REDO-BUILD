@@ -16,6 +16,16 @@ public sealed class DuckUnder : MonoBehaviour
     private bool _near;
     private float _lookAt;
 
+    /// <summary>Everybody drawn and on the scene now (the boss on foot is not in here): used by whatever happens at people's feet.</summary>
+    public static readonly System.Collections.Generic.List<DuckUnder> Everybody = new();
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetEverybody() => Everybody.Clear();
+    private void OnEnable() => Everybody.Add(this);
+
+    public Animator Body => _animator;
+    /// <summary>Not on a machine, a chair or the floor.</summary>
+    public bool OnFoot => !Busy();
+
     /// <summary>Metres the head is down now.</summary>
     public float Drop => _drop;
     public float Top => _pose != null ? _pose.Top : 0f;
@@ -36,7 +46,7 @@ public sealed class DuckUnder : MonoBehaviour
         if (!_pose.Valid) enabled = false;
     }
 
-    private void OnDisable() { _pose?.Undo(); _drop = _dropSpeed = 0f; }
+    private void OnDisable() { Everybody.Remove(this); _pose?.Undo(); _drop = _dropSpeed = 0f; }
 
     private void Update() => _pose.Undo();
 

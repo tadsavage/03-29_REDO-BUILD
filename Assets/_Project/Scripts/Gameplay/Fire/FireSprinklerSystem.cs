@@ -22,7 +22,7 @@ public class FireSprinklerSystem : MonoBehaviour
     public const float WetRampSeconds = 3.5f;     // how quickly surfaces get soaked
     public const float DrySeconds = 45f;          // how slowly surfaces dry back to matte after fire is out
     public const float PlayerLocalRadius = 5.0f;  // keep ripples, rebound drops & rack drips within 5 m of player
-    private const int RipplePoolSize = 18;
+    private const int RipplePoolSize = 56;   // raindrops and everybody's feet
 
     private static readonly int IdWetSpots = Shader.PropertyToID("_WhWetSpots");
     private static readonly int IdWetCount = Shader.PropertyToID("_WhWetCount");
@@ -30,6 +30,7 @@ public class FireSprinklerSystem : MonoBehaviour
     private static readonly int IdRippleActive = Shader.PropertyToID("_RippleActive");
     private static readonly int IdProgress = Shader.PropertyToID("_Progress");
     private static readonly int IdAlpha = Shader.PropertyToID("_Alpha");
+    private static readonly int IdTopY = Shader.PropertyToID("_TopY");
 
     private sealed class RippleSlot
     {
@@ -77,6 +78,14 @@ public class FireSprinklerSystem : MonoBehaviour
     private readonly List<Bounds> _nearbyProps = new(16);
     private ParticleSystem _reboundPs;
     private ParticleSystem _dripPs;
+    private sealed class Walker
+    {
+        public Vector3 last;
+        public float next;
+    }
+
+    private readonly Dictionary<Animator, Walker> _walkers = new();
+    private readonly LensRain _lens = new();
     private float _nextRippleAt;
     private float _nextDripAt;
     private float _nextPropScanAt;
@@ -140,6 +149,8 @@ public class FireSprinklerSystem : MonoBehaviour
             if (z.streamMat != null) Destroy(z.streamMat);
         }
         _zones.Clear();
+        _walkers.Clear();
+        _lens.Dispose();
         if (_waterMat != null) Destroy(_waterMat);
         if (_mistMat != null) Destroy(_mistMat);
         if (_streamMesh != null) Destroy(_streamMesh);
@@ -190,7 +201,7 @@ public class FireSprinklerSystem : MonoBehaviour
 
             if (z.streamMat != null)
             {
-                float targetStream = z.active ? 0.78f : 0f;
+                float targetStream = z.active ? 0.52f : 0f;
                 float curStream = Mathf.MoveTowards(z.streamMat.GetFloat("_Intensity"), targetStream, dt * (z.active ? 3.5f : 2.2f));
                 z.streamMat.SetFloat("_Intensity", curStream);
                 if (z.streamCone != null) z.streamCone.enabled = curStream > 0.01f;
@@ -226,6 +237,9 @@ public class FireSprinklerSystem : MonoBehaviour
         IsSpraying = activeCount > 0;
 
         UpdatePlayerLocalRain(dt, IsSpraying, wetCount > 0);
+        if (wetCount > 0 && _ripples.Count > 0) UpdateFeet(wetCount);
+        else _walkers.Clear();
+        _lens.Tick(ViewUnderSpray(), dt);
         UpdateAudio(IsSpraying, dt);
         if (IsSpraying && FireService.Burning && !FireService.State.OnRoof)
             SuppressFire(dt);
@@ -343,6 +357,10 @@ public class FireSprinklerSystem : MonoBehaviour
         z.streamCone.shadowCastingMode = ShadowCastingMode.Off;
         z.streamCone.receiveShadows = false;
         z.streamCone.enabled = false;
+
+        // The drops are drawn as long streaks that would trail up past the nozzle and the pipe: cut there
+        _waterMat.SetFloat(IdTopY, headPos.y);
+        _mistMat.SetFloat(IdTopY, headPos.y);
 
         // 2. Umbrella conical water spray droplets shooting outward & downward from the brass deflector
         z.spray = MakeSpray(root.transform, headPos, dropHeight);
@@ -537,15 +555,15 @@ public class FireSprinklerSystem : MonoBehaviour
             var wSh = Resources.Load<Shader>("Campaign/Look/SprinklerWater");
             if (wSh == null) return false;
             _waterMat = new Material(wSh) { name = "SprinklerWaterMat" };
-            _waterMat.SetColor("_BaseColor", new Color(0.84f, 0.93f, 1f, 0.85f));
-            _waterMat.SetFloat("_Brightness", 1.35f);
+            _waterMat.SetColor("_BaseColor", new Color(0.66f, 0.80f, 0.94f, 0.62f));
+            _waterMat.SetFloat("_Brightness", 0.95f);
         }
         if (_mistMat == null)
         {
             var wSh = Resources.Load<Shader>("Campaign/Look/SprinklerWater");
             if (wSh == null) return false;
             _mistMat = new Material(wSh) { name = "SprinklerMistMat" };
-            _mistMat.SetColor("_BaseColor", new Color(0.82f, 0.90f, 0.96f, 0.25f));
+            _mistMat.SetColor("_BaseColor", new Color(0.68f, 0.79f, 0.90f, 0.18f));
             _mistMat.SetFloat("_Brightness", 1.05f);
         }
         if (_sheenShader == null)
@@ -656,7 +674,7 @@ public class FireSprinklerSystem : MonoBehaviour
         }
     }
 
-    private void SpawnImpact(Vector3 floorPos, float maxScale, float peakAlpha)
+    private void SpawnImpact(Vector3 floorPos, float maxScale, float peakAlpha, bool splash = true, float life = 0f)
     {
         // Subtle expanding ripple ring from fixed pool
         for (int i = 0; i < _ripples.Count; i++)
@@ -665,7 +683,7 @@ public class FireSprinklerSystem : MonoBehaviour
             if (rp.active) continue;
             rp.active = true;
             rp.age = 0f;
-            rp.life = Random.Range(0.45f, 0.68f);
+            rp.life = life > 0f ? life : Random.Range(0.45f, 0.68f);
             rp.maxScale = maxScale;
             rp.go.transform.SetPositionAndRotation(new Vector3(floorPos.x, floorPos.y + 0.032f, floorPos.z), Quaternion.Euler(90f, 0f, 0f));
             rp.go.transform.localScale = new Vector3(0.08f, 0.08f, 1f);
@@ -676,7 +694,7 @@ public class FireSprinklerSystem : MonoBehaviour
         }
 
         // Tiny rebounding water drop that pops straight up out of the puddle & falls back down
-        if (_reboundPs != null)
+        if (splash && _reboundPs != null)
         {
             var ep = new ParticleSystem.EmitParams
             {
@@ -724,6 +742,74 @@ public class FireSprinklerSystem : MonoBehaviour
         var cam = Camera.main;
         if (cam != null) return new Vector3(cam.transform.position.x, SecondFloor.GroundTop, cam.transform.position.z);
         return Vector3.zero;
+    }
+
+    /// <summary>Rings and a little splash under everybody's feet on a soaked floor: a step at a time walking, now and then standing.</summary>
+    private void UpdateFeet(int wetCount)
+    {
+        var boss = JumpInPlayer.Body;
+        if (boss != null) Feet(boss, wetCount);
+        var people = DuckUnder.Everybody;
+        for (int i = 0; i < people.Count; i++)
+        {
+            var person = people[i];
+            if (person != null && person.Body != boss && person.OnFoot) Feet(person.Body, wetCount);
+        }
+    }
+
+    private void Feet(Animator body, int wetCount)
+    {
+        if (body == null || !body.isActiveAndEnabled) return;
+        var at = body.transform.position;
+        float floorY = SecondFloor.GroundTop;
+        if (Mathf.Abs(at.y - floorY) > 0.6f || !WetAt(at, wetCount)) return;
+
+        if (!_walkers.TryGetValue(body, out var w)) _walkers[body] = w = new Walker { last = at };
+        bool stepped = (at - w.last).sqrMagnitude > 0.45f * 0.45f;
+        if (!stepped && (Time.timeScale <= 0f || Time.unscaledTime < w.next)) return;
+        w.last = at;
+        w.next = Time.unscaledTime + Random.Range(0.55f, 1.1f);
+
+        var left = body.isHuman ? body.GetBoneTransform(HumanBodyBones.LeftFoot) : null;
+        var right = body.isHuman ? body.GetBoneTransform(HumanBodyBones.RightFoot) : null;
+        if (left == null || right == null) { SpawnImpact(new Vector3(at.x, floorY, at.z), 1.2f, 0.85f, stepped, 0.8f); return; }
+
+        if (stepped)
+        {
+            var down = left.position.y <= right.position.y ? left.position : right.position;   // the foot that just landed
+            SpawnImpact(new Vector3(down.x, floorY, down.z), Random.Range(1.15f, 1.5f), 0.95f, true, 0.85f);
+        }
+        else
+        {
+            var foot = Random.value < 0.5f ? left.position : right.position;
+            SpawnImpact(new Vector3(foot.x, floorY, foot.z), Random.Range(0.85f, 1.15f), 0.8f, false, 0.8f);
+        }
+    }
+
+    private bool WetAt(Vector3 at, int wetCount)
+    {
+        for (int i = 0; i < wetCount; i++)
+        {
+            var spot = _wetBuf[i];
+            float dx = at.x - spot.x, dz = at.z - spot.y, r = spot.z * 0.85f;
+            if (spot.w > 0.15f && dx * dx + dz * dz <= r * r) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The boss on foot stands in the spray, or the overhead camera is down among the falling water.</summary>
+    private bool ViewUnderSpray()
+    {
+        var cam = Camera.main;
+        if (cam == null) return false;
+        var at = JumpInPlayer.IsActive ? JumpInPlayer.Feet : cam.transform.position;
+        foreach (var z in _zones)
+        {
+            if (!z.active || at.y > z.headPos.y) continue;
+            float dx = at.x - z.headPos.x, dz = at.z - z.headPos.z;
+            if (dx * dx + dz * dz <= WetRadius * WetRadius * 0.6f) return true;
+        }
+        return false;
     }
 
     private void EnsurePlayerLocalEffects()
